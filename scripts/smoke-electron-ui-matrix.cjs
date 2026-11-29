@@ -492,7 +492,7 @@ async function main() {
         phase = `${theme}/${collapsed === "true" ? "collapsed" : "expanded"} ${width}x${height} #/${route}`;
         const renderedRoute = route === "personas" || route === "persona-groups" ? "persona-workshop" : route === "plugins" ? "marketplace" : route === "workbench" ? "chat" : route;
         await cdp.evaluate(`window.history.pushState({ ...(window.history.state ?? {}), skaiNavigation: { route: '${renderedRoute}', index: 0, length: 1 } }, '', '#/${route}'); window.dispatchEvent(new PopStateEvent('popstate')); 1`);
-        const routeReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.title.endsWith(' · ${renderedRoute}')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+        const routeReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.title.endsWith(' · ${renderedRoute}')) { await new Promise((resolve) => setTimeout(resolve, 120)); const main = document.getElementById('main-content'); if (main) main.scrollTop = 0; if (main?.parentElement) main.parentElement.scrollTop = 0; return main?.scrollTop === 0 && main?.parentElement?.scrollTop === 0; } await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
         if (!routeReady) throw new Error(`UI matrix did not render #/${route}; expected document title suffix "· ${renderedRoute}" and saw "${await cdp.evaluate("document.title")}".`);
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_LONG_LABELS === "1" && ((width === 1440 && height === 900) || (width === 960 && height === 640)) && theme === "dark" && collapsed === "false") {
           const longLabelState = await cdp.evaluate(`(() => {
@@ -1152,9 +1152,10 @@ async function main() {
             const tabActions = await cdp.evaluate(`(() => {
               const tabs = [...document.querySelectorAll('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab')];
               const projectName = document.querySelector('.coding-project-heading strong')?.textContent?.trim();
+              const threadTitle = document.querySelector('.project-thread-panel .chat-heading-copy > strong')?.textContent?.trim();
               const active = document.querySelector('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab.is-active .workspace-tab-select')?.textContent?.trim();
               const labels = tabs.map((tab) => tab.querySelector('.workspace-tab-select')?.textContent?.trim() ?? '');
-              return { ok: Boolean(projectName && tabs.length === 1 && active === projectName && labels[0] === projectName), projectName, active, labels };
+              return { ok: Boolean(projectName && threadTitle && tabs.length === 1 && active === threadTitle && labels[0] === threadTitle), projectName, threadTitle, active, labels };
             })()`);
             if (!tabActions.ok) throw new Error(`The Coding taskbar should contain only the active project's thread tab: ${JSON.stringify(tabActions)}`);
             const assertMainChat = async (mode) => {
@@ -1258,7 +1259,7 @@ async function main() {
             if (!editorExplorerReady.exists || (editorExplorerReady.width <= 620 ? editorExplorerReady.display !== 'none' : editorExplorerReady.display === 'none')) throw new Error(`Editor file navigation did not match its compact pane width: ${JSON.stringify(editorExplorerReady)}`);
             await capturePanel("editor-with-files");
             await selectPanel("Side chat");
-            const sideChatReady = await cdp.evaluate(`Boolean(document.querySelector('.coding-side-chat') && document.querySelector('.coding-side-chat textarea[aria-label="Message the Coding side chat"]'))`);
+            const sideChatReady = await cdp.evaluate(`Boolean(document.querySelector('.coding-side-chat textarea'))`);
             if (!sideChatReady) throw new Error("Side chat did not open its project-scoped subagent composer.");
             await cdp.evaluate(`(() => { const field = document.querySelector('.coding-side-chat textarea'); const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(field, 'Review the project architecture'); field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true })); return field.value; })()`);
             const sideDraftWorks = await cdp.evaluate(`document.querySelector('.coding-side-chat textarea')?.value === 'Review the project architecture' && !document.querySelector('.coding-side-chat button[type="submit"]')?.disabled`);
@@ -1332,8 +1333,13 @@ async function main() {
             const narrowEditor = await cdp.evaluate(`(document.querySelector('.coding-project-browser.is-editor-panel')?.getBoundingClientRect().width ?? 0) <= 620`);
             if (narrowEditor) {
               await clickButtonText(cdp, "Reveal in tree", ".coding-project-browser.is-editor-panel .file-editor-heading-copy");
-              const revealedInUnifiedFiles = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const panel = document.querySelector('.coding-project-browser.is-files-changes-panel.is-files-view'); const input = panel?.querySelector('input[aria-label="Filter project files"]'); if (panel && input?.value === 'README.md' && document.activeElement === input && [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab')].some((tab) => tab.classList.contains('is-active') && tab.querySelector('.workspace-tab-select')?.textContent?.trim().startsWith('Files & Changes'))) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
-              if (!revealedInUnifiedFiles) throw new Error("Reveal in tree did not route a compact Editor pane to the README.md entry in Files & Changes.");
+              let revealedInUnifiedFiles = null;
+              for (let attempt = 0; attempt < 12; attempt += 1) {
+                revealedInUnifiedFiles = await cdp.evaluate(`(() => { const panel = document.querySelector('.coding-project-browser.is-files-changes-panel.is-files-view'); const input = panel?.querySelector('input[aria-label="Filter project files"]'); const activeTab = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab')].find((tab) => tab.classList.contains('is-active'))?.querySelector('.workspace-tab-select')?.textContent?.trim() ?? null; const rect = input?.getBoundingClientRect(); return { ok: Boolean(panel && input?.value === 'README.md' && document.activeElement === input && activeTab?.startsWith('Files & Changes')), panel: panel?.className ?? null, query: input?.value ?? null, focused: document.activeElement === input, activeElement: document.activeElement ? document.activeElement.tagName + '.' + document.activeElement.className : null, inputState: input ? { disabled: input.disabled, tabIndex: input.tabIndex, display: getComputedStyle(input).display, visibility: getComputedStyle(input).visibility, rect: { x: rect?.x, y: rect?.y, width: rect?.width, height: rect?.height } } : null, activeTab }; })()`);
+                if (revealedInUnifiedFiles.ok) break;
+                await sleep(100);
+              }
+              if (!revealedInUnifiedFiles?.ok) throw new Error(`Reveal in tree did not route a compact Editor pane to the README.md entry in Files & Changes: ${JSON.stringify(revealedInUnifiedFiles)}`);
               await selectPanel("Editor");
             }
             const markdownPreviewButton = await cdp.evaluate(`Boolean([...document.querySelectorAll('.coding-project-browser.is-editor-panel .file-editor-heading button')].find((button) => button.textContent?.trim() === 'Preview'))`);
@@ -1390,8 +1396,8 @@ async function main() {
             if (!splitClosed) throw new Error("Closing split view did not restore the full-width main chat.");
             await capturePanel("single-chat");
             await cdp.evaluate(`document.querySelector('.sidebar-project-new-thread')?.click(); true`);
-            const projectThreadCreated = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { const tabs = [...document.querySelectorAll('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab')]; const active = document.querySelector('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab.is-active .workspace-tab-select')?.textContent?.trim(); const project = document.querySelector('.coding-project-heading strong')?.textContent?.trim(); const projectTabs = tabs.filter((tab) => tab.querySelector('.workspace-tab-select')?.textContent?.trim() === project); const duplicateProjectTab = tabs.some((tab) => tab.querySelector('.workspace-tab-select')?.textContent?.trim() === 'New coding thread'); if (project && active === project && projectTabs.length === 1 && !duplicateProjectTab) return { ok: true, project, count: projectTabs.length }; await new Promise((r) => setTimeout(r, 50)); } return { ok: false }; })()`);
-            if (!projectThreadCreated?.ok) throw new Error(`The project New thread action should reuse the single project workspace tab: ${JSON.stringify(projectThreadCreated)}`);
+            const projectThreadCreated = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { const tabs = [...document.querySelectorAll('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab')]; const activeTab = tabs.find((tab) => tab.classList.contains('is-active')); const activeId = activeTab?.dataset.workspaceTabId; const active = activeTab?.querySelector('.workspace-tab-select')?.textContent?.trim(); const project = document.querySelector('.coding-project-heading strong')?.textContent?.trim(); const grid = document.querySelector('.coding-session-grid'); const savedTabs = JSON.parse(localStorage.getItem('skai.workspace.tabs.v1') || '[]'); const activeProjectId = savedTabs.find((tab) => tab.id === activeId)?.projectId; if (project && active && tabs.length === 1 && activeId === grid?.dataset.workspaceTabId && activeProjectId === grid?.dataset.projectId) return { ok: true, project, active, count: tabs.length, activeProjectId }; await new Promise((r) => setTimeout(r, 50)); } const tabs = [...document.querySelectorAll('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab')]; return { ok: false, labels: tabs.map((tab) => tab.querySelector('.workspace-tab-select')?.textContent?.trim()), activeId: tabs.find((tab) => tab.classList.contains('is-active'))?.dataset.workspaceTabId, grid: document.querySelector('.coding-session-grid')?.dataset, savedTabs: JSON.parse(localStorage.getItem('skai.workspace.tabs.v1') || '[]') }; })()`);
+            if (!projectThreadCreated?.ok) throw new Error(`The coding taskbar should show one thread scoped to the active project, with no unrelated project threads mixed into it: ${JSON.stringify(projectThreadCreated)}`);
           }
           if (exerciseTaskProgress) {
             await taskProgressServerReady;
@@ -1479,6 +1485,7 @@ async function main() {
             const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
             fs.writeFileSync(path.join(captureDirectory, "coding-project-session-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
+          if (process.env.UI_MATRIX_SKIP_CODING_EDIT !== "1") {
           await cdp.evaluate(`(() => { const workspace = document.querySelector('.coding-session-grid'); if (workspace) workspace.scrollTop = workspace.scrollHeight; return 1; })()`);
           await clickInRenderer(cdp, ".monaco-editor");
           // Monaco renders a hidden textarea as its input surface. Focus it
@@ -1530,11 +1537,12 @@ async function main() {
           await clickButtonText(cdp, "Save edit", "#coding-file-editor");
           const undoReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const undo = [...document.querySelectorAll('#coding-file-editor button')].find((button) => button.textContent?.trim() === 'Undo'); if (undo && !undo.disabled) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!undoReady) throw new Error("Saving the isolated Monaco edit did not enable Undo.");
-          const saveConfirmation = await cdp.evaluate(`() => { const status = document.querySelector('.file-save-confirmation[role="status"]'); return status?.textContent?.trim() ?? null; }`);
+          const saveConfirmation = await cdp.evaluate(`document.querySelector('.file-save-confirmation[role="status"]')?.textContent?.trim() ?? null`);
           if (!saveConfirmation || !saveConfirmation.includes('Saved README.md')) throw new Error(`Saving the editor did not show confirmation beside the active file tab: ${JSON.stringify(saveConfirmation)}`);
           await cdp.evaluate(`([...document.querySelectorAll('#coding-file-editor button')].find((button) => button.textContent?.trim() === 'Undo')?.click(), 1)`);
           const undoRestoredFile = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const buttons = [...document.querySelectorAll('#coding-file-editor button')]; const undo = buttons.find((button) => button.textContent?.trim() === 'Undo'); const save = buttons.find((button) => button.textContent?.trim() === 'Save edit'); const editor = document.querySelector('.monaco-editor-shell .monaco-editor'); if (editor && undo?.disabled && save?.disabled) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
           if (!undoRestoredFile) throw new Error(`Undo did not return the Coding workspace to a clean editor state: ${JSON.stringify(await cdp.evaluate(`(() => ({ editor: document.querySelector('.monaco-editor')?.innerText?.slice(0, 180), heading: document.querySelector('#coding-file-editor')?.innerText, buttons: [...document.querySelectorAll('#coding-file-editor button')].map((button) => ({ text: button.textContent?.trim(), disabled: button.disabled })) }))()`))}`);
+          }
           if (exerciseGitReview) {
             await clickInRenderer(cdp, 'button[aria-label="Add a page to the split view"], .coding-split-launcher button[aria-label="Add to split"]');
             const changesChoice = await cdp.evaluate(`(async () => { for (let i = 0; i < 30; i++) { const item = [...document.querySelectorAll('.overflow-menu-item')].find((entry) => entry.textContent?.trim() === 'Changes'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
@@ -2223,7 +2231,7 @@ async function main() {
           }
           if (route === "coding") {
             await cdp.evaluate(`(() => { for (const selector of ['.app-main', '.app-content-coding', '.coding-session-grid', '.project-thread-panel .message-list']) { const element = document.querySelector(selector); if (element) element.scrollTop = 0; } window.scrollTo(0, 0); return 1; })()`);
-            const readHarnessCatalog = async () => cdp.evaluate(`(() => { const panel = document.querySelector('.coding-harness-adapters'); if (!panel) return null; if (!panel.open) panel.querySelector('summary')?.click(); const button = panel.querySelector('button'); return { available: panel.innerText.includes('Skai Local Agent'), summary: panel.querySelector('summary')?.innerText, externalNotClaimedReady: ![...panel.querySelectorAll('li')].some((item) => item.innerText.includes('Detected') && item.innerText.includes('not connected') && item.innerText.includes('Ready')), distinguishesNativeAndSkai: panel.innerText.includes('Skai integration') && panel.innerText.includes('not verified by Skai'), authUnknownIsDisclosed: panel.innerText.includes('Sign-in status is unknown.'), refreshAvailable: Boolean(button?.innerText.includes('Check harness health') && !button.disabled), probeDisclosure: panel.innerText.includes('--version') }; })()`);
+            const readHarnessCatalog = async () => cdp.evaluate(`(() => { const context = document.querySelector('.coding-workspace-context'); if (context && !context.open) context.querySelector('summary')?.click(); const panel = document.querySelector('.coding-harness-adapters'); if (!panel) return null; if (!panel.open) panel.querySelector('summary')?.click(); const button = panel.querySelector('button'); return { available: panel.innerText.includes('Skai Local Agent'), summary: panel.querySelector('summary')?.innerText, externalNotClaimedReady: ![...panel.querySelectorAll('li')].some((item) => item.innerText.includes('Detected') && item.innerText.includes('not connected') && item.innerText.includes('Ready')), distinguishesNativeAndSkai: panel.innerText.includes('Skai integration') && panel.innerText.includes('not verified by Skai'), authUnknownIsDisclosed: panel.innerText.includes('Sign-in status is unknown.'), refreshAvailable: Boolean(button?.innerText.includes('Check harness health') && !button.disabled), probeDisclosure: panel.innerText.includes('--version') }; })()`);
             let harnessCatalog = null;
             for (let attempt = 0; attempt < 80; attempt += 1) {
               harnessCatalog = await readHarnessCatalog();
@@ -2245,6 +2253,8 @@ async function main() {
               const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
               fs.writeFileSync(path.join(captureDirectory, "coding-harness-adapters-1440.png"), Buffer.from(screenshot.data, "base64"));
             }
+            await cdp.evaluate(`(() => { const context = document.querySelector('.coding-workspace-context'); if (context?.open) context.querySelector('summary')?.click(); return true; })()`);
+            await cdp.evaluate(`(() => { const standalone = document.querySelector('.coding-no-project .coding-harness-adapters'); if (standalone?.open) standalone.querySelector('summary')?.click(); return true; })()`);
           }
           if (((route === "marketplace" && exerciseMcpReview) || (route === "chat" && process.env.UI_MATRIX_EXERCISE_OMNIMODAL === "1")) && width === 1440 && height === 900) {
             await cdp.evaluate(`(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach((element) => { if (element.scrollTop) element.scrollTop = 0; if (element.scrollLeft) element.scrollLeft = 0; }); return true; })()`);

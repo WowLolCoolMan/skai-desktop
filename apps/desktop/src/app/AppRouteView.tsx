@@ -1,23 +1,26 @@
+import { lazy, Suspense } from "react";
 import type { ChatAttachment, DesktopConversation, DesktopGitDiff, DesktopGitStatus, DesktopHarnessAdapter, DesktopPersona, DesktopProject, DesktopProjectActivityEvent, DesktopProjectCheck, DesktopProjectFile, DesktopProjectPreflight, DesktopProjectPreview, DesktopQueuedMessage, DesktopScheduledTask, DesktopTask, DesktopTaskWorkerDraft, LocalCapacitySnapshot, RuntimeHealth, ScheduledTaskDraft, TaskEnvironment } from "../../shared/contracts";
 import type { ChatResponseMode, ConversationImportPreview } from "../features/chat/useChatWorkspace";
 import type { CorpusDocument, MemoryEntry, Message, Model, Route, ThemeMode } from "./types";
-import { ChatPage } from "../features/chat/ChatPage";
-import { ComparePage } from "../features/chat/ComparePage";
-import { CodingPage } from "../features/coding/CodingPage";
-import { ImagesPage } from "../features/catalog/ImagesPage";
-import { ModelsPage } from "../features/catalog/ModelsPage";
-import { MemoryPage } from "../features/memory/MemoryPage";
-import { SettingsPage } from "../features/settings/SettingsPage";
-import { TerminalPage } from "../features/terminal/TerminalPage";
-import { UsagePage } from "../features/usage/UsagePage";
-import { PluginsPage } from "../features/catalog/PluginsPage";
-import { VoiceWorkbench } from "../features/catalog/VoiceWorkbench";
-import { PetWorkshopPage } from "../features/pets/PetWorkshopPage";
-import { PersonaWorkshopPage } from "../features/personas/PersonaWorkshopPage";
-import { ScheduledPage } from "../features/tasks/ScheduledPage";
-import { VideoPage } from "../features/video/VideoPage";
-import { OnboardingPage } from "../features/onboarding/OnboardingPage";
-import { WorkspaceSearchPage, type WorkspaceSearchResult } from "../features/search/WorkspaceSearchPage";
+import type { WorkspaceSearchResult } from "../features/search/WorkspaceSearchPage";
+
+const ChatPage = lazy(() => import("../features/chat/ChatPage").then((module) => ({ default: module.ChatPage })));
+const ComparePage = lazy(() => import("../features/chat/ComparePage").then((module) => ({ default: module.ComparePage })));
+const CodingPage = lazy(() => import("../features/coding/CodingPage").then((module) => ({ default: module.CodingPage })));
+const ImagesPage = lazy(() => import("../features/catalog/ImagesPage").then((module) => ({ default: module.ImagesPage })));
+const ModelsPage = lazy(() => import("../features/catalog/ModelsPage").then((module) => ({ default: module.ModelsPage })));
+const MemoryPage = lazy(() => import("../features/memory/MemoryPage").then((module) => ({ default: module.MemoryPage })));
+const SettingsPage = lazy(() => import("../features/settings/SettingsPage").then((module) => ({ default: module.SettingsPage })));
+const TerminalPage = lazy(() => import("../features/terminal/TerminalPage").then((module) => ({ default: module.TerminalPage })));
+const UsagePage = lazy(() => import("../features/usage/UsagePage").then((module) => ({ default: module.UsagePage })));
+const PluginsPage = lazy(() => import("../features/catalog/PluginsPage").then((module) => ({ default: module.PluginsPage })));
+const VoiceWorkbench = lazy(() => import("../features/catalog/VoiceWorkbench").then((module) => ({ default: module.VoiceWorkbench })));
+const PetWorkshopPage = lazy(() => import("../features/pets/PetWorkshopPage").then((module) => ({ default: module.PetWorkshopPage })));
+const PersonaWorkshopPage = lazy(() => import("../features/personas/PersonaWorkshopPage").then((module) => ({ default: module.PersonaWorkshopPage })));
+const ScheduledPage = lazy(() => import("../features/tasks/ScheduledPage").then((module) => ({ default: module.ScheduledPage })));
+const VideoPage = lazy(() => import("../features/video/VideoPage").then((module) => ({ default: module.VideoPage })));
+const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage").then((module) => ({ default: module.OnboardingPage })));
+const WorkspaceSearchPage = lazy(() => import("../features/search/WorkspaceSearchPage").then((module) => ({ default: module.WorkspaceSearchPage })));
 
 export type AppRouteState = {
   route: Route;
@@ -141,7 +144,7 @@ export type AppRouteActions = {
   onApplyConversationImport: (preview: ConversationImportPreview) => Promise<{ imported: number; skippedDuplicates: number; reassignedIds: number; total: number } | null>;
   onFork: () => void;
   onForkFromMessage: (index: number) => void;
-  onRetryMessage: (index: number, model?: string) => void;
+  onRetryMessage: (index: number, model?: Model) => void;
   onRestoreConversationMessages: (messages: Message[]) => Promise<boolean>;
   onEditMessage: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
   onTogglePinned: () => void;
@@ -207,7 +210,7 @@ export type AppRouteActions = {
   onRunProjectCheck?: (projectId: string, taskId: string, checkId: string) => Promise<unknown>;
 };
 
-export function AppRouteView({ state, actions }: { state: AppRouteState; actions: AppRouteActions }) {
+function AppRouteContent({ state, actions }: { state: AppRouteState; actions: AppRouteActions }) {
   const { route } = state;
   const chat = (workspaceMode: "conversation" | "project" = "conversation", projectId?: string | null) => <ChatPage workspaceTabId={state.workspaceTabId} capacity={state.capacity} provider={state.provider} model={state.model} responseMode={state.responseMode} onResponseModeChange={actions.onResponseModeChange} endpoint={state.endpoint} models={state.models} messages={state.messages} busy={state.busy} taskBusy={state.taskBusy} tasks={state.tasks} scheduledTasks={state.scheduledTasks} attachments={state.attachments} queuedMessages={state.queuedMessages} conversationId={state.conversationId} conversationTitle={state.conversationTitle} pinned={state.pinned} archived={state.archived} smartPromptRewritingEnabled={state.smartPromptRewritingEnabled} onRewritePrompt={actions.onRewritePrompt} onSend={actions.onSend} onStop={actions.onStop} onStartTemporaryChat={actions.onStartTemporaryChat} onQueue={actions.onQueue} onRemoveQueued={actions.onRemoveQueued} onUpdateQueued={actions.onUpdateQueued} onMoveQueued={actions.onMoveQueued} onAttach={actions.onAttach} onFilesDropped={actions.onFilesDropped} onRemoveAttachment={actions.onRemoveAttachment} onSetAttachments={actions.onSetAttachments} onModelChange={actions.onModelChange} onNavigate={actions.onNavigate} onTaskAction={actions.onTaskAction} onOpenFile={actions.onOpenFile} onPlanTask={actions.onPlanTask} onScheduleTask={actions.onScheduleTask} onPreviewScheduledTask={actions.onPreviewScheduledTask} onTransitionScheduledTask={actions.onTransitionScheduledTask} onExport={actions.onExportConversations} onPreviewImport={actions.onPreviewConversationImport} onApplyImport={actions.onApplyConversationImport} onFork={actions.onFork} onForkFromMessage={actions.onForkFromMessage} onRetryMessage={actions.onRetryMessage} onRestoreConversationMessages={actions.onRestoreConversationMessages} onEditMessage={actions.onEditMessage} onTogglePinned={actions.onTogglePinned} onArchive={actions.onArchive} onRenameConversation={actions.onRenameConversation} workspaceMode={workspaceMode} projectId={projectId} worktreeAvailable={Boolean(projectId && state.gitStatus && state.selectedProject?.folderPaths.length === 1)} onNewWorkspaceTab={actions.onNewWorkspaceTab} projects={state.projects} onOpenProject={actions.onOpenProject} />;
   if (route === "chat") return chat();
@@ -233,4 +236,8 @@ export function AppRouteView({ state, actions }: { state: AppRouteState; actions
   if (route === "usage") return <UsagePage conversations={state.conversations} projects={state.projects} tasks={state.tasks} scheduledTasks={state.scheduledTasks} memoryCount={state.memoryEntries.length} corpusCount={state.corpusDocuments.length} savedImageCount={state.generatedImages.length} provider={state.provider} model={state.model} capacity={state.capacity} onTransitionTask={actions.onTransitionTask} onExecuteTask={actions.onExecuteTask} onOpenProject={actions.onOpenProject} onOpenConversation={(id) => { actions.onSelectConversation(id); actions.onNavigate("chat"); }} />;
   if (route === "persona-workshop" || route === "personas" || route === "persona-groups") return <PersonaWorkshopPage personas={state.personas ?? []} endpoint={state.endpoint} model={state.model} provider={state.provider} />;
   return <TerminalPage projects={state.projects} initialProjectId={state.selectedProject?.id} projectFiles={state.projectFiles} gitStatus={state.gitStatus} busy={state.terminalBusy} output={state.terminalOutput} exitCode={state.terminalExitCode} sessionId={state.terminalSessionId ?? null} screen={state.terminalScreen ?? null} onRun={actions.onRunProjectCommand} onRunPreflight={actions.onRunProjectPreflight} onRefreshGit={actions.onRefreshGitStatus} onOpenFile={(path) => { actions.onOpenFile(path); actions.onNavigate("coding"); }} onSelectProject={actions.onSelectProject} onStartSession={actions.onStartTerminalSession ?? (async () => false)} onWriteSession={actions.onWriteTerminalSession ?? (async () => false)} onRefreshSession={actions.onRefreshTerminalSession ?? (async () => false)} onCloseSession={actions.onCloseTerminalSession ?? (async () => true)} onOpenCoding={() => actions.onNavigate("coding")} />;
+}
+
+export function AppRouteView(props: { state: AppRouteState; actions: AppRouteActions }) {
+  return <Suspense fallback={<div className="route-loading" role="status" aria-live="polite">Loading workspace…</div>}><AppRouteContent {...props} /></Suspense>;
 }

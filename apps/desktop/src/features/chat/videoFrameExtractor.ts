@@ -37,9 +37,10 @@ export async function extractVideoFrameAttachments(video: Blob, fileName: string
 
     const stem = safeVideoStem(fileName);
     const frames: ChatAttachment[] = [];
+    const lastSeekableSecond = Math.max(0, element.duration - Math.min(0.03, element.duration / 2));
     for (let index = 0; index < frameRatios.length; index++) {
-      const seconds = Math.min(element.duration - 0.03, Math.max(0.03, element.duration * frameRatios[index]));
-      await seekVideo(element, seconds);
+      const seconds = Math.min(lastSeekableSecond, element.duration * frameRatios[index]);
+      if (seconds > 0.001 && Math.abs(element.currentTime - seconds) > 0.001) await seekVideo(element, seconds);
       const image = await renderJpegFrame(element);
       const timeLabel = formatTimestamp(seconds);
       frames.push({

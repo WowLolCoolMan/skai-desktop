@@ -53,8 +53,12 @@ export default function App() {
   const mainContentRoute = workspace.route === "settings" ? workspace.settingsReturnRoute : workspace.routeState.route;
   const workspaceTabsVisible = workspace.route === "chat" || workspace.route === "coding";
   const codingSplitOpen = workspaceTabsVisible && workspace.route === "coding" && Boolean(workspace.routeState.selectedProject);
-  const workspaceTabItems = workspace.route === "coding" && workspace.routeState.selectedProject
+  const codingProjectTabs = workspace.route === "coding" && workspace.routeState.selectedProject
     ? workspace.workspaceTabs.filter((tab) => tab.projectId === workspace.routeState.selectedProject?.id)
+    : [];
+  const activeCodingProjectTab = codingProjectTabs.find((tab) => tab.id === workspace.activeWorkspaceTabId) ?? codingProjectTabs[0];
+  const workspaceTabItems = workspace.route === "coding" && workspace.routeState.selectedProject
+    ? [activeCodingProjectTab].filter((tab) => tab !== undefined)
     : workspace.workspaceTabs;
   const contextualTabAction = workspace.route === "coding" && workspace.routeState.selectedProject ? workspace.openSideChat : workspace.openNewWorkspaceTab;
   const contextualTabLabel = workspace.route === "coding" && workspace.routeState.selectedProject ? "New side chat" : workspace.route === "coding" ? "New coding thread" : "New tab";

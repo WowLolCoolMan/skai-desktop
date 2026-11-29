@@ -31,16 +31,19 @@ public sealed class AgentTaskArtifactStore
 
     public IReadOnlyList<AgentTaskArtifact> Load()
     {
-        if (!File.Exists(_path)) return [];
-        try
+        lock (StoreGate)
         {
-            var tasks = JsonSerializer.Deserialize<List<AgentTaskArtifact>>(BoundedFileReader.ReadText(_path), Options) ?? [];
-            Validate(tasks);
-            return tasks.Select(Copy).OrderByDescending(task => task.UpdatedAtUtc).ToArray();
-        }
-        catch (JsonException error)
-        {
-            throw new InvalidDataException("Agent task artifacts could not be read. The original file was left untouched.", error);
+            if (!File.Exists(_path)) return [];
+            try
+            {
+                var tasks = JsonSerializer.Deserialize<List<AgentTaskArtifact>>(BoundedFileReader.ReadText(_path), Options) ?? [];
+                Validate(tasks);
+                return tasks.Select(Copy).OrderByDescending(task => task.UpdatedAtUtc).ToArray();
+            }
+            catch (JsonException error)
+            {
+                throw new InvalidDataException("Agent task artifacts could not be read. The original file was left untouched.", error);
+            }
         }
     }
 
@@ -457,9 +460,12 @@ public sealed class AgentTaskArtifactStore
 
     private void Save(IEnumerable<AgentTaskArtifact> tasks)
     {
-        var list = tasks.Select(Copy).ToList();
-        Validate(list);
-        AtomicFileWriter.WriteText(_path, BoundedFileReader.EnsureTextSize(JsonSerializer.Serialize(list, Options), "agent tasks"));
+        lock (StoreGate)
+        {
+            var list = tasks.Select(Copy).ToList();
+            Validate(list);
+            AtomicFileWriter.WriteText(_path, BoundedFileReader.EnsureTextSize(JsonSerializer.Serialize(list, Options), "agent tasks"));
+        }
     }
 
     private static void Validate(IReadOnlyList<AgentTaskArtifact> tasks)

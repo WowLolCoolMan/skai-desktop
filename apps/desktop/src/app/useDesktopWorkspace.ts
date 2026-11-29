@@ -146,7 +146,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const goBack = useCallback(() => { if (navigation.index > 0) window.history.back(); }, [navigation.index]);
   const goForward = useCallback(() => { if (navigation.index < navigation.length - 1) window.history.forward(); }, [navigation.index, navigation.length]);
   const coding = useCodingWorkspace({ request, connection, onError: setError, onNavigate });
-  const chat = useChatWorkspace({ request, connection, provider, endpoint, model, modelMetadata: models.find((entry) => entry.model === model), mode: agentMode, project: route === "coding" ? coding.selectedProject : null, onConversationModelRestore: (savedModel, savedProvider) => { if (savedModel) setModel(savedModel); if (savedProvider) setProvider(localProviderOrFallback(savedProvider)); }, onError: setError });
+  const chat = useChatWorkspace({ request, connection, provider, endpoint, model, modelMetadata: models.find((entry) => entry.model === model && (!entry.provider || localProviderOrFallback(entry.provider) === provider) && (!entry.endpoint || entry.endpoint === endpoint)) ?? models.find((entry) => entry.model === model), mode: agentMode, project: route === "coding" ? coding.selectedProject : null, onConversationModelRestore: (savedModel, savedProvider) => { if (savedModel) setModel(savedModel); if (savedProvider) setProvider(localProviderOrFallback(savedProvider)); }, onError: setError });
   const workspaceSession = useWorkspaceSessionTabs({ chat, coding, route, connection, onNavigate, agentMode, setAgentModeState, setModel, setProvider, setEndpoint, setError });
   const { workspaceTabs, activeWorkspaceTabId, canRestoreWorkspaceTab, openNewWorkspaceTab, openNewProjectThread, openSideChat, sideChatRequest, startNewChat, selectConversation, selectWorkspaceTab, closeWorkspaceTab, closeWorkspaceTabs, reorderWorkspaceTab, restoreWorkspaceTab, openProjectTab } = workspaceSession;
   const openCommandPalette = useCallback(() => setCommandOpen(true), []);
@@ -184,7 +184,18 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
-  useEffect(() => { window.requestAnimationFrame(() => document.getElementById("main-content")?.focus()); }, [route]);
+  useEffect(() => {
+    const mainContent = document.getElementById("main-content");
+    const resetScroll = () => {
+      if (mainContent instanceof HTMLElement) mainContent.scrollTop = 0;
+      if (mainContent?.parentElement instanceof HTMLElement) mainContent.parentElement.scrollTop = 0;
+    };
+    mainContent?.focus({ preventScroll: true });
+    resetScroll();
+    const frame = window.requestAnimationFrame(resetScroll);
+    const timer = window.setTimeout(resetScroll, 80);
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [route]);
   useThemeEngine(request, themeMode);
   useEffect(() => { document.title = `${PRODUCT_DISPLAY_NAME} · ${route}`; document.documentElement.dataset.theme = themeMode; document.documentElement.dataset.accent = accentColor; document.documentElement.dataset.density = density; document.documentElement.dataset.backdrop = backdrop; document.documentElement.dataset.reduceMotion = reduceMotion ? "true" : "false"; }, [route, themeMode, accentColor, density, backdrop, reduceMotion]);
   useEffect(() => { localStorage.setItem(SIDEBAR_WIDTH_KEY, String(sidebarWidth)); }, [sidebarWidth]);

@@ -44,7 +44,7 @@ function request(method, params) {
 
 async function run() {
   const saved = await request("project.save", { name: "Terminal smoke", folderPaths: [workspace] });
-  if (!saved.ok || typeof saved.result?.id !== "string") throw new Error("project.save did not create the disposable terminal project.");
+  if (!saved.ok || typeof saved.result?.id !== "string") throw new Error(`project.save did not create the disposable terminal project: ${JSON.stringify(saved)}`);
   const result = await request("project.command.run", { id: saved.result.id, command, relativeWorkingDirectory: ".", timeoutSeconds: 5 });
   if (process.platform === "linux" && result.ok && result.result?.exitCode !== 0 &&
       result.result?.isolationStatus?.includes("could not establish the required sandbox") &&

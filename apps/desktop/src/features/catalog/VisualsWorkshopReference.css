@@ -63,3 +63,12 @@
   .feature-page.visuals-workshop-page > .visuals-main > .visuals-gallery .visuals-gallery-heading { width: 100%; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--skai-color-border); }
   .feature-page.visuals-workshop-page > .visuals-main > .visuals-gallery { flex-direction: column; }
 }
+
+/* Short windows need to scroll the complete workshop instead of clipping the
+   gallery row below the app viewport.  Keep the canvas and controls intact,
+   but let the page establish its natural height so the app-content scroller
+   can reach every control. */
+@media (max-height: 760px) {
+  .feature-page.visuals-workshop-page,
+  .feature-page.visuals-workshop-page.is-generate-empty { height: auto; min-height: 100%; overflow: visible; }
+}

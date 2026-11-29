@@ -30,7 +30,7 @@ type ChatMessageListProps = {
   models: Model[];
   copiedMessage: number | null;
   onCopy: (content: string, index: number) => void;
-  onRetry: (index: number, model?: string) => void;
+  onRetry: (index: number, model?: Model) => void;
   onFork: (index: number) => void;
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };

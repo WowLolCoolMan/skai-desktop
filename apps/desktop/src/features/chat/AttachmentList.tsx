@@ -32,7 +32,7 @@ export function AttachmentList({ attachments, onRemove, trustLabel }: { attachme
   return <div className={`attachment-list ${onRemove ? "attachment-list-composer" : "attachment-list-message"}`} aria-label={onRemove ? "Attached files" : "Message attachments"}>
     {attachments.map((attachment, index) => <article className="attachment-card" key={`${attachment.fileName}-${index}`}>
       <div className="attachment-preview" aria-hidden="true">{attachmentPreview(attachment)}</div>
-      <div className="attachment-copy"><strong title={attachment.fileName}>{attachment.fileName}</strong><small>{[attachmentKind(attachment), formatFileSize(attachment.sizeBytes)].filter(Boolean).join(" · ")}</small>{trustLabel && <span className="attachment-trust-label">{trustLabel}</span>}</div>
+      <div className="attachment-copy"><strong title={attachment.fileName}>{attachment.fileName}</strong><small>{[attachmentKind(attachment), formatFileSize(attachment.sizeBytes)].filter(Boolean).join(" · ")}</small>{attachment.fileName.toLowerCase().endsWith(".audio-transcript.txt") && attachment.content && <span className="attachment-snippet" title={attachment.content}>{attachment.content}</span>}{trustLabel && <span className="attachment-trust-label">{trustLabel}</span>}</div>
       {onRemove && <Button variant="ghost" type="button" className="attachment-remove" onClick={() => onRemove(index)} aria-label={`Remove ${attachment.fileName}`}><NavIcon name="close" /></Button>}
     </article>)}
   </div>;

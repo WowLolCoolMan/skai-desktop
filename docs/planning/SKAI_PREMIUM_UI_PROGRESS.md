@@ -5,6 +5,87 @@ handoffs and temporary screenshot paths. The live Electron artifact and the
 automated acceptance scripts are authoritative; this document only summarizes
 what they cover.
 
+## Release loop audit — 2026-11-28
+
+The release loop is active. This section is the single triaged issue ledger;
+do not treat older completion notes below as evidence that the current release
+gate has passed. Capability matrix and debloat references are under
+`docs/planning/` and `docs/archive/`; the requested root-level
+`docs/CAPABILITY_MATRIX.md` and `DEBLOAT_PROGRESS.md` are not present. No
+`.playwright-cli/` suite or Playwright config was found in this checkout.
+
+### P0 — release blockers
+
+- **Voice transcript could not be reviewed before send — fixed and verified.**
+  Packaged capture produced a local Whisper transcript attachment, but the
+  composer showed only its filename. The attachment card now displays a
+  clamped, locally stored transcript preview. The packaged artifact smoke
+  verified fixture transcription, one transcript attachment, permission
+  denial/recovery, and cancellation without a late turn.
+- **End-to-end release gate has not completed.** No five-consecutive-clean
+  fresh-launch runs are recorded for the full Chat, Coding, task/schedule,
+  model, shell, pet/tray, and edge-state journeys. The current checkout has
+  focused evidence only; do not ship until the complete loop is recorded.
+- **Production release evidence is incomplete.** Release workflow/config
+  validators pass, but signed installer and clean-machine lifecycle evidence
+  must come from configured CI runners. Keep release publishing blocked until
+  those evidence artifacts exist and validate.
+
+### P1 — required before ship
+
+- **Voice artifact smoke used stale labels — fixed and verified.** It queried
+  `Start voice input` / `Stop voice input`, while the shipped composer exposes
+  `Dictate a message` / `Stop dictation`. The packaged smoke now checks the
+  actual labels and passes. Native browser speech recognition remains
+  unavailable on this host; local Whisper is the supported fallback.
+- **Essential text fell below its 11px floor — fixed and verified.** More
+  specific component rules had overridden the shared floor on status badges,
+  sidebar section labels, and Settings help copy. The design-system floor now
+  wins at all supported text scales; packaged overflow acceptance passed on
+  11 routes × five viewport widths.
+- **Packaged artifact smoke left DevTools timeout handles alive — fixed.** CDP
+  command timers now clear on response and the smoke closes its sessions during
+  cleanup. In the staged Windows rerun the artifact process exited and the gate
+  advanced into accessibility/theme/overflow checks.
+- **Monaco edit acceptance is not green.** The broad Coding UI smoke's
+  synthetic CDP typing did not enable Review diff. The project-editor bridge
+  smoke passes, but packaged keyboard editing/save/undo needs a reliable
+  end-to-end acceptance path before release.
+- **WebM short-duration edge needs deterministic coverage.** One artifact run
+  reported near-zero metadata duration and exposed a negative seek/timestamp
+  boundary. Frame seek times now clamp to the valid non-negative interval, and
+  the artifact smoke rejects malformed negative timestamp labels. The latest
+  packaged smoke passes with four frames and no malformed labels. A dedicated
+  sub-100 ms fixture is still desirable.
+- **Bundle size warning remains.** Production Vite output still includes a
+  1.4 MB main renderer bundle and a 3.3 MB Monaco bundle. Profile first-use
+  load and split Monaco into a lazily loaded editor route/chunk if the Coding
+  workflow remains intact.
+- **Cross-platform release acceptance remains open.** Local Windows checks
+  pass, but native Linux/X11/Wayland and tray behavior require runner evidence.
+
+### P2 — defer to post-release backlog
+
+- Replace stale root-level references with links to the canonical
+  `docs/planning/CAPABILITY_MATRIX.md` and `docs/archive/asset-debloat-history.md`.
+- Add a maintained, searchable debloat progress index; no `DEBLOAT_PROGRESS.md`
+  exists in this checkout.
+- Add a real Playwright desktop-shell suite or update the goal's reference to
+  the current packaged Electron CDP suite; no Playwright config/suite was found.
+
+Audit evidence gathered: `npm test`, `npm run check:syntax`,
+`npm run desktop:typecheck`, `npm run desktop:build`,
+`npm run audit:electron-runtime`, `npm run audit:bridge-methods`,
+`npm run audit:local-only`, `npm run audit:future-features`, update-policy,
+Agent Host client, window-state, pet, voice-activity, accessibility, overflow,
+project-editor, project-browser, project-terminal (isolated rerun), Agent Host,
+task-journal, memory, release-workflow/config, acceptance-evidence, and
+Electron packaging passed. The latest `smoke:windows` run reached the packaged
+overflow suite and failed because of the essential-text overrides above; the
+focused overflow suite passed after the fix, and the full Windows gate is being
+rerun. The earlier terminal smoke failure occurred while multiple .NET smoke
+builds shared compiler outputs; its isolated rerun passed.
+
 ## Revision 4 focused continuation — 2026-11-25
 
 - References #27–28 now have fresh packaged captures and workflow checks. The

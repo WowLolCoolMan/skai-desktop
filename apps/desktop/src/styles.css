@@ -81,6 +81,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .toolbar-actions { display: flex; align-items: center; gap: 10px; }
 .toolbar-select { min-width: 180px; padding: 9px 12px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); color: var(--skai-color-text); background: var(--skai-color-surface); }
 .app-content { width: 100%; max-width: 1440px; min-height: 0; margin: 0 auto; flex: 1; overflow: auto; padding: 34px clamp(22px,4vw,56px) 64px; }
+.route-loading { display: grid; min-height: 50vh; place-items: center; color: var(--skai-color-text-muted); font-size: var(--skai-text-base); }
 .feature-page { max-width: 1180px; margin: 0 auto; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
 .page-header h1 { margin: 4px 0 5px; color: var(--skai-color-text); font-size: calc(clamp(24px,2.8vw,34px) * var(--skai-heading-scale)); letter-spacing: -.045em; }
@@ -1295,7 +1296,7 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
 .scheduled-row small { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); line-height: 1.35; }
 .scheduled-row small b { color: var(--skai-color-text); font-weight: 600; }
 .scheduled-row-actions { flex: 0 0 auto; align-items: flex-start; }
-.attachment-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 9px; }.attachment-card { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-width: 0; padding: 7px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); color: var(--skai-color-text); background: var(--skai-color-surface-soft); }.attachment-preview { display: grid; place-items: center; width: 42px; height: 42px; overflow: hidden; border-radius: var(--skai-radius-sm); color: var(--skai-color-accent-text); background: color-mix(in srgb, var(--skai-color-accent) 10%, var(--skai-color-surface)); }.attachment-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }.attachment-file-mark { font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); letter-spacing: .04em; }.attachment-copy { display: grid; min-width: 0; gap: 3px; }.attachment-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--skai-text-sm); }.attachment-copy small { overflow: hidden; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); text-overflow: ellipsis; white-space: nowrap; }.attachment-trust-label { display: inline-flex; width: fit-content; max-width: 100%; padding: 1px 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 30%, var(--skai-color-border)); border-radius: var(--skai-radius-pill); color: var(--skai-color-accent-text); background: color-mix(in srgb, var(--skai-color-accent) 8%, transparent); font-size: var(--skai-text-xs); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }.attachment-remove { width: 24px; height: 24px; padding: 0 !important; font-size: var(--skai-text-xl) !important; }.attachment-list-message { margin-top: 10px; }.attachment-list-message .attachment-card { background: color-mix(in srgb, var(--skai-color-surface-soft) 78%, var(--skai-color-canvas)); }
+.attachment-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 9px; }.attachment-card { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 9px; min-width: 0; padding: 7px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); color: var(--skai-color-text); background: var(--skai-color-surface-soft); }.attachment-preview { display: grid; place-items: center; width: 42px; height: 42px; overflow: hidden; border-radius: var(--skai-radius-sm); color: var(--skai-color-accent-text); background: color-mix(in srgb, var(--skai-color-accent) 10%, var(--skai-color-surface)); }.attachment-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }.attachment-file-mark { font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); letter-spacing: .04em; }.attachment-copy { display: grid; min-width: 0; gap: 3px; }.attachment-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--skai-text-sm); }.attachment-copy small { overflow: hidden; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); text-overflow: ellipsis; white-space: nowrap; }.attachment-snippet { display: -webkit-box; max-height: 2.6em; overflow: hidden; color: var(--skai-color-text); font-size: var(--skai-text-xs); line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }.attachment-trust-label { display: inline-flex; width: fit-content; max-width: 100%; padding: 1px 5px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 30%, var(--skai-color-border)); border-radius: var(--skai-radius-pill); color: var(--skai-color-accent-text); background: color-mix(in srgb, var(--skai-color-accent) 8%, transparent); font-size: var(--skai-text-xs); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }.attachment-remove { width: 24px; height: 24px; padding: 0 !important; font-size: var(--skai-text-xl) !important; }.attachment-list-message { margin-top: 10px; }.attachment-list-message .attachment-card { background: color-mix(in srgb, var(--skai-color-surface-soft) 78%, var(--skai-color-canvas)); }
 .model-capability-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }.model-capability-badges span { display: inline-flex; max-width: 100%; padding: 2px 6px; overflow: hidden; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-text-muted); background: var(--skai-color-surface-soft); font-size: var(--skai-text-2xs); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }.model-capability-badges-inspector { margin-top: 0; }.model-capability-badges-inspector span { color: var(--skai-color-accent-text); border-color: color-mix(in srgb, var(--skai-color-accent) 30%, var(--skai-color-border)); background: color-mix(in srgb, var(--skai-color-accent) 8%, var(--skai-color-surface)); }
 /* Pet settings */
 .pet-settings-preview { display: grid; place-items: center; gap: 5px; min-height: 112px; padding: 10px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); background: var(--skai-color-surface-soft); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); text-align: center; }
@@ -3009,6 +3010,7 @@ html[data-pet-surface="opaque"] .pet-window-root { background: radial-gradient(c
 body { overflow: hidden; }
 .app-shell { grid-template-columns: 58px var(--skai-sidebar-width, 256px) minmax(0, 1fr); }
 .app-main { min-width: 0; }
+.app-shell > .app-main { overflow: clip; }
 .app-toolbar { min-height: 54px; gap: 12px; padding: 7px 20px; background: var(--skai-color-canvas); }
 .toolbar-brand { display: grid; flex: 0 0 30px; width: 30px; height: 30px; place-items: center; padding: 4px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface); }
 .toolbar-brand img { width: 21px; height: 21px; object-fit: contain; }
@@ -4787,6 +4789,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .coding-secondary-tab-group { display: flex; min-width: 0; align-items: stretch; justify-content: flex-end; overflow: hidden; border-left: 0; }
 .coding-pane-tab-strip.is-split-open { height: 100%; min-height: 32px; flex: 1 1 auto; }
 .coding-pane-tab-strip.is-split-open .workspace-tab-list { height: 100%; max-height: 100%; }
+.app-shell:has(.app-sidebar.is-coding-agent) .coding-pane-tab-strip.is-split-open .workspace-tab { min-width: 0; max-width: none; flex: 1 1 0; }
+.coding-pane-tab-strip.is-split-open .workspace-tab-select { min-width: 0; }
+.coding-pane-tab-strip.is-split-open .workspace-tab.coding-pane-tab-pinned .workspace-tab-select { padding-right: 8px; }
+.coding-pane-tab-strip.is-split-open .workspace-tab.coding-pane-tab-pinned .workspace-tab-select > .nav-icon { display: none; }
+.coding-pane-tab-strip.is-split-open .workspace-tab-select > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coding-pane-tab-strip .workspace-tab.coding-pane-tab-pinned > .workspace-tab-close { display: none; }
 .coding-split-launcher { display: flex; flex: 0 0 auto; align-items: center; }
 .coding-split-launcher .overflow-menu-trigger,
 .coding-pane-tab-strip .overflow-menu-trigger { display: grid; width: 30px; height: 30px; place-items: center; margin: 1px 6px 0 2px; padding: 0; }
@@ -4827,14 +4835,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .app-main > .settings-overlay { place-items: stretch; padding: 0; background: var(--skai-color-canvas); backdrop-filter: none; }
   .settings-overlay-panel { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; }
   .settings-overlay-panel .settings-window { border-radius: 0; }
-}
-
-/* Revision 4 #101: essential metadata never falls to the unreadable micro-caption scale. */
-small[class], time,
-.status-badge, .workspace-tab-status, .sidebar-label, .sidebar-label-row,
-.sidebar-project-item small, .sidebar-project-empty span, .sidebar-session-item small,
-.coding-activity-count, .coding-task-inspector-count, .workbench-filter-count {
-  font-size: var(--skai-text-essential);
 }
 
 /* Revision 4 #28: keep the saved-note list beside its selected editor. */
@@ -5544,6 +5544,7 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 body:has(.coding-session-grid.is-split-open) .app-content-coding .coding-project-overview { display: none !important; }
 body:has(.coding-project-browser.is-side-chat-panel) .app-content-coding .coding-project-heading,
 body:has(.coding-project-browser.is-side-chat-panel) .app-content-coding .coding-project-context,
+body:has(.coding-project-browser.is-side-chat-panel) .app-content-coding .coding-workspace-context,
 body:has(.coding-project-browser.is-side-chat-panel) .app-content-coding .coding-context-strip,
 body:has(.coding-project-browser.is-side-chat-panel) .app-content-coding .coding-harness-adapters,
 body:has(.coding-project-browser.is-side-chat-panel) .app-content-coding .coding-health-banner,
@@ -5553,6 +5554,7 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-sessi
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-project-context,
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-project-heading,
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-project-overview,
+body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-workspace-context,
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-context-strip,
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-harness-adapters,
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-health-banner,
@@ -5583,6 +5585,26 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) { grid-template-columns: minmax(300px, 1fr) 12px minmax(300px, var(--coding-thread-pane-size, 54%)); }
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) > .coding-project-browser { grid-column: 1; }
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) > .project-thread-panel { grid-column: 3; }
+
+/* Keep project threads focused: the sidebar and contextual pane tabs already
+   carry project navigation, so status diagnostics should not push the thread
+   below the fold. Activity remains available in the compact project header. */
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-project-heading { min-height: 34px; margin: 0 0 6px; padding-block: 2px; }
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-project-heading .coding-project-heading-actions > :nth-child(n + 3) { display: none; }
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-project-overview-disclosure,
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-workspace-context,
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-context-strip,
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-harness-adapters,
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-project-context,
+.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-health-banner.is-warning { display: none !important; }
+
+/* The active conversation gets the wider share; the contextual pane remains
+   wide enough for editor controls and readable file paths. */
+@media (min-width: 901px) {
+  .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split:has(.coding-pane-tab-strip.is-split-open) { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first { grid-template-columns: minmax(340px, var(--coding-thread-pane-size, 58%)) 12px minmax(300px, 1fr); }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) { grid-template-columns: minmax(300px, 1fr) 12px minmax(340px, var(--coding-thread-pane-size, 58%)); }
+}
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .project-thread-panel { grid-column: 1; }
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .coding-project-browser { grid-column: 3; }
 .coding-split-resizer { position: relative; z-index: 4; grid-row: 1; grid-column: 2; width: 12px; min-width: 12px; min-height: 0; padding: 0; border: 0; border-radius: var(--skai-radius-pill); background: transparent; cursor: col-resize; touch-action: none; }
@@ -5651,3 +5673,5 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 .global-rail-extras-panel .global-rail-pin-toggle.is-pinned { color: var(--skai-color-accent-text); border-color: color-mix(in srgb, var(--skai-color-accent) 42%, var(--skai-color-border)); background: color-mix(in srgb, var(--skai-color-accent) 9%, var(--skai-color-surface)); }
 .global-rail-extras-panel .global-rail-extra-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .global-rail-extras-panel .global-rail-extra-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+\n

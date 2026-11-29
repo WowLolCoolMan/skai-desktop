@@ -458,7 +458,8 @@ async function run() {
   // Give the mock task a bounded large-model estimate so this execution smoke
   // tests single-slot FIFO dispatch without relying on the physical model
   // installed here. The mock endpoint itself remains tiny and local.
-  const queueSettings = await request("settings.save", { endpoint: `http://127.0.0.1:${queueModelPort}/v1`, model: "queue-smoke-model", provider: "Local API" });
+  const queueSmokeModelSizeBytes = 4 * 1024 * 1024 * 1024;
+  const queueSettings = await request("settings.save", { endpoint: `http://127.0.0.1:${queueModelPort}/v1`, model: "queue-smoke-model", provider: "Local API", codingModelSizeBytes: queueSmokeModelSizeBytes, codingModelContextLength: 4096 });
   if (!queueSettings.ok) throw new Error("settings.save could not prepare the queued task smoke endpoint.");
   // Re-read the scheduler after selecting the bounded mock model. The capacity
   // policy intentionally incorporates the selected model size/context, so the
@@ -468,8 +469,10 @@ async function run() {
   const queueSlotLimit = queueCapacity.result?.scheduler?.executionSlotLimit;
   if (!queueCapacity.ok || !Number.isInteger(queueSlotLimit) || queueSlotLimit < 1)
     throw new Error(`system.capacity did not expose a usable queued-task slot limit: ${JSON.stringify(queueCapacity)}`);
-  const firstQueued = await request("tasks.plan", { title: "First queued task", instruction: "Complete the first queued smoke task.", environment: "local", modelSizeBytes: 8 * 1024 * 1024 * 1024, modelContextLength: 4096 });
-  const secondQueued = await request("tasks.plan", { title: "Second queued task", instruction: "Complete the second queued smoke task.", environment: "local", modelSizeBytes: 8 * 1024 * 1024 * 1024, modelContextLength: 4096 });
+  // Keep global capacity and each queued task on the same bounded mock-model
+  // estimate. Otherwise this test compares different scheduler contracts.
+  const firstQueued = await request("tasks.plan", { title: "First queued task", instruction: "Complete the first queued smoke task.", environment: "local", modelSizeBytes: queueSmokeModelSizeBytes, modelContextLength: 4096 });
+  const secondQueued = await request("tasks.plan", { title: "Second queued task", instruction: "Complete the second queued smoke task.", environment: "local", modelSizeBytes: queueSmokeModelSizeBytes, modelContextLength: 4096 });
   if (!firstQueued.ok || !secondQueued.ok) throw new Error("tasks.plan could not create the queued task pair.");
   for (const task of [firstQueued, secondQueued]) {
     const queuedTask = await request("tasks.queue", { id: task.result.id });

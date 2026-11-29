@@ -34,6 +34,26 @@
   white-space: nowrap;
 }
 
+.app-content-coding .coding-project-details > summary span:nth-of-type(2),
+.app-content-coding .coding-project-details > summary span:nth-of-type(3) {
+  max-width: min(22vw, 220px);
+}
+
+.app-content-coding .coding-project-details .coding-context-strip .coding-model-profile select {
+  min-height: 32px;
+  padding: 5px 28px 5px 9px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-sm);
+  color: var(--skai-color-text);
+  color-scheme: dark;
+  background: var(--skai-color-surface-soft);
+}
+
+.app-content-coding .coding-project-details .coding-context-strip .coding-model-profile option {
+  color: var(--skai-color-text);
+  background: var(--skai-color-surface);
+}
+
 .app-content-coding .coding-project-overview-disclosure[open] {
   max-height: min(44vh, 440px);
   overflow: auto;
@@ -68,6 +88,84 @@
 .app-content-coding .coding-page-active .coding-health-banner span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Keep the task surface in view. Project metadata and runtime diagnostics are
+   one compact, keyboard-accessible disclosure instead of stacked header rows. */
+.app-content-coding .coding-page-active .coding-workspace-context {
+  min-width: 0;
+  flex: 0 0 auto;
+  margin: 2px 0 4px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-md);
+  background: var(--skai-color-surface);
+}
+
+.app-content-coding .coding-workspace-context > summary {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  color: var(--skai-color-text-muted);
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.app-content-coding .coding-workspace-context > summary strong {
+  flex: 0 0 auto;
+  color: var(--skai-color-text);
+  font-size: var(--skai-text-xs);
+  font-weight: 600;
+}
+
+.app-content-coding .coding-workspace-context > summary span {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--skai-text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-content-coding .coding-workspace-context > summary span:last-child {
+  margin-left: auto;
+  color: var(--skai-color-accent);
+}
+
+.app-content-coding .coding-workspace-context[open] {
+  max-height: min(38vh, 360px);
+  overflow: auto;
+}
+
+.app-content-coding .coding-workspace-context-content {
+  display: grid;
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+
+.app-content-coding .coding-workspace-context-content .coding-context-strip {
+  border-radius: var(--skai-radius-md);
+}
+
+@media (max-width: 720px) {
+  .app-content-coding .coding-project-details > summary span:nth-of-type(2),
+  .app-content-coding .coding-project-details > summary span:nth-of-type(3) {
+    display: none;
+  }
+
+  .app-content-coding .coding-workspace-context > summary {
+    gap: 7px;
+  }
+
+  .app-content-coding .coding-workspace-context > summary span:nth-of-type(2),
+  .app-content-coding .coding-workspace-context > summary span:nth-of-type(3) {
+    display: none;
+  }
+
+  .app-content-coding .coding-workspace-context-content .coding-context-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 1101px) {

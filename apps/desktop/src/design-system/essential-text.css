@@ -1,14 +1,22 @@
 /* Essential status and navigation metadata must remain readable at compact UI scales. */
+small[class],
+time,
 .status-badge,
 .workspace-tab-status,
 .sidebar-label,
 .sidebar-label-row,
+.settings-help,
 .sidebar-project-item small,
 .sidebar-project-empty span,
+.sidebar-session-item small,
 .sidebar-history-item > time,
 .message-timestamp,
 .chat-date-separator,
 .usage-activity-row small,
-.usage-activity-row time {
-  font-size: max(var(--skai-text-essential), 11px);
+.usage-activity-row time,
+.coding-activity-count,
+.coding-task-inspector-count,
+.workbench-filter-count,
+.coding-harness-adapters li .coding-harness-capability {
+  font-size: max(var(--skai-text-essential), 11px) !important;
 }

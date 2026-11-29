@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentRequest } from "../../services/agentClient";
 import type { ChatAttachment, DesktopConversation, DesktopQueuedMessage } from "../../../shared/contracts";
-import type { Message } from "../../app/types";
+import type { Message, Model } from "../../app/types";
 import { currentSpeechGeneration, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
 import { isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../../services/localOnly";
 import { extractVideoFrameAttachments, isVideoAttachment, videoMediaType } from "./videoFrameExtractor";
@@ -12,7 +12,7 @@ type ChatWorkspaceOptions = {
   provider: string;
   endpoint: string;
   model: string;
-  modelMetadata?: { model: string; provider?: string; sizeBytes?: number | null; contextLength?: number | null };
+  modelMetadata?: Model;
   mode: "ChatBot" | "Coding Agent";
   project?: { id: string; name: string; instructions?: string } | null;
   onConversationModelRestore?: (model: string | null | undefined, provider: string | null | undefined) => void;
@@ -43,6 +43,9 @@ type ConversationSaveOverrides = {
   project?: { id: string; name: string; instructions?: string } | null;
   title?: string;
   responseMode?: ChatResponseMode;
+  modelProvider?: string;
+  modelSizeBytes?: number | null;
+  modelContextLength?: number | null;
 };
 const CHAT_RESPONSE_MODES: ChatResponseMode[] = ["think", "coding", "security"];
 function normalizeResponseMode(value: unknown): ChatResponseMode {
@@ -202,9 +205,12 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const conversationMode = overrides.mode ?? mode;
     const conversationProject = overrides.project === undefined ? project : overrides.project;
     const conversationResponseMode = overrides.responseMode ?? responseMode;
+    const conversationProvider = overrides.modelProvider ?? modelMetadata?.provider ?? provider;
+    const conversationSizeBytes = overrides.modelSizeBytes ?? modelMetadata?.sizeBytes ?? null;
+    const conversationContextLength = overrides.modelContextLength ?? modelMetadata?.contextLength ?? null;
     const existingTitle = id ? conversations.find((conversation) => conversation.id === id)?.title : undefined;
     const title = overrides.title?.trim() || existingTitle || nextMessages.find((item) => item.role === "user")?.content.slice(0, 80) || (conversationMode === "Coding Agent" ? "New coding thread" : "New chat");
-    const payload = { id: id ?? undefined, title, mode: conversationMode, responseMode: conversationResponseMode, model: conversationModel, modelProvider: provider, modelSizeBytes: modelMetadata?.sizeBytes ?? null, modelContextLength: modelOverride ? null : modelMetadata?.contextLength ?? null, messages: nextMessages, ...(conversationMode === "Coding Agent" && conversationProject ? { projectId: conversationProject.id, projectName: conversationProject.name, projectInstructions: conversationProject.instructions ?? "" } : {}) };
+    const payload = { id: id ?? undefined, title, mode: conversationMode, responseMode: conversationResponseMode, model: conversationModel, modelProvider: conversationProvider, modelSizeBytes: conversationSizeBytes, modelContextLength: conversationContextLength, messages: nextMessages, ...(conversationMode === "Coding Agent" && conversationProject ? { projectId: conversationProject.id, projectName: conversationProject.name, projectInstructions: conversationProject.instructions ?? "" } : {}) };
     // Keep a bounded local recovery copy while the host write is in flight. This
     // mirrors the durable-draft behavior used by local-first chat clients and
     // prevents a transient host restart from losing the user's latest turn.
@@ -230,9 +236,9 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         mode: conversationMode,
         responseMode: conversationResponseMode,
         model: conversationModel,
-        modelProvider: provider,
-        modelSizeBytes: modelMetadata?.sizeBytes ?? null,
-        modelContextLength: modelOverride ? null : modelMetadata?.contextLength ?? null,
+        modelProvider: conversationProvider,
+        modelSizeBytes: conversationSizeBytes,
+        modelContextLength: conversationContextLength,
         messages: nextMessages,
         updatedAt: new Date().toISOString(),
         pinned: existing?.pinned ?? false,
@@ -412,22 +418,35 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     }
   };
 
-  const retryMessage = async (messageIndex: number, modelOverride?: string) => {
+  const retryMessage = async (messageIndex: number, modelOverride?: Model) => {
     if (busy || !conversationId) return;
-    if (!isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return; }
+    const retryModel = modelOverride?.model.trim() || model;
+    const retryProvider = modelOverride?.provider || modelMetadata?.provider || provider;
+    const retryEndpoint = modelOverride?.endpoint || endpoint;
+    if (!isLocalEndpoint(retryEndpoint)) { onError(LOCAL_ENDPOINT_ERROR); return; }
     const originalMessages = messages;
     const originalResponse = messages[messageIndex];
     const prefix = messages.slice(0, messageIndex);
     if (messages[messageIndex]?.role !== "assistant" || !prefix.some((message) => message.role === "user")) return;
     stopNativeSpeech();
     setMessages(prefix); setBusy(true); onError(null);
-    const retryModel = modelOverride?.trim() || model;
-    const retryContextLength = retryModel === model ? modelMetadata?.contextLength ?? null : null;
-    const response = await request("chat.complete", { provider, endpoint, model: retryModel, modelContextLength: retryContextLength, messages: prefix, responseMode, skills: skillMentions(prefix) });
+    const retryContextLength = modelOverride ? modelOverride.contextLength : modelMetadata?.contextLength;
+    const retryMetadata = typeof retryContextLength === "number" && Number.isFinite(retryContextLength) && retryContextLength > 0
+      ? { modelContextLength: retryContextLength }
+      : {};
+    let response: Awaited<ReturnType<typeof request>>;
+    try {
+      response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix) });
+    } catch (error) {
+      setMessages(originalMessages);
+      setBusy(false);
+      onError(error instanceof Error ? error.message : "The model request failed.");
+      return;
+    }
     setBusy(false);
     if (!response.ok) { setMessages(originalMessages); onError(response.error?.message ?? "The model request failed."); return; }
     const completed = [...prefix, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString() }];
-    setMessages(completed); const savedConversationId = await saveConversation(completed, conversationId, retryModel);
+    setMessages(completed); const savedConversationId = await saveConversation(completed, conversationId, retryModel, { modelProvider: retryProvider, modelSizeBytes: modelOverride?.sizeBytes ?? modelMetadata?.sizeBytes, modelContextLength: retryContextLength });
     if (originalResponse?.role === "assistant") {
       const key = `skai.conversation.response-branches.v1:${savedConversationId ?? conversationId}`;
       const branch: ConversationResponseBranch = { id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`, createdAtUtc: new Date().toISOString(), messageIndex, originalModel: model, retryModel, originalContent: originalResponse.content, alternateContent: (response.result as { content: string }).content };

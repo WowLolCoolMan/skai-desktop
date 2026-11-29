@@ -226,18 +226,25 @@ async function evaluate(target, expression, setup = []) {
       const resolver = pending.get(message.id);
       if (!resolver) return;
       pending.delete(message.id);
+      clearTimeout(resolver.timer);
       if (message.error) resolver.reject(new Error(message.error.message));
       else resolver.resolve(message.result);
     });
     const open = new Promise((resolve, reject) => { socket.addEventListener("open", resolve, { once: true }); socket.addEventListener("error", reject, { once: true }); });
     const send = (method, params = {}) => new Promise((resolve, reject) => {
       const id = nextId++;
-      pending.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ id, method, params }));
       const commandTimeout = method === "Runtime.evaluate" ? 180_000 : 45_000;
-      setTimeout(() => { if (pending.delete(id)) reject(new Error(`DevTools command timed out: ${method}${method === "Runtime.evaluate" ? ` (${String(params.expression ?? "").slice(0, 160)})` : ""}`)); }, commandTimeout);
+      const timer = setTimeout(() => {
+        const resolver = pending.get(id);
+        if (!resolver) return;
+        pending.delete(id);
+        reject(new Error(`DevTools command timed out: ${method}${method === "Runtime.evaluate" ? ` (${String(params.expression ?? "").slice(0, 160)})` : ""}`));
+      }, commandTimeout);
+      pending.set(id, { resolve, reject, timer });
+      try { socket.send(JSON.stringify({ id, method, params })); }
+      catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
     });
-    session = { socket, open, send };
+    session = { socket, open, send, pending };
     cdpSessions.set(target.webSocketDebuggerUrl, session);
     await open;
     await send("Page.enable");
@@ -283,14 +290,14 @@ async function main() {
   await evaluate(mainTarget, "location.hash = '#/usage'; window.dispatchEvent(new PopStateEvent('popstate')); 'usage'");
   await sleep(250);
   await evaluate(mainTarget, "location.hash = '#/chat'; window.dispatchEvent(new PopStateEvent('popstate')); 'chat'");
-  await evaluate(mainTarget, "(async () => { for (let waited = 0; waited < 10000; waited += 100) { if (document.querySelector('button[aria-label=\\\"Start voice input\\\"]')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()");
+  await evaluate(mainTarget, "(async () => { for (let waited = 0; waited < 10000; waited += 100) { if (document.querySelector('button[aria-label=\\\"Dictate a message\\\"]')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()");
   const microphoneDenialResult = await evaluate(mainTarget, `(async () => {
     const devices = navigator.mediaDevices;
     const originalDescriptor = Object.getOwnPropertyDescriptor(devices, 'getUserMedia');
     const originalGetUserMedia = devices.getUserMedia;
     Object.defineProperty(devices, 'getUserMedia', { configurable: true, value: async () => { throw new DOMException('Permission denied', 'NotAllowedError'); } });
     try {
-      const button = [...document.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === 'Start voice input');
+      const button = [...document.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === 'Dictate a message');
       if (!button) return JSON.stringify({ button: false, message: '' });
       button.click();
       for (let waited = 0; waited < 5000; waited += 50) {
@@ -318,8 +325,8 @@ async function main() {
   await evaluate(mainTarget, "location.hash = '#/usage'; window.dispatchEvent(new PopStateEvent('popstate')); 'usage'");
   await sleep(250);
   await evaluate(mainTarget, "location.hash = '#/chat'; window.dispatchEvent(new PopStateEvent('popstate')); 'chat'");
-  const permissionRecoveryRemountProbe = await evaluate(mainTarget, "(async () => { for (let waited = 0; waited < 10000; waited += 100) { if (document.querySelector('.composer-card') && document.querySelector('button[aria-label=\"Start voice input\"]')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()");
-  const dictationStarted = await evaluate(mainTarget, "(() => { const button = [...document.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === 'Start voice input'); if (!button) return 'missing'; button.click(); return 'clicked'; })()");
+  const permissionRecoveryRemountProbe = await evaluate(mainTarget, "(async () => { for (let waited = 0; waited < 10000; waited += 100) { if (document.querySelector('.composer-card') && document.querySelector('button[aria-label=\"Dictate a message\"]')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()");
+  const dictationStarted = await evaluate(mainTarget, "(() => { const button = [...document.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === 'Dictate a message'); if (!button) return 'missing'; button.click(); return 'clicked'; })()");
   const permissionRecoveryRemount = dictationStarted === "clicked" ? permissionRecoveryRemountProbe : true;
   console.log(`Packaged microphone recording: ${dictationStarted === "clicked" ? "start requested" : dictationStarted}`);
   let dictationResult = JSON.stringify({ button: dictationStarted === "clicked", started: false, stopped: false, settled: false, error: "", listening: false, transcribingObserved: false, transcript: false, whisperInstalled, localRecognition: localVoiceState.availability });
@@ -328,14 +335,14 @@ async function main() {
   const dictationStartDeadline = Date.now() + 10_000;
   const dictationStartAt = Date.now();
   while (Date.now() < dictationStartDeadline) {
-    const state = JSON.parse(await evaluate(mainTarget, "(() => JSON.stringify({ listening: [...document.querySelectorAll('button')].some((item) => item.getAttribute('aria-label') === 'Stop voice input' && item.getAttribute('aria-pressed') === 'true'), transcribing: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Transcribing audio with local Whisper')), transcript: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Local transcript added')), error: document.querySelector('.composer-voice-error')?.textContent ?? '' }))()"));
+    const state = JSON.parse(await evaluate(mainTarget, "(() => JSON.stringify({ listening: [...document.querySelectorAll('button')].some((item) => item.getAttribute('aria-label') === 'Stop dictation' && item.getAttribute('aria-pressed') === 'true'), transcribing: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Transcribing audio with local Whisper')), transcript: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Local transcript added')), error: document.querySelector('.composer-voice-error')?.textContent ?? '' }))()"));
     if (state.listening) { recorderStarted = true; break; }
     if (state.error && Date.now() - dictationStartAt >= 5_000) break;
     await sleep(100);
   }
   if (recorderStarted) {
     await sleep(microphoneFixtureReady ? 3_000 : 300);
-    const stopResult = await evaluate(mainTarget, "(() => { const button = [...document.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === 'Stop voice input'); if (!button) return 'missing'; button.click(); return 'clicked'; })()");
+    const stopResult = await evaluate(mainTarget, "(() => { const button = [...document.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === 'Stop dictation'); if (!button) return 'missing'; button.click(); return 'clicked'; })()");
     recorderStopped = stopResult === "clicked";
     console.log(`Packaged microphone recording: started=${recorderStarted}, stop=${stopResult}, fixture=${microphoneFixtureReady}`);
   }
@@ -346,7 +353,7 @@ async function main() {
   let microphoneTranscriptionObserved = false;
   let lastProgressLog = Date.now();
   while (Date.now() < dictationDeadline) {
-    const state = JSON.parse(await evaluate(mainTarget, `(() => { const transcriptAttachments = [...document.querySelectorAll('.attachment-list-composer .attachment-card')].filter((card) => card.querySelector('strong')?.textContent?.toLowerCase().endsWith('.audio-transcript.txt')); const snippets = [...document.querySelectorAll('.attachment-list-composer .attachment-snippet')].map((item) => item.textContent ?? '').join(' ').toLowerCase(); return JSON.stringify({ button: Boolean([...document.querySelectorAll('button')].find((item) => ['Start voice input', 'Stop voice input'].includes(item.getAttribute('aria-label')))), error: document.querySelector('.composer-voice-error')?.textContent ?? '', listening: [...document.querySelectorAll('button')].some((item) => item.getAttribute('aria-label') === 'Stop voice input' && item.getAttribute('aria-pressed') === 'true'), transcribing: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Transcribing audio with local Whisper')), transcript: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Local transcript added')), transcriptAttachments: transcriptAttachments.length, fixtureMatched: ${microphoneFixtureReady ? "snippets.includes('voice fixture')" : "false"} }); })()`));
+    const state = JSON.parse(await evaluate(mainTarget, `(() => { const transcriptAttachments = [...document.querySelectorAll('.attachment-list-composer .attachment-card')].filter((card) => card.querySelector('strong')?.textContent?.toLowerCase().endsWith('.audio-transcript.txt')); const snippets = [...document.querySelectorAll('.attachment-list-composer .attachment-snippet')].map((item) => item.textContent ?? '').join(' ').toLowerCase(); return JSON.stringify({ button: Boolean([...document.querySelectorAll('button')].find((item) => ['Dictate a message', 'Stop dictation'].includes(item.getAttribute('aria-label')))), error: document.querySelector('.composer-voice-error')?.textContent ?? '', listening: [...document.querySelectorAll('button')].some((item) => item.getAttribute('aria-label') === 'Stop dictation' && item.getAttribute('aria-pressed') === 'true'), transcribing: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Transcribing audio with local Whisper')), transcript: [...document.querySelectorAll('[role=\"status\"]')].some((item) => item.textContent?.includes('Local transcript added')), transcriptAttachments: transcriptAttachments.length, fixtureMatched: ${microphoneFixtureReady ? "snippets.includes('voice fixture')" : "false"} }); })()`));
     microphoneTranscriptionObserved ||= state.transcribing;
     const freshTranscript = state.transcript && microphoneTranscriptionObserved && state.transcriptAttachments > 0;
     const settled = !state.listening && !state.transcribing && Boolean(freshTranscript || state.error || microphoneTranscriptionObserved);
@@ -423,18 +430,18 @@ async function main() {
   await sleep(250);
   await evaluate(mainTarget, "location.hash = '#/chat'; window.dispatchEvent(new PopStateEvent('popstate')); 'chat'");
   if (dictationStarted === "clicked") {
-    const remountedChat = await evaluate(mainTarget, "(async () => { for (let waited = 0; waited < 10000; waited += 100) { if (document.querySelector('.composer-card') && document.querySelector('button[aria-label=\"Start voice input\"]')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()");
+    const remountedChat = await evaluate(mainTarget, "(async () => { for (let waited = 0; waited < 10000; waited += 100) { if (document.querySelector('.composer-card') && document.querySelector('button[aria-label=\"Dictate a message\"]')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()");
     if (remountedChat !== true) throw new Error("Chat composer did not remount before microphone acceptance.");
   } else {
-    console.log("Packaged microphone acceptance: skipped remount because the packaged runtime exposed no start-voice-input control.");
+    console.log("Packaged microphone acceptance: skipped remount because the packaged runtime exposed no dictation control.");
   }
   await sleep(150);
 
-  const settingsResult = await evaluate(mainTarget, "(async () => { location.hash = '#/settings'; window.dispatchEvent(new PopStateEvent('popstate')); await new Promise((resolve) => setTimeout(resolve, 250)); const settingsNav = document.querySelector('.settings-nav'); const tabs = [...(settingsNav?.querySelectorAll('button') ?? [])]; const tab = tabs.find((button) => button.textContent?.trim() === 'Models & Providers'); if (!tab) return JSON.stringify({ route: location.hash, tab: false, airLlmCheck: false, petControls: false }); tab.click(); await new Promise((resolve) => setTimeout(resolve, 100)); const airLlmCheck = [...document.querySelectorAll('.settings-content button')].some((button) => button.textContent?.trim() === 'Check readiness'); const petTab = [...(settingsNav?.querySelectorAll('button') ?? [])].find((button) => button.textContent?.trim() === 'Pet'); if (!petTab) return JSON.stringify({ route: location.hash, tab: true, airLlmCheck, petControls: false }); petTab.click(); await new Promise((resolve) => setTimeout(resolve, 100)); return JSON.stringify({ route: location.hash, tab: true, airLlmCheck, petControls: document.body.innerText.includes('Show all pets') && document.body.innerText.includes('Let the active pet walk around') }); })()");
-  const marketplaceResult = await evaluate(mainTarget, "(async () => { const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)); const buttonIn = (root, labels) => root ? [...root.querySelectorAll('button')].find((button) => labels.includes(button.textContent?.trim())) : null; location.hash = '#/marketplace'; window.dispatchEvent(new PopStateEvent('popstate')); await wait(300); const nav = () => document.querySelector('.plugins-customize-nav'); const heading = document.querySelector('.plugins-topbar h2')?.textContent?.trim() || ''; const search = Boolean(document.querySelector('.plugins-search input, #marketplace-search')); const modelsLink = [...(nav()?.querySelectorAll('button') ?? [])].find((button) => button.querySelector('span')?.textContent?.trim() === 'Models'); if (!modelsLink) return JSON.stringify({ route: location.hash, catalog: Boolean(nav()), heading, search, modelsLink: false, modelHub: false, searchProviders: false, backToCatalog: false }); modelsLink.click(); await wait(300); const modelsRoute = location.hash; const modelHeading = document.querySelector('.marketplace-header h2')?.textContent?.trim() || ''; const modelHub = Boolean(document.querySelector('.marketplace-page') && modelHeading === 'Local models'); const searchProviders = Boolean(document.querySelector('.marketplace-toolbar #marketplace-search') && document.querySelector('.marketplace-toolbar button')); const back = buttonIn(document.querySelector('.marketplace-header'), ['Marketplace']); back?.click(); await wait(300); return JSON.stringify({ route: location.hash, catalog: true, heading, search, modelsLink: true, modelsRoute, modelHub, searchProviders, backToCatalog: Boolean(document.querySelector('.plugins-customize-nav')) }); })()");
+  const settingsResult = await evaluate(mainTarget, "(async () => { const waitFor = async (selector) => { for (let waited = 0; waited < 10000; waited += 100) { const element = document.querySelector(selector); if (element) return element; await new Promise((resolve) => setTimeout(resolve, 100)); } return null; }; location.hash = '#/settings'; window.dispatchEvent(new PopStateEvent('popstate')); const settingsNav = await waitFor('.settings-nav'); const tabs = [...(settingsNav?.querySelectorAll('button') ?? [])]; const tab = tabs.find((button) => button.textContent?.trim() === 'Models & Providers'); if (!tab) return JSON.stringify({ route: location.hash, tab: false, airLlmCheck: false, petControls: false }); tab.click(); await new Promise((resolve) => setTimeout(resolve, 100)); const airLlmCheck = [...document.querySelectorAll('.settings-content button')].some((button) => button.textContent?.trim() === 'Check readiness'); const petTab = [...(settingsNav?.querySelectorAll('button') ?? [])].find((button) => button.textContent?.trim() === 'Pet'); if (!petTab) return JSON.stringify({ route: location.hash, tab: true, airLlmCheck, petControls: false }); petTab.click(); await new Promise((resolve) => setTimeout(resolve, 100)); return JSON.stringify({ route: location.hash, tab: true, airLlmCheck, petControls: document.body.innerText.includes('Show all pets') && document.body.innerText.includes('Let the active pet walk around') }); })()");
+  const marketplaceResult = await evaluate(mainTarget, "(async () => { const wait = async (selector) => { for (let waited = 0; waited < 10000; waited += 100) { const element = document.querySelector(selector); if (element) return element; await new Promise((resolve) => setTimeout(resolve, 100)); } return null; }; const buttonIn = (root, labels) => root ? [...root.querySelectorAll('button')].find((button) => labels.includes(button.textContent?.trim())) : null; location.hash = '#/marketplace'; window.dispatchEvent(new PopStateEvent('popstate')); const nav = await wait('.plugins-customize-nav'); const heading = document.querySelector('.plugins-topbar h2')?.textContent?.trim() || ''; const search = Boolean(document.querySelector('.plugins-search input, #marketplace-search')); const modelsLink = [...(nav?.querySelectorAll('button') ?? [])].find((button) => button.querySelector('span')?.textContent?.trim() === 'Models'); if (!modelsLink) return JSON.stringify({ route: location.hash, catalog: Boolean(nav), heading, search, modelsLink: false, modelHub: false, searchProviders: false, backToCatalog: false }); modelsLink.click(); const modelsPage = await wait('.marketplace-page'); const modelsRoute = location.hash; const modelHeading = document.querySelector('.marketplace-header h2')?.textContent?.trim() || ''; const modelHub = Boolean(modelsPage && modelHeading === 'Local models'); const searchProviders = Boolean(document.querySelector('.marketplace-toolbar #marketplace-search') && document.querySelector('.marketplace-toolbar button')); const back = buttonIn(document.querySelector('.marketplace-header'), ['Marketplace']); back?.click(); const backNav = await wait('.plugins-customize-nav'); return JSON.stringify({ route: location.hash, catalog: true, heading, search, modelsLink: true, modelsRoute, modelHub, searchProviders, backToCatalog: Boolean(backNav) }); })()");
   const toolsInstalledResult = await evaluate(mainTarget, "(async () => { const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)); const nav = document.querySelector('.plugins-customize-nav'); const installed = [...(nav?.querySelectorAll('button') ?? [])].find((button) => button.querySelector('span')?.textContent?.trim() === 'Installed & updates'); if (!installed) return JSON.stringify({ inTools: Boolean(nav), installedTab: false, inventoryVisible: false }); installed.click(); await wait(300); return JSON.stringify({ inTools: Boolean(document.querySelector('.plugins-customize-nav')), installedTab: installed.getAttribute('aria-current') === 'page', inventoryVisible: document.body.innerText.includes('Installed marketplace items') }); })()" );
   const toolsInstalledState = JSON.parse(toolsInstalledResult);
-  const installedResult = await evaluate(mainTarget, "(async () => { location.hash = '#/models'; window.dispatchEvent(new PopStateEvent('popstate')); await new Promise((resolve) => setTimeout(resolve, 300)); return JSON.stringify({ route: location.hash, inventoryPane: Boolean(document.querySelector('.model-library-card')), inventoryHeading: document.body.innerText.includes('Choose your model') }); })()");
+  const installedResult = await evaluate(mainTarget, "(async () => { location.hash = '#/models'; window.dispatchEvent(new PopStateEvent('popstate')); for (let waited = 0; waited < 10000 && !document.querySelector('.model-library-card'); waited += 100) await new Promise((resolve) => setTimeout(resolve, 100)); return JSON.stringify({ route: location.hash, inventoryPane: Boolean(document.querySelector('.model-library-card')), inventoryHeading: document.body.innerText.includes('Choose your model') }); })()");
   const modelsResult = await evaluate(mainTarget, "(async () => { location.hash = '#/models'; await new Promise((resolve) => setTimeout(resolve, 250)); const input = document.querySelector('input[aria-label=\\\"Ollama model name\\\"]'); if (!input) return JSON.stringify({ route: location.hash, input: false, reviewButton: false, reviewDialog: false, confirmButton: false }); const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set; setValue?.call(input, 'llama3.2:latest'); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 100)); const reviewButton = [...document.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Review download'); if (!reviewButton) return JSON.stringify({ route: location.hash, input: true, reviewButton: false, reviewDialog: false, confirmButton: false }); reviewButton.click(); await new Promise((resolve) => setTimeout(resolve, 100)); return JSON.stringify({ route: location.hash, input: true, reviewButton: true, reviewDialog: Boolean(document.querySelector('[role=\\\"dialog\\\"][aria-label=\\\"Review local model download\\\"]')), confirmButton: [...document.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Confirm local download') }); })()");
   // The animation check forces normal motion (CI runners may have animations turned off); reduced motion is checked separately.
   const petResult = await evaluate(petTarget, "(async () => { const root = document.querySelector('.pet-window-root'); let sprite = document.querySelector('.pet-window-sprite'); for (let waited = 0; waited < 3000 && !sprite; waited += 100) { await new Promise((resolve) => setTimeout(resolve, 100)); sprite = document.querySelector('.pet-window-sprite'); } const firstFrame = sprite?.dataset.frame; for (let waited = 0; waited < 4000 && sprite?.dataset.frame === firstFrame; waited += 100) await new Promise((resolve) => setTimeout(resolve, 100)); const transparent = getComputedStyle(document.body).backgroundColor === 'rgba(0, 0, 0, 0)'; const opaque = document.documentElement.dataset.petSurface === 'opaque' && !transparent; return JSON.stringify({ title: document.title, companion: Boolean(root && root.getAttribute('aria-label')?.includes('desktop companion')), sprite: Boolean(sprite), transparent, opaque, animated: Boolean(sprite?.dataset.frame !== undefined), framesAdvance: Boolean(firstFrame !== undefined && sprite?.dataset.frame !== firstFrame), stripSized: Boolean(sprite && sprite.width > 0 && sprite.height > 0), playState: sprite?.dataset.frame, frames: [firstFrame, sprite?.dataset.frame], visibility: document.visibilityState, focused: document.hasFocus(), window: [window.screenX, window.screenY, window.innerWidth, window.innerHeight], screen: [screen.availLeft, screen.availTop, screen.availWidth, screen.availHeight] }); })()", [{ method: "Emulation.setEmulatedMedia", params: { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] } }]);
@@ -462,7 +469,7 @@ async function main() {
       : dictationState.transcript || !error.includes("remote")));
   const webmHasUsableDuration = Number(videoFixture.probeDetails?.duration) > 0.1;
   const webmSamplingWorked = !videoFixture.supported || (videoFixture.recorded && videoFixture.dropped && videoState.frames.length === 4
-    && videoState.frames.every((frame) => webmHasUsableDuration ? frame.kind.startsWith("Video frame") : frame.name.includes(".frame-")));
+    && videoState.frames.every((frame) => !frame.name.includes("at--") && (webmHasUsableDuration ? frame.kind.startsWith("Video frame") : frame.name.includes(".frame-"))));
   const videoSamplingWorked = webmSamplingWorked
     && mp4DropResult === "dropped" && mp4VideoState.frames.length === 4 && mp4VideoState.frames.every((frame) => frame.kind.startsWith("Video frame"));
   const localAudioHandled = audioInputStarted === "skipped-slow-whisper" || (audioInputStarted === "selected" && localAudioState.input && !localAudioState.transcribing
@@ -626,6 +633,15 @@ async function main() {
 
 async function cleanup() {
   if (bargeInServer.listening) await new Promise((resolve) => bargeInServer.close(resolve));
+  for (const session of cdpSessions.values()) {
+    for (const pending of session.pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("Packaged Electron smoke ended before the DevTools command completed."));
+    }
+    session.pending.clear();
+    try { session.socket.close(); } catch { /* The Electron process may have already closed its DevTools socket. */ }
+  }
+  cdpSessions.clear();
   if (child.exitCode === null && child.signalCode === null) {
     if (process.platform === "win32") {
       await new Promise((resolve) => {

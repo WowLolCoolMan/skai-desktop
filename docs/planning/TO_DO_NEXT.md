@@ -42,7 +42,7 @@ Mark an item done only when the linked workflow has evidence.
   before the bounded acceptance window. The Coding workspace smoke also found
   and fixed an eager in-app browser-preview WebView mount that could crash the
   renderer before the project split opened; preview now mounts only when the
-  user expands it. The post-fix packaged UI matrix passes all 20 routes at the
+  user expands it. The post-fix packaged UI matrix passes all 22 routes at the
   1440×900 reference size, including project open, Monaco/editor, Files,
   Changes, and local Side chat split coverage.
 
@@ -77,7 +77,7 @@ Mark an item done only when the linked workflow has evidence.
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; axe reports
    one incomplete contrast check for decorative symbol-only icons on Pet
-   Workshop. Skip-link/main-landmark and popup relationships pass. The 20-route
+   Workshop. Skip-link/main-landmark and popup relationships pass. The 22-route
    layout matrix passes five supported window sizes and four theme/sidebar variants with
    no runtime or layout failures. Packaged theme/contrast acceptance passes
    dark, light, system, custom-theme reload/recovery, and narrow-layout states;
@@ -203,7 +203,7 @@ Mark an item done only when the linked workflow has evidence.
    unselected files and unrelated staged work; Git diff remains the
    repository-level review surface. Do not close this item until
    The Coding workspace now has peer right-side pages for Editor, Files, Side
-   chat, and Changes while keeping the main thread visible. The 20-route ×
+   chat, and Changes while keeping the main thread visible. The 22-route ×
    five-size × four theme/sidebar packaged matrix passed. A focused packaged
    smoke verified page switching, Monaco, Files, Changes, and the Side chat
    draft. The dedicated overflow smoke caught a clipped Recent Projects

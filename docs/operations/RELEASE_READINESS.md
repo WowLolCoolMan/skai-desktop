@@ -1,6 +1,6 @@
 # Skai Desktop first-release readiness
 
-Last audited: 2026-11-27
+Last audited: 2026-11-29
 
 Target release: **0.1.4**. Status: **published as an unsigned testing release; not ready for a broad production rollout**.
 
@@ -13,7 +13,7 @@ Target release: **0.1.4**. Status: **published as an unsigned testing release; n
 - One-shot dictation now uses installed local Whisper large-v3 to record/transcribe WebM directly when available (five-minute and 20 MB caps); otherwise it can use the browser's on-device recognition path. Real microphone transcription, cancellation, and device-error acceptance still need a live run.
 - `npm run smoke:voice:acceptance` creates a synthetic PCM tone and validates its WAV container, then probes native speech synthesis (Windows SAPI or a supported Linux speech command). It does not validate speech-recognition packs, microphone capture, transcription accuracy, or cancellation. `--require-native-tts` gates synthesis only. The packaged Electron smoke separately probes Chromium's local recognition API and fail-closed unavailable-language path; on the current Windows host it reports `en-US` recognition unavailable while keeping dictation local. Real microphone, spoken-audio accuracy, and cancellation acceptance remain open.
 - The Windows smoke gate passed all 19 staged checks on 2026-11-16, including core tests, Electron-only architecture/release audits, packaged companion/AirLLM verification, themes, task replanning, and responsive overflow coverage.
-- The latest packaged UI matrix passed on 2026-11-22: 17 routes × 5 supported window sizes × 4 theme/sidebar variants. Live visual, keyboard, and cross-platform acceptance remain open.
+- The latest packaged UI matrix passed on 2026-11-29: 22 routes × 5 supported window sizes × 4 theme/sidebar variants, with no runtime or layout failures. The pass includes the separate Models and Video routes and the short-window Visuals Workshop gallery-scroll fix. Live visual, keyboard, and cross-platform acceptance remain open.
 - `npm run check:pet-assets` passed for all 56 eleven-frame strips, exact rest-pose seams, visible motion, eleven-frame blinks, and Blaze's effects; `npm run test:pet` passed wander and attack behavior checks.
 - Additional project, conversation, queue, memory, and PDF protocol smokes passed against the isolated Agent Host build.
 - The portable Electron artifact now bundles the renderer, Electron runtime, and a self-contained Agent Host; its startup smoke verifies the rendered settings and pet surfaces.

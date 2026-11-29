@@ -4,7 +4,7 @@
   gap: 5px;
   min-width: 0;
   color: var(--skai-color-text-muted);
-  font-size: var(--skai-text-3xs);
+  font-size: var(--skai-text-essential);
   white-space: nowrap;
 }
 
@@ -16,6 +16,8 @@
 }
 
 .composer-target-selector select {
+  width: 110px;
+  min-width: 0;
   max-width: 110px;
   min-height: 28px;
   padding: 4px 22px 4px 7px;
@@ -23,7 +25,7 @@
   border-radius: var(--skai-radius-pill);
   color: var(--skai-color-text);
   background: var(--skai-color-surface-soft);
-  font-size: var(--skai-text-xs);
+  font-size: var(--skai-text-essential);
 }
 
 .composer-target-selector select:focus-visible {
@@ -34,6 +36,10 @@
 @media (max-width: 640px) {
   .composer-target-selector span { display: none; }
   .composer-target-selector select { max-width: 92px; }
+}
+
+@media (max-width: 1360px) {
+  .composer-target-selector span { display: none; }
 }
 
 .composer-tool-recommendations {

@@ -34,14 +34,15 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
   ];
 
   if (!isSplitOpen) {
-    return <div className="coding-split-launcher"><OverflowMenu label="Add to split" items={actions} /><OverflowMenu label="Workspace layout" items={presets} /></div>;
+    return <div className="coding-split-launcher"><OverflowMenu label="Add a pane" icon={<NavIcon name="plus" />} items={[...actions, ...presets]} /></div>;
   }
 
   return <div className="workspace-tab-strip coding-pane-tab-strip is-split-open" role="group" aria-label={contextLabel}>
     <div className="workspace-tab-list">{pages.map((page) => {
       const title = codingPanePageTitle(page);
       const icon = page.panel === "side-chat" ? "chat" : page.panel === "files-changes" ? "project" : page.panel === "scratchpad" ? "document" : page.panel === "preview" ? "image" : "code";
-      return <div className={`workspace-tab${page.id === activePageId ? " is-active" : ""}`} key={page.id} draggable
+      const pinnedPanel = !page.filePath && ["editor", "side-chat", "files-changes"].includes(page.panel);
+      return <div className={`workspace-tab${page.id === activePageId ? " is-active" : ""}${pinnedPanel ? " coding-pane-tab-pinned" : ""}`} key={page.id} draggable
         onDragStart={(event) => { event.dataTransfer.setData("text/skai-coding-pane", page.id); event.dataTransfer.effectAllowed = "move"; }}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { event.preventDefault(); const sourceId = event.dataTransfer.getData("text/skai-coding-pane"); if (sourceId) onReorder(sourceId, page.id); }}
@@ -53,6 +54,6 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
         <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onClick={() => onClose(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
-    <OverflowMenu label="Workspace layout" icon={<NavIcon name="more" />} items={presets} /><OverflowMenu label="Add a page to the split view" icon={<NavIcon name="plus" />} items={[...actions, { label: "Close split view", onSelect: onCloseSplit }]} />
+    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add a pane" icon={<NavIcon name="plus" />} items={actions} />
   </div>;
 }

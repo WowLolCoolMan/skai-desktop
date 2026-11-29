@@ -12,6 +12,9 @@ internal static class DocumentsOnlyPromptTests
         Check(prepared[0].Content.Contains("Be concise.", StringComparison.Ordinal)
             && prepared[0].Content.Contains(ModelInstructions.DocumentsOnly, StringComparison.Ordinal),
             "documents-only mode adds grounding rules without replacing the existing system prompt");
+        Check(ModelInstructions.DocumentsOnly.Contains("Cite every factual statement inline", StringComparison.Ordinal)
+            && ModelInstructions.DocumentsOnly.Contains("When different documents provide a goal and its outcome", StringComparison.Ordinal),
+            "documents-only mode requires per-claim citations when goals and results come from separate files");
         Check(prepared[1].Content == originalUser.Content && prepared[1].Attachments is [{ FileName: "brief.pdf" }]
             && originalSystem.Content == "Be concise.", "documents-only prompt preparation preserves user content and saved messages");
         try
