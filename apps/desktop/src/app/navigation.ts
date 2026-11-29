@@ -16,14 +16,16 @@ export type NavigationState = {
 export function routeFromLocation(): Route {
   const hashRoute = window.location.protocol === "file:" ? window.location.hash.replace(/^#\/?/, "").split("/")[0] : window.location.pathname.split("/").filter(Boolean)[0] ?? "";
   if (hashRoute === "workbench") return "chat";
-  if (hashRoute === "plugins") return "marketplace";
+  if (hashRoute === "plugins" || hashRoute === "models") return "marketplace";
+  if (hashRoute === "video") return "images";
   if (hashRoute === "personas" || hashRoute === "persona-groups") return "persona-workshop";
   if (hashRoute === "persona-workshop") return "persona-workshop";
   if (isRoute(hashRoute)) return hashRoute;
   const pathSegments = window.location.pathname.split("/").filter(Boolean);
   const route = decodeURIComponent(pathSegments.find((segment) => isRoute(segment)) ?? pathSegments[pathSegments.length - 1] ?? "") as Route;
   if (route === "workbench") return "chat";
-  if (route === "plugins") return "marketplace";
+  if (route === "plugins" || route === "models") return "marketplace";
+  if (route === "video") return "images";
   if (route === "personas" || route === "persona-groups") return "persona-workshop";
   if (isRoute(route)) return route;
   const storedRoute = localStorage.getItem(STORAGE_KEY) ?? "";
@@ -96,6 +98,8 @@ export function initializeNavigation(route: Route): NavigationState {
 }
 
 export function navigate(route: Route, replace = false) {
+  if (route === "models" || route === "plugins") route = "marketplace";
+  if (route === "video") route = "images";
   const currentRoute = routeFromLocation();
   const current = readNavigationState(currentRoute);
   if (!replace && current.route === route) return current;

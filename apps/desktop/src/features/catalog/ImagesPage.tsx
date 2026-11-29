@@ -4,6 +4,7 @@ import type { AgentResponse, ChatAttachment } from "../../../shared/contracts";
 import { NavIcon, type NavIconName } from "../../components/ui/NavIcon";
 import "./ImagesGenerationBrief.css";
 import "./ImagesContactSheet.css";
+import "./VisualsWorkshopReference.css";
 
 type ImageResult = { url: string; fileName: string; mediaType?: "image" | "video" | "audio"; provider?: ImageProvider; prompt?: string; createdAt?: string; model?: string; seed?: number; width?: number; height?: number; workflow?: string; origin?: "generated" | "edited" | "imported" | "user-authored" };
 type Workflow = { name: string; workflow: string };
@@ -12,15 +13,17 @@ type VisualJob = { id: string; prompt: string; source?: ChatAttachment; options:
 type VisualCollection = { id: string; name: string; description: string; tags: string[]; projectLink: string; coverUrl?: string; assetUrls: string[]; createdAt: string };
 type VisualComment = { id: string; mediaUrl: string; text: string; annotation?: string; createdAt: string };
 type WorkflowMode = "generate" | "edit";
-type VisualTool = "image" | "edit" | "cutout" | "enhance" | "erase" | "video" | "animate" | "character" | "lipsync" | "music" | "extend" | "motion";
+type VisualTool = "image" | "edit" | "cutout" | "enhance" | "erase" | "video" | "threeD" | "texture" | "animate" | "character" | "lipsync" | "music" | "extend" | "motion";
 type GalleryFilter = "all" | "image" | "video" | "audio";
 const visualTools: Array<{ id: VisualTool; label: string; icon: NavIconName; prompt: string; note: string; comingSoon?: boolean }> = [
-  { id: "image", label: "Generate", icon: "image", prompt: "Describe the image you want to create…", note: "Create a still image with the local Diffusers engine or a ComfyUI workflow." },
+  { id: "image", label: "Image", icon: "image", prompt: "Describe the image you want to create…", note: "Create a still image with the local Diffusers engine or a ComfyUI workflow." },
+  { id: "video", label: "Video", icon: "video", prompt: "Describe a scene to animate…", note: "Run a local ComfyUI video workflow and review the resulting clips in the Visuals Workshop." },
+  { id: "threeD", label: "3D", icon: "model", prompt: "Describe the 3D asset you want to create…", note: "Run a local ComfyUI or connected 3D workflow and organize the resulting assets here." },
+  { id: "texture", label: "Texture", icon: "image", prompt: "Describe the texture or material you want to create…", note: "Run a local texture workflow and keep maps together with the source visual." },
   { id: "edit", label: "Edit", icon: "sparkle", prompt: "Describe how to change this image…", note: "Edit a chosen image with local Diffusers or a ComfyUI image workflow." },
   { id: "cutout", label: "Cutout", icon: "close", prompt: "Describe the subject to isolate…", note: "Use a ComfyUI segmentation workflow with an optional source image." },
   { id: "enhance", label: "Enhance", icon: "activity", prompt: "Describe the details to improve…", note: "Use an image restoration or upscaling workflow from your local ComfyUI install." },
   { id: "erase", label: "Erase", icon: "close", prompt: "Describe what to remove…", note: "Use a local inpainting workflow; choose the source image it should edit." },
-  { id: "video", label: "Video", icon: "activity", prompt: "Describe a scene to animate…", note: "Video creation is planned for a future Visuals Workshop update.", comingSoon: true },
   { id: "animate", label: "Animate", icon: "activity", prompt: "Describe the motion…", note: "Use a local ComfyUI animation workflow; image-conditioned workflows can use a source image." },
   { id: "character", label: "Character", icon: "model", prompt: "Describe the character and scene…", note: "Use a character generation workflow installed in local ComfyUI." },
   { id: "lipsync", label: "Lipsync", icon: "audio", prompt: "Describe the performance…", note: "Use a local lipsync workflow; its required audio or video inputs must be available to ComfyUI." },
@@ -465,10 +468,10 @@ export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelR
     if (job.status === "running") await onCancel();
   };
   return <div className={`feature-page image-studio-page visuals-workshop-page${activeTool === "edit" ? " is-editing" : ""}${activeTool === "image" && images.length === 0 ? " is-generate-empty" : ""}`}>
-    <div className="visuals-page-heading"><div><p className="section-kicker">LOCAL CREATIVE WORKSPACE</p><h1 className="visuals-page-title">Visuals Workshop</h1><p className="visuals-page-subtitle">Create, edit, and organize local media with one workflow.</p></div><span className="visuals-page-scope">Runs on this device</span></div>
+    <div className="visuals-page-heading"><div><p className="section-kicker">LOCAL CREATIVE WORKSPACE</p><h1 className="visuals-page-title">Visuals Workshop</h1><p className="visuals-page-subtitle">Create, refine, and organize visual work locally.</p></div><div className="visuals-page-actions"><Button variant="primary" type="button" onClick={() => { setSelectedImage(null); setSourceImage(null); setComparisonOpen(false); chooseTool("image"); }}>＋ New canvas</Button><Button variant="secondary" type="button" onClick={() => localMediaInputRef.current?.click()}>Import</Button><span className="visuals-page-scope"><span className="visuals-local-dot" />Local ComfyUI · 24 GB VRAM</span></div></div>
     <nav className="visuals-toolstrip" aria-label="Visuals Workshop tools">
-      <div className="visuals-toolstrip-scroll">{visualTools.slice(0, 2).map((tool) => <button key={tool.id} type="button" className={`visuals-tool-tab${activeTool === tool.id ? " is-active" : ""}`} aria-pressed={activeTool === tool.id} onClick={() => chooseTool(tool.id)}><NavIcon name={tool.icon} /><span>{tool.label}</span></button>)}</div>
-      <details className="visuals-more-tools" open={toolsMenuOpen} onToggle={(event) => setToolsMenuOpen(event.currentTarget.open)}><summary>More tools{activeTool !== "image" && activeTool !== "edit" ? ` · ${activeToolDetails.label}` : ""}</summary><div className="visuals-more-tools-menu" role="group" aria-label="Additional image tools">{visualTools.slice(2).map((tool) => <button key={tool.id} type="button" className={`visuals-tool-tab${activeTool === tool.id ? " is-active" : ""}${tool.comingSoon ? " is-coming-soon" : ""}`} disabled={tool.comingSoon} aria-pressed={activeTool === tool.id} title={tool.comingSoon ? `${tool.label} generation is coming soon` : undefined} onClick={() => { chooseTool(tool.id); setToolsMenuOpen(false); }}><NavIcon name={tool.icon} /><span>{tool.label}</span>{tool.comingSoon && <small>Soon</small>}</button>)}</div></details>
+      <div className="visuals-toolstrip-scroll">{visualTools.slice(0, 4).map((tool) => <button key={tool.id} type="button" className={`visuals-tool-tab${activeTool === tool.id ? " is-active" : ""}`} aria-pressed={activeTool === tool.id} onClick={() => chooseTool(tool.id)}><NavIcon name={tool.icon} /><span>{tool.label}</span></button>)}</div>
+      <details className="visuals-more-tools" open={toolsMenuOpen} onToggle={(event) => setToolsMenuOpen(event.currentTarget.open)}><summary>More tools{!visualTools.slice(0, 4).some((tool) => tool.id === activeTool) ? ` · ${activeToolDetails.label}` : ""}</summary><div className="visuals-more-tools-menu" role="group" aria-label="Additional visual tools">{visualTools.slice(4).map((tool) => <button key={tool.id} type="button" className={`visuals-tool-tab${activeTool === tool.id ? " is-active" : ""}${tool.comingSoon ? " is-coming-soon" : ""}`} disabled={tool.comingSoon} aria-pressed={activeTool === tool.id} title={tool.comingSoon ? `${tool.label} generation is coming soon` : undefined} onClick={() => { chooseTool(tool.id); setToolsMenuOpen(false); }}><NavIcon name={tool.icon} /><span>{tool.label}</span>{tool.comingSoon && <small>Soon</small>}</button>)}</div></details>
     </nav>
     <div className="visuals-main">
       <main className="visuals-stage" aria-label={`${activeToolDetails.label} workspace`}>

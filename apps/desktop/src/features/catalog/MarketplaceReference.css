@@ -1,0 +1,92 @@
+.plugins-page {
+  width: 100%;
+  max-width: none;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+
+.plugins-page > .plugins-customize-nav { display: none; }
+.plugins-main { min-width: 0; width: 100%; padding: 22px 24px 28px; }
+.plugins-topbar { display: none; }
+
+.marketplace-reference-titlebar {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(280px, 460px) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 4px 0 18px;
+}
+.marketplace-reference-heading { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.marketplace-reference-heading h1 { margin: 0; color: var(--skai-color-text); font-size: calc(var(--skai-text-5xl) * var(--skai-heading-scale)); letter-spacing: -.055em; line-height: 1; }
+.marketplace-reference-heading p { max-width: 620px; margin: 8px 0 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.marketplace-reference-mark { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; border-radius: var(--skai-radius-lg); color: var(--skai-color-accent-text); background: color-mix(in srgb, var(--skai-color-accent) 18%, var(--skai-color-surface)); }
+.marketplace-reference-mark .nav-icon { width: 24px; height: 24px; }
+.marketplace-reference-search { display: flex; align-items: center; gap: 9px; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--skai-color-border-strong); border-radius: var(--skai-radius-md); background: var(--skai-color-surface-soft); }
+.marketplace-reference-search .nav-icon { width: 17px; height: 17px; color: var(--skai-color-text-muted); }
+.marketplace-reference-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--skai-color-text); background: transparent; font: inherit; font-size: var(--skai-text-sm); }
+.marketplace-reference-local-toggle { display: inline-flex; align-items: center; gap: 10px; color: var(--skai-color-text); font-size: var(--skai-text-sm); white-space: nowrap; cursor: pointer; }
+.marketplace-reference-local-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.marketplace-reference-local-toggle i { position: relative; display: inline-block; width: 40px; height: 22px; border-radius: var(--skai-radius-pill); background: var(--skai-color-border-strong); }
+.marketplace-reference-local-toggle i::after { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--skai-color-text-muted); content: ""; transition: transform 160ms ease, background 160ms ease; }
+.marketplace-reference-local-toggle input:checked + i { background: var(--skai-color-accent); }
+.marketplace-reference-local-toggle input:checked + i::after { background: white; transform: translateX(18px); }
+.marketplace-reference-local-toggle:focus-within i { outline: 2px solid var(--skai-color-accent); outline-offset: 2px; }
+
+.marketplace-reference-tabs { display: flex; flex: 0 0 43px; gap: 4px; min-width: 0; min-height: 43px; overflow-x: auto; border-bottom: 1px solid var(--skai-color-border); }
+.marketplace-reference-tabs button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 8px; min-height: 43px; padding: 9px 15px; border: 0; border-bottom: 2px solid transparent; color: var(--skai-color-text-muted); background: transparent; font: inherit; font-size: var(--skai-text-sm); cursor: pointer; }
+.marketplace-reference-tabs button:hover, .marketplace-reference-tabs button:focus-visible { color: var(--skai-color-text); background: var(--skai-color-surface-soft); }
+.marketplace-reference-tabs button.is-active { border-bottom-color: var(--skai-color-accent); color: var(--skai-color-text); background: color-mix(in srgb, var(--skai-color-accent) 12%, transparent); }
+.marketplace-reference-tabs .nav-icon { width: 16px; height: 16px; }
+
+.marketplace-reference-hardware { display: grid; grid-template-columns: minmax(250px, 1.5fr) repeat(3, minmax(130px, .75fr)); align-items: center; gap: 0; min-height: 70px; margin: 14px 0 18px; border: 1px solid color-mix(in srgb, var(--skai-color-success) 42%, var(--skai-color-border)); border-radius: var(--skai-radius-lg); background: color-mix(in srgb, var(--skai-color-success) 6%, var(--skai-color-surface)); overflow: hidden; }
+.marketplace-reference-hardware > div { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 16px; border-left: 1px solid var(--skai-color-border); }
+.marketplace-reference-hardware > div:first-child { border-left: 0; }
+.marketplace-reference-hardware .nav-icon { width: 20px; height: 20px; color: var(--skai-color-accent); }
+.marketplace-reference-ready > div { display: grid; min-width: 0; gap: 2px; }
+.marketplace-reference-ready .marketplace-reference-check { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border-radius: 50%; color: var(--skai-color-canvas); background: var(--skai-color-success); font-weight: 800; }
+.marketplace-reference-hardware span:not(.marketplace-reference-check) { display: grid; gap: 2px; }
+.marketplace-reference-hardware small { color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); }
+.marketplace-reference-hardware strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
+.marketplace-reference-hardware em { color: var(--skai-color-success); font-size: var(--skai-text-xs); font-style: normal; }
+
+.plugins-main > .marketplace-page { width: 100%; max-width: none; padding: 0; }
+.plugins-main > .marketplace-page > .marketplace-header { display: none; }
+.plugins-main > .marketplace-page .marketplace-frame { display: block; min-height: 0; }
+.plugins-main > .marketplace-page .marketplace-nav-panel { display: none; }
+.plugins-main > .marketplace-page .marketplace-browser { padding: 0; }
+.plugins-main > .marketplace-page .marketplace-models-pane { overflow: visible; }
+.plugins-main > .marketplace-page .marketplace-remote-results { padding-top: 0; }
+.plugins-main > .marketplace-page .marketplace-model-card-grid { grid-template-columns: 1fr; gap: 8px; }
+.plugins-main > .marketplace-page .marketplace-model-card { grid-template-columns: minmax(0, 1.35fr) minmax(240px, .9fr) auto; align-items: center; min-height: 86px; padding: 12px 14px; border-radius: var(--skai-radius-md); }
+.plugins-main > .marketplace-page .marketplace-model-card-heading { grid-column: 1; }
+.plugins-main > .marketplace-page .marketplace-model-card-meta { grid-column: 2; }
+.plugins-main > .marketplace-page .marketplace-model-card-fit, .plugins-main > .marketplace-page .marketplace-model-card-details { display: none; }
+.plugins-main > .marketplace-page .marketplace-model-card-actions { grid-column: 3; padding: 0; border: 0; }
+.plugins-main > .marketplace-page .marketplace-model-card-actions .ui-button { white-space: nowrap; }
+
+.plugins-page .marketplace-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, .32fr); }
+.plugins-page .marketplace-row { border-radius: var(--skai-radius-md); }
+.plugins-page .plugins-start-panel { margin-top: 0; border-radius: var(--skai-radius-lg); }
+
+@media (max-width: 980px) {
+  .marketplace-reference-titlebar { grid-template-columns: minmax(0, 1fr) auto; }
+  .marketplace-reference-search { grid-column: 1 / -1; grid-row: 2; }
+  .marketplace-reference-hardware { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .marketplace-reference-ready { grid-column: 1 / -1; border-bottom: 1px solid var(--skai-color-border); }
+  .plugins-main > .marketplace-page .marketplace-model-card { grid-template-columns: minmax(0, 1fr) auto; }
+  .plugins-main > .marketplace-page .marketplace-model-card-meta { grid-column: 1; }
+  .plugins-main > .marketplace-page .marketplace-model-card-actions { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 640px) {
+  .plugins-main { padding: 14px 12px 22px; }
+  .marketplace-reference-titlebar { grid-template-columns: 1fr auto; gap: 12px; }
+  .marketplace-reference-heading h1 { font-size: calc(var(--skai-text-4xl) * var(--skai-heading-scale)); }
+  .marketplace-reference-heading p { font-size: var(--skai-text-xs); }
+  .marketplace-reference-hardware { grid-template-columns: 1fr 1fr; }
+  .marketplace-reference-hardware > div { border-top: 1px solid var(--skai-color-border); }
+  .marketplace-reference-hardware .marketplace-reference-ready { grid-column: 1 / -1; border-top: 0; }
+  .plugins-main > .marketplace-page .marketplace-model-card { grid-template-columns: 1fr; }
+  .plugins-main > .marketplace-page .marketplace-model-card-meta, .plugins-main > .marketplace-page .marketplace-model-card-actions { grid-column: 1; grid-row: auto; }
+}

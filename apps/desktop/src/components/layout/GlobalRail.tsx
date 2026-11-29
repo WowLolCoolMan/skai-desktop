@@ -9,16 +9,15 @@ const destinations: Array<{ route: Route; icon: NavIconName; label: string }> = 
   { route: "projects", icon: "project", label: "Projects" },
   { route: "scheduled", icon: "clock", label: "Tasks" },
   { route: "coding", icon: "code", label: "Files" },
-  { route: "marketplace", icon: "marketplace", label: "Tools" },
-  { route: "models", icon: "model", label: "Models" },
-  { route: "images", icon: "image", label: "Media" },
+  { route: "marketplace", icon: "marketplace", label: "Marketplace" },
+  { route: "images", icon: "image", label: "Visuals Workshop" },
   { route: "usage", icon: "activity", label: "Usage" },
 ];
 
 const recentExtraRoutes: Route[] = ["memory", "voice-workbench", "pet-workshop"];
 const railOrderKey = "skai.global-rail.order.v1";
 const pinnedRoutesKey = "skai.global-rail.pinned.v1";
-const pinnableRoutes: Route[] = ["search", "onboarding", "compare", "video", "terminal", "persona-workshop", "memory", "voice-workbench", "pet-workshop"];
+const pinnableRoutes: Route[] = ["search", "onboarding", "compare", "terminal", "persona-workshop", "memory", "voice-workbench", "pet-workshop"];
 
 function readRailOrder(): Route[] {
   const fallback = destinations.map((item) => item.route);
@@ -79,10 +78,9 @@ export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: 
   const menuItems = useMemo<Array<{ route: Route; label: string; icon: NavIconName; description: string; unavailable: boolean; attention?: number }>>(() => [
     { route: "search" as Route, label: "Search & Activity", icon: "search" as NavIconName, description: "Find work or review live task progress", unavailable: false, attention: tasks.filter((task) => ["awaiting_approval", "blocked", "paused", "proposed", "failed"].includes(task.status) || (task.status === "completed" && Date.parse(task.updatedAt) > lastActivityVisit)).length },
     { route: "onboarding" as Route, label: "Getting started", icon: "sparkle" as NavIconName, description: "Setup checklist, privacy, and local readiness", unavailable: false },
-    { route: "models" as Route, label: "Models", icon: "model" as NavIconName, description: "Browse and manage local models", unavailable: false },
     { route: "compare" as Route, label: "Compare", icon: "compare" as NavIconName, description: "Compare model responses", unavailable: false },
-    { route: "video" as Route, label: "Video · planned", icon: "video" as NavIconName, description: "Video tools planned for a future release", unavailable: false },
-    { route: "marketplace" as Route, label: "Marketplace", icon: "marketplace" as NavIconName, description: "Browse available tools", unavailable: false },
+    { route: "marketplace" as Route, label: "Marketplace", icon: "marketplace" as NavIconName, description: "Browse models, media, skills, tools, and MCP servers", unavailable: false },
+    { route: "images" as Route, label: "Visuals Workshop", icon: "image" as NavIconName, description: "Create and organize image, video, 3D, and texture work", unavailable: false },
     { route: "usage" as Route, label: "Usage", icon: "activity" as NavIconName, description: "Review local model usage", unavailable: false },
     { route: "terminal" as Route, label: "Terminal", icon: "terminal" as NavIconName, description: "Run a project command", unavailable: false },
     { route: "persona-workshop" as Route, label: "Personas", icon: "sparkle" as NavIconName, description: "Create and manage personas", unavailable: false },

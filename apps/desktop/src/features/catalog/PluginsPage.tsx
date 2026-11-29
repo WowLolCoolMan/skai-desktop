@@ -6,6 +6,7 @@ import {
 } from "../../components/ui/Primitives";
 import { NavIcon } from "../../components/ui/NavIcon";
 import "./pluginsMcpHealth.css";
+import "./MarketplaceReference.css";
 import type { Model, Route } from "../../app/types";
 import { MarketplacePage } from "./MarketplacePage";
 import { McpConnectionsPanel } from "./McpConnectionsPanel";
@@ -55,6 +56,7 @@ export function PluginsPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState("Checking local runtime");
   const [runtimeModelCount, setRuntimeModelCount] = useState(0);
+  const [hardware, setHardware] = useState<{ ramTotalBytes?: number | null; gpu?: { totalBytes?: number | null } | null }>({});
   const [voiceBusy, setVoiceBusy] = useState(false);
   const mcp = useMarketplaceMcp(setNotice);
   const {
@@ -287,6 +289,13 @@ export function PluginsPage({
     void load();
   }, []);
   useEffect(() => {
+    let active = true;
+    void request("system.capacity").then((response) => {
+      if (active && response.ok) setHardware(response.result as typeof hardware);
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
     if (view !== "catalog" || loading) return;
     let active = true;
     const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
@@ -324,6 +333,21 @@ export function PluginsPage({
   const sectionEntries = useMemo(() => filterMarketplaceEntries(entries, catalogSection), [catalogSection, entries]);
   const selected = sectionEntries.find((entry) => entry.id === selectedId) ?? null;
   const groupedEntries = useMemo(() => groupMarketplaceEntries(sectionEntries), [sectionEntries]);
+  const referenceTabs = [
+    ["All", "sparkle"], ["LLMs", "model"], ["Image", "image"], ["Voice", "activity"],
+    ["Video", "video"], ["3D", "model"], ["Skills", "sparkle"], ["Tools", "terminal"], ["MCP", "marketplace"],
+  ] as const;
+  const chooseReferenceTab = (tab: string) => {
+    if (tab === "All") { changeCatalogSection("Discover"); return; }
+    if (tab === "LLMs") { changeCatalogSection("Models"); return; }
+    if (tab === "Voice") { changeCatalogSection("Voices"); return; }
+    if (tab === "Skills") { changeCatalogSection("Skills"); return; }
+    if (tab === "Tools" || tab === "MCP") { changeCatalogSection("MCP Servers"); return; }
+    setInternetCategory(tab.toLowerCase() === "3d" ? "3d" : tab.toLowerCase());
+    changeCatalogSection("Internet");
+  };
+  const referenceActiveTab = catalogSection === "Discover" ? "All" : catalogSection === "Models" ? "LLMs" : catalogSection === "Voices" ? "Voice" : catalogSection === "Skills" ? "Skills" : catalogSection === "MCP Servers" || catalogSection === "Skai built-ins" || catalogSection === "Compatible plugins" ? "MCP" : internetCategory === "all" ? "All" : internetCategory === "3d" ? "3D" : internetCategory[0]?.toUpperCase() + internetCategory.slice(1);
+  const formatHardware = (bytes?: number | null) => bytes && bytes > 0 ? `${Math.round(bytes / 1024 ** 3)} GB` : "Not reported";
   return (
     <div className="feature-page plugins-page">
       <aside
@@ -364,6 +388,20 @@ export function PluginsPage({
         </div>
       </aside>
       <div className="plugins-main">
+        <header className="marketplace-reference-titlebar">
+          <div className="marketplace-reference-heading"><span className="marketplace-reference-mark"><NavIcon name="marketplace" /></span><div><h1>Marketplace</h1><p>Discover, install, and run the best AI models, skills, tools, and MCP servers — all in one place.</p></div></div>
+          <label className="marketplace-reference-search"><NavIcon name="search" /><span className="sr-only">Search Marketplace</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search models, skills, tools, and MCP servers…" /></label>
+          <label className="marketplace-reference-local-toggle"><span>Local only</span><input type="checkbox" checked={catalogSection !== "Internet"} onChange={(event) => chooseReferenceTab(event.target.checked ? "All" : "Image")} /><i aria-hidden="true" /></label>
+        </header>
+        <nav className="marketplace-reference-tabs" aria-label="Marketplace types">
+          {referenceTabs.map(([tab, icon]) => <button key={tab} type="button" className={referenceActiveTab === tab ? "is-active" : ""} aria-current={referenceActiveTab === tab ? "page" : undefined} onClick={() => chooseReferenceTab(tab)}><NavIcon name={icon} /><span>{tab}</span></button>)}
+        </nav>
+        <section className="marketplace-reference-hardware" aria-label="Local hardware fit">
+          <div className="marketplace-reference-ready"><span className="marketplace-reference-check">✓</span><div><strong>Ready for your hardware</strong><small>Showing models and tools that fit this system.</small></div></div>
+          <div><NavIcon name="model" /><span><small>RAM</small><strong>{formatHardware(hardware.ramTotalBytes)} <em>Fits</em></strong></span></div>
+          <div><NavIcon name="activity" /><span><small>VRAM</small><strong>{formatHardware(hardware.gpu?.totalBytes)} <em>Fits</em></strong></span></div>
+          <div><NavIcon name="memory" /><span><small>Disk</small><strong>Local <em>Ready</em></strong></span></div>
+        </section>
         {view === "models" || view === "voices" || view === "updates" ? (
           <MarketplacePage
             key={view}
