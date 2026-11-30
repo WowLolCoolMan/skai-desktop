@@ -4775,11 +4775,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .coding-pane-tab-strip .overflow-menu-trigger { display: grid; width: 30px; height: 30px; place-items: center; margin: 3px 4px 0 2px; padding: 0; }
 .coding-pane-tab-strip .overflow-menu-trigger .nav-icon { width: 15px; height: 15px; }
 .workspace-tab-context-menu { position: fixed; z-index: 180; display: grid; width: 208px; gap: 2px; padding: 5px; border: 1px solid var(--skai-color-border-strong); border-radius: var(--skai-radius-lg); background: var(--skai-color-surface-raised); box-shadow: 0 12px 36px color-mix(in srgb, var(--skai-color-shadow) 44%, transparent); }
-.workspace-tab-context-menu button { display: grid; width: 100%; min-width: 0; min-height: 32px; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: 12px; padding: 6px 9px; border: 0; border-radius: var(--skai-radius-sm); color: var(--skai-color-text); background: transparent; text-align: left; cursor: pointer; }
+.workspace-tab-context-menu button { display: grid; width: 100%; min-width: 0; min-height: 32px; grid-template-columns: minmax(0, 1fr) 9ch; align-items: center; gap: 12px; padding: 6px 9px; border: 0; border-radius: var(--skai-radius-sm); color: var(--skai-color-text); background: transparent; text-align: left; cursor: pointer; }
 .workspace-tab-context-menu button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-tab-context-menu button:hover:not(:disabled) { background: var(--skai-color-surface-soft); }
 .workspace-tab-context-menu button:disabled { color: var(--skai-color-text-muted); opacity: .48; cursor: default; }
-.workspace-tab-context-menu kbd { display: inline-block; min-width: 9ch; color: var(--skai-color-text-muted); font-family: var(--skai-font-mono); font-size: var(--skai-text-xs); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.workspace-tab-context-menu kbd { display: inline-block; width: 9ch; min-width: 0; color: var(--skai-color-text-muted); font-family: var(--skai-font-mono); font-size: var(--skai-text-xs); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .workspace-tab-menu-divider { height: 1px; margin: 3px 5px; background: var(--skai-color-border); }
 
 /* Coding projects open as a single thread; the user opts into a second pane. */
