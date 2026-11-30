@@ -1,6 +1,6 @@
 {
   "name": "skai-desktop",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Skai Desktop — a local-first Electron workspace for chat, coding, projects, and local AI models",
   "author": "Skai Desktop",
   "license": "MIT",
@@ -8,7 +8,7 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && node scripts/launch-electron.cjs\"",
+    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && node scripts/launch-electron.cjs --dev\"",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "start": "node scripts/launch-electron.cjs"

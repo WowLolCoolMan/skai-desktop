@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-30
+
+### Added
+
+- Added a Codex-style project workspace with stable thread tabs, split panes,
+  editor/side-chat routing, and a unified Files & Changes surface.
+- Added responsive Chat and Coding layouts with persistent context/details panes,
+  safer composer sizing, and route-aware project navigation.
+
+### Changed
+
+- Refined Marketplace, Plugins, Terminal, Settings, and project workflows so
+  each surface keeps its active project and pane state while switching tabs.
+- Hardened desktop launch, theme, overflow, accessibility, and packaged smoke
+  coverage across the supported window sizes.
+
+### Fixed
+
+- Fixed local Agent Host queue determinism and Electron theme/launcher races.
+- Fixed release metadata and upgrade fixtures so the current release and the
+  immediately previous release are validated consistently.
+
 ### Added
 
 - Added a Marketplace installer and local synthesis adapter for Chatterbox Nano
@@ -109,3 +131,4 @@
 [0.1.2]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.1...v0.1.2
 [0.1.3]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.2...v0.1.3
 [0.1.4]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.3...v0.1.4
+[0.1.5]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.4...v0.1.5

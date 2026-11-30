@@ -17,26 +17,6 @@ import "./VoiceTimeline.css";
 
 export type ComposerTarget = "answer" | "plan" | "agent" | "edit" | "review" | "research" | "media";
 
-const composerTargetLabels: Record<ComposerTarget, string> = {
-  answer: "Answer",
-  plan: "Plan",
-  agent: "Agent",
-  edit: "Edit",
-  review: "Review",
-  research: "Research",
-  media: "Media",
-};
-
-const composerTargetDescriptions: Record<ComposerTarget, string> = {
-  answer: "Explain or solve without changing project files.",
-  plan: "Read-only planning: inspect context and propose changes without writing files or running commands.",
-  agent: "Full-tool agent mode with approval prompts before mutating actions.",
-  edit: "Work toward an approved implementation or file change.",
-  review: "Inspect for risks and findings without writing changes.",
-  research: "Collect and synthesize evidence before recommending a path.",
-  media: "Open Visuals Workshop for image and media generation.",
-};
-
 type RecommendedComposerTool = "files" | "audio" | "voice" | "computer" | "plan" | "marketplace";
 
 type ComposerSkill = { id: string; name: string; description?: string; category?: string; permissions?: string[]; enabled?: boolean; source?: string };
@@ -86,7 +66,6 @@ type ChatComposerProps = {
   modeLabel?: string;
   modeDescription?: string;
   target?: ComposerTarget;
-  onTargetChange?: (target: ComposerTarget) => void;
   contextItems?: ComposerContextItem[];
   taskMode?: boolean;
   taskStatus?: string;
@@ -127,7 +106,7 @@ function parsePlannedComputerAction(value: Record<string, unknown>): PlannedComp
 
 
 
-export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", onTargetChange, contextItems = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
+export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
   const [commandIndex, setCommandIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [editingQueueIndex, setEditingQueueIndex] = useState<number | null>(null);
@@ -400,9 +379,10 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   const skipComputerAction = () => { computerStopRef.current = true; const resolve = computerApprovalResolver.current; computerApprovalResolver.current = null; setPendingComputerAction(null); resolve?.(false); setComputerStatus("Session stopped before the proposed action was sent."); };
   const startComputerTask = async () => {
     if (!computerTask.trim() || !selectedComputerScreen || computerBusy) return;
-    if (!isLocalEndpoint(endpoint)) { setComputerStatus("Computer-use model calls require a local endpoint so screen contents stay on this device."); return; }
-    if (computerVisionModel.vision.toLowerCase() === "unsupported") {
-      setComputerStatus("Computer use needs a vision-capable model. Choose one in Models, then start the session again.");
+    const visionEndpoint = computerVisionModel.endpoint ?? endpoint;
+    if (!isLocalEndpoint(visionEndpoint)) { setComputerStatus("Computer-use requests must use a local model endpoint so screen contents stay on this device. Choose a local vision model in Models."); return; }
+    if (computerVisionModel.vision.toLowerCase() !== "supported") {
+      setComputerStatus("No confirmed local vision model is available. Choose a model marked Vision capable in Models, then start the session again.");
       return;
     }
     computerStopRef.current = false;
@@ -418,8 +398,13 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
       for (let step = 0; step < 12; step += 1) {
         if (computerStopRef.current) break;
         setComputerStatus(`Model planning action ${step + 1} of 12…`);
-        const response = await window.skaiAgent.request("chat.complete", { provider: computerVisionModel.provider ?? provider, endpoint: computerVisionModel.endpoint ?? endpoint, model: computerVisionModel.model, modelContextLength: computerVisionModel.contextLength ?? null, messages, responseMode: "think", maxTokens: 350, timeoutSeconds: 60 });
-        if (!response.ok) throw new Error(response.error?.message ?? "The local model could not plan a computer action.");
+        const response = await window.skaiAgent.request("chat.complete", { provider: computerVisionModel.provider ?? provider, endpoint: visionEndpoint, model: computerVisionModel.model, modelContextLength: computerVisionModel.contextLength ?? null, messages, responseMode: "think", maxTokens: 350, timeoutSeconds: 60 });
+        if (!response.ok) {
+          const providerMessage = response.error?.message ?? "The local model could not plan a computer action.";
+          if (/multimodal|image input|vision input|does not support.*image/i.test(providerMessage)) throw new Error("This model rejected the screenshot because it does not accept image input. Choose a different model marked Vision capable in Models.");
+          if (/ECONNREFUSED|actively refused|connection refused|failed to fetch/i.test(providerMessage)) throw new Error("Could not reach the local model server. Start the configured runtime or check its endpoint in Models & Providers, then retry.");
+          throw new Error(providerMessage);
+        }
         const raw = (response.result as { content?: unknown }).content;
         if (typeof raw !== "string") throw new Error("The local model returned no action.");
         const json = raw.match(/\{[\s\S]*\}/)?.[0];
@@ -680,7 +665,6 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
         </div>
         {projects.length > 0 && onOpenProject && <label className="composer-project-switcher"><NavIcon name="project" /><span className="sr-only">Open a project workspace</span><select aria-label="Open a project workspace" value={projectId ?? ""} onChange={(event) => { const project = projects.find((item) => item.id === event.target.value); if (project) onOpenProject(project); }}><option value="">Open project…</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}</select></label>}
         <span className="composer-mode-chip" title={modeDescription}><span className="composer-mode-chip-dot" aria-hidden="true" />{modeLabel}</span>
-        {onTargetChange && <label className="composer-target-selector" title={composerTargetDescriptions[target]}><span>Target</span><select aria-label="Response target" value={target} onChange={(event) => onTargetChange(event.target.value as ComposerTarget)}>{(Object.keys(composerTargetLabels) as ComposerTarget[]).map((value) => <option key={value} value={value}>{composerTargetLabels[value]}</option>)}</select></label>}
          {target === "edit" && onOpenTaskPlanner && draft.trim() && <button className="composer-plan-first" type="button" onClick={onOpenTaskPlanner} title="Turn this edit request into an approval-gated plan">Plan before changing</button>}
         <div className="composer-access-anchor" ref={accessMenuRef}>
           <button ref={accessTriggerRef} type="button" className="composer-access-button" onClick={() => setAccessOpen((open) => !open)} aria-haspopup="dialog" aria-expanded={accessOpen}>{accessLabel}<span aria-hidden="true">⌄</span></button>

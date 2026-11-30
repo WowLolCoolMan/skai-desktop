@@ -15,7 +15,7 @@ const argValue = (name) => {
 const version = argValue("--version") || process.env.SKAI_PUBLISHED_RELEASE_VERSION || packageJson.version;
 const repository = argValue("--repo") || "WowLolCoolMan/skai-desktop";
 
-if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) throw new Error("Use a valid release version, for example --version 0.1.4.");
+if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) throw new Error("Use a valid release version, for example --version 0.1.5.");
 if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("Repository must use owner/name format.");
 
 async function fetchChecked(url, options, label) {

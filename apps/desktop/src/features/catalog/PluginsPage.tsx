@@ -346,7 +346,7 @@ export function PluginsPage({
     setInternetCategory(tab.toLowerCase() === "3d" ? "3d" : tab.toLowerCase());
     changeCatalogSection("Internet");
   };
-  const referenceActiveTab = catalogSection === "Discover" ? "All" : catalogSection === "Models" ? "LLMs" : catalogSection === "Voices" ? "Voice" : catalogSection === "Skills" ? "Skills" : catalogSection === "MCP Servers" || catalogSection === "Skai built-ins" || catalogSection === "Compatible plugins" ? "MCP" : internetCategory === "all" ? "All" : internetCategory === "3d" ? "3D" : internetCategory[0]?.toUpperCase() + internetCategory.slice(1);
+  const referenceActiveTab = catalogSection === "Discover" ? "All" : catalogSection === "Models" ? "LLMs" : catalogSection === "Voices" ? "Voice" : catalogSection === "Skills" ? "Skills" : catalogSection === "External apps" ? "Tools" : catalogSection === "MCP Servers" || catalogSection === "Skai built-ins" || catalogSection === "Compatible plugins" ? "MCP" : internetCategory === "all" ? "All" : internetCategory === "3d" ? "3D" : internetCategory[0]?.toUpperCase() + internetCategory.slice(1);
   const formatHardware = (bytes?: number | null) => bytes && bytes > 0 ? `${Math.round(bytes / 1024 ** 3)} GB` : "Not reported";
   return (
     <div className="feature-page plugins-page">
@@ -374,13 +374,13 @@ export function PluginsPage({
           const active = item === "Installed & updates"
             ? catalogSection === "Installed" || catalogSection === "Updates"
             : item === "Tools"
-            ? ["MCP Servers", "Skai built-ins", "Compatible plugins"].includes(catalogSection)
+            ? ["MCP Servers", "External apps", "Skai built-ins", "Compatible plugins"].includes(catalogSection)
             : catalogSection === item;
           const destination: MarketplaceCatalogSection = item === "Installed & updates" ? "Updates" : item === "Tools" ? "MCP Servers" : item;
           return <button key={item} type="button" className={active ? "is-active" : ""} aria-current={active ? "page" : undefined} onClick={() => changeCatalogSection(destination)}><NavIcon name={icon} /><span>{item}</span>{item === "Models" && <small>Live</small>}{item === "Tools" && <small>{tools.length + skills.length}</small>}</button>;
         })}
-        {["MCP Servers", "Skai built-ins", "Compatible plugins"].includes(catalogSection) && <div className="plugins-tool-subnav" role="tablist" aria-label="Tools categories">
-          {(["MCP Servers", "Skai built-ins", "Compatible plugins"] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={catalogSection === item} className={catalogSection === item ? "is-active" : ""} onClick={() => changeCatalogSection(item)}>{item === "MCP Servers" ? "MCP servers" : item}</button>)}
+        {["MCP Servers", "External apps", "Skai built-ins", "Compatible plugins"].includes(catalogSection) && <div className="plugins-tool-subnav" role="tablist" aria-label="Tools categories">
+          {(["MCP Servers", "External apps", "Skai built-ins", "Compatible plugins"] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={catalogSection === item} className={catalogSection === item ? "is-active" : ""} onClick={() => changeCatalogSection(item)}>{item === "MCP Servers" ? "MCP servers" : item}</button>)}
         </div>}
         <div className="plugins-nav-note">
           <span className="plugins-nav-note-dot" aria-hidden="true" />
@@ -418,7 +418,7 @@ export function PluginsPage({
           <>
             <header className="plugins-topbar">
               <div className="plugins-heading-lockup">
-                <span className="plugins-heading-mark" aria-hidden="true"><NavIcon name={catalogSection === "Discover" ? "sparkle" : catalogSection === "Internet" ? "marketplace" : catalogSection === "MCP Servers" || catalogSection === "Skai built-ins" || catalogSection === "Compatible plugins" ? "terminal" : "project"} /></span>
+                <span className="plugins-heading-mark" aria-hidden="true"><NavIcon name={catalogSection === "Discover" ? "sparkle" : catalogSection === "Internet" ? "marketplace" : catalogSection === "MCP Servers" || catalogSection === "External apps" || catalogSection === "Skai built-ins" || catalogSection === "Compatible plugins" ? "terminal" : "project"} /></span>
                 <div><p className="plugins-eyebrow">SKAI MARKETPLACE</p><h2>{catalogSection === "MCP Servers" ? "MCP servers" : catalogSection}</h2><p className="plugins-heading-description">{catalogSection === "Discover" ? "Search local models and inspect what can be installed on this device." : catalogSection === "Internet" ? "Discover public models, skills, tools, and MCP servers without implying they are safe or installable." : catalogSection === "MCP Servers" ? "Connect a local MCP server or review the available package." : catalogSection === "Skai built-ins" ? "Hand-picked capabilities already built into Skai." : catalogSection === "Compatible plugins" ? "Plugins and skills that work inside Skai Desktop." : `Browse ${catalogSection.toLowerCase()} available on this device.`}</p></div>
               </div>
               <div className="plugins-heading-meta"><StatusBadge tone={catalogSection === "Internet" ? "neutral" : "success"}>{catalogSection === "Internet" ? "Internet discovery" : "Local catalog"}</StatusBadge><span className="plugins-count">{sectionEntries.length} {catalogSection === "Discover" ? "available" : catalogSection.toLowerCase()}</span></div>

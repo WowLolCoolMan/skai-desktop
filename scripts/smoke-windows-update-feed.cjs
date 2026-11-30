@@ -99,7 +99,7 @@ async function main() {
   fs.mkdirSync(roaming, { recursive: true });
   fs.mkdirSync(local, { recursive: true });
   fs.mkdirSync(path.dirname(marker), { recursive: true });
-  fs.writeFileSync(marker, JSON.stringify({ purpose: "isolated in-app update data-retention smoke", version: "0.1.3" }));
+  fs.writeFileSync(marker, JSON.stringify({ purpose: "isolated in-app update data-retention smoke", version: "0.1.4" }));
   fs.mkdirSync(feed, { recursive: true });
 
   const baselinePackage = path.join(scratch, "baseline-package");
@@ -113,7 +113,7 @@ async function main() {
       else if (entry.isFile() && ["resources\\app\\package.json", "artifact-manifest.json"].includes(path.relative(packagedApp, from).toLowerCase())) {
         const sourceText = fs.readFileSync(from, "utf8");
         const metadata = JSON.parse(sourceText);
-        metadata.version = "0.1.3";
+        metadata.version = "0.1.4";
         fs.writeFileSync(to, JSON.stringify(metadata, null, 2) + "\n");
       } else if (entry.isFile()) {
         try { fs.linkSync(from, to); }
@@ -131,14 +131,14 @@ async function main() {
     cwd: path.join(__dirname, ".."), env: { ...process.env, SKAI_ALLOW_UNSIGNED_INSTALLER: "true" }, stdio: "inherit", shell: false,
   });
   if (buildBaseline.error) throw buildBaseline.error;
-  if (buildBaseline.status !== 0) throw new Error(`The disposable 0.1.3 updater baseline build failed (exit ${buildBaseline.status}).`);
-  const previousInstaller = path.join(baselineInstallerDirectory, "Skai-Desktop-0.1.3-Setup-x64.exe");
-  if (!fs.existsSync(previousInstaller)) throw new Error("The disposable 0.1.3 updater baseline installer is missing.");
+  if (buildBaseline.status !== 0) throw new Error(`The disposable 0.1.4 updater baseline build failed (exit ${buildBaseline.status}).`);
+  const previousInstaller = path.join(baselineInstallerDirectory, "Skai-Desktop-0.1.4-Setup-x64.exe");
+  if (!fs.existsSync(previousInstaller)) throw new Error("The disposable 0.1.4 updater baseline installer is missing.");
 
   const metadataPath = path.join(path.dirname(currentInstaller), "latest.yml");
   if (!fs.existsSync(metadataPath)) throw new Error(`Current update metadata is missing: ${metadataPath}`);
   const metadata = yaml.load(fs.readFileSync(metadataPath, "utf8"));
-  if (metadata.version !== "0.1.4") throw new Error(`Expected the feed target to be 0.1.4, found ${metadata.version}.`);
+  if (metadata.version !== "0.1.5") throw new Error(`Expected the feed target to be 0.1.5, found ${metadata.version}.`);
   const currentName = path.basename(currentInstaller);
   const metadataEntry = metadata.files.find(item => item.url === currentName);
   if (!metadataEntry) throw new Error(`latest.yml does not describe ${currentName}.`);
@@ -176,9 +176,9 @@ async function main() {
   smokePort = server.address().port;
 
   const env = { ...process.env, APPDATA: roaming, LOCALAPPDATA: local, SKAI_SKIP_LEGACY_DATA_MIGRATION: "true" };
-  stage = "install 0.1.3 baseline";
-  run(previousInstaller, ["/S", `/D=${installDir}`], "Install disposable 0.1.3 updater baseline", env);
-  if (installDirectoryVersion() !== "0.1.3") throw new Error("The disposable baseline installer did not install version 0.1.3.");
+  stage = "install 0.1.4 baseline";
+  run(previousInstaller, ["/S", `/D=${installDir}`], "Install disposable 0.1.4 updater baseline", env);
+  if (installDirectoryVersion() !== "0.1.4") throw new Error("The disposable baseline installer did not install version 0.1.4.");
   const updateConfig = path.join(installDir, "resources", "app-update.yml");
   fs.writeFileSync(updateConfig, `provider: generic\nurl: http://127.0.0.1:${smokePort}/\n`);
   appProcess = spawn(appExecutable, [`--remote-debugging-port=${devtoolsPort}`, `--user-data-dir=${path.join(scratch, "chromium-profile")}`], { cwd: installDir, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -198,7 +198,7 @@ async function main() {
     if (state?.status === "error") throw new Error(`The real updater failed: ${state.error || state.message}. ${processOutput.slice(-2_000)}`);
     await sleep(1500);
   }
-  if (state?.status !== "downloaded") throw new Error(`The updater did not stage 0.1.4 before timeout; last state: ${JSON.stringify(state)}. ${processOutput.slice(-2_000)}`);
+  if (state?.status !== "downloaded") throw new Error(`The updater did not stage 0.1.5 before timeout; last state: ${JSON.stringify(state)}. ${processOutput.slice(-2_000)}`);
   if (serverRequests < 2) throw new Error(`The app did not contact the isolated update feed; requests=${serverRequests}.`);
   if (!state.message?.includes("verified")) throw new Error(`The downloaded update is not reported as verified: ${JSON.stringify(state)}`);
 
@@ -229,10 +229,10 @@ async function main() {
   let upgradedVersion;
   while (Date.now() < upgradeDeadline) {
     try { upgradedVersion = installDirectoryVersion(); } catch (error) { if (error.code !== "ENOENT") throw error; }
-    if (upgradedVersion === "0.1.4") break;
+    if (upgradedVersion === "0.1.5") break;
     await sleep(1000);
   }
-  if (upgradedVersion !== "0.1.4") throw new Error(`The in-app update installer did not upgrade the disposable directory; found ${upgradedVersion}. ${processOutput.slice(-2_000)}`);
+  if (upgradedVersion !== "0.1.5") throw new Error(`The in-app update installer did not upgrade the disposable directory; found ${upgradedVersion}. ${processOutput.slice(-2_000)}`);
   if (!fs.existsSync(marker)) throw new Error("The in-app update removed the user's disposable profile marker.");
 
   stage = "uninstall disposable updated app";
@@ -251,7 +251,7 @@ async function main() {
   if (fs.existsSync(installDir)) throw new Error("Silent uninstall left application files behind after the update smoke.");
   if (!fs.existsSync(marker)) throw new Error("Uninstall removed the disposable user profile marker.");
 
-  console.log(JSON.stringify({ result: "passed", baseline: "0.1.3 synthetic package using current updater code", updated: upgradedVersion, feedRequests: serverRequests, stagedUpdateStatus: state.status, userDataMarkerRetained: true, applicationFilesRemovedAfterward: true, installerSignature: "NotSigned (local-only test)" }, null, 2));
+  console.log(JSON.stringify({ result: "passed", baseline: "0.1.4 synthetic package using current updater code", updated: upgradedVersion, feedRequests: serverRequests, stagedUpdateStatus: state.status, userDataMarkerRetained: true, applicationFilesRemovedAfterward: true, installerSignature: "NotSigned (local-only test)" }, null, 2));
 }
 
 main().catch(error => { console.error(`Updater smoke failed during '${stage}':`, error); if (processOutput) console.error(processOutput.slice(-3_000)); process.exitCode = 1; }).finally(async () => {

@@ -2,7 +2,7 @@
 
 Last audited: 2026-11-29
 
-Target release: **0.1.4**. Status: **published as an unsigned testing release; not ready for a broad production rollout**.
+Target release: **0.1.5**. Status: **release candidate; unsigned testing release pending CI and artifact publication**.
 
 ## Ready now
 

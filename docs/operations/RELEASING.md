@@ -4,14 +4,14 @@ This is the operational source of truth for preparing a public Skai Desktop
 release. A green local build does not establish that an installed app can update
 through the published feed or that every desktop platform is accepted.
 
-## 0.1.4 targets
+## 0.1.5 targets
 
 - Windows 11 x64: unsigned per-user NSIS installer for testing.
 - Ubuntu 24.04 x64: unsigned AppImage for testing, with SHA-256 checksum.
-- macOS and other Linux distributions are not release targets for 0.1.4.
+- macOS and other Linux distributions are not release targets for 0.1.5.
 
 The owner has deferred code signing until the app is more complete. Do not
-describe the 0.1.4 test artifacts as signed or as a trusted production release.
+describe the 0.1.5 test artifacts as signed or as a trusted production release.
 
 The Windows installer and Linux AppImage are the auto-update packages. Their
 electron-builder metadata (`latest.yml` and `latest-linux.yml`) must be
@@ -21,7 +21,7 @@ update path.
 
 ## Before tagging a future version
 
-1. Set the matching `0.1.4` version in the root and desktop package metadata.
+1. Set the matching `0.1.5` version in the root and desktop package metadata.
 2. Run `npm ci`, `npm ci --prefix apps/desktop`, `npm run check:syntax`,
    `npm run check:hygiene`, `npm run check:release-config`,
    `npm run audit:release-workflow`, `npm test`,

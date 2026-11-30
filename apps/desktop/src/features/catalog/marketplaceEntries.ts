@@ -18,7 +18,7 @@ export type Tool = {
   status: string;
 };
 
-export type MarketplaceCatalogSection = "Discover" | "Internet" | "Staff Picks" | "Models" | "Voices" | "MCP Servers" | "Skills" | "Plugins" | "Installed" | "Updates" | "Skai built-ins" | "Compatible plugins";
+export type MarketplaceCatalogSection = "Discover" | "Internet" | "Staff Picks" | "Models" | "Voices" | "MCP Servers" | "External apps" | "Skills" | "Plugins" | "Installed" | "Updates" | "Skai built-ins" | "Compatible plugins";
 
 export type MarketplaceEntry = {
   id: string;
@@ -81,13 +81,23 @@ export function createMarketplaceEntries(
     builtIn: false,
     status: "Downloadable MCP",
   };
-  const toolEntries: MarketplaceEntry[] = [...tools, reaTool].filter((tool) => {
+  const artexTool: Tool = {
+    id: "artex",
+    name: "ARTEX · Security workspace",
+    description: "Self-hosted, evidence-backed security testing workspace with approval gates and scope controls.",
+    category: "External apps",
+    access: "Separately installed web app · opens the default loopback UI",
+    builtIn: false,
+    status: "External app · self-hosted",
+  };
+  const toolEntries: MarketplaceEntry[] = [...tools, reaTool, artexTool].filter((tool) => {
     const installed = tool.id === "rea"
       ? connections.some((connection) => connection.serverId === "rea" && connection.state === "healthy")
       : tool.builtIn || /installed|connected/i.test(tool.status);
-    return installed || tool.id === "rea";
+    return installed || tool.id === "rea" || tool.id === "artex";
   }).map((tool) => {
     const isRea = tool.id === "rea";
+    const isArtex = tool.id === "artex";
     const installed = isRea
       ? connections.some((connection) => connection.serverId === "rea" && connection.state === "healthy")
       : tool.builtIn || tool.status.toLowerCase().includes("installed");
@@ -96,13 +106,16 @@ export function createMarketplaceEntries(
       kind: "Tools",
       name: tool.name,
       description: tool.description,
-      category: isRea ? "MCP servers" : tool.builtIn ? "Skai built-ins" : "Compatible plugins",
+      category: isRea ? "MCP servers" : isArtex ? "External apps" : tool.builtIn ? "Skai built-ins" : "Compatible plugins",
       access: tool.access,
       status: tool.builtIn ? "Built in" : tool.status,
-      availability: isRea ? "Downloadable MCP · morluto" : tool.builtIn ? "Available in Skai" : "Installed locally",
+      availability: isRea ? "Downloadable MCP · morluto" : isArtex ? "Open local instance or review upstream setup" : tool.builtIn ? "Available in Skai" : "Installed locally",
       installed,
-      tone: tool.builtIn || isRea ? "success" : "neutral",
-      source: isRea ? "morluto · github.com/morluto/rea" : "Marketplace catalog",
+      tone: isArtex ? "neutral" : tool.builtIn || isRea ? "success" : "neutral",
+      source: isRea ? "morluto · github.com/morluto/rea" : isArtex ? "BaaRai/ARTEX · AGPL-3.0" : "Marketplace catalog",
+      sourceUrl: isArtex ? "https://github.com/BaaRai/ARTEX" : undefined,
+      license: isArtex ? "AGPL-3.0" : undefined,
+      installReview: isArtex ? "ARTEX is installed and operated separately. Skai does not download or run its services. Use only on systems you own or are explicitly authorized to test." : undefined,
     };
   });
 
@@ -152,6 +165,7 @@ export function filterMarketplaceEntries(
     if (section === "Voices") return entry.kind === "Catalog" && entry.category === "Voice (TTS/STT)";
     if (section === "Skills") return entry.kind === "Skills";
     if (section === "MCP Servers") return (entry.kind === "Tools" && (entry.id === "tool:rea" || /mcp/i.test(entry.category))) || (entry.kind === "Catalog" && entry.category === "MCP Servers");
+    if (section === "External apps") return entry.kind === "Tools" && entry.category === "External apps";
     if (section === "Skai built-ins") return entry.kind === "Tools" && entry.category === "Skai built-ins";
     if (section === "Compatible plugins") return (entry.kind === "Skills" || entry.kind === "Tools") && entry.category === "Compatible plugins";
     if (section === "Plugins") return entry.kind === "Tools" && entry.id !== "tool:rea" && !/mcp/i.test(entry.category);

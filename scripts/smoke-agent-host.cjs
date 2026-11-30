@@ -458,7 +458,10 @@ async function run() {
   // Give the mock task a bounded large-model estimate so this execution smoke
   // tests single-slot FIFO dispatch without relying on the physical model
   // installed here. The mock endpoint itself remains tiny and local.
-  const queueSmokeModelSizeBytes = 4 * 1024 * 1024 * 1024;
+  // Keep this fixture above the local admission policy's per-task threshold
+  // so the acceptance check exercises FIFO ordering instead of racing two
+  // concurrently admitted requests on hosts with ample RAM.
+  const queueSmokeModelSizeBytes = 8 * 1024 * 1024 * 1024;
   const queueSettings = await request("settings.save", { endpoint: `http://127.0.0.1:${queueModelPort}/v1`, model: "queue-smoke-model", provider: "Local API", codingModelSizeBytes: queueSmokeModelSizeBytes, codingModelContextLength: 4096 });
   if (!queueSettings.ok) throw new Error("settings.save could not prepare the queued task smoke endpoint.");
   // Re-read the scheduler after selecting the bounded mock model. The capacity

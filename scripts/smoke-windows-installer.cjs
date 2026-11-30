@@ -77,14 +77,14 @@ try {
   const previousInstallerSignature = signature(previousInstaller);
   const currentInstallerSignature = signature(currentInstaller);
   const previousInstallLog = install(previousInstaller, "Clean install of previous version");
-  const previousVersion = assertInstalledVersion("0.1.3");
+  const previousVersion = assertInstalledVersion("0.1.4");
   const previousUninstallerSignature = signature(uninstallerPath());
   const previousSmoke = verifyPackagedApp(`Installed ${previousVersion}`, previousSmokeScript);
 
   fs.mkdirSync(path.dirname(marker), { recursive: true });
   fs.writeFileSync(marker, JSON.stringify({ createdBy: "Skai Desktop installer lifecycle smoke", previousVersion, createdAt: new Date().toISOString() }, null, 2));
   const currentInstallLog = install(currentInstaller, "Upgrade to current version");
-  const currentVersion = assertInstalledVersion("0.1.4");
+  const currentVersion = assertInstalledVersion("0.1.5");
   const currentUninstallerSignature = signature(uninstallerPath());
   if (!fs.existsSync(marker)) throw new Error("Upgrade removed existing user data.");
   const currentSmoke = verifyPackagedApp(`Upgraded ${currentVersion}`);
@@ -104,7 +104,7 @@ try {
     currentVersion,
     previousInstaller: { name: path.basename(previousInstaller), sha256: sha256(previousInstaller) },
     currentInstaller: { name: path.basename(currentInstaller), sha256: sha256(currentInstaller) },
-    checks: ["clean install", "packaged runtime smoke", "0.1.3 to 0.1.4 upgrade", "user data retained through upgrade", "silent uninstall", "application files removed", "user data retained through uninstall"],
+    checks: ["clean install", "packaged runtime smoke", "0.1.4 to 0.1.5 upgrade", "user data retained through upgrade", "silent uninstall", "application files removed", "user data retained through uninstall"],
     signatures: { previousInstaller: previousInstallerSignature, currentInstaller: currentInstallerSignature, previousUninstaller: previousUninstallerSignature, currentUninstaller: currentUninstallerSignature },
     userDataMarkerRetained: true,
     timestamp: new Date().toISOString(),

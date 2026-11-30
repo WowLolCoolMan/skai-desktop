@@ -36,7 +36,9 @@ function registerUpdateIpc({ ipcMain, BrowserWindow, updateManager, shell }) {
     if (!BrowserWindow.fromWebContents(event.sender) || typeof url !== "string") return false;
     let parsed;
     try { parsed = new URL(url); } catch { return false; }
-    if (parsed.protocol !== "https:" || !["github.com", "huggingface.co"].includes(parsed.hostname)) return false;
+    const approvedHttpsHost = parsed.protocol === "https:" && ["github.com", "huggingface.co"].includes(parsed.hostname);
+    const approvedArtexLoopback = parsed.protocol === "http:" && parsed.hostname === "127.0.0.1" && parsed.port === "8787" && !parsed.username && !parsed.password;
+    if (!approvedHttpsHost && !approvedArtexLoopback) return false;
     await shell.openExternal(parsed.toString());
     return true;
   });

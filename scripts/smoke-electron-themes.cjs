@@ -364,12 +364,14 @@ async function main() {
   await sleep(3500);
   const socket = devtools.socket;
   socket?.addEventListener("message", watchNetwork);
-  await waitFor(devtools.evaluate, "Boolean([...document.querySelectorAll('button, a, [role=button]')].find((item) => item.textContent?.includes('Theme smoke'))?.click() ?? false) || Boolean(document.querySelector('.project-file-list'))", Boolean, "smoke project card");
-  // The split view starts closed on a fresh project. Open it through the same
-  // accessible menu action a user sees, then select the Files page.
-  await devtools.evaluate("[...document.querySelectorAll('button[aria-label=\"Add to split\"]')][0]?.click(); 1");
-  await waitFor(devtools.evaluate, "Boolean(document.querySelector('[role=menuitem]'))", Boolean, "coding split actions");
-  await devtools.evaluate("[...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent?.trim() === 'Files & Changes')?.click(); 1");
+  await waitFor(devtools.evaluate, "Boolean([...document.querySelectorAll('button, a, [role=button]')].find((item) => item.textContent?.includes('Theme smoke'))?.click() ?? false) || Boolean(document.querySelector('.project-file-list')) || (location.hash === '#/coding' && Boolean(document.querySelector('.coding-project-heading')))", Boolean, "smoke project card");
+  // A fresh project may already restore its split layout. Either use the
+  // visible launcher or select Files & Changes from the restored pane tabs.
+  const splitAction = await devtools.evaluate("(() => { const launcher = document.querySelector('button[aria-label=\"Add to split\"]'); if (launcher) { launcher.click(); return 'launcher'; } const tab = [...document.querySelectorAll('.coding-pane-tab-strip .workspace-tab-select')].find((item) => item.textContent?.trim().startsWith('Files & Changes')); if (tab) { tab.click(); return 'tab'; } return ''; })()");
+  if (splitAction === "launcher") {
+    await waitFor(devtools.evaluate, "Boolean(document.querySelector('[role=menuitem]'))", Boolean, "coding split actions");
+    await devtools.evaluate("[...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent?.trim() === 'Files & Changes')?.click(); 1");
+  }
   try {
     await waitFor(devtools.evaluate, "document.querySelector('.coding-pane-tab-strip .workspace-tab-select[aria-current=page]')?.textContent?.trim()", (value) => typeof value === "string" && value.startsWith("Files & Changes"), "project Files & Changes page");
   } catch (error) {

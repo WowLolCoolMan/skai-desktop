@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { reorderItem } from "../../app/reorderItem";
 
-export type CodingPanePanel = "editor" | "files-changes" | "side-chat" | "scratchpad" | "preview";
+export type CodingPanePanel = "activity" | "editor" | "files-changes" | "side-chat" | "terminal" | "review" | "scratchpad" | "preview";
 export type CodingPanePage = { id: string; panel: CodingPanePanel; filePath?: string };
 export type CodingPanePreset = "single" | "chat-files" | "chat-terminal" | "review" | "research";
 
 const DEFAULT_PAGES: CodingPanePage[] = [
+  { id: "coding-activity", panel: "activity" },
   { id: "coding-editor", panel: "editor" },
   { id: "coding-side-chat", panel: "side-chat" },
   { id: "coding-files-changes", panel: "files-changes" },
+  { id: "coding-terminal", panel: "terminal" },
+  { id: "coding-review", panel: "review" },
 ];
 
-const pagePanels: CodingPanePanel[] = ["editor", "files-changes", "side-chat", "scratchpad", "preview"];
+const pagePanels: CodingPanePanel[] = ["activity", "editor", "files-changes", "side-chat", "terminal", "review", "scratchpad", "preview"];
 const MAX_PAGES = 24;
 
 const PRESET_PAGES: Record<CodingPanePreset, CodingPanePage[]> = {
   single: [{ id: "coding-editor", panel: "editor" }, { id: "coding-files-changes", panel: "files-changes" }],
   "chat-files": [{ id: "coding-side-chat", panel: "side-chat" }, { id: "coding-files-changes", panel: "files-changes" }],
-  "chat-terminal": [{ id: "coding-editor", panel: "editor" }, { id: "coding-side-chat", panel: "side-chat" }],
+  "chat-terminal": [{ id: "coding-side-chat", panel: "side-chat" }, { id: "coding-terminal", panel: "terminal" }],
   review: [{ id: "coding-editor", panel: "editor" }, { id: "coding-side-chat", panel: "side-chat" }, { id: "coding-files-changes", panel: "files-changes" }],
   research: [{ id: "coding-side-chat", panel: "side-chat" }, { id: "coding-scratchpad", panel: "scratchpad" }, { id: "coding-files-changes", panel: "files-changes" }],
 };
@@ -26,7 +29,7 @@ const pagesKey = (projectId: string) => `skai.coding.panePages.${projectId}`;
 const versionKey = (projectId: string) => `skai.coding.panePagesVersion.${projectId}`;
 const activePageKey = (projectId: string) => `skai.coding.activePanePage.${projectId}`;
 const splitOpenKey = (projectId: string) => `skai.coding.splitOpen.${projectId}`;
-const PANE_ORDER: CodingPanePanel[] = ["editor", "side-chat", "files-changes", "scratchpad", "preview"];
+const PANE_ORDER: CodingPanePanel[] = ["activity", "editor", "side-chat", "files-changes", "terminal", "review", "scratchpad", "preview"];
 
 function normalizeCodingPanePage(value: unknown): CodingPanePage | null {
   if (!value || typeof value !== "object") return null;
@@ -43,7 +46,7 @@ function normalizeCodingPanePageId(id: string | null) {
 
 export function codingPanePageTitle(page: CodingPanePage) {
   if (page.filePath) return page.filePath.split(/[\\/]/).pop() ?? page.filePath;
-  return page.panel === "side-chat" ? "Side chat" : page.panel === "editor" ? "Editor" : page.panel === "files-changes" ? "Files & Changes" : page.panel === "scratchpad" ? "Scratchpad" : "Preview";
+  return page.panel === "activity" ? "Activity" : page.panel === "side-chat" ? "Side chat" : page.panel === "editor" ? "Editor" : page.panel === "files-changes" ? "Files & Changes" : page.panel === "terminal" ? "Terminal" : page.panel === "review" ? "Review" : page.panel === "scratchpad" ? "Scratchpad" : "Preview";
 }
 
 export function useCodingPaneWorkspace(projectId: string, legacyProjectId = projectId) {
@@ -57,7 +60,9 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
   useEffect(() => {
     let restoredPages = DEFAULT_PAGES;
     let legacyEditorPageIds: string[] = [];
+    let storedVersion = 0;
     try {
+      storedVersion = Number(localStorage.getItem(versionKey(paneScopeId)) ?? 0);
       const scopedValue = localStorage.getItem(pagesKey(paneScopeId));
       const legacyValue = paneScopeId !== legacyProjectId ? localStorage.getItem(pagesKey(legacyProjectId)) : null;
       const stored = JSON.parse(scopedValue ?? legacyValue ?? "null");
@@ -76,9 +81,13 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
           if (legacyDefaultOrder) {
             restoredPages = [...restoredPages].sort((a, b) => PANE_ORDER.indexOf(a.panel) - PANE_ORDER.indexOf(b.panel));
           }
+          if (storedVersion < 9) {
+            const requiredPanels: CodingPanePanel[] = ["activity", "terminal", "review"];
+            restoredPages = [...restoredPages, ...DEFAULT_PAGES.filter((page) => requiredPanels.includes(page.panel) && !restoredPages.some((existing) => existing.panel === page.panel))];
+          }
         }
       }
-      localStorage.setItem(versionKey(paneScopeId), "8");
+      localStorage.setItem(versionKey(paneScopeId), "9");
     } catch { /* use the standard project pages */ }
 
     const storedActiveId = localStorage.getItem(activePageKey(paneScopeId))
@@ -88,9 +97,10 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
     const normalizedActiveId = storedPageId && legacyEditorPageIds.includes(storedPageId) ? "coding-editor" : storedPageId;
     setActivePageId(normalizedActiveId && restoredPages.some((page) => page.id === normalizedActiveId)
       ? normalizedActiveId
-      : restoredPages.find((page) => page.panel === "editor")?.id ?? restoredPages[0].id);
-    setIsSplitOpen((localStorage.getItem(splitOpenKey(paneScopeId))
-      ?? (paneScopeId !== legacyProjectId ? localStorage.getItem(splitOpenKey(legacyProjectId)) : null)) === "true");
+      : restoredPages.find((page) => page.panel === "activity")?.id ?? restoredPages[0].id);
+    const storedSplitOpen = localStorage.getItem(splitOpenKey(paneScopeId))
+      ?? (paneScopeId !== legacyProjectId ? localStorage.getItem(splitOpenKey(legacyProjectId)) : null);
+    setIsSplitOpen(storedSplitOpen === null ? true : storedSplitOpen === "true");
     setLoadedProjectId(paneScopeId);
     setSplitLoadedProjectId(paneScopeId);
   }, [legacyProjectId, paneScopeId]);
@@ -141,7 +151,7 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
     const nextPages = PRESET_PAGES[preset].map((page) => ({ ...page }));
     setPages(nextPages);
     setIsSplitOpen(preset !== "single");
-    setActivePageId(nextPages[preset === "single" ? 0 : 1]?.id ?? nextPages[0].id);
+    setActivePageId(preset === "chat-terminal" ? "coding-terminal" : nextPages[preset === "single" ? 0 : 1]?.id ?? nextPages[0].id);
   }, []);
   const ensureSplitOpen = useCallback(() => setIsSplitOpen(true), []);
   const closeSplitView = useCallback(() => setIsSplitOpen(false), []);

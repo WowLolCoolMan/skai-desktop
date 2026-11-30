@@ -19,9 +19,12 @@ type CodingPaneTabsProps = {
 
 export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel, isSplitOpen, onSelect, onClose, onReorder, onOpenPanel, onApplyPreset, onCloseSplit }: CodingPaneTabsProps) {
   const actions = [
+    { label: "Activity", onSelect: () => onOpenPanel("activity") },
     { label: "Editor", onSelect: () => onOpenPanel("editor") },
     { label: "Side chat", onSelect: () => onOpenPanel("side-chat") },
     { label: "Files & Changes", onSelect: () => onOpenPanel("files-changes") },
+    { label: "Terminal", onSelect: () => onOpenPanel("terminal") },
+    { label: "Review", onSelect: () => onOpenPanel("review") },
     { label: "Scratchpad", onSelect: () => onOpenPanel("scratchpad") },
     { label: "Preview", onSelect: () => onOpenPanel("preview") },
   ];
@@ -34,14 +37,14 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
   ];
 
   if (!isSplitOpen) {
-    return <div className="coding-split-launcher"><OverflowMenu label="Add a pane" icon={<NavIcon name="plus" />} items={[...actions, ...presets]} /></div>;
+    return <div className="coding-split-launcher"><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={[...actions, ...presets]} /></div>;
   }
 
   return <div className="workspace-tab-strip coding-pane-tab-strip is-split-open" role="group" aria-label={contextLabel}>
     <div className="workspace-tab-list">{pages.map((page) => {
       const title = codingPanePageTitle(page);
-      const icon = page.panel === "side-chat" ? "chat" : page.panel === "files-changes" ? "project" : page.panel === "scratchpad" ? "document" : page.panel === "preview" ? "image" : "code";
-      const pinnedPanel = !page.filePath && ["editor", "side-chat", "files-changes"].includes(page.panel);
+      const icon = page.panel === "activity" ? "activity" : page.panel === "terminal" ? "terminal" : page.panel === "review" ? "compare" : page.panel === "side-chat" ? "chat" : page.panel === "files-changes" ? "project" : page.panel === "scratchpad" ? "document" : page.panel === "preview" ? "image" : "code";
+      const pinnedPanel = !page.filePath && ["activity", "editor", "side-chat", "files-changes", "terminal", "review"].includes(page.panel);
       return <div className={`workspace-tab${page.id === activePageId ? " is-active" : ""}${pinnedPanel ? " coding-pane-tab-pinned" : ""}`} key={page.id} draggable
         onDragStart={(event) => { event.dataTransfer.setData("text/skai-coding-pane", page.id); event.dataTransfer.effectAllowed = "move"; }}
         onDragOver={(event) => event.preventDefault()}
@@ -54,6 +57,6 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
         <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onClick={() => onClose(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
-    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add a pane" icon={<NavIcon name="plus" />} items={actions} />
+    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={actions} />
   </div>;
 }

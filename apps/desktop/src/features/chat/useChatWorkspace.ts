@@ -6,6 +6,13 @@ import { currentSpeechGeneration, selectedVoiceSettings, speakNativeResponse, st
 import { isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../../services/localOnly";
 import { extractVideoFrameAttachments, isVideoAttachment, videoMediaType } from "./videoFrameExtractor";
 
+function formatModelConnectionError(value: unknown, fallback = "The model request failed.") {
+  const message = value instanceof Error ? value.message : typeof value === "string" ? value : fallback;
+  return /ECONNREFUSED|actively refused|connection refused|failed to fetch|fetch failed/i.test(message)
+    ? "Could not reach the configured model endpoint. Start its runtime or check the endpoint in Models & Providers, then retry."
+    : message || fallback;
+}
+
 type ChatWorkspaceOptions = {
   request: AgentRequest;
   connection: "checking" | "ready" | "error";
@@ -285,7 +292,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         return;
       } catch (error) {
         setBusy(false);
-        onError(error instanceof Error ? error.message : "The coding task could not start.");
+        onError(formatModelConnectionError(error, "The coding task could not start."));
         return;
       }
     }
@@ -332,14 +339,14 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       response = await request("chat.complete", { provider, endpoint, model: responseModel, modelContextLength: modelMetadata?.contextLength ?? null, messages: next, responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
     } catch (error) {
       setBusy(false);
-      onError(error instanceof Error ? error.message : "The model request failed.");
+      onError(formatModelConnectionError(error));
       if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
       return;
     } finally {
       unsubscribe?.();
       if (activeChatOperationId.current === operationId) activeChatOperationId.current = null;
     }
-    if (!response.ok) { setBusy(false); onError(response.error?.message ?? "The model request failed."); if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); } return; }
+    if (!response.ok) { setBusy(false); onError(formatModelConnectionError(response.error?.message)); if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); } return; }
     if ((response.result as { cancelled?: boolean } | undefined)?.cancelled) {
       setMessages(next);
       if (!temporary) await saveConversation(next, savedId);

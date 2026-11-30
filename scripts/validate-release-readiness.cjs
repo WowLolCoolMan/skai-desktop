@@ -12,6 +12,6 @@ const required = [
 ];
 for (const [label, marker] of required) if (!workflow.includes(marker)) throw new Error(`Release workflow is missing the ${label} gate.`);
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-if (packageJson.version !== "0.1.4") throw new Error(`Release version must remain 0.1.4; found ${packageJson.version}.`);
+if (packageJson.version !== "0.1.5") throw new Error(`Release version must remain 0.1.5; found ${packageJson.version}.`);
 console.log("Release workflow contains signing, Windows lifecycle, Linux AppImage, exact-artifact, and updater-metadata gates.");
 console.log("Cryptographic signing and clean-machine upgrade/rollback evidence still require the configured CI secrets and Windows/Ubuntu runners.");

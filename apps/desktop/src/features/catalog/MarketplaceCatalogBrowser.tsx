@@ -337,6 +337,17 @@ export function MarketplaceCatalogBrowser({
                             </span>
                           )}
                         </div>
+                      ) : selected.id === "tool:artex" ? (
+                        <div className="plugins-detail-note">
+                          <strong>External self-hosted application · AGPL-3.0</strong>
+                          <span>ARTEX must be installed and operated separately. Its upstream setup uses PostgreSQL and a one-time setup token. Use it only on systems you own or are explicitly authorized to test.</span>
+                          <div className="plugins-detail-actions">
+                            <Button variant="primary" onClick={() => void window.skaiAgent?.updates?.open("https://github.com/BaaRai/ARTEX/blob/main/INSTALL.md")}>Installation guide</Button>
+                            <Button variant="secondary" onClick={() => void window.skaiAgent?.updates?.open("http://127.0.0.1:8787/")}>Open local instance</Button>
+                            <Button variant="ghost" onClick={() => void window.skaiAgent?.updates?.open("https://github.com/BaaRai/ARTEX/blob/main/LICENSE")}>View license</Button>
+                            <Button variant="ghost" onClick={() => void window.skaiAgent?.updates?.open("https://github.com/BaaRai/ARTEX")}>View source</Button>
+                          </div>
+                        </div>
                       ) : (
                         <div className="plugins-detail-note">
                           <strong>Safety boundary</strong>

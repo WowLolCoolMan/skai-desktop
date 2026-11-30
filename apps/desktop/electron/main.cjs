@@ -1219,6 +1219,7 @@ function createWindow() {
   );
   mainWindow = new BrowserWindow({
     ...windowBounds,
+    show: false,
     minWidth: 960,
     minHeight: 640,
     autoHideMenuBar: true,
@@ -1288,6 +1289,14 @@ function createWindow() {
   const devUrl = process.env.SKAI_DESKTOP_RENDERER_URL;
   if (devUrl) mainWindow.loadURL(devUrl);
   else mainWindow.loadFile(path.join(rendererRoot, "dist", "index.html"));
+  mainWindow.once("ready-to-show", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.show();
+    console.log(`[startup] Main workspace window ready (${devUrl ? `dev server ${devUrl}` : "built renderer"}).`);
+  });
+  mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (isMainFrame) console.error(`[startup] Renderer failed to load (${errorCode} ${errorDescription}): ${validatedURL}`);
+  });
   mainWindow.on("close", (event) => {
     writeWindowState(fsSync, windowStatePath, {
       bounds: mainWindow.getNormalBounds(),

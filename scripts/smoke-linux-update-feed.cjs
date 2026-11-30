@@ -16,7 +16,7 @@ const [packagedArg, currentArg] = process.argv.slice(2);
 const usePublishedFeed = process.argv.includes("--published-feed");
 const keepScratch = process.argv.includes("--keep-temp");
 const packagedApp = path.resolve(packagedArg || path.join(__dirname, "..", "dist", "electron", "linux-x64"));
-const currentAppImage = path.resolve(currentArg || path.join(__dirname, "..", "dist", "installer", "linux-x64", "Skai-Desktop-0.1.4-x64.AppImage"));
+const currentAppImage = path.resolve(currentArg || path.join(__dirname, "..", "dist", "installer", "linux-x64", "Skai-Desktop-0.1.5-x64.AppImage"));
 if (!fs.existsSync(path.join(packagedApp, "Skai Desktop")) || !fs.existsSync(path.join(packagedApp, "resources", "app", "package.json"))) throw new Error(`Packaged app directory is incomplete: ${packagedApp}`);
 if (!usePublishedFeed && !fs.existsSync(currentAppImage)) throw new Error(`Current AppImage not found: ${currentAppImage}`);
 
@@ -28,8 +28,8 @@ const homeDir = path.join(scratch, "profile", "home");
 const marker = path.join(configHome, "skai-desktop", "update-feed-marker.json");
 const userDataDir = path.join(scratch, "profile", "chromium");
 let devtoolsPort;
-const currentVersion = "0.1.4";
-const previousVersion = "0.1.3";
+const currentVersion = "0.1.5";
+const previousVersion = "0.1.4";
 let server;
 let feedUrl;
 let serverRequests = 0;
@@ -203,7 +203,7 @@ async function main() {
   fs.writeFileSync(marker, JSON.stringify({ purpose: "isolated AppImage update data-retention smoke", version: previousVersion }));
 
   if (usePublishedFeed) {
-    feedUrl = "https://github.com/WowLolCoolMan/skai-desktop/releases/download/v0.1.4/";
+    feedUrl = "https://github.com/WowLolCoolMan/skai-desktop/releases/download/v0.1.5/";
   } else {
     server = http.createServer((request, response) => {
       serverRequests++;
@@ -232,7 +232,7 @@ async function main() {
   }
   devtoolsPort = await getUnusedPort();
 
-  stage = "validate and stage 0.1.4 feed artifact";
+  stage = `validate and stage ${currentVersion} feed artifact`;
   const metadataPath = path.join(path.dirname(currentAppImage), "latest-linux.yml");
   let metadataText;
   if (usePublishedFeed) {
@@ -302,7 +302,7 @@ async function main() {
   const baselineState = await readUpdateState();
   if (baselineState?.currentVersion !== previousVersion) throw new Error(`The synthetic baseline opened as ${baselineState?.currentVersion ?? "unknown"}, expected ${previousVersion}.`);
 
-  stage = "wait for verified 0.1.4 AppImage download";
+  stage = `wait for verified ${currentVersion} AppImage download`;
   const deadline = Date.now() + 10 * 60_000;
   let state;
   while (Date.now() < deadline) {
@@ -380,7 +380,7 @@ async function main() {
     result: "passed",
     baseline: `${previousVersion} synthetic version from the published ${currentVersion} AppImage payload`,
     updated: updatedVersion,
-    feed: usePublishedFeed ? "published GitHub v0.1.4" : "isolated loopback",
+    feed: usePublishedFeed ? `published GitHub v${currentVersion}` : "isolated loopback",
     feedRequests: serverRequests,
     stagedUpdateStatus: state.status,
     userDataMarkerRetained: true,
