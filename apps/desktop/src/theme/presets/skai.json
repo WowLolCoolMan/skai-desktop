@@ -98,6 +98,7 @@
         "text-muted": "#555f79",
         "accent": "#6d4fd8",
         "accent-strong": "#5a3ec4",
+        "accent-text": "#5a3ec4",
         "on-accent": "#ffffff",
         "danger": "#b4233a",
         "danger-text": "#a01d33",

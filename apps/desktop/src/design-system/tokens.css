@@ -224,6 +224,9 @@
      for the focus ring and accent text; light gets its own accent with white text on it. */
   --skai-color-accent: #6d4fd8;
   --skai-color-accent-strong: #5a3ec4;
+  /* Keep accent labels/icons readable on light surfaces. The base accent is
+     intentionally tuned for fills; text needs the stronger step for AA. */
+  --skai-color-accent-text: #5a3ec4;
   --skai-color-on-accent: #ffffff;
   --skai-color-primary-on-accent: #ffffff;
   --skai-color-sidebar: #eef1f6;
