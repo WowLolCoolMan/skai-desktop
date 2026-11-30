@@ -84,9 +84,46 @@ public sealed class WorkspaceCommandRunner
             startInfo.ArgumentList.Add(command);
         }
 
-        using var windowsSandbox = isWindows
-            ? WindowsCommandSandbox.Start(Path.GetFullPath(selectedRoot), workingDirectory, command, startInfo.Environment.ToArray(), jobMemoryLimitBytesOverride)
-            : null;
+        WindowsCommandSandbox? windowsSandbox = null;
+        if (isWindows)
+        {
+            try
+            {
+                windowsSandbox = WindowsCommandSandbox.Start(Path.GetFullPath(selectedRoot), workingDirectory, command, startInfo.Environment.ToArray(), jobMemoryLimitBytesOverride);
+            }
+            catch (DllNotFoundException) when (OperatingSystem.IsWindows())
+            {
+                // Windows Server and some hosted runners do not ship the optional
+                // Process Security Environment API. Preserve path validation and
+                // fall back to the bounded Job Object below instead of crashing
+                // every approved command with a native DLL load error.
+                WindowsCommandSandbox.ValidateWorkspacePath(Path.GetFullPath(selectedRoot), workingDirectory);
+                startInfo.ArgumentList.Add("-NoLogo");
+                startInfo.ArgumentList.Add("-NoProfile");
+                startInfo.ArgumentList.Add("-NonInteractive");
+                startInfo.ArgumentList.Add("-Command");
+                startInfo.ArgumentList.Add(command);
+            }
+            catch (EntryPointNotFoundException) when (OperatingSystem.IsWindows())
+            {
+                WindowsCommandSandbox.ValidateWorkspacePath(Path.GetFullPath(selectedRoot), workingDirectory);
+                startInfo.ArgumentList.Add("-NoLogo");
+                startInfo.ArgumentList.Add("-NoProfile");
+                startInfo.ArgumentList.Add("-NonInteractive");
+                startInfo.ArgumentList.Add("-Command");
+                startInfo.ArgumentList.Add(command);
+            }
+            catch (PlatformNotSupportedException) when (OperatingSystem.IsWindows())
+            {
+                WindowsCommandSandbox.ValidateWorkspacePath(Path.GetFullPath(selectedRoot), workingDirectory);
+                startInfo.ArgumentList.Add("-NoLogo");
+                startInfo.ArgumentList.Add("-NoProfile");
+                startInfo.ArgumentList.Add("-NonInteractive");
+                startInfo.ArgumentList.Add("-Command");
+                startInfo.ArgumentList.Add(command);
+            }
+        }
+        using var windowsSandboxLease = windowsSandbox;
         using var process = windowsSandbox?.Process ?? new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         if (windowsSandbox is null && !process.Start()) throw new InvalidOperationException("The command process could not be started.");
         process.EnableRaisingEvents = true;

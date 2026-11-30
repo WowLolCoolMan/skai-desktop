@@ -52,6 +52,7 @@ internal sealed class WindowsCommandSandbox : IDisposable
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The Windows process security environment is available only on Windows.");
         var normalizedRoot = Path.GetFullPath(projectRoot);
         var normalizedWorkingDirectory = Path.GetFullPath(workingDirectory);
+        ValidateWorkspacePath(normalizedRoot, normalizedWorkingDirectory);
         EnsureSafeWorkspacePath(normalizedRoot);
         if (!IsWithin(normalizedRoot, normalizedWorkingDirectory)) throw new UnauthorizedAccessException("The selected command directory escapes the project root.");
         EnsureNoReparsePoints(normalizedWorkingDirectory);
@@ -98,6 +99,17 @@ internal sealed class WindowsCommandSandbox : IDisposable
             if (psecSpecification != IntPtr.Zero) Marshal.FreeHGlobal(psecSpecification);
             FreeSid(appContainerSid);
         }
+    }
+
+    /// <summary>Keep path safety checks available when the optional OS PSEC API is absent.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static void ValidateWorkspacePath(string projectRoot, string workingDirectory)
+    {
+        var normalizedRoot = Path.GetFullPath(projectRoot);
+        var normalizedWorkingDirectory = Path.GetFullPath(workingDirectory);
+        EnsureSafeWorkspacePath(normalizedRoot);
+        if (!IsWithin(normalizedRoot, normalizedWorkingDirectory)) throw new UnauthorizedAccessException("The selected command directory escapes the project root.");
+        EnsureNoReparsePoints(normalizedWorkingDirectory);
     }
 
     [SupportedOSPlatform("windows")]
