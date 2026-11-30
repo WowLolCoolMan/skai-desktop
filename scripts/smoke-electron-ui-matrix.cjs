@@ -2015,6 +2015,13 @@ async function main() {
           console.log(`[chat-omnimodal] ${JSON.stringify({ menuItems: ["Files and folders", "Audio file", "Documents only", "Voice input", "Voice Mode"] })}`);
         }
         if (route === "usage" && process.env.UI_MATRIX_EXERCISE_SETTINGS_OVERLAY === "1" && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
+          // Usage is lazy-loaded. The navigation title updates synchronously,
+          // while the page component can mount a few frames later on a cold
+          // packaged Electron process (notably on Windows CI). Wait for the
+          // route marker before asserting its shell and opening Settings so
+          // this check exercises the real page instead of a transient frame.
+          const usagePageReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.usage-page')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+          if (!usagePageReady) throw new Error("Usage page did not mount before the Settings overlay check.");
           const routeShell = await cdp.evaluate(`(() => ({ usage: Boolean(document.querySelector('.usage-page')), tabs: Boolean(document.querySelector('.workspace-tabs-hotkeys')), threadTab: Boolean(document.querySelector('.workspace-tabs-hotkeys .workspace-tab')) }))()`);
           if (!routeShell.usage || routeShell.tabs || routeShell.threadTab) throw new Error(`Usage should use the route shell without a current-thread tab: ${JSON.stringify(routeShell)}`);
           await clickInRenderer(cdp, '.global-rail button[aria-label="Settings"]');
