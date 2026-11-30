@@ -3271,7 +3271,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-agent-trigger > span > small { font-size: var(--skai-text-3xs); }
 .new-chat-button { min-height: 38px; padding-inline: 10px; border-radius: var(--skai-radius-md); text-align: left; }
 .new-chat-button > .nav-icon { width: 15px; height: 15px; }
-.new-chat-button kbd { margin-left: auto; padding: 2px 5px; border: 1px solid color-mix(in srgb, currentColor 26%, transparent); border-radius: var(--skai-radius-xs); color: color-mix(in srgb, currentColor 76%, transparent); font-size: var(--skai-text-3xs); font-weight: 500; }
+.new-chat-button kbd { margin-left: auto; padding: 2px 5px; border: 1px solid color-mix(in srgb, var(--skai-color-on-accent) 42%, transparent); border-radius: var(--skai-radius-xs); color: var(--skai-color-on-accent); font-size: var(--skai-text-3xs); font-weight: 500; }
 .sidebar-workspace-nav { display: grid; gap: 13px; min-height: 0; max-height: 43vh; flex: 0 1 auto; overflow: auto; scrollbar-width: thin; }
 .sidebar-nav-group { display: grid; gap: 2px; }
 .sidebar-nav-group > .sidebar-label { margin: 0 8px 4px; color: var(--skai-color-text-muted); font-size: var(--skai-text-3xs); letter-spacing: .09em; }
