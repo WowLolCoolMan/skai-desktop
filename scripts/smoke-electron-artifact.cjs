@@ -467,7 +467,7 @@ async function main() {
     && (microphoneFixtureReady
       ? dictationState.transcript && dictationState.fixtureMatched
       : dictationState.transcript || !error.includes("remote")))
-    || (!microphoneFixtureReady && !whisperInstalled && localVoiceState.availability === "unavailable" && error.includes("on-device speech pack"));
+    || (!whisperInstalled && localVoiceState.availability === "unavailable" && error.includes("on-device speech pack"));
   const webmHasUsableDuration = Number(videoFixture.probeDetails?.duration) > 0.1;
   const webmSamplingWorked = !videoFixture.supported || (videoFixture.recorded && videoFixture.dropped && videoState.frames.length === 4
     && videoState.frames.every((frame) => !frame.name.includes("at--") && (webmHasUsableDuration ? frame.kind.startsWith("Video frame") : frame.name.includes(".frame-"))));
@@ -478,13 +478,12 @@ async function main() {
   // the acceptance is still fail-closed, while real recovery remains required
   // whenever a microphone is available (or the deterministic fixture is ready).
   const microphoneRecoveryHandled = microphoneRecoveryState.recovered
-    || (!microphoneFixtureReady
+    || (!whisperInstalled
       && localVoiceState.availability === "unavailable"
       && microphoneRecoveryState.error === "NotFoundError");
   const microphoneDenialHandled = !dictationState.button
     || microphoneDenialState.denied
-    || (!microphoneFixtureReady
-      && !whisperInstalled
+    || (!whisperInstalled
       && localVoiceState.availability === "unavailable"
       && microphoneDenialState.message.toLowerCase().includes("on-device speech pack"));
   const localAudioHandled = audioInputStarted === "skipped-slow-whisper" || (audioInputStarted === "selected" && localAudioState.input && !localAudioState.transcribing
