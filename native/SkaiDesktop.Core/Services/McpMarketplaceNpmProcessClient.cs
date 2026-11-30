@@ -27,7 +27,16 @@ public sealed class McpMarketplaceNpmProcessClient : IMcpClient
         _sensitiveValue = sensitiveValue;
         _process.ErrorDataReceived += CaptureError;
         _process.BeginErrorReadLine();
-        _client = new McpStdioClient(serverId, process.StandardOutput.BaseStream, process.StandardInput.BaseStream, connectionRegistry: registry);
+        // A first-use npm MCP connection can spend well over the normal 30-second
+        // request budget downloading and booting its pinned package on a cold
+        // machine. Keep the general stdio client bounded, but give reviewed local
+        // marketplace packages a startup window that matches that real workflow.
+        _client = new McpStdioClient(
+            serverId,
+            process.StandardOutput.BaseStream,
+            process.StandardInput.BaseStream,
+            requestTimeout: TimeSpan.FromMinutes(2),
+            connectionRegistry: registry);
     }
 
     public static McpMarketplaceNpmProcessClient Start(McpConnectionRegistry registry, string profileId, string? folderPath = null, string? connectionString = null, string? serverId = null)
