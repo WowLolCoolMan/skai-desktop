@@ -275,7 +275,7 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'skai-electron'
           $publish = Join-Path $env:GITHUB_WORKSPACE 'dist/electron/win-x64'
           New-Item -ItemType Directory -Force $root | Out-Null
-          Copy-Item 'docs/ELECTRON_DEFAULT_RUNTIME.md' $publish
+          Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'docs/engineering/ELECTRON_DEFAULT_RUNTIME.md') $publish
           Compress-Archive -Path (Join-Path $publish '*') -DestinationPath (Join-Path $root 'Skai-Desktop-electron-win-x64.zip')
           $installer = Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/Skai-Desktop-0.1.5-Setup-x64.exe'
           Copy-Item $installer $root
@@ -295,7 +295,7 @@ jobs:
           mkdir -p "$root"
             cp "$appimage_dir/Skai-Desktop-0.1.5-x64.AppImage" "$root/"
           cp "$appimage_dir/latest-linux.yml" "$root/"
-          cp docs/ELECTRON_DEFAULT_RUNTIME.md "$publish/"
+          cp "$GITHUB_WORKSPACE/docs/engineering/ELECTRON_DEFAULT_RUNTIME.md" "$publish/"
           tar -czf "$root/Skai-Desktop-electron-linux-x64.tar.gz" -C "$publish" .
           sha256sum "$root/Skai-Desktop-electron-linux-x64.tar.gz" > "$root/SHA256SUMS-electron-linux-x64.txt"
           if [ "${RELEASE_SIGNING_READY:-}" = 'true' ]; then
