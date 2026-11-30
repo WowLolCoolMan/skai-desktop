@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AgentResponse } from "../../../shared/contracts";
+import type { Route } from "../../app/types";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
 import "./DiagnosticsPanel.css";
 
@@ -15,6 +16,17 @@ type DiagnosticsSnapshot = {
   cards: DiagnosticCard[];
 };
 
+type DiagnosticsPanelProps = {
+  onNavigate?: (route: Route) => void;
+};
+
+const fixDestinations: Partial<Record<DiagnosticCard["id"], { label: string; route: Route }>> = {
+  "models.runtime.status": { label: "Set up models", route: "models" },
+  "voice.status": { label: "Set up voice", route: "marketplace" },
+  "image.runtime.status": { label: "Set up images", route: "images" },
+  "system.capacity": { label: "Review models", route: "models" },
+};
+
 function tone(state: DiagnosticCard["state"]): "success" | "warning" | "danger" | "neutral" {
   return state === "ready" ? "success" : state === "error" ? "danger" : state === "warning" ? "warning" : "neutral";
 }
@@ -23,7 +35,7 @@ function stateLabel(state: DiagnosticCard["state"]) {
   return state === "ready" ? "Ready" : state === "error" ? "Needs attention" : state === "warning" ? "Review" : "Unknown";
 }
 
-export function DiagnosticsPanel() {
+export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
   const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -79,7 +91,10 @@ export function DiagnosticsPanel() {
       <StatusBadge tone={snapshot ? (snapshot.cards.some((card) => card.state === "error") ? "warning" : "success") : "neutral"}>{summary}</StatusBadge>
     </div>
     <div className="diagnostics-panel-actions"><Button variant="secondary" type="button" disabled={busy} onClick={() => void refresh()}>{busy ? "Checking locally…" : "Refresh checks"}</Button><Button variant="ghost" type="button" disabled={!snapshot} onClick={() => void copySummary()}>Copy summary</Button>{snapshot && <span className="settings-help">Captured {new Date(snapshot.capturedAt).toLocaleTimeString()}</span>}</div>
-    {snapshot && <div className="diagnostics-card-grid" aria-label="Local diagnostic checks">{snapshot.cards.map((card) => <article className={`diagnostics-card is-${card.state}`} key={card.id}><div><strong>{card.label}</strong><small>{card.detail}</small></div><StatusBadge tone={tone(card.state)}>{stateLabel(card.state)}</StatusBadge></article>)}</div>}
+    {snapshot && <div className="diagnostics-card-grid" aria-label="Local diagnostic checks">{snapshot.cards.map((card) => {
+      const fix = card.state !== "ready" ? fixDestinations[card.id] : undefined;
+      return <article className={`diagnostics-card is-${card.state}`} key={card.id}><div className="diagnostics-card-copy"><strong>{card.label}</strong><small>{card.detail}</small></div><div className="diagnostics-card-actions"><StatusBadge tone={tone(card.state)}>{stateLabel(card.state)}</StatusBadge>{fix && onNavigate ? <Button variant="primary" type="button" title={`Fix ${card.label}`} aria-label={`Fix ${card.label}`} onClick={() => onNavigate(fix.route)}>{fix.label}</Button> : card.state !== "ready" ? <Button variant="ghost" type="button" title={`Retry ${card.label} check`} aria-label={`Retry ${card.label} check`} onClick={() => void refresh()}>Retry</Button> : null}</div></article>;
+    })}</div>}
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="settings-help" role="status">{notice}</p>}
   </section>;

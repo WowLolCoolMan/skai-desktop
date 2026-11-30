@@ -7,7 +7,9 @@
 .diagnostics-card { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 13px 14px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface-soft); }
 .diagnostics-card.is-error { border-color: color-mix(in srgb, var(--skai-color-danger) 45%, var(--skai-color-border)); }
 .diagnostics-card.is-warning { border-color: color-mix(in srgb, var(--skai-color-warning) 45%, var(--skai-color-border)); }
-.diagnostics-card div { display: grid; gap: 4px; min-width: 0; }
+.diagnostics-card-copy { display: grid; gap: 4px; min-width: 0; }
+.diagnostics-card-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.diagnostics-card-actions .ui-button { min-height: 30px; padding-inline: 9px; }
 .diagnostics-card strong { font-size: var(--skai-text-sm); }
 .diagnostics-card small { color: var(--skai-color-text-muted); line-height: 1.35; }
-@media (max-width: 760px) { .diagnostics-panel-heading { display: grid; } .diagnostics-card-grid { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .diagnostics-panel-heading { display: grid; } .diagnostics-card-grid { grid-template-columns: 1fr; } .diagnostics-card-actions { align-items: flex-end; flex-direction: column; } }
