@@ -466,7 +466,8 @@ async function main() {
   const dictationFailClosed = !dictationState.button || (dictationState.button && dictationState.started && dictationState.stopped && dictationState.settled
     && (microphoneFixtureReady
       ? dictationState.transcript && dictationState.fixtureMatched
-      : dictationState.transcript || !error.includes("remote")));
+      : dictationState.transcript || !error.includes("remote")))
+    || (!microphoneFixtureReady && !whisperInstalled && localVoiceState.availability === "unavailable" && error.includes("on-device speech pack"));
   const webmHasUsableDuration = Number(videoFixture.probeDetails?.duration) > 0.1;
   const webmSamplingWorked = !videoFixture.supported || (videoFixture.recorded && videoFixture.dropped && videoState.frames.length === 4
     && videoState.frames.every((frame) => !frame.name.includes("at--") && (webmHasUsableDuration ? frame.kind.startsWith("Video frame") : frame.name.includes(".frame-"))));

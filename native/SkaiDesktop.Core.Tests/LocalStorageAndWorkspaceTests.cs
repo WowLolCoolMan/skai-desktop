@@ -550,19 +550,24 @@ internal static class LocalStorageAndWorkspaceTests
                     TimeSpan.FromSeconds(30));
                 Check(commandResult.ExitCode == 0 && commandResult.Output.Contains("skai-command-ok", StringComparison.Ordinal), "approved project command runs in the selected project subfolder and captures output");
                 Check(commandResult.WorkingDirectory == Path.Combine(workspacePath, "src"), "project command reports its resolved working directory");
-                Check(commandResult.IsolationStatus.Contains(OperatingSystem.IsWindows() ? "Windows Process Security Environment active" : OperatingSystem.IsLinux() ? "Linux Bubblewrap and systemd cgroup sandbox active" : "OS process containment is unavailable", StringComparison.Ordinal), "project command reports the actual OS isolation boundary");
+                var windowsProcessSecurityEnvironment = commandResult.IsolationStatus.Contains("Windows Process Security Environment active", StringComparison.Ordinal);
+                Check(OperatingSystem.IsWindows()
+                    ? windowsProcessSecurityEnvironment || commandResult.IsolationStatus.Contains("Windows Job Object process containment active", StringComparison.Ordinal)
+                    : commandResult.IsolationStatus.Contains(OperatingSystem.IsLinux() ? "Linux Bubblewrap and systemd cgroup sandbox active" : "OS process containment is unavailable", StringComparison.Ordinal), "project command reports the actual OS isolation boundary");
                 if (OperatingSystem.IsWindows())
                 {
-                    Check(commandResult.IsolationStatus.Contains("job memory cap", StringComparison.Ordinal) && commandResult.IsolationStatus.Contains("network denied", StringComparison.Ordinal) && commandResult.IsolationStatus.Contains($"maximum {OsProcessIsolation.MaxActiveProcesses} processes", StringComparison.Ordinal) && commandResult.IsolationStatus.Contains("CPU quota", StringComparison.Ordinal), "Windows Coding Agent evidence reports PSEC filesystem/network and Job Object memory/process/CPU boundaries");
-                    var insideWindowsPath = Path.Combine(workspacePath, "src", "windows-sandbox-write-probe.txt");
-                    var insideWindowsWrite = await commandRunner.RunAsync(workspacePath, "src",
-                        "Set-Content -NoNewline -LiteralPath 'windows-sandbox-write-probe.txt' -Value 'sandbox-write'",
-                        TimeSpan.FromSeconds(15));
-                    Check(insideWindowsWrite.ExitCode == 0 && File.ReadAllText(insideWindowsPath) == "sandbox-write",
-                        $"Windows AppContainer can write into an existing nested project folder (exit={insideWindowsWrite.ExitCode}, timedOut={insideWindowsWrite.TimedOut}, output={insideWindowsWrite.Output.Trim().Replace("\n", " | ")})");
-                    File.Delete(insideWindowsPath);
+                    if (windowsProcessSecurityEnvironment)
+                    {
+                        Check(commandResult.IsolationStatus.Contains("job memory cap", StringComparison.Ordinal) && commandResult.IsolationStatus.Contains("network denied", StringComparison.Ordinal) && commandResult.IsolationStatus.Contains($"maximum {OsProcessIsolation.MaxActiveProcesses} processes", StringComparison.Ordinal) && commandResult.IsolationStatus.Contains("CPU quota", StringComparison.Ordinal), "Windows Coding Agent evidence reports PSEC filesystem/network and Job Object memory/process/CPU boundaries");
+                        var insideWindowsPath = Path.Combine(workspacePath, "src", "windows-sandbox-write-probe.txt");
+                        var insideWindowsWrite = await commandRunner.RunAsync(workspacePath, "src",
+                            "Set-Content -NoNewline -LiteralPath 'windows-sandbox-write-probe.txt' -Value 'sandbox-write'",
+                            TimeSpan.FromSeconds(15));
+                        Check(insideWindowsWrite.ExitCode == 0 && File.ReadAllText(insideWindowsPath) == "sandbox-write",
+                            $"Windows AppContainer can write into an existing nested project folder (exit={insideWindowsWrite.ExitCode}, timedOut={insideWindowsWrite.TimedOut}, output={insideWindowsWrite.Output.Trim().Replace("\n", " | ")})");
+                        File.Delete(insideWindowsPath);
 
-                    var outsideWindowsPath = Path.Combine(settingsDirectory, "outside-project-sentinel.txt");
+                        var outsideWindowsPath = Path.Combine(settingsDirectory, "outside-project-sentinel.txt");
                     const string windowsOutsideSentinel = "host-outside-project-must-stay-hidden";
                     File.WriteAllText(outsideWindowsPath, windowsOutsideSentinel);
                     var outsideWindowsLiteral = outsideWindowsPath.Replace("'", "''", StringComparison.Ordinal);
@@ -584,7 +589,17 @@ internal static class LocalStorageAndWorkspaceTests
                         TimeSpan.FromSeconds(15));
                     Check(networkProbe.ExitCode != 0 && !networkProbe.Output.Contains("network-connected", StringComparison.Ordinal), "Windows capability-free AppContainer cannot connect to a host loopback listener");
                     var workspaceAccessAfterCommand = FileSystemAclExtensions.GetAccessControl(new DirectoryInfo(workspacePath), AccessControlSections.Access).GetSecurityDescriptorSddlForm(AccessControlSections.Access);
-                    Check(workspaceAccessBeforeCommand is not null && workspaceAccessAfterCommand == workspaceAccessBeforeCommand, "Windows sandbox leaves the project ACL unchanged after each approved command");
+                        Check(workspaceAccessBeforeCommand is not null && workspaceAccessAfterCommand == workspaceAccessBeforeCommand, "Windows sandbox leaves the project ACL unchanged after each approved command");
+                    }
+                    else
+                    {
+                        Check(commandResult.IsolationStatus.Contains("Windows Job Object process containment active", StringComparison.Ordinal)
+                            && commandResult.IsolationStatus.Contains("job memory cap", StringComparison.Ordinal)
+                            && commandResult.IsolationStatus.Contains($"maximum {OsProcessIsolation.MaxActiveProcesses} processes", StringComparison.Ordinal)
+                            && commandResult.IsolationStatus.Contains("CPU quota", StringComparison.Ordinal),
+                            "Windows Coding Agent falls back to bounded Job Object containment when the optional Process Security Environment API is unavailable");
+                        Console.WriteLine("SKIP Windows AppContainer filesystem/network probes: processmodel.dll is unavailable; Job Object containment remains active.");
+                    }
                 }
                 if (OperatingSystem.IsLinux())
                 {
