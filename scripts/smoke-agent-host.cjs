@@ -354,7 +354,7 @@ async function run() {
     request.on("end", () => {
       groupModelRequests.push(JSON.parse(body));
       response.writeHead(200, { "content-type": "text/event-stream" });
-      response.end('data: {"choices":[{"delta":{"content":"persona group smoke reply"}}]}\n\ndata: [DONE]\n\n');
+      response.end('data: {"choices":[{"delta":{"content":"Persona group smoke reply — let us make a small, useful plan together."}}]}\n\ndata: [DONE]\n\n');
     });
   });
   pendingSmokeServers.add(groupModelServer);
@@ -363,7 +363,7 @@ async function run() {
   const groupReply = await request("persona.group.complete", { personaIds: [personaId, secondPersona.result.persona.id], messages: [{ role: "user", content: "What should we make together?" }], provider: "Local API", endpoint: `http://127.0.0.1:${groupPort}/v1`, model: "persona-group-smoke-model" });
   await new Promise(resolve => groupModelServer.close(resolve));
   pendingSmokeServers.delete(groupModelServer);
-  if (!groupReply.ok || groupReply.result?.turns?.length !== 2 || groupReply.result.turns.some(turn => turn.content !== "persona group smoke reply") || groupReply.result.memoryScope !== "group-only" || groupModelRequests.length !== 2 || groupModelRequests.some(modelRequest => !modelRequest.messages.some(message => message.role === "system" && message.content.includes("AI simulation of"))))
+  if (!groupReply.ok || groupReply.result?.turns?.length !== 2 || groupReply.result.turns.some(turn => turn.content !== "Persona group smoke reply — let us make a small, useful plan together.") || groupReply.result.memoryScope !== "group-only" || groupModelRequests.length !== 2 || groupModelRequests.some(modelRequest => !modelRequest.messages.some(message => message.role === "system" && message.content.includes("AI simulation of"))))
     throw new Error(`persona.group.complete did not produce isolated, labeled replies for each selected persona: ${JSON.stringify(groupReply)}`);
   const standardChats = await request("conversations.list");
   const personaChats = await request("conversations.list", { scope: "persona" });

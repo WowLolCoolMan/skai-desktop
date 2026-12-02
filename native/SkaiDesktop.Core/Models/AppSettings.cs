@@ -24,7 +24,7 @@ public sealed class AppSettings
     public bool AirLlmAutoFallbackEnabled { get; set; } = true;
     /// <summary>Allows model repositories that require custom Python code. Off by default.</summary>
     public bool AirLlmAllowRemoteCode { get; set; }
-    /// <summary>Python executable used by the built-in AirLLM sidecar.</summary>
+    /// <summary>Python executable used by the optional AirLLM sidecar.</summary>
     public string AirLlmPythonPath { get; set; } = "python";
     /// <summary>Optional local directory for Hugging Face downloads and AirLLM layer shards.</summary>
     public string? AirLlmCachePath { get; set; }

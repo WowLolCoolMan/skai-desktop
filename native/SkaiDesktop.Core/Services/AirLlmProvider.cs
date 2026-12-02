@@ -116,7 +116,7 @@ public sealed class AirLlmProvider
 
         var script = ResolveScriptPath();
         if (script is null)
-            throw new InvalidOperationException("The built-in AirLLM runtime is not installed. Install the Skai AirLLM runtime or set SKAI_AIRLLM_SCRIPT to its worker path.");
+            throw new InvalidOperationException("The optional AirLLM runtime is not installed. Install it from Marketplace or set SKAI_AIRLLM_SCRIPT to an explicitly configured worker path.");
 
         await _requestGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try

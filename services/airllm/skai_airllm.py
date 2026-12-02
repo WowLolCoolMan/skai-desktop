@@ -1,4 +1,4 @@
-"""Skai's built-in AirLLM worker.
+"""Skai's optional AirLLM worker.
 
 One JSON request is read from stdin and JSON events are written to stdout.
 The worker is intentionally stateless per process; Skai serializes requests so
