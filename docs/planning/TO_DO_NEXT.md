@@ -57,6 +57,18 @@ Mark an item done only when the linked workflow has evidence.
   cross-platform build reaches Windows-only adapters; no test or build error
   was reported.
 
+### Contradiction-before-edit acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Added an end-to-end disposable Agent Host smoke fixture that
+  saves a project instruction forbidding edits to `status-smoke.txt`, queues a
+  task that asks to edit that file, and verifies execution stops in `blocked`
+  state with a reviewable contradiction reason and no model run. This protects
+  the existing conservative detector and the user-facing “Contradiction
+  flagged before editing” task state from regression.
+- **Evidence:** `npm run smoke:agent-host` (replacement host smoke passed,
+  including the new contradiction-gate assertion).
+
 ### Engineering health gate — completed in this pass
 
 - **Status / owner:** Done · Codex

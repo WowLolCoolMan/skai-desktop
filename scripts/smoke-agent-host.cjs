@@ -378,6 +378,30 @@ async function run() {
   if (remoteSettings.ok || !remoteSettings.error?.message.includes("local loopback")) throw new Error("settings.save accepted a non-local model endpoint.");
   const restoredSettings = await request("settings.save", { endpoint: settings.result.endpoint, model: settings.result.model, provider: "Ollama" });
   if (!restoredSettings.ok) throw new Error("settings.save could not restore the disposable local profile.");
+  const contradictionProject = await request("project.save", {
+    id: project.result.id,
+    name: "Git status smoke",
+    folderPaths: [tempRoot],
+    instructions: "Do not edit status-smoke.txt; keep the smoke fixture read-only.",
+  });
+  if (!contradictionProject.ok) throw new Error("project.save could not persist the contradiction fixture instructions.");
+  const contradictionTask = await request("tasks.plan", {
+    title: "Contradiction gate smoke",
+    instruction: "Edit status-smoke.txt to add a verification line.",
+    environment: "local",
+    projectId: project.result.id,
+  });
+  if (!contradictionTask.ok || contradictionTask.result?.status !== "proposed") throw new Error("tasks.plan did not create the contradiction gate fixture.");
+  const contradictionQueued = await request("tasks.queue", { id: contradictionTask.result.id });
+  if (!contradictionQueued.ok || contradictionQueued.result?.status !== "queued") throw new Error("tasks.queue did not queue the contradiction gate fixture.");
+  const contradictionExecution = await request("tasks.execute", { id: contradictionTask.result.id });
+  if (!contradictionExecution.ok || contradictionExecution.result?.status !== "blocked" || !contradictionExecution.result?.resultSummary?.includes("Contradiction flagged before editing") || !Array.isArray(contradictionExecution.result?.contradictions) || contradictionExecution.result.contradictions.length === 0)
+    throw new Error(`tasks.execute did not stop before editing on a project contradiction: ${JSON.stringify(contradictionExecution)}`);
+  const contradictionTaskSnapshot = await request("tasks.list");
+  const blockedContradictionTask = contradictionTaskSnapshot.result?.find(task => task.id === contradictionTask.result.id);
+  if (!contradictionTaskSnapshot.ok || blockedContradictionTask?.status !== "blocked" || !blockedContradictionTask.resultSummary?.includes("status-smoke.txt"))
+    throw new Error(`tasks.list did not retain the reviewable contradiction reason: ${JSON.stringify(blockedContradictionTask)}`);
+  console.log("Contradiction gate smoke passed: conflicting project instructions blocked the task before editing.");
   const planned = await request("tasks.plan", { title: "Protocol smoke task", instruction: "Review the local task workflow.", environment: "local", responseMode: "security" });
   if (!planned.ok || planned.result?.status !== "proposed") throw new Error("tasks.plan did not create a proposed local task.");
   const approvalTask = await request("tasks.plan", { title: "Approval smoke task", instruction: "Wait for explicit approval.", environment: "local", requiresApproval: true });
