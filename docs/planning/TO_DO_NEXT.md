@@ -56,6 +56,11 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   scripts/smoke-electron-artifact.cjs`, desktop typecheck/build, Electron
   packaging, and the packaged artifact smoke passed on 2026-12-02; the smoke
   logs both boundary states for review.
+- **Follow-up hardening:** Settings now treats a persisted AirLLM choice as
+  unavailable when the optional environment is absent, selects the first
+  available local provider, and links the user back to Marketplace → Tools.
+  This keeps stale profiles usable without reintroducing AirLLM into the default
+  provider list.
 
 ### Documentation and acceptance baseline — completed in this slice
 
