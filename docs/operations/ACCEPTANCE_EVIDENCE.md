@@ -938,3 +938,33 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: live external model
   runtimes, native compositor behavior, and manual accessibility/visual review
   remain open.
+
+### Slice 50 — AirLLM optional Marketplace boundary
+
+- Outcome: AirLLM is exposed as an optional Marketplace runtime instead of a
+  built-in provider. The embedded Marketplace Models → Tools surface keeps the
+  AirLLM runtime row reachable beside other local tools, while Settings only
+  adds AirLLM to the provider selector when `airllm.status` reports installed
+  dependencies. The staged worker is an installer seam; Python dependencies
+  and model weights are not downloaded by packaging or smoke setup.
+- Success check: `npm run smoke:airllm` passed with a structured CUDA/NVIDIA
+  preflight error and no model-weight download. Desktop typecheck/build,
+  Electron packaging, the packaged artifact smoke, the focused Marketplace UI
+  matrix, syntax, hygiene, acceptance-evidence, and `git diff --check` passed
+  on 2026-12-02. Artifact output recorded both the provider boundary and the
+  Marketplace row/install action.
+- Failure check: the artifact smoke fails if Settings provider visibility
+  disagrees with the runtime dependency state, if the embedded Tools route
+  unmounts before the AirLLM row is visible, or if the explicit install action
+  and optional-runtime disclosure are missing. It does not claim compatible
+  model inference or hardware fit.
+- Disposable profile / cleanup: packaged checks use a throwaway Electron and
+  Agent Host profile; the AirLLM host smoke uses its bounded fixture and does
+  not modify a user's model cache, Python environment, or credentials.
+- Network and privacy boundary: no hosted inference is used. AirLLM setup is
+  user-triggered from Marketplace and remains a local dependency/model-storage
+  decision.
+- Unverified platforms, integrations, or hardware: model-family compatibility,
+  hardware-aware scheduling, real dependency installation, model inference,
+  native macOS/Linux behavior, and manual accessibility/visual review remain
+  open before a public-readiness claim.
