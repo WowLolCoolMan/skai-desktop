@@ -129,7 +129,12 @@ public sealed partial class ModelLibraryService(HttpClient? httpClient = null, s
                                     || Directory.EnumerateFiles(snapshotPath, "*.bin", SearchOption.TopDirectoryOnly).Any()
                                     || Directory.EnumerateFiles(snapshotPath, "*.pt", SearchOption.TopDirectoryOnly).Any()));
                         if (!usableSnapshot) continue;
-                        found.Add(new InstalledLocalModel("AirLLM", modelId, string.Empty, "Hugging Face cache", null, true));
+                        // The cache is an installation source, not the model's
+                        // identity. Showing "Hugging Face cache" as the
+                        // display name makes an arbitrary snapshot look like
+                        // a selectable model and hides what the user would
+                        // actually route through AirLLM.
+                        found.Add(new InstalledLocalModel("AirLLM", modelId, string.Empty, ModelDisplayNameFormatter.Format(modelId), null, true));
                     }
                     catch (IOException) { }
                     catch (UnauthorizedAccessException) { }

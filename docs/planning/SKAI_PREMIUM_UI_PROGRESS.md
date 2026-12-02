@@ -43,6 +43,12 @@ the window. The packaged onboarding smoke checks the popover at all five
 supported window sizes, and the full matrix plus overflow and accessibility
 passes remain green.
 
+The model inventory received a small clarity pass after a packaged review
+showed an AirLLM entry labeled only as “Hugging Face cache.” Cached snapshots
+now display the formatted repository/model identity while retaining the
+optional AirLLM/PyTorch route metadata. Native and packaged Models checks pass;
+the cache fixture is disposable and does not touch a user's real model store.
+
 ## Release loop audit — 2026-11-28
 
 The release loop is active. This section is the single triaged issue ledger;

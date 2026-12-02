@@ -66,6 +66,19 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
 - **Evidence:** `npm run smoke:marketplace-host` (0 warnings, 0 errors).
 Mark an item done only when the linked workflow has evidence.
 
+### Model cache identity cleanup — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Hugging Face snapshots discovered for the optional AirLLM route
+  now use a formatted repository/model ID as their display name. The cache
+  root is no longer presented as “Hugging Face cache,” so the Models page and
+  model picker distinguish the actual artifact from its PyTorch sidecar/runtime
+  and keep the optional AirLLM route explicit.
+- **Evidence:** Native regression creates and removes a disposable HF snapshot
+  and verifies `Qwen/Qwen3-32B` renders as `Qwen3 32B`; `npm test`, desktop
+  typecheck/build, Electron packaging, and the five-size packaged Models
+  selection smoke passed on 2026-12-02.
+
 ### Native core regression coverage — completed in this slice
 
 - **Status / owner:** Done · Codex
