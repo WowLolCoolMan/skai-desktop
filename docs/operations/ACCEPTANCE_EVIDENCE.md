@@ -976,6 +976,13 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Network and privacy boundary: no hosted inference is used. AirLLM setup is
   user-triggered from Marketplace and remains a local dependency/model-storage
   decision.
+
+- Follow-up catalog boundary: Agent Host Marketplace search now checks the
+  isolated dependency state before querying the AirLLM full-weight catalog.
+  Clean installs therefore keep AirLLM out of `All providers`; after the
+  Marketplace runtime install completes, the route is included and can be
+  selected explicitly. This keeps the optional runtime discoverable without
+  presenting it as a built-in model source.
 - Unverified platforms, integrations, or hardware: model-family compatibility,
   hardware-aware scheduling, real dependency installation, model inference,
   native macOS/Linux behavior, and manual accessibility/visual review remain

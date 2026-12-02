@@ -63,6 +63,18 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   requests. This keeps stale profiles usable without reintroducing AirLLM into
   the default provider list or invoking an unavailable worker.
 
+### AirLLM catalog suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace model search now checks optional AirLLM dependency
+  readiness server-side before querying its full-weight Hugging Face catalog.
+  `All providers` no longer fetches or surfaces AirLLM model entries on a clean
+  install; once the user installs the runtime from Marketplace → Tools, the
+  catalog includes the route and the explicit AirLLM filter becomes available.
+- **Evidence:** Agent Host build and desktop typecheck passed on 2026-12-02;
+  packaged artifact smoke remains the end-to-end check for the Marketplace
+  installer row and Settings provider boundary.
+
 ### Documentation and acceptance baseline — completed in this slice
 
 - **Status / owner:** Done · Codex

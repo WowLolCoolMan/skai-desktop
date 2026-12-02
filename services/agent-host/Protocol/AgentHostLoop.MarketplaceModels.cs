@@ -19,7 +19,13 @@ public static partial class AgentHostLoop
         if (providerFilter is not ("All providers" or "Hugging Face" or "ModelScope" or "AirLLM" or "Ollama"))
             throw new InvalidOperationException("Choose a supported model source.");
         var includeHuggingFace = !curatedOnly && (providerFilter is "All providers" or "Hugging Face");
-        var includeAirLlm = !curatedOnly && (providerFilter is "All providers" or "AirLLM");
+        // AirLLM is an optional Marketplace runtime, not a default model source.
+        // Do not query or surface its full-weight catalog until the user has
+        // installed the isolated runtime (or explicitly requests the provider
+        // after installation). This keeps the default catalog focused on the
+        // runtimes that are available out of the box.
+        var airLlmReady = new AirLlmProvider().GetRuntimeStatus(CreateSettingsStore().Load()).DependenciesAvailable;
+        var includeAirLlm = !curatedOnly && airLlmReady && (providerFilter is "All providers" or "AirLLM");
         var includeModelScope = !curatedOnly && (providerFilter is "All providers" or "ModelScope");
         var includeOllama = providerFilter is "All providers" or "Ollama";
         var library = new ModelLibraryService();
