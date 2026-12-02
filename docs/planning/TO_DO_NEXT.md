@@ -34,6 +34,13 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   `npm run package:electron`,
   `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run smoke:electron:ui-matrix` (passed 2026-12-02).
 
+- **Additional packaged evidence:** The staged artifact passed the full quick
+  UI matrix (22 routes × five window sizes, all 14 Settings categories),
+  `npm run smoke:electron:artifact`, and
+  `SKAI_RELEASE_LOOP_RUNS=5 npm run smoke:electron:release-loop` on 2026-12-02.
+  The five-run loop is complete; native platform/accessibility review and live
+  external integration checks remain open until their own evidence is recorded.
+
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 

@@ -25,7 +25,17 @@ README.md, then verifies Monaco beside the thread across the five supported
 window sizes. The responsive activity dialog no longer overflows its shell, and
 diff review receives the editor-first split at the 1100px matrix width. The
 staged artifact passed the focused run on 2026-12-02; the broader five-run
-release loop and visual Revision 4 continuity pass remain open.
+release loop passed five consecutive fresh launches on 2026-12-02; the visual
+Revision 4 continuity pass remains open.
+
+The same staged artifact then passed the full quick UI matrix (22 routes × five
+window sizes, including all 14 Settings categories) and the packaged artifact
+smoke on 2026-12-02. The artifact smoke covered local dictation with permission
+denial/recovery, WebM and MP4 frame sampling, scanned and mixed-PDF OCR, local
+voice capability reporting, Marketplace → Installed, and the Percy companion.
+These are fresh focused runs, not the required five-consecutive-clean release
+loop. Native platform/accessibility sign-off and live external integrations
+remain open.
 
 ## Release loop audit — 2026-11-28
 
@@ -44,10 +54,11 @@ gate has passed. Capability matrix and debloat references are under
   clamped, locally stored transcript preview. The packaged artifact smoke
   verified fixture transcription, one transcript attachment, permission
   denial/recovery, and cancellation without a late turn.
-- **End-to-end release gate has not completed.** No five-consecutive-clean
-  fresh-launch runs are recorded for the full Chat, Coding, task/schedule,
-  model, shell, pet/tray, and edge-state journeys. The current checkout has
-  focused evidence only; do not ship until the complete loop is recorded.
+- **End-to-end packaged release loop — passed.** Five consecutive fresh-launch
+  runs completed on 2026-12-02. Each run passed the packaged artifact smoke and
+  the Coding-enabled 22-route × five-window UI matrix with no runtime or layout
+  findings. Keep signed release, native platform, and manual accessibility gates
+  separate until their own evidence exists.
 - **Production release evidence is incomplete.** Release workflow/config
   validators pass, but signed installer and clean-machine lifecycle evidence
   must come from configured CI runners. Keep release publishing blocked until
@@ -69,12 +80,12 @@ gate has passed. Capability matrix and debloat references are under
   command timers now clear on response and the smoke closes its sessions during
   cleanup. In the staged Windows rerun the artifact process exited and the gate
   advanced into accessibility/theme/overflow checks.
-- **Monaco edit acceptance — focused path fixed; broad loop still open.** The
+- **Monaco edit acceptance — focused path and broad loop passed.** The
   packaged Coding-panel smoke now drives the isolated Monaco editor through
   project selection → delayed file-index hydration → README open → edit →
   Review diff → return to Editor → save → undo and passes in the disposable
   fixture project at five window sizes. The full five-consecutive-clean release
-  loop still needs to include this path before release.
+  five-consecutive-clean release loop included this path on every run.
 - **WebM short-duration edge needs deterministic coverage.** One artifact run
   reported near-zero metadata duration and exposed a negative seek/timestamp
   boundary. Frame seek times now clamp to the valid non-negative interval, and

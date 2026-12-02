@@ -40,6 +40,7 @@
     "smoke:linux:update-feed:published": "node scripts/smoke-linux-update-feed.cjs --published-feed",
     "smoke:published-update-feed": "node scripts/smoke-published-update-feed.cjs",
     "smoke:electron:artifact": "node scripts/smoke-electron-artifact.cjs",
+    "smoke:electron:release-loop": "node scripts/smoke-electron-release-loop.cjs",
     "smoke:voice:acceptance": "node scripts/smoke-voice-acceptance.cjs",
     "check:syntax:voice-qwen3-tts": "node --check scripts/smoke-qwen3-tts.cjs",
     "smoke:voice:qwen3-tts": "node scripts/smoke-qwen3-tts.cjs",

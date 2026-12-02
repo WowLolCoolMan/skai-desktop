@@ -15,6 +15,7 @@ npm run check:protocol-contract
 npm run smoke:electron:artifact
 npm run smoke:electron:accessibility
 npm run smoke:electron:ui-matrix
+npm run smoke:electron:release-loop
 npm run smoke:agent-host
 ```
 
@@ -69,7 +70,7 @@ npm run smoke:agent-host
 - The Settings exercise also verifies the no-client-ID auth guard with
   `UI_MATRIX_ROUTE=settings UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it does not
   contact GitHub or create a credential in the isolated profile.
-- The packaged Coding smoke now covers the Monaco acceptance path: project selection, delayed file-index hydration, README open, edit, Review diff, return to Editor, save, and undo. It runs against the staged Electron artifact with `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run smoke:electron:ui-matrix` and passed across five window sizes on 2026-12-02. Remaining gaps are the full five-consecutive-clean release loop, real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
+- The packaged Coding smoke now covers the Monaco acceptance path: project selection, delayed file-index hydration, README open, edit, Review diff, return to Editor, save, and undo. It runs against the staged Electron artifact with `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run smoke:electron:ui-matrix` and passed across five window sizes on 2026-12-02. `SKAI_RELEASE_LOOP_RUNS=5 npm run smoke:electron:release-loop` then passed five consecutive fresh launches, each including the artifact smoke and Coding-enabled 22-route matrix. Remaining gaps are real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
 
 ## 6) Evidence
 

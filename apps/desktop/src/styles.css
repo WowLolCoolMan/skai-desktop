@@ -3918,10 +3918,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .visuals-composer-action .ui-button { min-height: 38px; padding-inline: 10px; }
   .visuals-output-caption { align-items: flex-start; flex-direction: column; }
 }
-@media (max-height: 760px) {
-  .app-content-images { overflow: auto; }
-  .app-content-images .visuals-workshop-page { height: auto; min-height: 100%; overflow: visible; }
-  .visuals-workshop-page.is-generate-empty .visuals-main { min-height: 360px; flex: 0 0 360px; }
+@media (max-height: 860px) {
+  /* Short desktop windows must be able to scroll the complete workshop. The
+     page-level canvas rule otherwise clips the gallery/control dock before
+     the app-content scroller can make it reachable. */
+  .app-content-images { overflow: auto !important; }
+  .app-content-images .visuals-workshop-page,
+  .app-content-images .visuals-workshop-page.is-generate-empty,
+  .app-content-images .feature-page.visuals-workshop-page.is-generate-empty { height: auto; min-height: 100%; overflow: visible !important; }
+  .visuals-workshop-page.is-generate-empty .visuals-main { min-height: min(34vh, 280px); flex: 0 0 min(34vh, 280px); }
   .visuals-workshop-page.is-generate-empty .visuals-controls { max-height: none; }
   .visuals-canvas { min-height: 280px; }
 }

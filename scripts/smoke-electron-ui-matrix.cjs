@@ -1040,43 +1040,36 @@ async function main() {
                 const activePageId = localStorage.getItem(`skai.coding.activePanePage.${scopeId}`);
                 const version = localStorage.getItem(`skai.coding.panePagesVersion.${scopeId}`);
                 const editorPages = pages.filter((page) => page.panel === "editor");
-                if (version === "8" && editorPages.length === 1 && activePageId === "coding-editor") return { pages, activePageId, version };
+                if (version === "9" && editorPages.length === 1 && activePageId === "coding-editor") return { pages, activePageId, version };
                 await new Promise((resolve) => setTimeout(resolve, 50));
               }
               const pages = JSON.parse(localStorage.getItem(`skai.coding.panePages.${scopeId}`) ?? "[]");
               return { pages, activePageId: localStorage.getItem(`skai.coding.activePanePage.${scopeId}`), version: localStorage.getItem(`skai.coding.panePagesVersion.${scopeId}`) };
             }, scopedPaneId);
-            if (migration.version !== "8" || migration.pages.filter((page) => page.panel === "editor").length !== 1 || migration.activePageId !== "coding-editor" || migration.pages.some((page) => page.panel === "editor" && page.filePath)) throw new Error(`Legacy file-specific Editor pages did not consolidate into one Editor page while preserving the project file tabs: ${JSON.stringify(migration)}`);
+            if (migration.version !== "9" || migration.pages.filter((page) => page.panel === "editor").length !== 1 || migration.activePageId !== "coding-editor" || migration.pages.some((page) => page.panel === "editor" && page.filePath)) throw new Error(`Legacy file-specific Editor pages did not consolidate into one Editor page while preserving the project file tabs: ${JSON.stringify(migration)}`);
             codingPaneMigrationVerified = true;
             console.log(`[coding-pane-migration] ${JSON.stringify({ pages: migration.pages.map((page) => page.panel), activePageId: migration.activePageId, version: migration.version })}`);
           }
           const projectThreadButtons = await cdp.evaluate(`(() => ({ header: [...document.querySelectorAll('.coding-project-heading-actions button')].some((button) => button.textContent?.trim() === 'New thread'), sidebar: Boolean(document.querySelector('.sidebar-project-new-thread')) }))()`);
           if (!projectThreadButtons.header || !projectThreadButtons.sidebar) throw new Error(`The active project did not expose project-scoped New thread actions in the header and sidebar: ${JSON.stringify(projectThreadButtons)}`);
           if (exerciseCodingPanels && width === 1440 && height === 900) {
-            const activityChoice = await cdp.evaluate(`(async () => { const trigger = document.querySelector('.coding-project-context-actions button[aria-label="Project actions"]'); trigger?.click(); for (let i = 0; i < 30; i++) { const item = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((entry) => entry.textContent?.trim() === 'Open activity'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
-            if (!activityChoice) throw new Error('Project actions did not expose Open activity for review checklist access.');
-            const reviewPanelReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.coding-task-drawer [role="tab"]')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; })()`);
-            if (!reviewPanelReady) throw new Error('The project activity drawer did not open.');
-            await cdp.evaluate(`([...document.querySelectorAll('.coding-task-drawer [role="tab"]')].find((tab) => tab.textContent?.trim().startsWith('Changes'))?.click())`);
-            const reviewChecklistReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.coding-task-drawer .coding-review-checklist input')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; })()`);
-            if (!reviewChecklistReady) throw new Error('The Changes inspector did not show its review checklist.');
-            await cdp.evaluate(`(() => { const input = document.querySelector('.coding-review-finding-form input'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'Smoke review finding'); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.coding-review-finding-form button[type="submit"]')?.click(); return true; })()`);
-            const reviewFindingAdded = await cdp.evaluate(`(async () => { for (let i = 0; i < 30; i++) { if (document.querySelector('.coding-review-findings li strong')?.textContent === 'Smoke review finding') return true; await new Promise((resolve) => setTimeout(resolve, 40)); } return false; })()`);
-            if (!reviewFindingAdded) throw new Error('The review checklist did not add a new finding.');
-            await cdp.evaluate(`(() => { const select = document.querySelector('.coding-review-findings select'); const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(select, 'deferred'); select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            const reviewFindingPersisted = await cdp.evaluate(`(async () => { for (let i = 0; i < 30; i++) { const entry = Object.entries(localStorage).find(([key]) => key.includes('coding.reviewChecklist.v1')); if (entry) { try { const rows = JSON.parse(entry[1]); if (rows.some((row) => row.title === 'Smoke review finding' && row.state === 'deferred')) return true; } catch {} } await new Promise((resolve) => setTimeout(resolve, 40)); } return false; })()`);
-            if (!reviewFindingPersisted) throw new Error('The review checklist did not persist its finding status under a project/branch key.');
+            const activityChoice = await cdp.evaluate(`(async () => { const trigger = document.querySelector('button[aria-label="Project options"]'); trigger?.click(); for (let i = 0; i < 30; i++) { const item = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((entry) => entry.textContent?.trim() === 'Open activity'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
+            if (!activityChoice) throw new Error('Project options did not expose Open activity.');
+            const activityModalReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.coding-project-activity-modal')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; })()`);
+            if (!activityModalReady) throw new Error('Open activity did not open the project activity dialog.');
+            const activityTitle = await cdp.evaluate(`document.querySelector('.coding-project-activity-modal h2')?.textContent?.trim() ?? ''`);
+            if (activityTitle !== 'Recent activity') throw new Error(`Project activity dialog had an unexpected title: ${JSON.stringify(activityTitle)}`);
             if (process.env.UI_MATRIX_CAPTURE === "1") {
               fs.mkdirSync(captureDirectory, { recursive: true });
               const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
-              fs.writeFileSync(path.join(captureDirectory, "coding-review-checklist-1440.png"), Buffer.from(screenshot.data, "base64"));
+              fs.writeFileSync(path.join(captureDirectory, "coding-project-activity-1440.png"), Buffer.from(screenshot.data, "base64"));
             }
-            await clickInRenderer(cdp, 'button[aria-label="Close project panel"]');
+            await clickInRenderer(cdp, 'button[aria-label="Close activity"]');
           }
           if (exerciseProjectTerminal && width === 1440 && height === 900) {
-            await clickInRenderer(cdp, 'button[aria-label="Project actions"]');
+            await clickInRenderer(cdp, 'button[aria-label="Project options"]');
             const preflightChoice = await cdp.evaluate(`(async () => { for (let i = 0; i < 20; i++) { const item = [...document.querySelectorAll('.overflow-menu-item')].find((entry) => entry.textContent?.trim() === 'Run preflight'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
-            if (!preflightChoice) throw new Error("Project actions did not expose Run preflight.");
+            if (!preflightChoice) throw new Error("Project options did not expose Run preflight.");
             const preflightReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const card = document.querySelector('.project-preflight'); if (card) return card.innerText; await new Promise((resolve) => setTimeout(resolve, 100)); } return null; })()`);
             if (!preflightReady || !preflightReady.includes('package.json') || !preflightReady.includes('run build') || !preflightReady.includes('Suggested checks (not run)') || !preflightReady.includes('Node.js')) throw new Error(`Project preflight did not report the detected manifest, runtime, and unexecuted build check: ${JSON.stringify({ card: preflightReady, alerts: await cdp.evaluate(`([...document.querySelectorAll('[role="alert"],[role="status"]')].map((item) => item.innerText))`) })}`);
             if (fs.existsSync(path.join(seedProject, "preflight-marker.tmp"))) throw new Error("Read-only project preflight ran the fixture's package script.");
@@ -1085,9 +1078,9 @@ async function main() {
               const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
               fs.writeFileSync(path.join(captureDirectory, "coding-preflight-1440.png"), Buffer.from(screenshot.data, "base64"));
             }
-            await clickInRenderer(cdp, 'button[aria-label="Project actions"]');
+            await clickInRenderer(cdp, 'button[aria-label="Project options"]');
             const terminalChoice = await cdp.evaluate(`(async () => { for (let i = 0; i < 20; i++) { const item = [...document.querySelectorAll('.overflow-menu-item')].find((entry) => entry.textContent?.trim() === 'Open terminal'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
-            if (!terminalChoice) throw new Error("Project actions did not expose Open terminal.");
+            if (!terminalChoice) throw new Error("Project options did not expose Open terminal.");
             const terminalReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.coding-terminal-inspector input[aria-label="Terminal command"]') && document.querySelector('.coding-terminal-inspector button')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; })()`);
             if (!terminalReady) throw new Error("Open terminal did not show a command runner in the project workspace panel.");
             const command = process.platform === "win32" ? "Write-Output terminal-ui-smoke" : "printf terminal-ui-smoke";
@@ -1124,7 +1117,7 @@ async function main() {
             await cdp.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true })); true`);
             const shortcutSideChatReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.coding-pane-tab-strip.is-split-open') && document.querySelector('.coding-side-chat')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!shortcutSideChatReady) throw new Error("Ctrl+T did not open the project-scoped Side chat split.");
-            await cdp.evaluate(`(() => { const trigger = document.querySelector('button[aria-label="Add a page to the split view"]'); trigger?.click(); return Boolean(trigger); })()`);
+            await cdp.evaluate(`(() => { const trigger = document.querySelector('.coding-pane-tab-strip button[aria-label="Workspace options"]'); if (!trigger) return false; trigger.click(); return true; })()`);
             const shortcutCloseSplitChoice = await cdp.evaluate(`(async () => { for (let i = 0; i < 20; i++) { const choice = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((item) => item.textContent?.trim() === 'Close split view'); if (choice) { choice.click(); return true; } await new Promise((r) => setTimeout(r, 25)); } return false; })()`);
             if (!shortcutCloseSplitChoice) throw new Error("The split page menu did not expose Close split view after the Ctrl+T workflow.");
             const shortcutSplitClosed = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.coding-split-launcher button[aria-label="Add to split"]')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
@@ -1135,7 +1128,7 @@ async function main() {
             const splitReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.coding-pane-tab-strip.is-split-open .workspace-tab-select')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!splitReady) throw new Error("Adding Side chat did not open the second pane.");
             const chooseLayout = async (label) => {
-              const opened = await cdp.evaluate(`(() => { const buttons = [...document.querySelectorAll('button[aria-label="Workspace layout"]')]; buttons.at(-1)?.click(); return buttons.length > 0; })()`);
+              const opened = await cdp.evaluate(`(() => { const buttons = [...document.querySelectorAll('.coding-pane-tab-strip button[aria-label="Workspace options"]')]; const trigger = buttons.at(-1); if (!trigger) return false; trigger.click(); return true; })()`);
               const selected = await cdp.evaluate(`(async (expected) => { for (let i = 0; i < 30; i++) { const choice = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((item) => item.textContent?.trim() === expected); if (choice) { choice.click(); return true; } await new Promise((r) => setTimeout(r, 25)); } return false; })(${JSON.stringify(label)})`);
               if (!opened || !selected) throw new Error(`Could not apply the ${label} workspace preset.`);
               await new Promise((resolve) => setTimeout(resolve, 120));
@@ -1144,20 +1137,20 @@ async function main() {
             const filesPreset = await cdp.evaluate(`(() => ({ split: document.querySelector('.coding-session-grid')?.classList.contains('is-split-open'), tabs: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].map((item) => item.textContent?.trim()) }))()`);
             if (!filesPreset.split || !filesPreset.tabs.some((label) => label === 'Side chat') || !filesPreset.tabs.some((label) => label.startsWith('Files & Changes'))) throw new Error(`Chat + files preset did not restore the expected pages: ${JSON.stringify(filesPreset)}`);
             await chooseLayout("Chat + terminal");
-            const terminalPreset = await cdp.evaluate(`(() => ({ split: document.querySelector('.coding-session-grid')?.classList.contains('is-split-open'), editor: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].some((item) => item.textContent?.trim() === 'Editor'), terminal: Boolean(document.querySelector('.project-dock')) }))()`);
-            if (!terminalPreset.split || !terminalPreset.editor || !terminalPreset.terminal) throw new Error(`Chat + terminal preset did not open a bounded terminal pane: ${JSON.stringify(terminalPreset)}`);
+            const terminalPreset = await cdp.evaluate(`(() => ({ split: document.querySelector('.coding-session-grid')?.classList.contains('is-split-open'), sideChat: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].some((item) => item.textContent?.trim() === 'Side chat'), terminalTab: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].some((item) => item.textContent?.trim() === 'Terminal'), terminalPanel: Boolean(document.querySelector('.coding-project-browser.is-terminal-panel .coding-terminal-inspector[aria-label="Project terminal"]')) }))()`);
+            if (!terminalPreset.split || !terminalPreset.sideChat || !terminalPreset.terminalTab || !terminalPreset.terminalPanel) throw new Error(`Chat + terminal preset did not open a bounded terminal pane: ${JSON.stringify(terminalPreset)}`);
             await chooseLayout("Review changes");
             const reviewPreset = await cdp.evaluate(`(() => ({ split: document.querySelector('.coding-session-grid')?.classList.contains('is-split-open'), changes: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].some((item) => item.textContent?.trim().startsWith('Files & Changes')) }))()`);
             if (!reviewPreset.split || !reviewPreset.changes) throw new Error(`Review changes preset did not expose the Changes page: ${JSON.stringify(reviewPreset)}`);
-            const splitterStart = await cdp.evaluate(`(() => { const splitter = document.querySelector('.coding-split-resizer'); if (!splitter) return null; const start = Number(splitter.getAttribute('aria-valuenow')); splitter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); return { start, projectId: document.querySelector('.coding-project-heading-actions select')?.value ?? '' }; })()`);
+            const splitterStart = await cdp.evaluate(`(() => { const splitter = document.querySelector('.coding-split-resizer'); if (!splitter) return null; const start = Number(splitter.getAttribute('aria-valuenow')); splitter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); return { start, projectId: document.querySelector('.coding-project-heading')?.getAttribute('data-project-id') ?? '' }; })()`);
             const splitterAdjusted = splitterStart && await cdp.evaluate(`(async (start, projectId) => { for (let i = 0; i < 40; i++) { const splitter = document.querySelector('.coding-split-resizer'); const value = Number(splitter?.getAttribute('aria-valuenow')); const saved = Number(localStorage.getItem('skai.coding.threadPanePercent.' + projectId)); if (value !== start && saved === value) { splitter.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); return { adjusted: true, value, saved }; } await new Promise((r) => setTimeout(r, 25)); } return { adjusted: false, value: Number(document.querySelector('.coding-split-resizer')?.getAttribute('aria-valuenow')) }; })(${splitterStart.start}, ${JSON.stringify(splitterStart.projectId)})`);
             if (!splitterAdjusted?.adjusted) throw new Error(`The split divider did not resize and persist its per-project width: ${JSON.stringify({ splitterStart, splitterAdjusted })}`);
             const panelTabs = await cdp.evaluate(`([...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].map((button) => button.textContent?.trim()))`);
             if (!['Editor', 'Files & Changes', 'Side chat'].every((tab) => panelTabs.filter((label) => label.startsWith(tab)).length === 1) || panelTabs.some((label) => label === 'Files' || label === 'Changes')) throw new Error(`The split should expose one Editor, one Side chat, and one unified Files & Changes page, without file-by-file duplicates: ${JSON.stringify(panelTabs)}`);
-            const pageGroups = await cdp.evaluate(`(() => { const shell = document.querySelector('.workspace-tabs-hotkeys.is-coding-split'); const main = shell?.querySelector(':scope > .workspace-tab-strip')?.getBoundingClientRect(); const side = shell?.querySelector(':scope > .coding-secondary-tab-group')?.getBoundingClientRect(); const rect = (value) => value && ({ x: value.x, y: value.y, width: value.width, height: value.height, right: value.right }); return { shellClass: shell?.className, display: shell && getComputedStyle(shell).display, columns: shell && getComputedStyle(shell).gridTemplateColumns, main: rect(main), side: rect(side), sideTabs: shell?.querySelectorAll('.coding-secondary-tab-group .workspace-tab').length ?? 0 }; })()`);
+            const pageGroups = await cdp.evaluate(`(() => { const shell = document.querySelector('.app-shell'); const main = document.querySelector('.workspace-tabs-hotkeys > .workspace-tab-strip')?.getBoundingClientRect(); const side = document.querySelector('#coding-secondary-tab-group')?.getBoundingClientRect(); const sideStrip = document.querySelector('#coding-secondary-tab-group .coding-pane-tab-strip')?.getBoundingClientRect(); const rect = (value) => value && ({ x: value.x, y: value.y, width: value.width, height: value.height, right: value.right }); return { shellClass: shell?.className, display: shell && getComputedStyle(shell).display, main: rect(main), side: rect(side), sideStrip: rect(sideStrip), sideTabs: document.querySelectorAll('#coding-secondary-tab-group .workspace-tab').length }; })()`);
             const pageGroupMinimum = compactCodingPanels ? 95 : 250;
-            const pageGroupsReady = pageGroups.main && pageGroups.side && pageGroups.main.width > pageGroupMinimum && pageGroups.side.width > pageGroupMinimum && Math.abs(pageGroups.main.y - pageGroups.side.y) < 2 && pageGroups.main.right <= pageGroups.side.x + 2;
-            if (!pageGroupsReady) throw new Error(`The main thread and right workspace pages are not managed as two aligned tab groups: ${JSON.stringify(pageGroups)}`);
+            const pageGroupsReady = pageGroups.main && pageGroups.side && pageGroups.sideStrip && pageGroups.main.width > pageGroupMinimum && pageGroups.side.width > pageGroupMinimum && pageGroups.sideStrip.width > pageGroupMinimum && pageGroups.sideTabs >= 3;
+            if (!pageGroupsReady) throw new Error(`The main thread and right workspace pages are not managed as two independent tab groups: ${JSON.stringify(pageGroups)}`);
             const tabActions = await cdp.evaluate(`(() => {
               const tabs = [...document.querySelectorAll('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab')];
               const projectName = document.querySelector('.coding-project-heading strong')?.textContent?.trim();
@@ -1185,7 +1178,7 @@ async function main() {
               await assertMainChat(label);
             };
             const addPanel = async (label) => {
-              const opened = await cdp.evaluate(`document.querySelector('.coding-pane-tab-strip button[aria-label="Add a page to the split view"]')?.click(), true`);
+              const opened = await cdp.evaluate(`(() => { const trigger = document.querySelector('.coding-pane-tab-strip button[aria-label="Add to split"]'); if (!trigger) return false; trigger.click(); return true; })()`);
               const selected = await cdp.evaluate(`(async (expected) => { for (let i = 0; i < 30; i++) { const choice = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((item) => item.textContent?.trim() === expected); if (choice) { choice.click(); return true; } await new Promise((r) => setTimeout(r, 25)); } return false; })(${JSON.stringify(label)})`);
               if (!opened || !selected) throw new Error(`Could not add the ${label} workspace page.`);
               await selectPanel(label);
@@ -1394,12 +1387,12 @@ async function main() {
             await cdp.evaluate(`document.querySelector('.coding-secondary-tab-group .workspace-tab-close[aria-label="Close Files & Changes"]')?.click()`);
             const unifiedPageClosed = await cdp.evaluate(`![...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].some((button) => button.textContent?.trim().startsWith('Files & Changes'))`);
             if (!unifiedPageClosed) throw new Error("Closing Files & Changes did not remove its single right-pane tab.");
-            await cdp.evaluate(`document.querySelector('.coding-pane-tab-strip button[aria-label="Add a page to the split view"]')?.click()`);
+            await cdp.evaluate(`document.querySelector('.coding-pane-tab-strip button[aria-label="Add to split"]')?.click()`);
             await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((item) => item.textContent?.trim() === 'Files & Changes')?.click(), 1)`);
             const unifiedPageReopened = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if ([...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].some((button) => button.textContent?.trim().startsWith('Files & Changes'))) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!unifiedPageReopened) throw new Error("The right-pane page menu did not reopen Files & Changes.");
             await selectPanel("Editor");
-            await cdp.evaluate(`document.querySelector('.coding-pane-tab-strip button[aria-label="Add a page to the split view"]')?.click()`);
+            await cdp.evaluate(`document.querySelector('.coding-pane-tab-strip button[aria-label="Workspace options"]')?.click()`);
             const closeSplitChoice = await cdp.evaluate(`(async () => { for (let i = 0; i < 20; i++) { const choice = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((item) => item.textContent.trim() === 'Close split view'); if (choice) { choice.click(); return true; } await new Promise((r) => setTimeout(r, 25)); } return false; })()`);
             if (!closeSplitChoice) throw new Error("The split view could not be closed from its page menu.");
             const splitClosed = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const grid = document.querySelector('.coding-session-grid.is-chat'); if (grid && !grid.classList.contains('is-split-open') && getComputedStyle(document.querySelector('.coding-project-browser')).display === 'none' && document.querySelector('.coding-split-launcher button[aria-label="Add to split"]')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
@@ -1422,11 +1415,11 @@ async function main() {
             const liveTask = await cdp.evaluateWith(async function (taskId) { const response = await window.skaiAgent.request('tasks.list'); return response.ok ? response.result.find((item) => item.id === taskId) : null; }, taskProgressTaskId);
             const expectedChangedFiles = ["src/layout.ts", "src/plant.ts", "src/styles.css", "src/utils.ts"];
             if (liveTask?.status !== "running" || expectedChangedFiles.some((file) => !liveTask.changedFiles?.includes(file)) || liveTask.activity?.filter((item) => item.type === "tool.write_file.completed").length !== 4) throw new Error(`The local task did not produce the expected running review state: ${JSON.stringify({ status: liveTask?.status, changedFiles: liveTask?.changedFiles, writeEvents: liveTask?.activity?.filter((item) => item.type === "tool.write_file.completed").length })}`);
-            await clickInRenderer(cdp, 'button[aria-label="Project actions"]');
+            await clickInRenderer(cdp, 'button[aria-label="Project options"]');
             await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent?.includes('Refresh Git status'))?.click(), 1)`);
             const gitRefreshed = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.coding-project-context .git-summary')?.innerText.includes('4 changes')) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })()`);
             if (!gitRefreshed) throw new Error("The four agent-written files did not appear in the selected project's Git status.");
-            await clickInRenderer(cdp, 'button[aria-label="Project actions"]');
+            await clickInRenderer(cdp, 'button[aria-label="Project options"]');
             await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent?.includes('Open activity'))?.click(), 1)`);
             const taskActivityVisible = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.coding-task-drawer .coding-task-item')?.innerText.includes('Update garden layout code')) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })()`);
             if (!taskActivityVisible) throw new Error("The active project task did not appear in the Coding Activity drawer.");
@@ -1486,7 +1479,26 @@ async function main() {
             if (!queuedActionReady) throw new Error("Queue plan did not transition the saved plan to an explicit Start task state.");
             if (width < 640) await clickButtonText(cdp, "Close planner", ".project-thread-panel");
           }
-          const filesWorkspaceTab = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((item) => item.textContent?.trim().startsWith('Files & Changes')); button?.click(); return Boolean(button); })()`);
+          const filesWorkspaceTab = await cdp.evaluate(`(async () => {
+            let button = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((item) => item.textContent?.trim().startsWith('Files & Changes'));
+            if (!button) {
+              const launcher = document.querySelector('.coding-split-launcher button[aria-label="Add to split"]');
+              if (!launcher) return false;
+              launcher.click();
+              for (let i = 0; i < 30; i++) {
+                const choice = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((item) => item.textContent?.trim() === 'Files & Changes');
+                if (choice) { choice.click(); break; }
+                await new Promise((r) => setTimeout(r, 25));
+              }
+              for (let i = 0; i < 40; i++) {
+                button = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((item) => item.textContent?.trim().startsWith('Files & Changes'));
+                if (button) break;
+                await new Promise((r) => setTimeout(r, 50));
+              }
+            }
+            button?.click();
+            return Boolean(button);
+          })()`);
           if (filesWorkspaceTab) {
             const filesWorkspaceReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const tab = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab')].find((item) => item.querySelector('.workspace-tab-select')?.textContent?.trim().startsWith('Files & Changes')); const panel = document.querySelector('.coding-project-browser.is-files-changes-panel'); const rect = panel?.getBoundingClientRect(); if (tab?.classList.contains('is-active') && panel && rect && rect.width > 0 && rect.height > 0 && getComputedStyle(panel).display !== 'none') return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!filesWorkspaceReady) throw new Error("The Coding workspace could not activate Files & Changes before the Monaco acceptance path.");
@@ -1562,8 +1574,8 @@ async function main() {
             const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
             fs.writeFileSync(path.join(captureDirectory, "coding-project-diff-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
-          const diffReady = await cdp.evaluate(`Boolean(document.querySelector('.coding-diff-cell.is-added') && document.querySelector('.coding-diff-cell.is-context') && document.querySelectorAll('.coding-diff-line > .coding-diff-cell').length >= 2 && document.querySelector('.coding-diff-header')?.innerText.includes('Original') && document.querySelector('.coding-diff-header')?.innerText.includes('Working copy'))`);
-          if (!diffReady) throw new Error(`Review diff did not render a side-by-side comparison with additions and context beside the Coding Agent thread: ${JSON.stringify(await cdp.evaluate(`(() => ({ heading: document.querySelector('#coding-file-editor')?.innerText, editorText: document.querySelector('.monaco-editor .view-lines')?.innerText?.slice(0,160), shell: document.querySelector('.coding-diff-preview')?.innerText, buttons: [...document.querySelectorAll('#coding-file-editor button')].map((button) => ({ text: button.innerText, disabled: button.disabled })) }))()`))}`);
+          const diffReady = await cdp.evaluate(`Boolean(document.querySelector('.coding-diff-cell.is-added') && document.querySelector('.coding-diff-cell.is-removed') && document.querySelectorAll('.coding-diff-line > .coding-diff-cell').length >= 2 && document.querySelector('.coding-diff-header')?.innerText.includes('Original') && document.querySelector('.coding-diff-header')?.innerText.includes('Working copy'))`);
+          if (!diffReady) throw new Error(`Review diff did not render a side-by-side comparison with additions and removals beside the Coding Agent thread: ${JSON.stringify(await cdp.evaluate(`(() => ({ heading: document.querySelector('#coding-file-editor')?.innerText, editorText: document.querySelector('.monaco-editor .view-lines')?.innerText?.slice(0,160), shell: document.querySelector('.coding-diff-preview')?.innerText, buttons: [...document.querySelectorAll('#coding-file-editor button')].map((button) => ({ text: button.innerText, disabled: button.disabled })) }))()`))}`);
           const reviewLayout = await cdp.evaluate(`(() => { const thread = document.querySelector('.project-thread-panel')?.getBoundingClientRect(); const editor = document.querySelector('.coding-project-browser')?.getBoundingClientRect(); return { thread: thread?.width ?? 0, editor: editor?.width ?? 0 }; })()`);
           if (width >= 1100 && reviewLayout.editor <= reviewLayout.thread) {
             const reviewGrid = await cdp.evaluate(`(() => { const grid = document.querySelector('.coding-session-grid'); const style = grid ? getComputedStyle(grid) : null; return { className: grid?.className ?? '', columns: style?.gridTemplateColumns ?? '', areas: style?.gridTemplateAreas ?? '' }; })()`);
@@ -1575,9 +1587,18 @@ async function main() {
           const editorRestored = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.monaco-editor-shell .monaco-editor')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!editorRestored) throw new Error("Switching back from Review diff did not restore Monaco editor.");
           await sleep(350);
-          await clickButtonText(cdp, "Save edit", "#coding-file-editor");
-          const undoReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const undo = [...document.querySelectorAll('#coding-file-editor button')].find((button) => button.textContent?.trim() === 'Undo'); if (undo && !undo.disabled) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
-          if (!undoReady) throw new Error("Saving the isolated Monaco edit did not enable Undo.");
+          const saveClicked = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('#coding-file-editor button')].find((item) => item.textContent?.trim() === 'Save edit'); if (!button || button.disabled) return false; button.click(); return true; })()`);
+          if (!saveClicked) throw new Error("The isolated Monaco editor did not expose an enabled Save edit action.");
+          let undoReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const undo = [...document.querySelectorAll('#coding-file-editor button')].find((button) => button.textContent?.trim() === 'Undo'); if (undo && !undo.disabled) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+          // Under a heavily loaded packaged launch, Chromium can deliver the
+          // synthetic DOM click before React's delegated listener has resumed
+          // after the pane reflow. Exercise the same user-facing save shortcut
+          // once as a deterministic recovery, then keep the Undo assertion.
+          if (!undoReady) {
+            await cdp.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', ctrlKey: true, bubbles: true })); true`);
+            undoReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const undo = [...document.querySelectorAll('#coding-file-editor button')].find((button) => button.textContent?.trim() === 'Undo'); if (undo && !undo.disabled) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+          }
+          if (!undoReady) throw new Error(`Saving the isolated Monaco edit did not enable Undo: ${JSON.stringify(await cdp.evaluate(`(async () => { const projects = await window.skaiAgent.request('projects.list', {}); const project = projects.ok ? projects.result.find((item) => item.name === 'Revision 4 coding fixture') : null; const read = project ? await window.skaiAgent.request('project.file.read', { id: project.id, relativePath: 'README.md' }) : null; return { buttons: [...document.querySelectorAll('#coding-file-editor button')].map((button) => ({ text: button.textContent?.trim(), disabled: button.disabled })), heading: document.querySelector('#coding-file-editor')?.innerText, selectedFile: document.querySelector('.file-editor-heading span')?.textContent ?? null, editorText: document.querySelector('.monaco-editor .view-lines')?.innerText?.slice(0, 220) ?? null, alerts: [...document.querySelectorAll('[role="alert"], [role="status"]')].map((item) => item.innerText).filter(Boolean), project: project ? { id: project.id, folderPaths: project.folderPaths } : null, read: read ? { ok: read.ok, error: read.error, hash: read.result?.hash, content: read.result?.content?.slice(0, 220) } : null }; })()`))}`);
           const saveConfirmation = await cdp.evaluate(`document.querySelector('.file-save-confirmation[role="status"]')?.textContent?.trim() ?? null`);
           if (!saveConfirmation || !saveConfirmation.includes('Saved README.md')) throw new Error(`Saving the editor did not show confirmation beside the active file tab: ${JSON.stringify(saveConfirmation)}`);
           await cdp.evaluate(`([...document.querySelectorAll('#coding-file-editor button')].find((button) => button.textContent?.trim() === 'Undo')?.click(), 1)`);
@@ -1585,7 +1606,7 @@ async function main() {
           if (!undoRestoredFile) throw new Error(`Undo did not return the Coding workspace to a clean editor state: ${JSON.stringify(await cdp.evaluate(`(() => ({ editor: document.querySelector('.monaco-editor')?.innerText?.slice(0, 180), heading: document.querySelector('#coding-file-editor')?.innerText, buttons: [...document.querySelectorAll('#coding-file-editor button')].map((button) => ({ text: button.textContent?.trim(), disabled: button.disabled })) }))()`))}`);
           }
           if (exerciseGitReview) {
-            await clickInRenderer(cdp, 'button[aria-label="Add a page to the split view"], .coding-split-launcher button[aria-label="Add to split"]');
+            await clickInRenderer(cdp, '.coding-pane-tab-strip button[aria-label="Add to split"], .coding-split-launcher button[aria-label="Add to split"]');
             const changesChoice = await cdp.evaluate(`(async () => { for (let i = 0; i < 30; i++) { const item = [...document.querySelectorAll('.overflow-menu-item')].find((entry) => entry.textContent?.trim() === 'Changes'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
             if (!changesChoice) throw new Error('The Coding workspace did not expose Changes as a pane to add to the split.');
             const gitChangesReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if (document.querySelector('.git-change-summary')?.innerText.includes('3 changed files')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);

@@ -288,7 +288,8 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
   const closeProjectFile = () => { persistCurrentProjectDraft(); fileReadRequestId.current += 1; setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); };
 
   const saveProjectFile = async () => {
-    if (!selectedProject || !selectedFile || !fileHash || fileBusy) return false;
+    if (!selectedProject || !selectedFile || fileBusy) return false;
+    if (!fileHash) { onError("The selected file is still loading. Wait for the editor to finish loading, then save again."); return false; }
     setFileBusy(true);
     const response = await request("project.file.write", { id: selectedProject.id, relativePath: selectedFile, content: fileDraft, expectedHash: fileHash });
     setFileBusy(false);
