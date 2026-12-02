@@ -90,10 +90,15 @@ internal static class ModelLibraryTests
             Directory.CreateDirectory(snapshot);
             await File.WriteAllTextAsync(Path.Combine(snapshot, "config.json"), "{}");
             await File.WriteAllTextAsync(Path.Combine(snapshot, "model.safetensors"), "weights");
+            var imageSnapshot = Path.Combine(cacheRoot, "hub", "models--stabilityai--stable-diffusion-xl", "snapshots", "image-snapshot");
+            Directory.CreateDirectory(imageSnapshot);
+            await File.WriteAllTextAsync(Path.Combine(imageSnapshot, "config.json"), "{\"architectures\":[\"StableDiffusionPipeline\"]}");
+            await File.WriteAllTextAsync(Path.Combine(imageSnapshot, "model.safetensors"), "weights");
             Environment.SetEnvironmentVariable("HF_HOME", cacheRoot);
             var cachedModels = await localInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1", includeHuggingFaceCache: true);
             var cachedModel = cachedModels.Single(model => model.Provider == "AirLLM" && model.Model == "Qwen/Qwen3-32B");
             Check(cachedModel.DisplayName == "Qwen3 32B", "Hugging Face cache inventory uses the model identity as its display name");
+            Check(cachedModels.All(model => !model.Model.Equals("stabilityai/stable-diffusion-xl", StringComparison.OrdinalIgnoreCase)), "non-text Hugging Face cache assets stay out of the AirLLM model inventory");
         }
         finally
         {

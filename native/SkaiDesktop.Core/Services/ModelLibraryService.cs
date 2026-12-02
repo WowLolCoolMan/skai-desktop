@@ -122,13 +122,13 @@ public sealed partial class ModelLibraryService(HttpClient? httpClient = null, s
                         if (!Directory.Exists(snapshotsRoot) || (File.GetAttributes(snapshotsRoot) & FileAttributes.ReparsePoint) != 0) continue;
                         var usableSnapshot = Directory.EnumerateDirectories(snapshotsRoot, "*", SearchOption.TopDirectoryOnly)
                             .Select(Path.GetFullPath)
-                            .Any(snapshotPath => snapshotPath.StartsWith(snapshotPrefix, StringComparison.OrdinalIgnoreCase)
+                            .FirstOrDefault(snapshotPath => snapshotPath.StartsWith(snapshotPrefix, StringComparison.OrdinalIgnoreCase)
                                 && (File.GetAttributes(snapshotPath) & FileAttributes.ReparsePoint) == 0
                                 && File.Exists(Path.Combine(snapshotPath, "config.json"))
                                 && (Directory.EnumerateFiles(snapshotPath, "*.safetensors", SearchOption.TopDirectoryOnly).Any()
                                     || Directory.EnumerateFiles(snapshotPath, "*.bin", SearchOption.TopDirectoryOnly).Any()
                                     || Directory.EnumerateFiles(snapshotPath, "*.pt", SearchOption.TopDirectoryOnly).Any()));
-                        if (!usableSnapshot) continue;
+                        if (usableSnapshot is null || !IsLikelyTextGenerationSnapshot(modelId, usableSnapshot)) continue;
                         // The cache is an installation source, not the model's
                         // identity. Showing "Hugging Face cache" as the
                         // display name makes an arbitrary snapshot look like
@@ -145,6 +145,31 @@ public sealed partial class ModelLibraryService(HttpClient? httpClient = null, s
         }
         return found;
     }
+
+    private static bool IsLikelyTextGenerationSnapshot(string modelId, string snapshotPath)
+    {
+        var normalizedId = modelId.Replace('-', ' ').Replace('_', ' ').ToLowerInvariant();
+        // Keep non-chat Hugging Face assets out of the AirLLM model picker.
+        // They can share the same cache layout and weight extensions, but are
+        // owned by image/audio runtimes and cannot service a chat request.
+        if (ContainsAny(normalizedId, "stable diffusion", "diffusion", "sdxl", "sd turbo", "flux", "controlnet", "lora", "whisper", "tts", "piper", "kokoro", "musicgen", "audio", "image"))
+            return false;
+        if (ContainsAny(normalizedId, "qwen", "llama", "mistral", "gemma", "phi", "falcon", "gpt", "deepseek", "mixtral", "coder", "instruct", "chat", "causal"))
+            return true;
+
+        var configPath = Path.Combine(snapshotPath, "config.json");
+        try
+        {
+            var info = new FileInfo(configPath);
+            if (info.Length > 64 * 1024) return false;
+            var config = File.ReadAllText(configPath);
+            return ContainsAny(config, "ForCausalLM", "ForConditionalGeneration", "AutoModelForCausalLM", "text-generation", "causal_lm");
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private static bool ContainsAny(string value, params string[] terms) => terms.Any(value.Contains);
 
     public async Task<IReadOnlyDictionary<string, int?>> DiscoverOllamaContextLengthsAsync(string endpoint, IEnumerable<string> modelNames, CancellationToken cancellationToken = default)
     {

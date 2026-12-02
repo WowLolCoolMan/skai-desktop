@@ -45,9 +45,11 @@ passes remain green.
 
 The model inventory received a small clarity pass after a packaged review
 showed an AirLLM entry labeled only as “Hugging Face cache.” Cached snapshots
-now display the formatted repository/model identity while retaining the
-optional AirLLM/PyTorch route metadata. Native and packaged Models checks pass;
-the cache fixture is disposable and does not touch a user's real model store.
+now display the formatted repository/model identity while clear image/audio/
+diffusion snapshots stay out of the chat inventory. The optional AirLLM/PyTorch
+route metadata remains visible for eligible text models. Native and packaged
+Models checks pass; the cache fixture is disposable and does not touch a
+user's real model store.
 
 ## Release loop audit — 2026-11-28
 

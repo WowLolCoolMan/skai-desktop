@@ -589,10 +589,11 @@ an OS-level disk-full condition by filling a developer or CI volume.
 ### Slice 35 — model cache identity cleanup
 
 - Outcome: local Hugging Face snapshots discovered for the optional AirLLM
-  route now retain their actual model identity in the picker and Models page.
-  The cache location remains an implementation detail; it is no longer shown
-  as the model name, which prevents a runtime cache or PyTorch sidecar from
-  being mistaken for an opaque LLM entry.
+  route now retain their actual model identity in the picker and Models page,
+  while explicit image/audio/diffusion snapshots stay out of the chat-model
+  inventory. The cache location remains an implementation detail; it is no
+  longer shown as the model name, which prevents a runtime cache or PyTorch
+  sidecar from being mistaken for an opaque LLM entry.
 - Success check: `npm test`; `npm run desktop:typecheck`;
   `npm run desktop:build`; `npm run package:electron`; and the packaged Models
   smoke with `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=models
@@ -601,7 +602,8 @@ an OS-level disk-full condition by filling a developer or CI volume.
   display name is formatted from the repository ID (`Qwen3 32B`).
 - Failure check: a cache-discovered model must not be displayed as
   “Hugging Face cache”; its provider and optional AirLLM route remain visible,
-  and unrelated runtime inventories continue to be discoverable.
+  explicit non-text snapshots must not appear as chat models, and unrelated
+  runtime inventories continue to be discoverable.
 - Disposable profile / cleanup: the native regression uses a unique temporary
   HF cache root and restores `HF_HOME`; the packaged matrix uses its existing
   throwaway Electron profile. No user model cache is modified.

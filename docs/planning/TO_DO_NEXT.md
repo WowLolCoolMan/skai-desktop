@@ -70,10 +70,11 @@ Mark an item done only when the linked workflow has evidence.
 
 - **Status / owner:** Done · Codex
 - **Result:** Hugging Face snapshots discovered for the optional AirLLM route
-  now use a formatted repository/model ID as their display name. The cache
-  root is no longer presented as “Hugging Face cache,” so the Models page and
-  model picker distinguish the actual artifact from its PyTorch sidecar/runtime
-  and keep the optional AirLLM route explicit.
+  now use a formatted repository/model ID as their display name, while clear
+  image/audio/diffusion snapshots stay out of the chat-model inventory. The
+  cache root is no longer presented as “Hugging Face cache,” so the Models page
+  and model picker distinguish the actual artifact from its PyTorch
+  sidecar/runtime and keep the optional AirLLM route explicit.
 - **Evidence:** Native regression creates and removes a disposable HF snapshot
   and verifies `Qwen/Qwen3-32B` renders as `Qwen3 32B`; `npm test`, desktop
   typecheck/build, Electron packaging, and the five-size packaged Models
