@@ -955,9 +955,10 @@ an OS-level disk-full condition by filling a developer or CI volume.
   Marketplace row/install action.
 - Failure check: the artifact smoke fails if Settings provider visibility
   disagrees with the runtime dependency state, if the embedded Tools route
-  unmounts before the AirLLM row is visible, or if the explicit install action
-  and optional-runtime disclosure are missing. It does not claim compatible
-  model inference or hardware fit.
+  unmounts before the AirLLM row is visible, or if its button does not match the
+  state (`Installed` versus `Install optional runtime`) and optional-runtime
+  disclosure is missing. It does not claim compatible model inference or
+  hardware fit.
 - Disposable profile / cleanup: packaged checks use a throwaway Electron and
   Agent Host profile; the AirLLM host smoke uses its bounded fixture and does
   not modify a user's model cache, Python environment, or credentials.
