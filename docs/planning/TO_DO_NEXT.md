@@ -144,7 +144,10 @@ Mark an item done only when the linked workflow has evidence.
 - **Evidence:** `npm run desktop:typecheck`, `npm run build`,
   `npm run package:electron`, `npm run audit:theme-tokens`, and the packaged
   UI matrix for `#/models` and `#/marketplace` at 1440×900 passed without
-  runtime or layout failures.
+  runtime or layout failures. A fresh packaged rerun on 2026-12-02 also passed
+  both focused workflows across all five window sizes, including model review,
+  metadata selection, model assignment, Marketplace search, license display,
+  and Installed navigation.
 
 ### Coding workspace hierarchy — completed in this pass
 
