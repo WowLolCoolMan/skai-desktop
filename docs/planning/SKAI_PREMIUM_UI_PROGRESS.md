@@ -52,10 +52,12 @@ Models checks pass; the cache fixture is disposable and does not touch a
 user's real model store.
 
 The Persona UI capture loop was also tightened: duplicate/create/chat actions
-run once per disposable profile instead of once per viewport. Fresh captures
-now show one selected Persona library item and the separate Persona thread
-composer without duplicated fixture rows; the five-size packaged route smoke
-still passes.
+run once per disposable profile instead of once per viewport. The fixture now
+opens a saved Release Engineer conversation, verifies both rendered turns and
+the composer, then returns to the library before duplicate/create checks.
+Fresh captures show one selected Persona library item and the separate Persona
+thread composer without duplicated fixture rows; the five-size packaged route
+smoke still passes.
 
 ## Release loop audit — 2026-11-28
 

@@ -572,8 +572,9 @@ an OS-level disk-full condition by filling a developer or CI volume.
   full seven-subject Qwen3 14B run passed 7/7 on 2026-12-02, including the
   David Lynch cutoff response and nine-field fallback drafts. The packaged
   Persona UI matrix exercises stateful duplication/create/chat actions once per
-  disposable profile and captures both the library and selected-thread states
-  without repeated fixture rows.
+  disposable profile, opens a seeded persona conversation with two rendered
+  turns and its composer, and then captures the library and selected-thread
+  states without repeated fixture rows.
 - Failure check: a provider stream failure may be recorded in the draft's
   bounded failure list, but must not erase the evidence-labelled fallback
   fields; malformed persona output must not be persisted as the user-facing
