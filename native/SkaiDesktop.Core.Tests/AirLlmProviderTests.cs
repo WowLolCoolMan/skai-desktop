@@ -13,6 +13,18 @@ internal static class AirLlmProviderTests
         var status = new AirLlmProvider().GetRuntimeStatus(new AppSettings());
         Check(status.Status is "worker-missing" or "dependencies-missing" or "cpu-fallback" or "ready" && status.Message.Length > 0, "AirLLM readiness status reports accelerator availability and CPU fallback");
         Check(status.DependenciesAvailable || status.Message.Contains("Marketplace", StringComparison.Ordinal), "Unavailable AirLLM readiness points to the optional Marketplace setup path");
+        var unavailableSettings = new AppSettings { AirLlmPythonPath = "skai-airllm-python-does-not-exist" };
+        var unavailableStatus = new AirLlmProvider().GetRuntimeStatus(unavailableSettings);
+        Check(!unavailableStatus.DependenciesAvailable && unavailableStatus.Status == "dependencies-missing", "AirLLM readiness detects a missing optional Python environment");
+        try
+        {
+            new AirLlmProvider().EnsureRuntimeAvailable(unavailableSettings);
+            Check(false, "Explicit AirLLM use is rejected before starting an unavailable worker");
+        }
+        catch (InvalidOperationException error)
+        {
+            Check(error.Message == unavailableStatus.Message && error.Message.Contains("Marketplace", StringComparison.Ordinal), "Unavailable explicit AirLLM use returns Marketplace setup guidance");
+        }
         Check(AirLlmProvider.IsCapacityFailure(new InvalidOperationException("CUDA out of memory while loading model")), "AirLLM identifies local capacity failures");
         Check(!AirLlmProvider.IsCapacityFailure(new InvalidOperationException("invalid API key")), "AirLLM does not classify unrelated provider failures as capacity failures");
         Check(AirLlmProvider.ShouldAutoFallback(new AppSettings { Model = "Qwen/Qwen3-32B", AirLlmAutoFallbackEnabled = true }, "http://localhost:11434/v1", new InvalidOperationException("model does not fit in memory"), true), "AirLLM fallback is allowed only for a local known-capacity failure");
