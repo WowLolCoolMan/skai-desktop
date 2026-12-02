@@ -44,6 +44,20 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 
+### Accessibility smoke report classification — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged accessibility report now labels incomplete contrast
+  heuristics as `decorative-heuristic` or `actionable-review`. The gate still
+  fails only on real WCAG violations; this change makes the remaining manual
+  review queue explicit without suppressing findings.
+- **Evidence:** `npm run check:syntax`, `npm run desktop:build`,
+  `npm run package:electron`, `npm run smoke:electron:accessibility`,
+  `npm run check:acceptance-evidence`, `npm run check:hygiene`, and
+  `git diff --check` passed on 2026-12-02. The packaged scan reported 0 WCAG
+  violations, 6 decorative heuristic patterns, and 5 actionable review
+  patterns.
+
 ### Persona library selection continuity — completed in this slice
 
 - **Status / owner:** Done · Codex

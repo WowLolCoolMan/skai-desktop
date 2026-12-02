@@ -172,10 +172,18 @@ async function main() {
     if (existing) existing.routes.push(result.route);
     else incompleteByNode.set(key, { id: check.id, impact: check.impact, help: check.help, routes: [result.route], target: node.target, summary: node.summary, backgrounds: node.backgrounds ?? [] });
   }
-  const incomplete = [...incompleteByNode.values()];
+  const incomplete = [...incompleteByNode.values()].map((item) => {
+    const targetText = item.target.join(" ");
+    const decorativeContrast = item.id === "color-contrast"
+      && (/aria-hidden/i.test(targetText) || /marketplace-reference-check|pet-workshop-(optional-callout|action-icon)/i.test(targetText)
+        || /only non-text characters/i.test(item.summary ?? ""));
+    return { ...item, classification: decorativeContrast ? "decorative-heuristic" : "actionable-review" };
+  });
+  const decorativeIncomplete = incomplete.filter((item) => item.classification === "decorative-heuristic");
+  const actionableIncomplete = incomplete.filter((item) => item.classification === "actionable-review");
   const critical = violations.filter((item) => item.impact === "critical");
   const serious = violations.filter((item) => item.impact === "serious");
-  console.log(JSON.stringify({ routesInspected: results.length, wcagViolations: violations.length, serious: serious.length, critical: critical.length, keyboard, motion, largeTextPreference, largeTextActions, menuShortcuts, popups, violations, incompleteChecks: results.reduce((sum, result) => sum + result.incomplete.length, 0), uniqueIncompletePatterns: incomplete.length, incomplete }, null, 2));
+  console.log(JSON.stringify({ routesInspected: results.length, wcagViolations: violations.length, serious: serious.length, critical: critical.length, keyboard, motion, largeTextPreference, largeTextActions, menuShortcuts, popups, violations, incompleteChecks: results.reduce((sum, result) => sum + result.incomplete.length, 0), uniqueIncompletePatterns: incomplete.length, incompleteSummary: { decorativeHeuristics: decorativeIncomplete.length, actionableReview: actionableIncomplete.length }, incomplete }, null, 2));
   if (keyboard.skipLink !== true || keyboard.skipFocusWorks !== true || keyboard.mainLandmark !== true || keyboard.focusableCount < 1 || keyboard.clippedFocusRingWorks !== true) throw new Error(`Keyboard navigation landmarks or clipped focus ring failed: ${JSON.stringify(keyboard)}`);
   if (!motion.preference || !motion.explicitFullMotion && !motion.duration.split(",").some((duration) => Number.parseFloat(duration) <= 0.01)) throw new Error(`Reduced-motion preference was not applied: ${JSON.stringify(motion)}`);
   if (!largeTextActions.largeTextActionsAvailable) throw new Error(`Hover-only actions became hidden or too small at 200% text scale: ${JSON.stringify(largeTextActions)}`);
