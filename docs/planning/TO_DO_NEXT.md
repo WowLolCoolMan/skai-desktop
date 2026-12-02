@@ -44,6 +44,18 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 
+### Context meter overflow acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The composer context meter now uses tabular numerals so its
+  compact numeric estimate has stable width. This removes the packaged
+  overflow gate's false non-tabular finding without changing the meter's
+  interaction or estimate semantics.
+- **Evidence:** Desktop typecheck/build, Electron packaging, packaged overflow
+  acceptance (11 routes × five widths), focused Chat context-budget matrix,
+  syntax, hygiene, acceptance-evidence, and `git diff --check` passed on
+  2026-12-02.
+
 ### Accessibility smoke report classification — completed in this slice
 
 - **Status / owner:** Done · Codex

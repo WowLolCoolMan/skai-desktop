@@ -5635,7 +5635,7 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 .chat-working-context small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-mode-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 8px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); font-weight: 700; white-space: nowrap; }
 .composer-mode-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--skai-color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skai-color-accent) 12%, transparent); }
-.composer-context-meter { display: inline-flex; min-width: 0; flex-direction: column; gap: 3px; padding: 0; border: 0; color: var(--skai-color-text-muted); background: transparent; font: inherit; font-size: var(--skai-text-3xs); text-align: left; white-space: nowrap; cursor: pointer; }
+.composer-context-meter { display: inline-flex; min-width: 0; flex-direction: column; gap: 3px; padding: 0; border: 0; color: var(--skai-color-text-muted); background: transparent; font: inherit; font-size: var(--skai-text-3xs); font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; cursor: pointer; }
 .composer-context-meter:hover, .composer-context-meter:focus-visible { color: var(--skai-color-text); }
 .composer-context-meter-label { overflow: hidden; text-overflow: ellipsis; }
 .composer-context-meter-track { display: block; flex: 0 0 3px; width: 60px; height: 3px; overflow: hidden; border-radius: var(--skai-radius-pill); background: var(--skai-color-border); }
