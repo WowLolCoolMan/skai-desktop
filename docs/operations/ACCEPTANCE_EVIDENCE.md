@@ -560,3 +560,28 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: native macOS; native Linux
   desktop; packaged MCP timeout display; full GitHub refresh failure UI; app UI
   response to actual disk exhaustion; user hardware/model/GPU combinations.
+
+### Slice 34 — persona response resilience
+
+- Outcome: Persona chat gives local models a stable evidence-backed identity
+  opener, detects repeated-character/gibberish output, answers post-cutoff year
+  questions with a deterministic knowledge boundary, and keeps profile drafting
+  usable when a provider stream closes during a structured pass.
+- Success check: `npm test`; Agent Host build; `npm run smoke:personas -- --only
+  "Joe Rogan"`; `npm run smoke:personas -- --only "Boog from Open Season"`; and
+  `npm run smoke:personas -- --only "David Lynch"`. The focused runs passed on
+  2026-12-02, including the David Lynch cutoff response and nine-field fallback
+  drafts.
+- Failure check: a provider stream failure may be recorded in the draft's
+  bounded failure list, but must not erase the evidence-labelled fallback
+  fields; malformed persona output must not be persisted as the user-facing
+  reply; post-cutoff years must not receive model-generated claims.
+- Disposable profile / cleanup: persona smoke uses a temporary Agent Host
+  settings/conversation profile and removes it after each run. No user persona
+  or model inventory is modified.
+- Network and privacy boundary: live persona smoke uses the configured local
+  Ollama endpoint and public research sources; the deterministic fallback only
+  reuses bounded saved persona fields and selected evidence excerpts.
+- Unverified platforms, integrations, or hardware: non-Ollama providers,
+  native Linux/macOS voice and UI, and subjective persona quality across model
+  families remain open.

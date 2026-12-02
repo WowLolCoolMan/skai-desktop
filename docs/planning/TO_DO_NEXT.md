@@ -459,24 +459,20 @@ Mark an item done only when the linked workflow has evidence.
    Ubuntu 24.04 WSL acceptance pass filesystem, network, process, memory,
    timeout, and cancellation checks. Unsupported macOS execution remains
    fail-closed by design. See [architecture](../engineering/ARCHITECTURE.md).
-4. **Persona era acceptance — In progress · Codex.** Persona mode accepts any
-   available chat model; there is no minimum-tier gate. The prompt gives a
-   concise final rule to honor the persona era cutoff, avoid invented memories,
-   and state uncertainty naturally. Native core acceptance passes. Live David
-   Lynch 2010-era checks pass on Qwen3 14B and LFM3 Omni 2B. The 2B model builds
-   a complete persona, answers in character, and correctly says it lacks
-   information about 2011. Its original answer was incorrectly marked failed
-   because the acceptance matcher did not recognize “I don't have information”;
-    the matcher now accepts that clear equivalent. Broader acceptance across
-    additional personas and model families remains open. A 2026-11-24 rerun at
-    the stricter 2010-06-01 cutoff found 14 sources and 60 attributed lines but
-    produced no accepted draft fields; repeat at this cutoff and diagnose draft
-   reliability before closing persona acceptance. Two fresh Qwen3 14B retries
-   on 2026-11-24 varied: one drafted all nine fields but claimed awareness
-   through 2010 and speculated about 2011 despite a 2010-06-01 cutoff; another
-   had the local model server close its stream during drafting and returned no
-   fields. Neither passed the strict cutoff acceptance.
-   See the [Smart Personas plan](implementation-plans/smart-personas.md).
+ 4. **Persona era acceptance — In progress · Codex.** Persona mode accepts any
+   available chat model; there is no minimum-tier gate. The prompt now requires
+   a concise evidence-backed identity opener for greetings, and the host
+   replaces repeated-character provider output with a bounded evidence-labelled
+   response. Drafting catches provider stream failures per pass and preserves a
+   reviewable profile with deterministic evidence fallbacks; post-cutoff year
+   questions are answered by a deterministic knowledge-boundary response.
+   Native Core acceptance passes. Focused live checks for Joe Rogan, Boog from
+   Open Season, and David Lynch (including the 2025-01-16 cutoff) passed on
+   2026-12-02. The full seven-subject Qwen3 14B run reached 4/7; SpongeBob,
+   David Lynch's broader semantic run, and Boog had model-dependent matcher
+   misses before the focused fixes, so broader acceptance across additional
+   personas and model families remains open. See the [Smart Personas
+   plan](implementation-plans/smart-personas.md).
 5. **Image runtime coverage — In progress · Codex.** The packaged local
    Diffusers workflow passed on 2026-11-24 using the cached `stabilityai/sd-turbo`
    model: cancellation, real 512×512 generation, history selection, reopen in

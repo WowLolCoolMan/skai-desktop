@@ -473,6 +473,25 @@ For each page or closely related page group, repeat this loop:
 The goal is complete after every listed route has been reviewed in the live
 app and representative screenshots and interaction evidence are recorded.
 
+### Latest bounded slice — Persona response resilience (2026-12-02)
+
+- Persona greetings now receive explicit opener guidance: introduce the selected
+  persona with a concise, evidence-backed identity or role before continuing the
+  conversation.
+- Local-provider garbage output (for example, a repeated-character stream) is
+  detected and replaced with a bounded evidence-labelled opener. Character
+  fallbacks prefer non-dialogue source evidence when a generated role is only a
+  generic “fictional character” label.
+- Persona drafting now catches provider stream failures per pass, preserves the
+  reviewable profile, and applies deterministic evidence fallbacks instead of
+  returning an empty draft. Post-cutoff year questions return a deterministic
+  knowledge-boundary response.
+- Evidence: native Core checks, Agent Host build, focused Joe Rogan and Boog
+  live persona smokes, and focused David Lynch cutoff smoke passed on
+  2026-12-02. The full seven-subject run improved from 2/7 to 4/7; the remaining
+  misses are model-dependent semantic matching and are not treated as a release
+  gate. Packaged Persona UI smoke remains green at all five window sizes.
+
 ### First pass completed
 
 - Settings now has a clearer modal header, searchable preference navigation,

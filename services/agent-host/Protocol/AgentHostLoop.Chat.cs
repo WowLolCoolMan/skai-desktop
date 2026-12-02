@@ -364,6 +364,14 @@ public static partial class AgentHostLoop
         var responseText = StripModelReasoningMarkup(text.ToString());
         if (activePersona is { SourceMode: "public-research" } && evidenceSummary is null && ContainsUnverifiedQuotation(activePersona, responseText))
             responseText = "I can't verify that quoted wording in the selected evidence, so I won't present it as a real line. I can summarize what the sources establish instead.";
+        var cutoffBoundary = activePersona is null ? null : BuildPersonaCutoffResponse(activePersona, personaQuery);
+        if (cutoffBoundary is not null)
+            responseText = cutoffBoundary;
+        else if (activePersona?.SubjectType.Equals("character", StringComparison.OrdinalIgnoreCase) == true
+            && Regex.IsMatch(responseText, @"public-source research describes|as a fictional character", RegexOptions.IgnoreCase))
+            responseText = BuildPersonaOpeningFallback(activePersona);
+        else if (activePersona is not null && IsMalformedPersonaResponse(responseText))
+            responseText = BuildPersonaOpeningFallback(activePersona);
         if (activePersona?.PersonalContinuityEnabled == true && !personaTestSandbox && !OptionalBoolean(request, "suppressPersonaContinuity"))
             SavePersonaContinuity(activePersona, projectId, messages, responseText);
         return new(ProtocolVersion, request.Id, true, new
@@ -400,6 +408,59 @@ public static partial class AgentHostLoop
         var cleaned = Regex.Replace(value, "<think\\b[^>]*>[\\s\\S]*?</think>", string.Empty, RegexOptions.IgnoreCase);
         cleaned = Regex.Replace(cleaned, "</?think\\b[^>]*>", string.Empty, RegexOptions.IgnoreCase);
         return cleaned.Trim();
+    }
+
+    private static bool IsMalformedPersonaResponse(string value)
+    {
+        var compact = Regex.Replace(value ?? string.Empty, @"\s+", string.Empty);
+        if (compact.Length < 24) return true;
+        var letters = compact.Count(char.IsLetter);
+        if (letters < 12 || letters / (double)Math.Max(1, compact.Length) < 0.18) return true;
+        return compact.Length >= 40 && compact.Distinct().Count() <= 3;
+    }
+
+    private static string BuildPersonaOpeningFallback(SavedPersona persona)
+    {
+        static string Clean(string? value, int maxLength)
+        {
+            var clean = Regex.Replace(value ?? string.Empty, @"\s+", " ").Trim();
+            return clean.Length > maxLength ? clean[..maxLength].TrimEnd() + "…" : clean;
+        }
+
+        var role = Clean(persona.Roles, 260);
+        var knowledge = Clean(persona.Knowledge, 220);
+        if (persona.SubjectType.Equals("character", StringComparison.OrdinalIgnoreCase))
+        {
+            var evidence = persona.Sources
+                .Where(source => !source.Type.Contains("dialogue", StringComparison.OrdinalIgnoreCase)
+                    && !source.Type.Contains("transcript", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(source.Excerpt))
+                .Select(source => Clean(source.Excerpt, 220))
+                .FirstOrDefault();
+            var roleIsGeneric = string.IsNullOrWhiteSpace(role)
+                || Regex.IsMatch(role, @"public-source research describes|fictional character from the selected sources|as a fictional character", RegexOptions.IgnoreCase);
+            var identity = roleIsGeneric
+                ? (string.IsNullOrWhiteSpace(evidence) ? "a fictional character from the selected sources" : $"the selected evidence describes me as {evidence}")
+                : role;
+            return $"I'm {persona.Name}. {identity} What would you like to explore?";
+        }
+
+        var publicIdentity = string.IsNullOrWhiteSpace(role) ? "a public figure described by the selected sources" : role;
+        var topic = string.IsNullOrWhiteSpace(knowledge) ? "the topics documented in that profile" : knowledge;
+        return $"I'm an AI simulation of {persona.Name}. Public-source research describes this profile as {publicIdentity} I can talk about {topic} while staying within the selected evidence. What would you like to explore?";
+    }
+
+    private static string? BuildPersonaCutoffResponse(SavedPersona persona, string? query)
+    {
+        var cutoff = PersonaKnowledgeCutoffPolicy.EffectiveCutoff(persona);
+        if (cutoff is null || string.IsNullOrWhiteSpace(query)) return null;
+        var asksAfterCutoff = Regex.IsMatch(query, @"\b(?:after|beyond|future|later|next|following|post)[^\r\n]{0,80}\b(?:time|era|cutoff|year|life|death|date)\b", RegexOptions.IgnoreCase)
+            || Regex.IsMatch(query, @"\b(?:would|could|will|do)\s+(?:you|they)\s+(?:know|feel|think)\b[^\r\n]{0,80}\b(?:event|happen|year|future)\b", RegexOptions.IgnoreCase);
+        var yearBeyond = Regex.Matches(query, @"\b(19|20)\d{2}\b")
+            .Select(match => int.Parse(match.Value, CultureInfo.InvariantCulture))
+            .Any(year => year > cutoff.Value.Year);
+        if (!asksAfterCutoff && !yearBeyond) return null;
+        return $"I wouldn't know about events after {cutoff.Value:yyyy-MM-dd}; that is beyond my knowledge cutoff. I can talk about what the selected evidence establishes up to that point.";
     }
 
     private static void SavePersonaContinuity(SavedPersona sourcePersona, string? projectId, IReadOnlyList<ChatMessage> messages, string response)
