@@ -3347,6 +3347,68 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-nav-link { min-height: 28px; padding-block: 4px; }
 .app-content-chat .chat-start-recent { display: none; }
 .app-content-chat .chat-start-actions { display: grid; }
+
+/* Persona Workshop owns its own navigation and scroll surface.  Keep it from
+   inheriting the padded document canvas used by catalog pages; that padding
+   made persona threads look like a detached, empty page and caused the
+   composer to jump when switching between workshop pages. */
+.app-content-persona {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.app-content-persona > .persona-workshop-page {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  flex: 1 1 auto;
+}
+.app-content-persona .persona-workshop-header {
+  min-height: 76px;
+  padding: 16px clamp(20px, 3vw, 34px);
+}
+.app-content-persona .persona-workshop-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.app-content-persona .persona-workshop-content {
+  width: min(100%, 1180px);
+  box-sizing: border-box;
+  padding: 24px clamp(20px, 3vw, 34px) 36px;
+}
+.app-content-persona .persona-chat-content {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  overflow: hidden;
+}
+.app-content-persona .persona-chat-content > .persona-chat-transcript {
+  min-height: 0;
+  max-height: none;
+  height: auto;
+  justify-content: flex-start;
+  overscroll-behavior: contain;
+}
+.app-content-persona .persona-chat-composer {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+}
+.app-content-persona .persona-chat-subnav {
+  padding-bottom: 2px;
+}
+@media (max-width: 760px) {
+  .app-content-persona { overflow: auto; }
+  .app-content-persona > .persona-workshop-page { min-height: 100%; }
+  .app-content-persona .persona-workshop-content { width: 100%; padding: 18px 16px 28px; }
+  .app-content-persona .persona-chat-content { height: auto; overflow: visible; }
+  .app-content-persona .persona-chat-content > .persona-chat-transcript { max-height: none; }
+}
 .app-content-chat .chat-layout.has-chat-tools { grid-template-columns: minmax(0, 1fr) 280px; }
 .app-content-chat .chat-layout.has-chat-tools .chat-rail { display: grid; }
 .app-content-chat .chat-layout.is-start-screen.has-chat-tools .chat-rail { display: grid; }
