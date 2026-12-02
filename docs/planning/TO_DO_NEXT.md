@@ -273,19 +273,20 @@ Mark an item done only when the linked workflow has evidence.
 ### Marketplace and Models presentation — completed in this pass
 
 - **Status / owner:** Done · Codex
-- **Result:** Marketplace model cards now keep their content column at the
-  available width, so repository names and source metadata wrap naturally
-  instead of collapsing into one-character columns. The dedicated Models
-  page now surfaces local readiness counts (available, loaded, vision-capable,
-  and runtime coverage), exposes loaded-now state in the inventory, and keeps
-  search clearing and model inspection actions close to the list.
-- **Evidence:** `npm run desktop:typecheck`, `npm run build`,
+- **Result:** Marketplace model cards keep their content column at the
+  available width, repository names and source metadata wrap naturally, and
+  the availability/status line stays readable instead of collapsing into
+  clipped fragments. The dedicated Models page surfaces local readiness counts
+  (available, loaded, vision-capable, and runtime coverage), exposes loaded-now
+  state in the inventory, and keeps search clearing and model inspection
+  actions close to the list.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
   `npm run package:electron`, `npm run audit:theme-tokens`, and the packaged
   UI matrix for `#/models` and `#/marketplace` at 1440×900 passed without
   runtime or layout failures. A fresh packaged rerun on 2026-12-02 also passed
   both focused workflows across all five window sizes, including model review,
   metadata selection, model assignment, Marketplace search, license display,
-  and Installed navigation.
+  readable wrapped availability metadata, and Installed navigation.
 
 ### Coding workspace hierarchy — completed in this pass
 
