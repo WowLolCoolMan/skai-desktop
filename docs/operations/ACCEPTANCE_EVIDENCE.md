@@ -974,7 +974,8 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Clean-install evidence: `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
   smoke:electron:artifact` forces the disposable profile's Python probe to
   fail. The 2026-12-02 run reported `dependenciesAvailable: false`, no
-  provider option, and the Marketplace `Install optional runtime` action.
+  provider option, no AirLLM text on the Model Library, and the Marketplace
+  `Install optional runtime` action.
 - Disposable profile / cleanup: packaged checks use a throwaway Electron and
   Agent Host profile; the AirLLM host smoke uses its bounded fixture and does
   not modify a user's model cache, Python environment, or credentials.
