@@ -36,6 +36,11 @@ Generated output (`dist/`, `.tmp/`, `node_modules/`, build artifacts) is not a s
 | Core | Deterministic domain services, policy, stores, provider adapters | Desktop window/UI lifecycle |
 | Smoke scripts | Black-box acceptance and disposable fixtures | Production behavior or user-profile mutation |
 
+Coding restart/session ownership is split deliberately: project selection and
+file hydration live in `features/coding/useCodingWorkspace.ts`, while active
+thread/tab restoration lives in `app/useWorkspaceSessionTabs.ts`. Pane pages
+remain scoped by project/thread in `features/coding/useCodingPaneWorkspace.ts`.
+
 ## 4) Naming and Organization Rules
 
 - React components and pages use PascalCase filenames; hooks and utilities use camelCase (`ChatPage.tsx`, `useChatWorkspace.ts`, `marketplaceEntries.ts`).

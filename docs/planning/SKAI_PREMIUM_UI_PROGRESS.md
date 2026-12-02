@@ -869,3 +869,19 @@ and cross-platform acceptance.
   visual control or preview behavior.
 - The packaged accessibility scan now reports zero WCAG violations across its
   16 routes; the focused context-budget smoke still passes after the fix.
+
+### Coding workspace restoration and Side chat acceptance — 2026-12-02
+
+- Coding now rehydrates the persisted project when reopening the Coding route.
+  Workspace-session restoration also selects the existing Coding Agent thread
+  for that project when a saved workspace tab has lost its conversation ID.
+  This keeps the main conversation and project-scoped Side chat linked across a
+  renderer reload instead of creating an unlinked task.
+- The focused packaged smoke now matches the current UI semantics and validates
+  the full local model-backed split: submit the Side chat task, read the seeded
+  README, complete with a summary, announce a polite completed status, and keep
+  the main thread beside the right-side Editor/Side chat/Files & Changes strip.
+  The 1440×900 run passed on 2026-12-02 with two loopback model requests.
+- The broader Revision 4 continuity review remains open for the remaining
+  visual-reference and live-integration gates; this slice closes the previously
+  unverified model-backed Side chat workflow.

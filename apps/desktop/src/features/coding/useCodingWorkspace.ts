@@ -9,9 +9,10 @@ type CodingWorkspaceOptions = {
   connection: "checking" | "ready" | "error";
   onError: (message: string | null) => void;
   onNavigate: (route: Route) => void;
+  route: Route;
 };
 
-export function useCodingWorkspace({ request, connection, onError, onNavigate }: CodingWorkspaceOptions) {
+export function useCodingWorkspace({ request, connection, onError, onNavigate, route }: CodingWorkspaceOptions) {
   const [projects, setProjects] = useState<DesktopProject[]>([]);
   const [harnessAdapters, setHarnessAdapters] = useState<DesktopHarnessAdapter[]>([]);
   const [projectsLoaded, setProjectsLoaded] = useState(false);
@@ -45,6 +46,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
   const [projectActivityBusy, setProjectActivityBusy] = useState(false);
   const projectActivityRequestId = useRef(0);
   const projectSelectionRequestId = useRef(0);
+  const restoredProjectSelection = useRef(false);
   const fileReadRequestId = useRef(0);
   const localFileDrafts = useRef(new Map<string, string>());
   const fileDraftSaveTimer = useRef<number | null>(null);
@@ -155,6 +157,20 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
     await refreshGitStatus(project.id);
     if (navigateToProject) onNavigate("coding");
   };
+
+  useEffect(() => {
+    if (route !== "coding" || connection !== "ready" || !projectsLoaded || restoredProjectSelection.current) return;
+    restoredProjectSelection.current = true;
+    if (selectedProject) return;
+    const storedProjectId = localStorage.getItem("skai.selectedProject");
+    if (!storedProjectId) return;
+    const storedProject = projects.find((project) => project.id === storedProjectId);
+    if (!storedProject) {
+      localStorage.removeItem("skai.selectedProject");
+      return;
+    }
+    void selectProject(storedProject, false);
+  }, [connection, projects, projectsLoaded, route, selectedProject]);
 
   const loadProjectChecks = async (projectId = selectedProject?.id) => {
     if (!projectId || projectChecksBusy) return;

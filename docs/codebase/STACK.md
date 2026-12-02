@@ -42,6 +42,7 @@ npm run desktop:build
 npm run package:electron
 npm test
 npm run smoke:electron:ui-matrix
+npm run smoke:electron:ui-matrix # with UI_MATRIX_EXERCISE_CODING=1 and UI_MATRIX_EXERCISE_SIDE_CHAT=1 for the model-backed split
 npm run smoke:agent-host
 ```
 

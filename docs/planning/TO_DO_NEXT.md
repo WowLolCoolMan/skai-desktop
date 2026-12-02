@@ -44,6 +44,22 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 
+### Coding workspace restore and Side chat link — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Reopening Coding now restores the persisted project and falls
+  back to that project's existing Coding Agent conversation when a saved tab
+  lacks a conversation ID. The model-backed Side chat task therefore remains
+  linked to the main thread after reload, with the Codex-style secondary pane
+  tabs intact.
+- **Evidence:** Desktop typecheck/build, Electron packaging, and the focused
+  1440×900 packaged run with
+  `UI_MATRIX_EXERCISE_CODING=1 UI_MATRIX_EXERCISE_CODING_PANELS=1
+  UI_MATRIX_EXERCISE_SIDE_CHAT=1` passed on 2026-12-02 (two loopback model
+  requests, completed status, split geometry, and tab-scope assertions).
+- **Remaining:** Full Revision 4 visual continuity, manual platform/accessibility
+  review, and live external-runtime acceptance remain open.
+
 ### Composer context omission preview — completed in this slice
 
 - **Status / owner:** Done · Codex
@@ -938,8 +954,8 @@ feature backtest. The detailed 2026-11-22 queue snapshot preserves prior notes.
   file-tab hydration, active-file restore, keyboard navigation, reorder, and
   close behavior are now encapsulated in `useCodingFileTabs`; focused editor and
   project-browser protocol smokes passed after extraction.
-  Remaining: exercise a model-backed Side chat task and finish Revision 4
-  reference continuity.
+  The model-backed Side chat task now passes end to end; finish Revision 4
+  reference continuity and the remaining environment-specific acceptance.
 
 - **2026-11-23:** Packaged accessibility audit inspected 14 routes and found
   zero automated WCAG violations, zero serious/critical findings, a working

@@ -910,3 +910,31 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: spoken screen-reader output,
   native platform accessibility, and manual assistive-technology review remain
   open.
+
+### Slice 49 — Coding workspace and model-backed Side chat restoration
+
+- Outcome: Coding now restores the persisted project selection when the app
+  reopens on the Coding route. Workspace-session restoration also falls back to
+  the existing Coding Agent conversation for that project when a stored tab has
+  no conversation ID, keeping the main thread linked to its Side chat task.
+  The packaged smoke harness now uses the actual Side chat composer semantics
+  (`textarea` plus `Send side task`) and derives project identity from the
+  thread-scoped workspace instead of a removed header selector.
+- Success check: desktop typecheck, production build, Electron packaging, and
+  the focused 1440×900 packaged Coding smoke passed on 2026-12-02 with
+  `UI_MATRIX_EXERCISE_CODING=1 UI_MATRIX_EXERCISE_CODING_PANELS=1
+  UI_MATRIX_EXERCISE_SIDE_CHAT=1`. The isolated Local API fixture completed
+  the read-then-summary task in two model requests, exposed a polite completed
+  status, preserved the main thread beside the Side chat, and kept Editor,
+  Side chat, and Files & Changes in the secondary project-tools strip.
+- Failure check: a reload with a saved project no longer silently creates an
+  unlinked Side chat task; missing or deleted projects clear the stale selection
+  and leave the normal Projects recovery route available.
+- Disposable profile / cleanup: the packaged smoke uses a temporary Electron
+  profile, temporary project, and loopback model fixture; no user project,
+  model, credential, or conversation is modified.
+- Network and privacy boundary: the fixture is local loopback only and does not
+  contact a hosted model or account service.
+- Unverified platforms, integrations, or hardware: live external model
+  runtimes, native compositor behavior, and manual accessibility/visual review
+  remain open.

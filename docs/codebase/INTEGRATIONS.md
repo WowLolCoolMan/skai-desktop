@@ -44,6 +44,11 @@
 - Acceptance scripts record concise pass/fail evidence and sanitized diagnostics; no telemetry vendor or hosted observability pipeline is configured.
 - Missing visibility: unified provider health, structured cross-process tracing, and an end-to-end operation correlation view. `[TODO]` Add correlation IDs to diagnostic export if the product adopts a support trace format.
 
+The packaged Coding acceptance path uses a disposable loopback
+OpenAI-compatible endpoint for the model-backed Side chat check. It intentionally
+verifies the real renderer bridge, Agent Host task queue, project file read, and
+conversation linkage without requiring Ollama, GitHub, or hosted credentials.
+
 ## 6) Evidence
 
 - `docs/engineering/INTEGRATIONS.md`

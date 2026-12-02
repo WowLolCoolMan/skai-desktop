@@ -37,6 +37,10 @@
 - Tests are mostly black-box scripts in `scripts/` and .NET tests in `native/SkaiDesktop.Core.Tests`.
 - Smoke fixtures use isolated temporary profiles and loopback services; they must not mutate a user's profile.
 - Packaged UI checks use Electron CDP against the built artifact and assert runtime, layout, keyboard, and workflow outcomes.
+- Coding workflow smokes should select controls by their semantic role/name
+  (for example, the Side chat textarea and `Send side task` label), derive
+  project identity from the thread-scoped workspace, and exercise reloads when
+  validating persisted project/thread state.
 - `[TODO]` No repository-wide coverage threshold is configured; use focused acceptance evidence for each changed boundary.
 
 ## 6) Evidence

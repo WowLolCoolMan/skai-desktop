@@ -42,6 +42,13 @@ user action -> React feature/hook -> typed preload -> Electron/Agent Host reques
 | Typed request/response protocol | shared contracts and Agent Host | Prevents renderer-to-host shape drift at the boundary |
 | Disposable profile smoke fixture | `scripts/smoke-*.cjs` | Avoids mutating user data during acceptance |
 
+The Coding workspace adds a restart-reconciliation step on top of these
+patterns: `useCodingWorkspace` restores the persisted project only on the
+Coding route, while `useWorkspaceSessionTabs` resolves a missing tab
+conversation ID from the selected project's existing Coding Agent thread before
+the pane-scoped Side chat can create work. This keeps project, thread, and pane
+state aligned without changing the host protocol.
+
 ## 5) Known Architectural Risks
 
 - Client and host contracts are handwritten rather than generated; drift can surface only at runtime (`docs/codebase/CONCERNS.md`, `apps/desktop/shared/contracts.ts`).

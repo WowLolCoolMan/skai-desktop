@@ -60,8 +60,11 @@ stacks into a scrollable mobile workspace; the editor, file tree, Save, and Undo
 remain reachable. Desktop and mobile panel switching, file editing, Git review,
 and split close/reopen are exercised. Coding file-tab restore and interaction
 state are separated from the pane renderer and pass the packaged editor and
-browser acceptance smokes. A model-backed Side chat task and the
-#16–30 visual continuity review remain open. Persona Workshop and Pet Workshop
+browser acceptance smokes. A model-backed Side chat task now passes after
+reload: the project selection and Coding Agent conversation are restored, the
+isolated Local API fixture completes the two-request read-then-summary flow,
+and the result remains beside the main thread in the secondary project-tools
+strip. The #16–30 visual continuity review remains open. Persona Workshop and Pet Workshop
 remain separate routes. The Video page remains a planned concept.
 
 ### Image workflow continuity evidence
