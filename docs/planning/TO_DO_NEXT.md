@@ -55,6 +55,16 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
   passed on 2026-12-02. Exact provider tokenization and manual accessibility
   review remain open.
 
+### Context meter accessibility semantics — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Named the nested context meter so screen readers receive its
+  visible budget label. This removes the new serious accessibility regression
+  without changing the preview workflow.
+- **Evidence:** Desktop typecheck/build, Electron packaging,
+  `npm run smoke:electron:accessibility` (zero WCAG violations across 16
+  routes), and the focused context-budget Chat matrix passed on 2026-12-02.
+
 ### Diagnostics setup guidance — completed in this slice
 
 - **Status / owner:** Done · Codex

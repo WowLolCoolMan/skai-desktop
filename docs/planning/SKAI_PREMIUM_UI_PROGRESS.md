@@ -861,3 +861,11 @@ and cross-platform acceptance.
 - Verified with desktop typecheck/build, Electron packaging, and a focused
   packaged Chat smoke that opens the preview under an oversized draft, then
   restores a clean composer.
+
+### Context meter accessibility semantics — 2026-12-02
+
+- Named the nested ARIA meter with the same visible context-budget label. This
+  removes the serious `aria-meter-name` finding without changing the compact
+  visual control or preview behavior.
+- The packaged accessibility scan now reports zero WCAG violations across its
+  16 routes; the focused context-budget smoke still passes after the fix.

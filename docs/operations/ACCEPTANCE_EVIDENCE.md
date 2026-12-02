@@ -891,3 +891,22 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: exact provider tokenization,
   runtime reserve sizes, non-English text, and manual screen-reader review remain
   open; this preview is guidance rather than a hard send-time guarantee.
+
+### Slice 48 — Context meter accessibility semantics
+
+- Outcome: The context-budget meter now exposes its visible label directly on
+  the nested ARIA meter node, so assistive technology receives a named budget
+  value instead of an unnamed progress surface.
+- Success check: desktop typecheck, production build, Electron packaging, the
+  packaged accessibility scan, and the focused context-budget Chat smoke passed
+  on 2026-12-02. The accessibility scan now reports zero WCAG violations across
+  all 16 inspected routes while the context preview still opens and cleans up.
+- Failure check: the meter remains a button-controlled preview with the same
+  approximate wording and no send or persistence side effects.
+- Disposable profile / cleanup: packaged checks use isolated Electron and Agent
+  Host profiles; the context smoke clears its oversized draft before exit.
+- Network and privacy boundary: this semantic fix is renderer-local and makes
+  no network, model, or account calls.
+- Unverified platforms, integrations, or hardware: spoken screen-reader output,
+  native platform accessibility, and manual assistive-technology review remain
+  open.
