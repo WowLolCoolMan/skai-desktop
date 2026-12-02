@@ -1027,3 +1027,25 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: real AirLLM dependency
   installation, compatible model inference, hardware fit, native macOS/Linux
   behavior, and manual accessibility/visual review remain open.
+
+### Slice 52 — AirLLM server model-inventory boundary
+
+- Outcome: Agent Host `models.list` no longer treats every Hugging Face cache
+  snapshot as an installed model. Ordinary provider requests omit the cache,
+  and an explicit AirLLM request also omits it until the optional Python
+  dependencies are ready. A ready, explicitly selected AirLLM route retains
+  cache-backed model discovery for the intended workflow.
+- Success check: `npm run agent-host:build`, `npm run smoke:agent-host`,
+  `npm run check:protocol-contract`, and `git diff --check` passed on
+  2026-12-02. The replacement-shell smoke seeded a disposable Qwen-shaped
+  snapshot under `HF_HOME` and verified that both the default Ollama inventory
+  and unavailable AirLLM inventory returned no AirLLM rows.
+- Failure check: a clean/default inventory must not expose provider `AirLLM`,
+  and an unavailable explicit AirLLM request must not expose cached rows. The
+  native model-library tests continue to cover the positive, explicitly
+  enabled cache-discovery path and non-chat asset filtering.
+- Disposable profile / cleanup: the smoke uses throwaway settings and cache
+  directories and does not modify a user's model cache or Python environment.
+- Unverified platforms, integrations, or hardware: a live installed AirLLM
+  runtime returning a ready cache-backed inventory, model-family compatibility,
+  inference, and native macOS/Linux behavior remain open.

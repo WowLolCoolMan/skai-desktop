@@ -28,6 +28,14 @@ const env = {
   SRAI_GITHUB_CREDENTIAL_PATH: path.join(profileRoot, "github-user-token.bin"),
   SKAI_SKIP_LEGACY_DATA_MIGRATION: "true",
 };
+// Seed one disposable, chat-shaped Hugging Face snapshot so the model-list
+// boundary proves that a cache folder alone does not make AirLLM selectable.
+const smokeHfHome = path.join(profileRoot, "huggingface");
+const smokeSnapshot = path.join(smokeHfHome, "hub", "models--Qwen--Qwen3-32B", "snapshots", "smoke");
+fs.mkdirSync(smokeSnapshot, { recursive: true });
+fs.writeFileSync(path.join(smokeSnapshot, "config.json"), '{"architectures":["Qwen2ForCausalLM"]}');
+fs.writeFileSync(path.join(smokeSnapshot, "model.safetensors"), "smoke weights\n");
+env.HF_HOME = smokeHfHome;
 // Keep the optional-runtime boundary deterministic: the packaged worker is
 // present for the installer seam, but this disposable profile has no AirLLM
 // Python environment installed.
@@ -203,6 +211,13 @@ async function run() {
   if (!unavailableAirLlmModels.ok || unavailableAirLlmModels.result?.models?.some(model => model.requiresAirLlm))
     throw new Error(`Marketplace exposed AirLLM models before the optional runtime was installed: ${JSON.stringify(unavailableAirLlmModels)}`);
   console.log(`Optional AirLLM model catalog gate passed: ${JSON.stringify({ dependenciesAvailable: airLlm.result?.dependenciesAvailable, models: unavailableAirLlmModels.result?.models?.length ?? 0 })}`);
+  const defaultModelInventory = await request("models.list", { provider: "Ollama", endpoint: "http://127.0.0.1:1/v1" });
+  if (!defaultModelInventory.ok || defaultModelInventory.result?.some(model => model.provider === "AirLLM"))
+    throw new Error(`Default model inventory exposed a cached AirLLM snapshot before installation: ${JSON.stringify(defaultModelInventory)}`);
+  const unavailableAirLlmInventory = await request("models.list", { provider: "AirLLM", endpoint: "http://127.0.0.1:1/v1" });
+  if (!unavailableAirLlmInventory.ok || unavailableAirLlmInventory.result?.some(model => model.provider === "AirLLM"))
+    throw new Error(`Unavailable AirLLM inventory exposed a cached snapshot: ${JSON.stringify(unavailableAirLlmInventory)}`);
+  console.log(`Optional AirLLM inventory gate passed: ${JSON.stringify({ defaultModels: defaultModelInventory.result?.length ?? 0, unavailableAirLlmModels: unavailableAirLlmInventory.result?.length ?? 0 })}`);
   const pullStart = await request("models.pull.start", { endpoint: "http://127.0.0.1:1/v1", model: "smoke-model" });
   if (!pullStart.ok || typeof pullStart.result?.id !== "string") throw new Error("models.pull.start did not create a disposable local operation.");
   let pullStatus;

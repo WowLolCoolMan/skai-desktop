@@ -19,6 +19,20 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM server inventory boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Agent Host `models.list` now excludes Hugging Face cache snapshots
+  for ordinary providers and for an explicit AirLLM selection whose optional
+  dependencies are not ready. The cache is included only for an explicit,
+  dependency-ready AirLLM request, keeping Marketplace as the installation
+  surface instead of silently treating a stale cache folder as an installed
+  runtime.
+- **Evidence:** `npm run agent-host:build`, `npm run smoke:agent-host`,
+  `npm run check:protocol-contract`, and `git diff --check` passed on
+  2026-12-02. The host smoke seeded a disposable Qwen snapshot and verified
+  both default and unavailable-AirLLM inventories omitted it.
+
 ### Permission Center matrix timing — completed in this slice
 
 - **Status / owner:** Done · Codex

@@ -134,9 +134,20 @@ public static partial class AgentHostLoop
             // other installed runtimes or the local Hugging Face cache.
             profiles = Array.Empty<ProviderModelDescriptor>();
         }
+        var settings = CreateSettingsStore().Load();
         var providerId = OptionalString(request, "provider")?.Trim();
-        if (string.IsNullOrWhiteSpace(providerId)) providerId = CreateSettingsStore().Load().ModelProvider;
-        var inventory = new ModelLibraryService().DiscoverLocalModelsAsync(endpoint).GetAwaiter().GetResult();
+        if (string.IsNullOrWhiteSpace(providerId)) providerId = settings.ModelProvider;
+        // Hugging Face snapshots are an AirLLM installation source, not a
+        // universally installed local-model runtime. Keep cache-backed models
+        // out of the normal inventory (and out of clean profiles) unless the
+        // caller explicitly selected AirLLM and its optional dependencies are
+        // actually ready. This keeps stale cache folders from masquerading as
+        // selectable models while preserving the explicit AirLLM workflow.
+        var includeHuggingFaceCache = AirLlmProvider.IsAirLlmProvider(providerId)
+            && new AirLlmProvider().GetRuntimeStatus(settings).DependenciesAvailable;
+        var inventory = new ModelLibraryService()
+            .DiscoverLocalModelsAsync(endpoint, includeHuggingFaceCache: includeHuggingFaceCache)
+            .GetAwaiter().GetResult();
         return new(ProtocolVersion, request.Id, true, inventory.Select(model =>
         {
             var profile = model.Endpoint.Equals(endpoint, StringComparison.OrdinalIgnoreCase)
