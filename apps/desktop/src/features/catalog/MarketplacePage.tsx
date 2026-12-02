@@ -295,24 +295,25 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
       setInstalledActionStatus(error instanceof Error ? error.message : "The skill could not be removed.");
     } finally { setInstalledActionBusy(false); }
   };
-  const removeQwenVoice = async () => {
+  const removeVoiceRuntime = async (voiceId: "qwen3-tts" | "chatterbox") => {
     if (installedActionBusy) return;
+    const label = voiceId === "chatterbox" ? "Chatterbox Nano" : "Qwen3-TTS";
     const current = selectedVoiceSettings();
-    if (current.primaryModelId === "qwen3-tts" || current.lowResourceModelId === "qwen3-tts") {
-      setInstalledActionStatus("Qwen3-TTS is assigned to a voice setting. Choose another installed voice in Settings before removing it.");
+    if (current.primaryModelId === voiceId || current.lowResourceModelId === voiceId) {
+      setInstalledActionStatus(`${label} is assigned to a voice setting. Choose another installed voice in Settings before removing it.`);
       return;
     }
-    if (!window.confirm("Remove Qwen3-TTS's local runtime and model files? Your voice presets and unrelated voice runtimes will be retained.")) return;
-    setInstalledActionBusy(true); setInstalledActionStatus("Removing Qwen3-TTS local files…");
+    if (!window.confirm(`Remove ${label}'s local runtime and model files? Your voice presets and unrelated voice runtimes will be retained.`)) return;
+    setInstalledActionBusy(true); setInstalledActionStatus(`Removing ${label} local files…`);
     try {
-      const response = await request("voice.qwen3.remove");
+      const response = await request(voiceId === "chatterbox" ? "voice.chatterbox.remove" : "voice.qwen3.remove");
       const result = response.result as { removed?: boolean; error?: string } | undefined;
-      if (!response.ok || !result?.removed) throw new Error(result?.error ?? response.error?.message ?? "Qwen3-TTS could not be removed.");
+      if (!response.ok || !result?.removed) throw new Error(result?.error ?? response.error?.message ?? `${label} could not be removed.`);
       await refreshInstalledVoiceModels();
       const refreshed = await request("marketplace.catalog");
       if (refreshed.ok) setCatalog(refreshed.result as MarketplaceCatalog);
-      setInstalledActionStatus("Qwen3-TTS runtime and model files were removed. Voice presets and other runtimes were retained.");
-    } catch (error) { setInstalledActionStatus(error instanceof Error ? error.message : "Qwen3-TTS could not be removed."); }
+      setInstalledActionStatus(`${label} runtime and model files were removed. Voice presets and other runtimes were retained.`);
+    } catch (error) { setInstalledActionStatus(error instanceof Error ? error.message : `${label} could not be removed.`); }
     finally { setInstalledActionBusy(false); }
   };
   const activeChatModel = localStorage.getItem("skai.model") ?? "";
@@ -349,12 +350,12 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
         ...(settings.primaryModelId === item.id ? ["Primary voice setting"] : []),
         ...(settings.lowResourceModelId === item.id ? ["Low-resource voice setting"] : []),
       ];
-      const removable = item.id === "qwen3-tts";
+      const removable = item.id === "qwen3-tts" || item.id === "chatterbox";
       return { id: `voice:${item.id}`, category: "Voice profiles", name: item.name, detail: `${item.runtime} · ${item.size}`, state: "installed", icon: "activity" as NavIconName,
         source: item.sourceUrl || item.runtime, version: item.runtime, lastUpdated: "Pinned runtime metadata; install date not recorded", diskUse: item.size,
         compatibility: `${item.license} · ${item.availabilityNote}`, dependents, removalImpact: "Removes the supported local runtime and model files. Saved voice presets are retained.",
         removeBlockedReason: dependents.length ? "This runtime is assigned in Voice settings. Choose another installed voice first." : undefined,
-        nextStep: "Select this voice in the voice controls and preview it.", remove: removable ? () => void removeQwenVoice() : undefined };
+        nextStep: "Select this voice in the voice controls and preview it.", remove: removable ? () => void removeVoiceRuntime(item.id as "qwen3-tts" | "chatterbox") : undefined };
     }),
     ...installedPersonas.map((item) => ({ id: `persona:${item.id}`, category: "Personas", name: item.name, detail: `${item.sourceMode === "public-research" ? "Public research" : "Own material"} · ${item.roles}`, state: "installed", icon: "sparkle" as NavIconName,
       source: item.sourceMode, version: "Local profile", lastUpdated: "Profile date not reported", diskUse: "Size not reported", compatibility: item.roles,

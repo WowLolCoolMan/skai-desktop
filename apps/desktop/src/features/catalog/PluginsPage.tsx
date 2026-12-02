@@ -113,15 +113,17 @@ export function PluginsPage({
     const isQwen3 = entry.adapter === "local-voice-qwen3-tts";
     const method = isWhisper ? "whisper" : isChatterbox ? "chatterbox" : isPocketTts ? "pocket" : isQwen3 ? "qwen3" : isPiper ? "piper" : "kokoro";
     const modelName = isWhisper ? "Whisper large-v3" : isChatterbox ? "Chatterbox Nano" : isPocketTts ? "Pocket TTS" : isQwen3 ? "Qwen3-TTS 0.6B CustomVoice" : isPiper ? "Piper" : "Kokoro";
-    const removingQwen3 = isQwen3 && localStorage.getItem("skai.voice.qwen3TtsInstalled") === "true";
+    const removing = (isQwen3 && localStorage.getItem("skai.voice.qwen3TtsInstalled") === "true")
+      || (isChatterbox && localStorage.getItem("skai.voice.chatterboxInstalled") === "true");
+    const removeMethod = isChatterbox ? "voice.chatterbox.remove" : "voice.qwen3.remove";
     setVoiceBusy(true);
-    setNotice(removingQwen3 ? `Removing ${modelName} and its local runtime…` : `Preparing an isolated local ${modelName} runtime…`);
+    setNotice(removing ? `Removing ${modelName} and its local runtime…` : `Preparing an isolated local ${modelName} runtime…`);
     try {
-      if (removingQwen3) {
-        const removed = await request("voice.qwen3.remove");
+      if (removing) {
+        const removed = await request(removeMethod);
         const state = removed.result as { removed?: boolean; error?: string } | undefined;
         if (!removed.ok || !state?.removed) throw new Error(state?.error ?? removed.error?.message ?? `${modelName} could not be removed.`);
-        localStorage.removeItem("skai.voice.qwen3TtsInstalled");
+        localStorage.removeItem(isChatterbox ? "skai.voice.chatterboxInstalled" : "skai.voice.qwen3TtsInstalled");
         await refreshInstalledVoiceModels();
         setNotice(`${modelName} and its local runtime were removed from this device.`);
         return;
@@ -138,6 +140,7 @@ export function PluginsPage({
           else {
             if (isPocketTts) localStorage.setItem("skai.voice.pocketTtsInstalled", "true");
             if (isQwen3) localStorage.setItem("skai.voice.qwen3TtsInstalled", "true");
+            if (isChatterbox) localStorage.setItem("skai.voice.chatterboxInstalled", "true");
             await refreshInstalledVoiceModels();
           }
           setNotice(`${modelName} is installed, checksum-verified, and ready for ${isWhisper ? "offline transcription" : "local speech"}.`);

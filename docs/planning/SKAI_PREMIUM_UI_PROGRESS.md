@@ -781,3 +781,17 @@ and cross-platform acceptance.
   the app uses a narrow Terminal drawer and separate preflight card, while
   reference #16 shows a dedicated terminal workspace with Preflight and Files
   & Diffs together. Keep #16 open for layout continuity; next reference is #17.
+
+### Voice runtime lifecycle safety — 2026-12-02
+
+- Added a guarded Chatterbox Nano removal lifecycle across the Agent Host,
+  Electron bridge, Marketplace catalog, and Installed inventory. The action
+  only accepts the registered `ChatterboxNano` directory, rejects linked or
+  reparse roots, and refuses removal while install or speech work is active.
+- Existing user runtimes are never touched by acceptance tests. The disposable
+  removal smoke creates an isolated marker-shaped runtime, verifies the method
+  is advertised and installed state is reported, removes only that fixture,
+  and confirms status resets to `not-installed`.
+- Remaining acceptance work is clean-install/reinstall timing for Chatterbox,
+  native microphone/worker validation, and the broader Revision 4 visual
+  continuity pass.

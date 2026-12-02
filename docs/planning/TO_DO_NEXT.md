@@ -645,9 +645,10 @@ Mark an item done only when the linked workflow has evidence.
     succeeded, removed the runtime, and confirmed the model was no longer
     installed. Pocket TTS now has the same isolated install/readiness,
     cancellation, WAV, and cleanup evidence. Chatterbox Nano has a passing
-    local install/readiness and two non-silent 24 kHz speech samples, but its
-    current protocol has no remove operation, so clean-removal evidence remains
-    open. The Qwen3 model offers nine preset speakers and style instructions;
+    local install/readiness and two non-silent 24 kHz speech samples. The
+    Chatterbox remove protocol and Marketplace/Installed actions now pass a
+    disposable removal smoke; the existing user runtime is never deleted by
+    acceptance. The Qwen3 model offers nine preset speakers and style instructions;
     it does not provide reference cloning, streaming audio frames, or cough and
     laugh effects. These acceptances do not establish voice quality or
     real-time performance. Keep checking remaining marketplace MCP and voice

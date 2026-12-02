@@ -700,13 +700,39 @@ an OS-level disk-full condition by filling a developer or CI volume.
   without preventing the next request; isolated installs must not modify the
   normal model or voice inventory.
 - Disposable profile / cleanup: Pocket TTS and Qwen3-TTS use disposable
-  profiles and remove them after success. The current Chatterbox smoke uses
-  the configured local voice root and verifies install/readiness plus output,
-  but has no remove protocol yet; do not treat it as clean-removal evidence.
+  profiles and remove them after success. The Chatterbox speech smoke still
+  uses the configured local voice root, so it is not a clean-install fixture;
+  the separate removal contract is covered by Slice 40.
 - Network and privacy boundary: the adapters run locally through Agent Host;
   model downloads are limited to the adapter's documented installer sources.
   No hosted inference or user credentials are used by these smokes.
 - Unverified platforms, integrations, or hardware: native macOS/Linux voice
   runtime behavior, microphone/recognition UX, subjective speech quality,
-  Chatterbox remove/reinstall lifecycle, and other Marketplace adapters remain
-  open before a public-readiness claim.
+  Chatterbox clean-install/reinstall performance, and other Marketplace
+  adapters remain open before a public-readiness claim.
+
+### Slice 40 — guarded Chatterbox removal
+
+- Outcome: Chatterbox Nano can now be removed from Marketplace and the
+  Installed inventory through the same explicit local-runtime lifecycle as
+  Qwen3-TTS. The Agent Host advertises and dispatches
+  `voice.chatterbox.remove`; the renderer records installed state, exposes a
+  remove action, refreshes the live voice inventory, and keeps removal blocked
+  when the voice is assigned in Settings.
+- Success check: `npm run desktop:typecheck`; `npm run desktop:build`;
+  `npm run agent-host:build`; `npm run package:electron`; focused packaged
+  Marketplace matrix; and `npm run smoke:voice:chatterbox-remove` passed on
+  2026-12-02. The disposable protocol smoke created marker-shaped fixture
+  files, verified advertised capability and installed-state detection, removed
+  only the isolated `ChatterboxNano` directory, and confirmed status reset.
+- Failure check: removal must refuse an active install or speech worker, reject
+  linked/out-of-root directories, preserve unrelated runtimes and settings,
+  and report not-installed after successful deletion.
+- Disposable profile / cleanup: the removal acceptance uses a temporary voice
+  root and deletes only that bounded fixture. It does not touch the user's
+  existing Chatterbox, Kokoro, Piper, Pocket TTS, or Whisper data.
+- Network and privacy boundary: removal is local filesystem cleanup only; no
+  hosted inference, credential, or network operation is involved.
+- Unverified platforms, integrations, or hardware: full clean-install and
+  reinstall timing for Chatterbox, native macOS/Linux behavior, and live
+  microphone/recognition remain open.
