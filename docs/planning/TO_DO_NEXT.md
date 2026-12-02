@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Short WebM duration boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged artifact smoke now records and decodes a disposable
+  sub-100 ms WebM in addition to the normal clip. The probe requires valid EBML
+  bytes, metadata readiness, a non-negative bounded duration, and no malformed
+  timestamp path before the broader attachment/frame checks can pass.
+- **Evidence:** Normal and forced-clean `npm run smoke:electron:artifact`
+  passed on 2026-12-02; Chromium reported a valid 1 ms WebM boundary and the
+  existing 1.5 s WebM/MP4 frame extraction remained green. Syntax and diff
+  checks passed.
+
 ### AirLLM stale-profile startup normalization — completed in this slice
 
 - **Status / owner:** Done · Codex

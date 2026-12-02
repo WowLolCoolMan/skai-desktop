@@ -1070,3 +1070,26 @@ an OS-level disk-full condition by filling a developer or CI volume.
   file and removes its temporary Electron profile after the run.
 - Unverified platforms, integrations, or hardware: live optional-runtime
   installation, inference, and native macOS/Linux behavior remain open.
+
+### Slice 54 — short WebM duration boundary
+
+- Outcome: the packaged media smoke now exercises a second, disposable WebM
+  whose recorded duration is below the normal frame-sampling interval. The
+  probe validates the local bridge, metadata event, EBML signature, and
+  non-negative bounded duration before the ordinary four-frame attachment path
+  runs. This keeps near-zero duration clips from producing negative timestamp
+  labels or silently bypassing the decoder boundary.
+- Success check: normal and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` passed on
+  2026-12-02. Both runs reported `probeResult: "metadata"`, a valid EBML
+  signature, and a 1 ms short-clip duration; the longer WebM and H.264 MP4
+  extraction checks also passed.
+- Failure check: malformed WebM bytes, metadata timeout, negative duration, or
+  a short clip at or above the bounded 100 ms probe window fails the artifact
+  smoke before release evidence is recorded.
+- Disposable profile / cleanup: the short clip is created in memory, routed
+  through the existing local media bridge, and revoked immediately after the
+  metadata probe; no file is persisted.
+- Unverified platforms, integrations, or hardware: codec behavior outside the
+  current Electron/Chromium runtime and native Linux/macOS media acceptance
+  remain open.

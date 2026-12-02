@@ -123,12 +123,13 @@ gate has passed. Capability matrix and debloat references are under
   Review diff → return to Editor → save → undo and passes in the disposable
   fixture project at five window sizes. The full five-consecutive-clean release
   loop included this path on every run.
-- **WebM short-duration edge needs deterministic coverage.** One artifact run
-  reported near-zero metadata duration and exposed a negative seek/timestamp
-  boundary. Frame seek times now clamp to the valid non-negative interval, and
-  the artifact smoke rejects malformed negative timestamp labels. The latest
-  packaged smoke passes with four frames and no malformed labels. A dedicated
-  sub-100 ms fixture is still desirable.
+- **WebM short-duration edge — fixed and verified.** One artifact run reported
+  near-zero metadata duration and exposed a negative seek/timestamp boundary.
+  Frame seek times now clamp to the valid non-negative interval, and the
+  artifact smoke rejects malformed negative timestamp labels. It now also
+  records a disposable sub-100 ms WebM and requires valid EBML metadata with a
+  non-negative bounded duration before the normal four-frame path proceeds.
+  Normal and forced-clean packaged smokes passed on 2026-12-02.
 - **Bundle size warning remains.** Production Vite output still includes a
   1.4 MB main renderer bundle and a 3.3 MB Monaco bundle. Profile first-use
   load and split Monaco into a lazily loaded editor route/chunk if the Coding
