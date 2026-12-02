@@ -42,6 +42,7 @@ export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: 
   const [railOrder, setRailOrder] = useState<Route[]>(readRailOrder);
   const [pinnedRoutes, setPinnedRoutes] = useState<Route[]>(readPinnedRoutes);
   const [showPetWorkshop, setShowPetWorkshop] = useState(() => localStorage.getItem("skai.pet.workshop.enabled") === "true");
+  const [hasInstalledVoiceModels, setHasInstalledVoiceModels] = useState(() => installedVoiceModels.length > 0);
   const [query, setQuery] = useState("");
   const [lastActivityVisit, setLastActivityVisit] = useState(() => Number(localStorage.getItem("skai.workspace-activity.last-visit.v1") ?? 0));
   const [recentRoutes, setRecentRoutes] = useState<Route[]>(() => {
@@ -55,6 +56,12 @@ export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: 
     window.addEventListener("storage", refresh);
     window.addEventListener("skai:pet-workshop-setting", refresh);
     return () => { window.removeEventListener("storage", refresh); window.removeEventListener("skai:pet-workshop-setting", refresh); };
+  }, []);
+  useEffect(() => {
+    const refresh = () => setHasInstalledVoiceModels(installedVoiceModels.length > 0);
+    refresh();
+    window.addEventListener("skai:voice-models-updated", refresh);
+    return () => window.removeEventListener("skai:voice-models-updated", refresh);
   }, []);
   useEffect(() => {
     const refresh = () => setLastActivityVisit(Number(localStorage.getItem("skai.workspace-activity.last-visit.v1") ?? 0));
@@ -85,9 +92,9 @@ export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: 
     { route: "terminal" as Route, label: "Terminal", icon: "terminal" as NavIconName, description: "Run a project command", unavailable: false },
     { route: "persona-workshop" as Route, label: "Personas", icon: "sparkle" as NavIconName, description: "Create and manage personas", unavailable: false },
     { route: "memory" as Route, label: "Memory", icon: "memory" as NavIconName, description: "Review saved notes and documents", unavailable: false },
-    { route: "voice-workbench" as Route, label: "Voice Workbench", icon: "audio" as NavIconName, description: "Choose and preview local voices", unavailable: installedVoiceModels.length === 0 },
+    { route: "voice-workbench" as Route, label: "Voice Workbench", icon: "audio" as NavIconName, description: "Choose and preview local voices", unavailable: !hasInstalledVoiceModels },
     ...(showPetWorkshop ? [{ route: "pet-workshop" as Route, label: "Pets", icon: "sparkle" as NavIconName, description: "Customize your desktop companion", unavailable: false }] : []),
-  ], [lastActivityVisit, showPetWorkshop, tasks]);
+  ], [hasInstalledVoiceModels, lastActivityVisit, showPetWorkshop, tasks]);
   const filteredItems = menuItems.filter((item) => !query.trim() || item.label.toLowerCase().includes(query.trim().toLowerCase()));
   const pinnedItems = filteredItems.filter((item) => pinnedRoutes.includes(item.route));
   const availableItems = filteredItems.filter((item) => !pinnedRoutes.includes(item.route));

@@ -2557,7 +2557,7 @@ html[data-pet-surface="opaque"] .pet-window-root { background: radial-gradient(c
 .marketplace-installed-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); gap: 14px; align-items: stretch; min-width: 0; }
 .marketplace-installed-layout > * { min-width: 0; }
 .marketplace-installed-layout .marketplace-installed-pane { min-height: 0; }
-.marketplace-installed-inspector { position: sticky; top: 12px; align-self: start; display: flex; height: min(700px, calc(100vh - 300px)); flex-direction: column; overflow: hidden; }
+.marketplace-installed-inspector { position: sticky; top: 12px; align-self: start; display: flex; height: min(700px, calc(100vh - 324px)); flex-direction: column; overflow: hidden; }
 .marketplace-installed-inspector-content { min-height: 0; flex: 1 1 auto; overflow: auto; }
 .marketplace-installed-inspector > .marketplace-model-actions { flex: 0 0 auto; padding: 10px 0 0; border-top: 1px solid var(--skai-color-border); background: var(--skai-color-surface-raised); }
 .marketplace-installed-model { cursor: pointer; }
@@ -4972,6 +4972,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .marketplace-installed-voice-status > div:not(.marketplace-voice-actions) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface-soft); }
 .marketplace-installed-voice-status > div > strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
 .marketplace-installed-voice-status > div > span { color: var(--skai-color-success); font-size: var(--skai-text-sm); }
+.marketplace-installed-voice-status .marketplace-voice-actions { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--skai-color-border); background: var(--skai-color-surface); }
 .marketplace-installed-voice-status > p { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
 @media (max-width: 900px) {
   .voice-workbench-grid { grid-template-columns: minmax(0, 1fr); }

@@ -80,6 +80,20 @@ Mark an item done only when the linked workflow has evidence.
   typecheck/build, Electron packaging, and the five-size packaged Models
   selection smoke passed on 2026-12-02.
 
+### Voice inventory continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Extras rail now observes installed-voice inventory changes,
+  so Voice Workbench no longer keeps a stale “Set up” marker after a local
+  voice install or removal. The installed Marketplace inspector also keeps its
+  footer actions inside the packaged 1440×900 viewport while retaining a
+  scrollable detail column.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the focused five-size Marketplace matrix
+  with `UI_MATRIX_EXERCISE_INSTALLED_VOICE=1` passed. The matrix verifies
+  list-left/detail-right geometry, enabled voice preview, reachable actions,
+  and local availability rows.
+
 ### Native core regression coverage — completed in this slice
 
 - **Status / owner:** Done · Codex

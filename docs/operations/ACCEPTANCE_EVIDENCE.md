@@ -616,3 +616,26 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: non-Windows cache layout,
   model-family-specific AirLLM compatibility, and fit across user GPUs/RAM
   remain open.
+
+### Slice 36 — live voice inventory status in the Extras rail
+
+- Outcome: the Extras rail now subscribes to the existing installed-voice
+  inventory event. Installing or removing a local voice updates the Voice
+  Workbench “Set up” state immediately, without requiring route navigation or
+  an app restart.
+- Success check: `npm run desktop:typecheck`; `npm run desktop:build`;
+  `npm run package:electron`; and the focused Marketplace matrix with
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=marketplace
+  UI_MATRIX_EXERCISE_MARKETPLACE=1 UI_MATRIX_EXERCISE_INSTALLED_VOICE=1
+  npm run smoke:electron:ui-matrix`. The five-size packaged run passed after
+  the inspector geometry fix; it verified the list/detail layout, enabled
+  voice preview, reachable footer actions, and local availability rows.
+- Failure check: the rail must not retain a stale “Set up” marker after the
+  voice inventory changes; the installed-voice inspector must keep actions
+  reachable inside the packaged viewport.
+- Disposable profile / cleanup: the packaged matrix uses its throwaway
+  Electron profile and does not alter the user's installed voices.
+- Network and privacy boundary: no new network access; the event is renderer-
+  local and the inventory remains Agent Host-backed.
+- Unverified platforms, integrations, or hardware: native voice runtime
+  availability and subjective playback quality remain environment-dependent.
