@@ -54,6 +54,12 @@ npm run smoke:agent-host
 - `smoke:agent-host` also verifies that GitHub status never returns a token and
   that repository listing stays explicitly gated when the isolated profile has
   no connection.
+- The packaged UI matrix can exercise the user-visible Settings → Integrations
+  readiness row with `UI_MATRIX_ROUTE=settings
+  UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it verifies the Open Coding and Refresh
+  actions and calls `github.status` through the real renderer bridge. The
+  Permission Center check waits on its `security.overview` response before
+  asserting disclosure text, reducing timing-sensitive false failures.
 - Known gaps: Monaco typing/save E2E needs a stable packaged acceptance path; real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations remain environment-dependent (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
 
 ## 6) Evidence

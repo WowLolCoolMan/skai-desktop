@@ -9,7 +9,7 @@
 | medium | Handwritten client/host protocol contracts can drift | `apps/desktop/shared/contracts.ts`, `services/agent-host/Protocol/AgentHostLoop.Dispatch.cs` | Runtime failures can occur after a successful TypeScript build | Keep the protocol drift guard green when adding or removing a method |
 | medium | Monaco editing acceptance remains sensitive to synthetic keyboard delivery | `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `scripts/smoke-electron-ui-matrix.cjs` | Coding save/review workflow can regress without a reliable interaction check | Stabilize the focused packaged editor smoke and retain a fixture project |
 | medium | Local JSON stores are non-transactional and can grow with history | `services/agent-host`, `docs/engineering/ARCHITECTURE.md` | Recovery, cleanup, and corruption handling are harder at scale | Measure growth and add bounded recovery tests |
-| medium | GitHub browse/clone is only partially wired | `services/agent-host/Protocol/AgentHostLoop.GitHub.cs`, `docs/guides/GITHUB_INTEGRATION.md` | Users can see a safe connection contract but cannot yet complete device-flow or clone from the desktop | Keep `github.status`/`github.repositories.list` gated and finish auth/clone as separate acceptance slices |
+| medium | GitHub browse/clone is only partially wired | `services/agent-host/Protocol/AgentHostLoop.GitHub.cs`, `apps/desktop/src/features/settings/SettingsPage.tsx`, `docs/guides/GITHUB_INTEGRATION.md` | Users can now see a safe readiness state and jump to Coding, but cannot yet complete device-flow, repository browsing, or clone from the desktop | Keep `github.status`/`github.repositories.list` gated and finish auth/browse/clone as separate acceptance slices |
 
 ## 2) Technical Debt
 

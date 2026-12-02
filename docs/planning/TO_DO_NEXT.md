@@ -192,6 +192,19 @@ Mark an item done only when the linked workflow has evidence.
   `npm run desktop:typecheck`, and `npm run smoke:agent-host` (secure storage
   status plus unauthenticated repository-list gating in an isolated profile).
 
+### GitHub readiness discoverability — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Settings → Integrations now reads the safe `github.status`
+  snapshot through the renderer bridge and clearly distinguishes Connected,
+  Needs setup, and Unavailable. The row provides an explicit Open Coding action
+  for local Git review and a refresh action; it does not imply that device-flow
+  auth, repository browsing, or clone is complete.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the focused packaged matrix
+  (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=settings
+  UI_MATRIX_EXERCISE_GITHUB_STATUS=1 npm run smoke:electron:ui-matrix`).
+
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; remaining
    incomplete checks are contrast heuristics for decorative or overlapped
