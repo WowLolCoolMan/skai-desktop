@@ -736,3 +736,18 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: full clean-install and
   reinstall timing for Chatterbox, native macOS/Linux behavior, and live
   microphone/recognition remain open.
+
+### Slice 41 — packaged UI matrix process cleanup
+
+- Outcome: the packaged UI matrix now captures any detached `dotnet run`
+  Agent Host descendants before terminating Electron. Repeated route/viewport
+  runs no longer leave a workspace-local host holding build outputs open.
+- Success check: the Persona route matrix with stateful duplicate/create/chat
+  exercise passed across five supported window sizes with no runtime errors,
+  and a post-run process check found no workspace-local Agent Host process.
+- Disposable profile / cleanup: the matrix continues to use throwaway
+  Electron and Agent Host profiles; descendant cleanup is restricted to the
+  exact process tree started by that matrix run.
+- Unverified platforms, integrations, or hardware: this proves test-process
+  cleanup on Windows only; it does not replace native Linux/macOS lifecycle or
+  manual accessibility acceptance.

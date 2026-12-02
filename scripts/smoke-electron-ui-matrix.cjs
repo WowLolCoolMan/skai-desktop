@@ -6,7 +6,7 @@
 //
 //   node scripts/smoke-electron-ui-matrix.cjs [packaged executable]
 //   (Linux CI: run under xvfb-run; set UI_MATRIX_QUICK=1 for a single theme/sidebar variant)
-const { spawn, spawnSync } = require("node:child_process");
+const { execFileSync, spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const os = require("node:os");
@@ -359,6 +359,30 @@ const testedViewports = requestedViewport ? [[Number(requestedViewport[1]), Numb
 const variantParts = process.env.UI_MATRIX_VARIANT?.split(",");
 const requestedVariant = variantParts?.length === 2 && ["dark", "light"].includes(variantParts[0]) && ["true", "false"].includes(variantParts[1]) ? variantParts : null;
 const variants = requestedVariant ? [[requestedVariant[0], requestedVariant[1]]] : process.env.UI_MATRIX_QUICK === "1" ? [["dark", "false"]] : [["dark", "false"], ["light", "false"], ["dark", "true"], ["light", "true"]];
+
+function workspaceAgentHostPids(rootPid) {
+  if (process.platform !== "win32" || !Number.isInteger(rootPid)) return [];
+  const script = `
+    $all = @(Get-CimInstance Win32_Process);
+    $descendants = New-Object 'System.Collections.Generic.HashSet[int]';
+    $null = $descendants.Add(${rootPid});
+    $changed = $true;
+    while ($changed) {
+      $changed = $false;
+      foreach ($item in $all) {
+        if ($descendants.Contains([int]$item.ParentProcessId) -and $descendants.Add([int]$item.ProcessId)) { $changed = $true }
+      }
+    }
+    $all | Where-Object {
+      $descendants.Contains([int]$_.ProcessId) -and
+      (($_.CommandLine -like '*services\\agent-host*') -or ($_.CommandLine -like '*services/agent-host*'))
+    } | Select-Object -ExpandProperty ProcessId
+  `;
+  try {
+    return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", windowsHide: true })
+      .split(/\r?\n/).map((line) => Number.parseInt(line.trim(), 10)).filter(Number.isInteger);
+  } catch { return []; }
+}
 
 async function main() {
   port = await findAvailablePort();
@@ -2442,6 +2466,12 @@ main().catch((error) => {
     await new Promise((resolve) => mcpReviewServer.close(() => resolve()));
   }
   if (process.platform === "win32" && child?.pid) {
+    // Electron may exit before its detached `dotnet run --project` child. Capture
+    // that exact descendant tree before terminating Electron so repeated matrix
+    // runs cannot leave a workspace Agent Host holding build outputs open.
+    for (const pid of workspaceAgentHostPids(child.pid)) {
+      spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    }
     const killer = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
     await Promise.race([
       new Promise((resolve) => { killer.once("close", resolve); killer.once("error", resolve); }),

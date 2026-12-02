@@ -795,3 +795,11 @@ and cross-platform acceptance.
 - Remaining acceptance work is clean-install/reinstall timing for Chatterbox,
   native microphone/worker validation, and the broader Revision 4 visual
   continuity pass.
+
+### Packaged matrix process hygiene — 2026-12-02
+
+- The Persona route matrix still passes its five-size stateful workflow,
+  including seeded chat, duplicate, and create exercises. Its cleanup now
+  captures detached `dotnet run` Agent Host descendants before Electron exits,
+  so repeated visual acceptance runs do not leave workspace build processes
+  behind.

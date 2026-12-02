@@ -332,7 +332,9 @@ Mark an item done only when the linked workflow has evidence.
    cancellation, and retry acceptance remain the next environment gap. The
    installed-voice inventory now has focused packaged evidence with seeded local
    Piper/Kokoro profiles, list/detail geometry, availability rows, and reachable
-   preview actions.
+   preview actions. The matrix cleanup now captures detached local Agent Host
+   descendants before Electron exits, preventing repeated visual runs from
+   leaving workspace build processes behind.
    References #1–3 now have paired 1440×900 shared-shell, selected-thread, and
    new-chat evidence; the fresh-chat Project and Model Library shortcuts pass
    navigation checks. Reference #6 now has a packaged active-listening screenshot and an isolated
