@@ -946,6 +946,14 @@ async function main() {
             fs.writeFileSync(path.join(captureDirectory, "project-open-workspace-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
         }
+        if (route === "projects" && process.env.UI_MATRIX_EXERCISE_GITHUB_REPOSITORIES === "1" && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
+          const githubEntryPoint = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.project-directory-page .page-header button')].find((item) => item.textContent?.includes('GitHub repositories')); button?.click(); return Boolean(button); })()`);
+          if (!githubEntryPoint) throw new Error("Projects did not expose its GitHub repositories entry point.");
+          const githubBrowser = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { const panel = document.querySelector('.project-directory-github'); if (panel) { const response = await window.skaiAgent.request('github.repositories.list'); return { panel: true, heading: panel.querySelector('h2')?.textContent?.trim() ?? '', close: [...panel.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Close'), response: response.ok ? { ok: true, repositoryCount: response.result?.repositories?.length ?? 0 } : { ok: false, error: response.error?.message ?? '' }, text: panel.textContent?.slice(0, 500) ?? '' }; } await new Promise((r) => setTimeout(r, 50)); } return { panel: false }; })()`);
+          if (!githubBrowser.panel || !githubBrowser.close || githubBrowser.response.ok || !githubBrowser.response.error.includes('Connect GitHub')) throw new Error(`GitHub repository browser did not expose explicit connection gating: ${JSON.stringify(githubBrowser)}`);
+          console.log(`[github-repositories] ${JSON.stringify(githubBrowser)}`);
+          await cdp.evaluate(`document.querySelector('.project-directory-github-actions button')?.click()`);
+        }
         if (route === "coding" && process.env.UI_MATRIX_EXERCISE_CODING === "1") {
           const needsProject = await cdp.evaluate(`Boolean(document.querySelector('.coding-no-project button'))`);
           if (needsProject) {

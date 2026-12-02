@@ -192,7 +192,7 @@ Mark an item done only when the linked workflow has evidence.
   `npm run desktop:typecheck`, and `npm run smoke:agent-host` (secure storage
   status plus unauthenticated repository-list gating in an isolated profile).
 
-### GitHub readiness discoverability — completed in this slice
+### GitHub readiness and repository browser — completed in this slice
 
 - **Status / owner:** Done · Codex
 - **Result:** Settings → Integrations now reads the safe `github.status`
@@ -204,6 +204,11 @@ Mark an item done only when the linked workflow has evidence.
   `npm run package:electron`, and the focused packaged matrix
   (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=settings
   UI_MATRIX_EXERCISE_GITHUB_STATUS=1 npm run smoke:electron:ui-matrix`).
+
+- **Follow-up:** Projects now has a read-only, connection-gated repository
+  browser backed by `github.repositories.list`. Device-flow sign-in, clone as a
+  local project, and conflict/cancellation acceptance remain open and must not
+  be implied by the browser.
 
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; remaining
@@ -507,15 +512,14 @@ Mark an item done only when the linked workflow has evidence.
    output (102,956 and 118,924 bytes). Remaining: verify the other MCP and
    voice adapters against their documented license/runtime requirements.
    Saved ComfyUI workflows can be reviewed and activated inside Marketplace.
-10. **GitHub repository browse/clone flow — Not wired · Owner: Codex.** Core
-    device-flow, credential-store, API-client, and workspace service tests exist,
-    but the desktop protocol and renderer do not call them. The visible workflow
-    supports local Git review/push and pull-request creation through the CLI;
-    it has no account/repository picker or clone journey. Next action: wire the
-    native protocol and a compact repository picker into Projects, then verify
-    consent denial, access, repo selection/open, conflict, cancellation, and
-    retry using an isolated repository and scoped test authorization. Do not use
-    a production repository as a fixture.
+10. **GitHub device-flow and clone-as-project — Partially wired · Owner: Codex.**
+    Agent Host now exposes a credential-safe status and bounded repository
+    projection, and Projects offers a read-only browser that is explicitly
+    gated until GitHub is connected. The remaining slice is device-flow UI and
+    a consented clone-as-project journey. Verify consent denial, access, repo
+    selection/open, conflict, cancellation, and retry using an isolated
+    repository and scoped test authorization. Do not use a production
+    repository as a fixture.
 
 ## Next up
 

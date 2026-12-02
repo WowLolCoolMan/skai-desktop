@@ -60,6 +60,10 @@ npm run smoke:agent-host
   actions and calls `github.status` through the real renderer bridge. The
   Permission Center check waits on its `security.overview` response before
   asserting disclosure text, reducing timing-sensitive false failures.
+- The same matrix can exercise the Projects repository browser with
+  `UI_MATRIX_ROUTE=projects UI_MATRIX_EXERCISE_GITHUB_REPOSITORIES=1`; it
+  verifies the panel, connection-gated empty state, retry action, and safe
+  `github.repositories.list` response without requiring a live GitHub token.
 - Known gaps: Monaco typing/save E2E needs a stable packaged acceptance path; real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations remain environment-dependent (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
 
 ## 6) Evidence

@@ -1,11 +1,10 @@
 # GitHub connection and repository workflow
 
-Skai Desktop exposes GitHub sign-in, repository selection/manual resolution,
-clone-as-project, and guarded commit/push in its Coding Agent workspace. It
-requires a real GitHub App Client ID configured by the distributor or entered
-in Settings → GitHub; the app owner must enable Device Flow and grant the
-minimum required repository permissions. Credentials are stored through the
-platform credential store when available.
+Skai Desktop currently exposes credential-safe GitHub readiness in Settings →
+Integrations and a read-only, connection-gated repository browser in Projects.
+Local Git review/commit/push remains available in Coding. Device-flow sign-in
+and clone-as-project are planned follow-up slices; this guide describes the
+target contract without implying those UI paths are shipped.
 
 Skai Desktop connects directly to GitHub from the desktop app. The GitHub access and refresh tokens are kept in the operating system credential store. Repository browsing, cloning, and pushing happen only when the user asks for them.
 
@@ -21,12 +20,26 @@ organization and grant it access to the repositories they want to use.
 
 The app requests offline_access so expiring GitHub App user tokens can be refreshed. The client ID must belong to a GitHub App with Device flow enabled.
 
-## Use it
+## Current shipped workflow
 
-1. Open Settings → GitHub, enter the app client ID if the build has not preconfigured it, and choose Connect.
-2. Approve the app on GitHub using the one-time device code.
-3. Open GitHub repositories, choose a repository, and choose its local parent folder. Skai Desktop clones it and adds it as a Coding Agent project.
-4. Ask the Coding Agent to make changes. Use Push to owner/repository or `/push <commit message>` to open a review of the current branch and changed file list, then explicitly commit and push after checking the paths and commit message. The reviewed status and contents are fingerprinted; if the repository changes before confirmation, the push is rejected and the review must be reopened.
+1. Open Settings → Integrations and review the GitHub readiness row. It never
+   exposes a token to the renderer.
+2. Open Projects → GitHub repositories. When GitHub is not connected, the page
+   explains the missing setup and provides a retry/open-Integrations action.
+3. When a connection exists, the browser can show a bounded repository summary
+   and open the repository on GitHub. It is intentionally read-only for now;
+   cloning and adding a repository as a local project are not yet available.
+4. Use Coding for local Git review, commit, push, and pull-request workflows.
+   The reviewed status and contents are fingerprinted; if the repository
+   changes before confirmation, the push is rejected and the review must be
+   reopened.
+
+## Planned follow-up
+
+Device-flow sign-in and clone-as-project will be added only after consent,
+access-denial, cancellation, conflict, retry, and isolated-repository
+acceptance checks are available. Do not use a production repository as a
+fixture.
 
 The push action stages all changes Git sees in that repository, including untracked files not excluded by `.gitignore`. The review dialog shows changed paths, not a line-by-line diff. Review file contents and exclude local-only data before confirming. Commits are made locally before network push; if push fails, the local commit remains and the current branch can be retried after checking its status.
 
