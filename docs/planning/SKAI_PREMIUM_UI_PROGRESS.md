@@ -172,13 +172,14 @@ builds shared compiler outputs; its isolated rerun passed.
   the settled selection state, and applies it to Chat. The separate
   `npm run smoke:documents-only` run passed real local inference, cited both
   attachments, and matched all three expected outcomes. Voice acceptance also
-  passed Windows speech plus local Piper synthesis. #22's isolated packaged
-  Marketplace profile did not settle its local inventory refresh in the
-  focused packaged capture. The page now shows a matching checking state
-  instead of an empty inventory while it refreshes. Installed Piper/Kokoro
-  voice details remain unverified in that package profile, although host
-  synthesis works. The focused model matrix passed at all five window sizes;
-  screenshot: `evidence-model-installed-1440.png`.
+  passed Windows speech plus local Piper synthesis. #22's focused packaged
+  Marketplace run now settles the local inventory, filters to Voice profiles,
+  opens Piper/Kokoro details, and verifies enabled Preview voice plus reachable
+  actions across the five supported sizes. The installed inspector keeps the
+  availability rows above its scrollable metadata; see
+  `evidence-marketplace-installed-inventory-1440.png`. The focused model matrix
+  passed at all five window sizes; screenshot:
+  `evidence-model-installed-1440.png`.
 - `npm run smoke:electron:ui-matrix` completed for Models with no runtime
   errors. The broad Revision 4 visual comparison remains in progress. #17's
   desktop bridge now covers bounded device authorization and repository listing;
@@ -196,19 +197,17 @@ builds shared compiler outputs; its isolated rerun passed.
   only, dictation, and Voice Mode actions; the packaged fake-microphone session
   reaches local listening and ends cleanly. PDF validation, Voice Workbench
   clip persistence/removal, and Memory lifecycle smokes passed. Evidence and
-  the #22 isolated-voice-inventory limitation are in the Revision 4 README.
+  the #22 installed-voice inventory evidence is in the Revision 4 README.
   Desktop typecheck, production build, Electron package, and the focused #23
   and #26 packaged matrices passed. The build retains its existing large-JS
-  chunk warning. The #22 installed-profile preview remains blocked by the
-  isolated test profile's empty Piper/Kokoro inventory; real host synthesis
-  was independently verified. References #27–28 passed their clip and Memory
+  chunk warning. References #27–28 passed their clip and Memory
   lifecycle smokes; #29 Usage and all 13 Settings categories passed desktop
   layout review. The Settings route passed all five viewport sizes and four
   theme/sidebar variants. A packaged workflow check opens Settings over Usage,
   captures the centered dialog, closes it, and asserts the Usage page returns. #30 Pets
   passed companion/visibility/customization/return interactions, and #31
   remains correctly marked planned. The scoped GitHub credentials/repository
-  (#17) and installed-voice inventory (#22) remain open. Reference #18's actual
+  (#17) remains open. Reference #18's actual
   local model selection/inference now passes; see the current continuation note
   above and Revision 4 evidence.
 

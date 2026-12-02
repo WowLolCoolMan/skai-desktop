@@ -338,15 +338,15 @@ returned 63 model results across six providers without downloading model files.
 
 ### Installed voices — reference #22
 
-The packaged Installed & updates view opens, but its isolated profile's local
-inventory request was still refreshing when the focused UI smoke captured the
-state. The inventory pane now shows an explicit checking state instead of a
-contradictory empty result; see [Installed voice inventory](evidence-marketplace-installed-voices-1440.png).
-The host's separate voice acceptance test confirms native Windows speech plus
-installed Piper and Kokoro synthesis. The packaged profile has not returned
-those voice profiles for inspection, so #22's selected installed-voice UI
-state remains blocked on the local inventory bridge settling and surfacing
-those runtimes.
+The packaged Installed & updates view now settles its local inventory in the
+focused smoke. The test filters to Voice profiles, selects Piper or Kokoro, and
+checks the list-left/detail-right layout, local availability rows, enabled
+Preview voice, and reachable footer actions at the five supported sizes. The
+[updated inventory capture](evidence-marketplace-installed-inventory-1440.png)
+shows the availability summary above the scrollable metadata. The host's
+separate voice acceptance test also confirms native Windows speech plus local
+Piper and Kokoro synthesis. The older [checking-state capture](evidence-marketplace-installed-voices-1440.png)
+is retained as the before state for this fix.
 
 ### Installed item inspector — Slice 33
 
@@ -497,8 +497,7 @@ journal/schedules, project file/terminal flows, Memory, MCP, Marketplace, and
 Voice Workbench. Additional Revision 4 work now has packaged evidence for
 references #23 and #26–31, including MCP approval, omnmodal attachment choices,
 Voice Mode, Memory, Usage, Pets, and the planned Video destination. The current
-open gaps are #17 live GitHub consent/repository acceptance and #22 voice
-inventory in the isolated package profile. The connection-gated repository
+open gap is #17 live GitHub consent/repository acceptance. The connection-gated repository
 browser and clone-as-project handoff are wired; live consent, denial, refresh,
 conflict, cancellation, and retry still need an isolated test repository and
 scoped credential. Reference #18's installed-model selection and real local
