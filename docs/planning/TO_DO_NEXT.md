@@ -103,6 +103,20 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Evidence:** Desktop typecheck, production build, packaged Electron artifact,
   and the focused Coding UI matrix passed on 2026-12-02.
 
+### AirLLM automatic fallback opt-in — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** New profiles no longer retry ordinary local models through AirLLM
+  automatically. When the optional runtime is installed, Settings exposes an
+  explicit `Allow automatic AirLLM fallback` toggle; direct AirLLM model
+  selection remains separate and explicit. Existing persisted `true` values are
+  preserved so an installed user's prior preference is not silently reset.
+- **Evidence:** Native Core tests, desktop typecheck/build, Agent Host build,
+  protocol-contract check, Electron packaging, and installed plus deterministic
+  clean-install packaged artifact smokes passed on 2026-12-02. The clean smoke
+  reported no AirLLM provider/capacity entries and retained the Marketplace
+  `Install optional runtime` action.
+
 ### Documentation and acceptance baseline — completed in this slice
 
 - **Status / owner:** Done · Codex

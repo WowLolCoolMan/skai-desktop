@@ -9,6 +9,7 @@ internal static class AirLlmProviderTests
         Check(AirLlmProvider.IsAirLlmProvider("AirLLM") && AirLlmProvider.IsHuggingFaceModel("Qwen/Qwen3-32B"), "AirLLM recognizes the optional provider and Hugging Face model IDs");
         Check(!AirLlmProvider.IsHuggingFaceModel("llama3.2") && !AirLlmProvider.IsHuggingFaceModel("https://example.test/model"), "AirLLM rejects endpoint and tag values as model IDs");
         Check(new AirLlmProvider().CanHandle(new AppSettings { Model = "Qwen/Qwen3-32B", AirLlmAutoFallbackEnabled = true }), "AirLLM auto fallback accepts a Hugging Face model");
+        Check(!new AppSettings().AirLlmAutoFallbackEnabled && !AirLlmProvider.ShouldAutoFallback(new AppSettings { Model = "Qwen/Qwen3-32B" }, "http://localhost:11434/v1", new InvalidOperationException("model does not fit in memory"), true), "AirLLM auto fallback is opt-in for new settings");
         Check(!new AirLlmProvider().CanHandle(new AppSettings { Model = "llama3.2", AirLlmAutoFallbackEnabled = true }), "AirLLM auto fallback does not guess a mapping for an Ollama tag");
         var status = new AirLlmProvider().GetRuntimeStatus(new AppSettings());
         Check(status.Status is "worker-missing" or "dependencies-missing" or "cpu-fallback" or "ready" && status.Message.Length > 0, "AirLLM readiness status reports accelerator availability and CPU fallback");

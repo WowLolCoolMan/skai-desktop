@@ -20,8 +20,8 @@ public sealed class AppSettings
     public string CodingModelProvider { get; set; } = "";
     public long? CodingModelSizeBytes { get; set; }
     public int? CodingModelContextLength { get; set; }
-    /// <summary>Automatically retry a local model through AirLLM after a capacity/compatibility failure.</summary>
-    public bool AirLlmAutoFallbackEnabled { get; set; } = true;
+    /// <summary>Explicitly opt into retrying a local model through AirLLM after a capacity/compatibility failure.</summary>
+    public bool AirLlmAutoFallbackEnabled { get; set; }
     /// <summary>Allows model repositories that require custom Python code. Off by default.</summary>
     public bool AirLlmAllowRemoteCode { get; set; }
     /// <summary>Python executable used by the optional AirLLM sidecar.</summary>

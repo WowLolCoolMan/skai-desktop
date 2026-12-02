@@ -997,3 +997,30 @@ an OS-level disk-full condition by filling a developer or CI volume.
   hardware-aware scheduling, real dependency installation, model inference,
   native macOS/Linux behavior, and manual accessibility/visual review remain
   open before a public-readiness claim.
+
+### Slice 51 — AirLLM automatic fallback opt-in
+
+- Outcome: automatic capacity fallback is now an explicit preference rather
+  than hidden default behavior. New profiles start disabled; Settings renders
+  the toggle only when `airllm.status` reports installed dependencies, while
+  direct AirLLM provider selection remains explicit and Marketplace remains the
+  installation surface. Persisted `true` values are retained for existing users.
+- Success check: `npm test`, desktop typecheck/build, Agent Host build,
+  `npm run check:protocol-contract`, Electron packaging, and the packaged
+  artifact smoke passed on 2026-12-02. Both normal and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1` runs passed; the clean run reported
+  `dependenciesAvailable: false`, no AirLLM provider or capacity entries, and
+  the Marketplace `Install optional runtime` action.
+- Failure check: a new `AppSettings` instance must not enable fallback; the
+  host must round-trip the preference through `settings.get`/`settings.save`;
+  the Settings toggle must not appear when the optional runtime is absent; and
+  the fallback predicate must continue to require a local endpoint, a
+  Hugging Face model ID, a capacity/compatibility failure, and runtime readiness.
+- Disposable profile / cleanup: packaged smokes use isolated throwaway
+  profiles; no user settings, model cache, Python environment, or credentials
+  are changed.
+- Network and privacy boundary: no hosted inference or automatic installation
+  is introduced. AirLLM remains a user-triggered local Marketplace option.
+- Unverified platforms, integrations, or hardware: real AirLLM dependency
+  installation, compatible model inference, hardware fit, native macOS/Linux
+  behavior, and manual accessibility/visual review remain open.
