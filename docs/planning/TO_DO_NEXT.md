@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Settings modal focus boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged accessibility smoke now exercises the Settings
+  modal's real keyboard boundary: Tab wraps from the last control to the first,
+  Shift+Tab wraps in reverse, and Escape closes the modal. This turns the
+  previously unverified focus-trap implementation into an acceptance check.
+- **Evidence:** `node --check scripts/smoke-electron-accessibility.cjs` and
+  `npm run smoke:electron:accessibility` passed on 2026-12-02 with zero WCAG
+  violations, `forwardWrap: true`, `reverseWrap: true`, and
+  `escapeCloses: true`.
+
 ### AirLLM Marketplace boundary — completed in this slice
 
 - **Status / owner:** Done · Codex
