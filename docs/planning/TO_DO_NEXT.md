@@ -72,6 +72,18 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
 - **Remaining:** Full Revision 4 visual continuity, manual platform/accessibility
   review, and live external-runtime acceptance remain open.
 
+### Monaco compact split containment — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The selected-file editor header is now a bounded two-row grid in
+  the Coding split. Its controls remain inside the workbench at compact and
+  wide desktop sizes, while the smoke probe excludes Monaco's non-visual input
+  textarea from visible-control overlap checks.
+- **Evidence:** `npm run desktop:build`, `npm run package:electron`, and the
+  packaged Coding matrix with project panels and Side chat passed at
+  `1280x720`, `1440x900`, and `1920x1080` on 2026-12-02. The broader release and
+  manual visual/accessibility gates remain open.
+
 ### Composer context omission preview — completed in this slice
 
 - **Status / owner:** Done · Codex

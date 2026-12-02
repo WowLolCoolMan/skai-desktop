@@ -891,3 +891,13 @@ and cross-platform acceptance.
 - The broader Revision 4 continuity review remains open for the remaining
   visual-reference and live-integration gates; this slice closes the previously
   unverified model-backed Side chat workflow.
+
+### Monaco split-pane header containment — 2026-12-02
+
+- The selected-file editor header now uses a bounded two-row grid inside the
+  split pane. File identity and Reveal in tree stay on the first row while
+  Editor, Preview, Review diff, Undo, and Save edit wrap within the pane instead
+  of bleeding past the Monaco card at compact desktop widths.
+- The packaged Coding matrix passed the full local workflow at 1280×720,
+  1440×900, and 1920×1080, including project activity, Files & Changes,
+  Monaco edit/review/save/undo, and the model-backed Side chat split.
