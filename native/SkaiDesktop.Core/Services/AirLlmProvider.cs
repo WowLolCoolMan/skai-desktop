@@ -29,9 +29,7 @@ public sealed class AirLlmProvider
 
         var probe = ProbeRuntime(settings);
         if (!probe.DependenciesAvailable)
-            return new(true, false, ResolvePythonPath(settings.AirLlmPythonPath), "dependencies-missing", OperatingSystem.IsWindows()
-                ? "Install the local AirLLM runtime with airllm\\install.ps1 (in the Agent Host folder, or services/airllm in a source checkout), then retry the readiness check."
-                : "Install the local AirLLM runtime with airllm/install.sh (in the Agent Host folder, or services/airllm in a source checkout), then retry the readiness check.");
+            return new(true, false, ResolvePythonPath(settings.AirLlmPythonPath), "dependencies-missing", "Open Marketplace → Tools and install the optional AirLLM runtime, then retry the readiness check. For scripted development setup, the repository's services/airllm installer remains available.");
         return probe.CudaAvailable
             ? new(true, true, ResolvePythonPath(settings.AirLlmPythonPath), "ready", "AirLLM is ready for local Hugging Face model execution.")
             : new(true, true, ResolvePythonPath(settings.AirLlmPythonPath), "cpu-fallback", "AirLLM is ready to run on CPU. Inference will be slower without an accelerator; 4-bit and 8-bit compression require CUDA.");
