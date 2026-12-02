@@ -299,7 +299,7 @@ Mark an item done only when the linked workflow has evidence.
    narrow column. References #26–28 pass composer menu/Voice Mode, Voice
    Workbench clip lifecycle, and Memory save/search/disable/export/remove
    checks. See the Revision 4 README for captures and comparison notes. Open
-   open gaps include the unwired GitHub repo browse/clone workflow (#17) and
+   open gaps include live GitHub consent/repository acceptance (#17) and
    installed-voice inventory in the isolated packaged profile (#22). Reference
    #18 now passes installed Qwen3 14B inspection, Use in chat, and real local
    Documents-only inference; see the packaged evidence. Visual continuity review
@@ -315,8 +315,10 @@ Mark an item done only when the linked workflow has evidence.
    persistence/removal, note selection/editing, and corpus add/remove. The
    corpus UI smoke found and fixed previously disconnected save/search/remove
    actions. See the Revision 4 README for evidence. #17 GitHub repo listing/
-   clone remains the next environment/feature gap; #22's installed local voice
-   inventory remains unresolved in the isolated package profile.
+   clone-as-project handoff are wired; live consent, denial, refresh, conflict,
+   cancellation, and retry acceptance remain the next environment gap. #22's
+   installed local voice inventory remains unresolved in the isolated package
+   profile.
    References #1–3 now have paired 1440×900 shared-shell, selected-thread, and
    new-chat evidence; the fresh-chat Project and Model Library shortcuts pass
    navigation checks. Reference #6 now has a packaged active-listening screenshot and an isolated

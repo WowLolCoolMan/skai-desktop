@@ -499,9 +499,12 @@ journal/schedules, project file/terminal flows, Memory, MCP, Marketplace, and
 Voice Workbench. Additional Revision 4 work now has packaged evidence for
 references #23 and #26–31, including MCP approval, omnmodal attachment choices,
 Voice Mode, Memory, Usage, Pets, and the planned Video destination. The current
-open gaps are #17 GitHub repository browsing/cloning (desktop bridge not wired)
-and #22 voice inventory in the isolated package profile. Reference #18's installed-model
-selection and real local inference now pass. These results
+open gaps are #17 live GitHub consent/repository acceptance and #22 voice
+inventory in the isolated package profile. The connection-gated repository
+browser and clone-as-project handoff are wired; live consent, denial, refresh,
+conflict, cancellation, and retry still need an isolated test repository and
+scoped credential. Reference #18's installed-model selection and real local
+inference now pass. These results
 advance the review but do not close it.
 
 This is route and representative-flow evidence, not proof that every numbered
