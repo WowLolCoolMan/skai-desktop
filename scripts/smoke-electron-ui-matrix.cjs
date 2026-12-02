@@ -1401,6 +1401,9 @@ async function main() {
             await selectPanel("Editor");
             const monacoReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const editor = document.querySelector('.coding-project-browser.is-editor-panel'); const tree = editor?.querySelector('.project-file-explorer'); const width = editor?.getBoundingClientRect().width ?? 0; if (editor?.querySelector('.monaco-editor') && editor.querySelector('.file-editor-heading')?.innerText.includes('README.md') && tree && (width <= 620 ? getComputedStyle(tree).display === 'none' : getComputedStyle(tree).display !== 'none')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!monacoReady) throw new Error("Selecting README.md from Files & Changes did not open it in the Editor pane.");
+            const monacoFirstUse = await cdp.evaluate(`(() => { const entry = performance.getEntriesByName('skai.monaco.editor-load').at(-1); return { durationMs: entry ? Math.round(entry.duration * 100) / 100 : null, measured: Boolean(entry), editor: Boolean(document.querySelector('.monaco-editor')) }; })()`);
+            if (!monacoFirstUse.measured || !Number.isFinite(monacoFirstUse.durationMs) || monacoFirstUse.durationMs < 0 || !monacoFirstUse.editor) throw new Error(`Monaco first-use timing was not recorded after the editor loaded: ${JSON.stringify(monacoFirstUse)}`);
+            console.log(`[monaco-first-use] ${JSON.stringify(monacoFirstUse)}`);
             const narrowEditor = await cdp.evaluate(`(document.querySelector('.coding-project-browser.is-editor-panel')?.getBoundingClientRect().width ?? 0) <= 620`);
             if (narrowEditor) {
               await clickButtonText(cdp, "Reveal in tree", ".coding-project-browser.is-editor-panel .file-editor-heading-copy");

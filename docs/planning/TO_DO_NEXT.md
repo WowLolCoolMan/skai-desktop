@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Monaco first-use profiling — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The lazy Monaco import now records a browser performance measure,
+  and the packaged Coding smoke reports it after the first README editor load.
+  This gives the next optimization slice a real runtime baseline without
+  making acceptance depend on a particular machine's CPU or disk speed.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run check:renderer-bundle`, `npm run package:electron`, and the focused
+  Coding matrix with `UI_MATRIX_EXERCISE_CODING_PANELS=1` passed on 2026-12-02;
+  the packaged run reported `durationMs: 146` at 1440×900.
+
 ### AirLLM Integrations visibility acceptance — completed in this slice
 
 - **Status / owner:** Done · Codex

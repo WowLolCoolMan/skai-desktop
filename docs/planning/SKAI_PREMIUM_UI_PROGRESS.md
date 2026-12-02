@@ -905,3 +905,10 @@ and cross-platform acceptance.
 - The packaged Coding matrix passed the full local workflow at 1280×720,
   1440×900, and 1920×1080, including project activity, Files & Changes,
   Monaco edit/review/save/undo, and the model-backed Side chat split.
+
+### Monaco first-use profiling — 2026-12-02
+
+- The lazy editor import now records a browser performance measure on first
+  use, and the packaged Coding matrix emits the measured duration after the
+  seeded README opens. The 1440×900 run measured 146 ms; this is evidence for
+  later language-level splitting, not a fixed performance budget.

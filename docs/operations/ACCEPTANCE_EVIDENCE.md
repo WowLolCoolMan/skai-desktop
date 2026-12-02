@@ -1154,3 +1154,27 @@ an OS-level disk-full condition by filling a developer or CI volume.
   runtime installation state is changed.
 - Unverified platforms, integrations, or hardware: native Linux/macOS Settings
   behavior and live installation failure recovery remain open.
+
+### Slice 58 — Monaco first-use profiling
+
+- Outcome: The lazy Monaco editor import now marks its first-use load and
+  records a browser performance measure. The packaged Coding acceptance path
+  validates the measure after opening the seeded README, confirms the editor is
+  visible, and prints the timing as evidence for future bundle/language-split
+  work. The check intentionally records rather than thresholds the duration so
+  acceptance remains stable across machines.
+- Success check: desktop typecheck/build, `npm run check:renderer-bundle`,
+  Electron packaging, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1
+  UI_MATRIX_EXERCISE_CODING_PANELS=1 npm run smoke:electron:ui-matrix` passed
+  on 2026-12-02. The 1440×900 packaged run reported
+  `[monaco-first-use] {"durationMs":146,"measured":true,"editor":true}`.
+- Failure check: missing performance entry, non-finite/negative duration, or
+  an absent `.monaco-editor` fails the focused Coding smoke. Bundle separation
+  and size budgets remain enforced by `npm run check:renderer-bundle`.
+- Disposable profile / cleanup: the matrix uses its existing temporary
+  Electron profile and removes it after the run; timing is read from the
+  renderer performance buffer and no user project is modified.
+- Unverified platforms, integrations, or hardware: first-use timing on native
+  Linux/macOS, cold-start storage variance, and deeper language-level Monaco
+  splitting remain open.
