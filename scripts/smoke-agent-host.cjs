@@ -28,6 +28,10 @@ const env = {
   SRAI_GITHUB_CREDENTIAL_PATH: path.join(profileRoot, "github-user-token.bin"),
   SKAI_SKIP_LEGACY_DATA_MIGRATION: "true",
 };
+// Keep the optional-runtime boundary deterministic: the packaged worker is
+// present for the installer seam, but this disposable profile has no AirLLM
+// Python environment installed.
+fs.writeFileSync(env.SRAI_SETTINGS_PATH, JSON.stringify({ airLlmPythonPath: "skai-airllm-python-does-not-exist" }));
 spawnSync("git", ["init", "--quiet", tempRoot], { cwd: tempRoot, windowsHide: true });
 spawnSync("git", ["config", "user.email", "smoke@example.invalid"], { cwd: tempRoot, windowsHide: true });
 spawnSync("git", ["config", "user.name", "Skai smoke"], { cwd: tempRoot, windowsHide: true });
@@ -195,6 +199,10 @@ async function run() {
   const airLlm = await request("airllm.status");
   if (!airLlm.ok || airLlm.result?.workerAvailable !== true || typeof airLlm.result?.message !== "string")
     throw new Error(`airllm.status did not report the packaged worker: ${JSON.stringify(airLlm)}`);
+  const unavailableAirLlmModels = await request("marketplace.models.search", { query: "qwen", provider: "AirLLM" });
+  if (!unavailableAirLlmModels.ok || unavailableAirLlmModels.result?.models?.some(model => model.requiresAirLlm))
+    throw new Error(`Marketplace exposed AirLLM models before the optional runtime was installed: ${JSON.stringify(unavailableAirLlmModels)}`);
+  console.log(`Optional AirLLM model catalog gate passed: ${JSON.stringify({ dependenciesAvailable: airLlm.result?.dependenciesAvailable, models: unavailableAirLlmModels.result?.models?.length ?? 0 })}`);
   const pullStart = await request("models.pull.start", { endpoint: "http://127.0.0.1:1/v1", model: "smoke-model" });
   if (!pullStart.ok || typeof pullStart.result?.id !== "string") throw new Error("models.pull.start did not create a disposable local operation.");
   let pullStatus;

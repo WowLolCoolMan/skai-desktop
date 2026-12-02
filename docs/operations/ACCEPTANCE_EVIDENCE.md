@@ -983,6 +983,10 @@ an OS-level disk-full condition by filling a developer or CI volume.
   Marketplace runtime install completes, the route is included and can be
   selected explicitly. This keeps the optional runtime discoverable without
   presenting it as a built-in model source.
+- The replacement-shell smoke now proves the clean-install branch with a
+  disposable settings profile: the worker file is present as an installer seam,
+  the Python dependency probe is forced missing, and an AirLLM model search
+  returns zero model entries.
 - Unverified platforms, integrations, or hardware: model-family compatibility,
   hardware-aware scheduling, real dependency installation, model inference,
   native macOS/Linux behavior, and manual accessibility/visual review remain
