@@ -495,7 +495,7 @@ After the Image changes, the packaged layout matrix captured all 20 routes at
 Focused interaction smokes passed for queueing, search/import, task handoff and
 journal/schedules, project file/terminal flows, Memory, MCP, Marketplace, and
 Voice Workbench. Additional Revision 4 work now has packaged evidence for
-references #23 and #26–31, including MCP approval, omnmodal attachment choices,
+references #23 and #26–31, including MCP approval, multimodal attachment choices,
 Voice Mode, Memory, Usage, Pets, and the planned Video destination. The current
 open gap is #17 live GitHub consent/repository acceptance. The connection-gated repository
 browser and clone-as-project handoff are wired; live consent, denial, refresh,

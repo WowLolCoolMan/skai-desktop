@@ -107,7 +107,7 @@ gate has passed. Capability matrix and debloat references are under
   project selection → delayed file-index hydration → README open → edit →
   Review diff → return to Editor → save → undo and passes in the disposable
   fixture project at five window sizes. The full five-consecutive-clean release
-  five-consecutive-clean release loop included this path on every run.
+  loop included this path on every run.
 - **WebM short-duration edge needs deterministic coverage.** One artifact run
   reported near-zero metadata duration and exposed a negative seek/timestamp
   boundary. Frame seek times now clamp to the valid non-negative interval, and
