@@ -34,6 +34,7 @@ const exerciseCodingPanels = process.env.UI_MATRIX_EXERCISE_CODING_PANELS === "1
 const exerciseSideChat = process.env.UI_MATRIX_EXERCISE_SIDE_CHAT === "1";
 const exerciseProjectTerminal = process.env.UI_MATRIX_EXERCISE_PROJECT_TERMINAL === "1";
 const exerciseMcpReview = process.env.UI_MATRIX_EXERCISE_MCP_REVIEW === "1";
+const exerciseAirLlm = process.env.UI_MATRIX_EXERCISE_AIRLLM === "1";
 const exerciseOnboarding = process.env.UI_MATRIX_EXERCISE_ONBOARDING === "1";
 const exerciseWorkspaceSearch = process.env.UI_MATRIX_EXERCISE_WORKSPACE_SEARCH === "1";
 const exerciseCodingCollapsedLayout = process.env.UI_MATRIX_EXERCISE_CODING_LAYOUT === "1";
@@ -788,6 +789,28 @@ async function main() {
             fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-marketplace-discover-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
           console.log(`[marketplace-discovery] ${JSON.stringify({ query: "Qwen3.6-27B", selected: true, details: "availability and license visible" })}`);
+        }
+        if (route === "marketplace" && exerciseAirLlm && width === 1440 && height === 900) {
+          const openedModels = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.plugins-customize-nav > button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Models'); if (!button) return false; button.click(); return true; })()`);
+          if (!openedModels) throw new Error("Marketplace did not expose its Models hub for the AirLLM optional-runtime check.");
+          const embeddedNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.marketplace-nav-panel')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+          if (!embeddedNavReady) throw new Error("Marketplace Models hub did not mount its embedded navigation.");
+          const openedTools = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.marketplace-nav-panel button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Tools'); if (!button) return false; button.click(); return true; })()`);
+          if (!openedTools) throw new Error("Marketplace Models hub did not expose its embedded Tools section.");
+          const airLlmRowReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if ([...document.querySelectorAll('button.marketplace-row')].some((row) => row.innerText.includes('AirLLM runtime'))) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+          if (!airLlmRowReady) throw new Error("Marketplace Tools did not expose the optional AirLLM runtime row.");
+          const selected = await cdp.evaluate(`(() => { const row = [...document.querySelectorAll('button.marketplace-row')].find((item) => item.innerText.includes('AirLLM runtime')); row?.click(); return Boolean(row); })()`);
+          if (!selected) throw new Error("The AirLLM Marketplace row could not be selected.");
+          const detailReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const detail = document.querySelector('.marketplace-install-review'); if (detail?.innerText.includes('OPTIONAL LOCAL RUNTIME')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+          if (!detailReady) throw new Error("The AirLLM Marketplace detail panel omitted its optional-runtime disclosure.");
+          const airLlmState = await cdp.evaluate(`(async () => { let label = ''; for (let i = 0; i < 100; i++) { label = [...document.querySelectorAll('.marketplace-install-review button')].find((item) => item.textContent?.trim() === 'Installed' || item.textContent?.trim() === 'Install optional runtime')?.textContent?.trim() ?? ''; if (label) break; await new Promise((r) => setTimeout(r, 75)); } const body = document.querySelector('.marketplace-install-review')?.innerText ?? ''; return { label, stateMatched: label === 'Installed' || label === 'Install optional runtime', disclosure: body.includes('OPTIONAL LOCAL RUNTIME') && (body.includes('hidden from the default provider list') || body.includes('Installed locally') || body.includes('Install only when needed')) }; })()`);
+          if (!airLlmState.stateMatched || !airLlmState.disclosure) throw new Error(`AirLLM Marketplace row did not expose a stateful install control and disclosure: ${JSON.stringify(airLlmState)}`);
+          if (process.env.UI_MATRIX_CAPTURE === "1") {
+            fs.mkdirSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4"), { recursive: true });
+            const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
+            fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-marketplace-airllm-1440.png"), Buffer.from(screenshot.data, "base64"));
+          }
+          console.log(`[marketplace-airllm] ${JSON.stringify({ embeddedTools: true, row: true, ...airLlmState })}`);
         }
         if (route === "marketplace" && exerciseMcpReview && width === 1440 && height === 900) {
           await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.plugins-customize-nav > button')].find((item) => item.textContent?.includes('Tools')); button?.click(); return Boolean(button); })()`);

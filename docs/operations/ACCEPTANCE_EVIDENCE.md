@@ -949,10 +949,17 @@ an OS-level disk-full condition by filling a developer or CI volume.
   and model weights are not downloaded by packaging or smoke setup.
 - Success check: `npm run smoke:airllm` passed with a structured CUDA/NVIDIA
   preflight error and no model-weight download. Desktop typecheck/build,
-  Electron packaging, the packaged artifact smoke, the focused Marketplace UI
-  matrix, syntax, hygiene, acceptance-evidence, and `git diff --check` passed
-  on 2026-12-02. Artifact output recorded both the provider boundary and the
-  Marketplace row/install action.
+  Electron packaging, the packaged artifact smoke, and the focused Marketplace
+  UI matrix passed on 2026-12-02. The visual matrix command
+  (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=marketplace
+  UI_MATRIX_EXERCISE_AIRLLM=1 UI_MATRIX_CAPTURE=1
+  npm run smoke:electron:ui-matrix`) opened Models → Tools, selected the
+  AirLLM row, verified the stateful install control and optional-runtime
+  disclosure, and captured
+  `docs/design-review/workflow-collection/revision-4/evidence-marketplace-airllm-1440.png`.
+  Syntax, hygiene, acceptance-evidence, and `git diff --check` also passed.
+  Artifact output recorded both the provider boundary and the Marketplace
+  row/install action.
 - Failure check: the artifact smoke fails if Settings provider visibility
   disagrees with the runtime dependency state, if the embedded Tools route
   unmounts before the AirLLM row is visible, or if its button does not match the
