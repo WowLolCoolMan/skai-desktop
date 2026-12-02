@@ -5,6 +5,13 @@ Desktop can be described as a production-ready Electron desktop application
 and a signed public release. Stable local data and credential identifiers
 remain unchanged across the product rename.
 
+The 2026-12-02 Windows evidence pass is green: 22 staged smoke checks,
+packaged artifact startup, the 22-route UI matrix across five window sizes,
+accessibility (zero WCAG violations), overflow, themes, and five consecutive
+fresh-launch release-loop runs. These checks reduce renderer and packaged-workflow
+risk but do not replace the platform, signing, live-service, or manual acceptance
+listed below.
+
 ## P0 — release blockers
 
 - Maintain the capability matrix and close the remaining Electron release gates.
