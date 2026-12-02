@@ -19,6 +19,17 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Composer media capability preflight — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Add → Files and folders now explains whether image input is
+  confirmed for the local vision route before the user chooses media. Attached
+  images receive a ready/warning status naming the route or pointing to Models;
+  the guidance is advisory and does not block documents or local audio.
+- **Evidence:** Focused Chat UI matrix coverage now asserts the Vision hint in
+  the real packaged composer menu; typecheck, build, packaging, and the
+  acceptance-evidence contract remain required for the slice.
+
 ### AirLLM installed-inventory parity — completed in this slice
 
 - **Status / owner:** Done · Codex

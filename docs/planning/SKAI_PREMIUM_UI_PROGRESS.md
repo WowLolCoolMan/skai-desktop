@@ -926,3 +926,11 @@ and cross-platform acceptance.
 The optional AirLLM runtime now has a first-class Installed & updates record
 when its dependency probe is ready. It remains a Tool rather than a built-in
 provider, includes a health check, and is omitted entirely from clean profiles.
+
+### Composer media capability preflight — 2026-12-02
+
+The Chat composer now gives a small, provider-aware Vision hint in the Add →
+Files and folders menu before media is attached. Once an image is present, the
+composer reports whether the confirmed local vision route is ready or asks the
+user to choose a Vision-capable model; it remains advisory so ordinary
+documents and local audio workflows are not blocked.

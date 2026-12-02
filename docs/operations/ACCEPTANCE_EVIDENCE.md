@@ -1216,3 +1216,18 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: runtime removal UX remains
   intentionally out of scope until the Agent Host exposes a safe uninstall
   contract.
+
+### Slice 61 — Composer media capability preflight
+
+- Outcome: The Chat composer now explains the selected local vision route before
+  a user attaches media. The Add → Files and folders entry reports whether
+  image input is confirmed and names the model that will receive images when
+  one is available; attached images also receive a non-blocking ready/warning
+  status. Documents and local audio remain available without a vision model.
+- Success check: desktop typecheck/build, Electron packaging, and the focused
+  Chat UI matrix assert that the Add menu includes the Vision capability hint.
+- Failure check: a missing capability hint, an image-ready status that names no
+  model, or a hard block for an unconfirmed model fails the slice review.
+- Unverified platforms, integrations, or hardware: provider-specific media
+  acceptance still needs live checks against each supported runtime and native
+  speech/vision service.

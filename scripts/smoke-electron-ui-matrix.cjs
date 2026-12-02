@@ -2171,7 +2171,7 @@ async function main() {
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_OMNIMODAL === "1" && width === 1440 && height === 900) {
           await clickInRenderer(cdp, 'button[aria-label="Add to message"]');
           const menu = await cdp.evaluate(`document.querySelector('[role="menu"][aria-label="Add to message"]')?.innerText ?? ''`);
-          for (const label of ["Files and folders", "Audio file", "Documents only", "Voice input", "Voice Mode"]) {
+          for (const label of ["Files and folders", "Audio file", "Documents only", "Voice input", "Voice Mode", "Vision"]) {
             if (!menu.includes(label)) throw new Error(`The chat add menu omitted ${label}: ${JSON.stringify(menu)}`);
           }
           if (process.env.UI_MATRIX_CAPTURE === "1") {
@@ -2181,7 +2181,7 @@ async function main() {
           }
           await clickInRenderer(cdp, 'button[aria-label="Add to message"]');
           if (await cdp.evaluate(`Boolean(document.querySelector('[role="menu"][aria-label="Add to message"]'))`)) throw new Error("The chat add menu did not close after the second toggle.");
-          console.log(`[chat-omnimodal] ${JSON.stringify({ menuItems: ["Files and folders", "Audio file", "Documents only", "Voice input", "Voice Mode"] })}`);
+          console.log(`[chat-omnimodal] ${JSON.stringify({ menuItems: ["Files and folders", "Audio file", "Documents only", "Voice input", "Voice Mode"], capabilityHint: menu.includes("Vision") })}`);
         }
         if (route === "usage" && process.env.UI_MATRIX_EXERCISE_SETTINGS_OVERLAY === "1" && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
           // Usage is lazy-loaded. The navigation title updates synchronously,

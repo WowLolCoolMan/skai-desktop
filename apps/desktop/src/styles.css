@@ -5870,5 +5870,8 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
   #coding-secondary-tab-group { position: sticky; top: 0; width: 100%; }
   .app-content-coding:has(#coding-secondary-tab-group) { padding-top: 0; }
 }
+.composer-capability-hint { margin-top: 8px; }
+.composer-capability-hint.is-ready { color: var(--skai-color-success); }
+.composer-capability-hint.is-warning { color: var(--skai-color-warning); }
 
 \n
