@@ -43,6 +43,19 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Evidence:** Desktop typecheck/build, Electron packaging, packaged artifact
   smoke, syntax, hygiene, and `git diff --check` passed on 2026-12-02.
 
+### AirLLM Marketplace visibility acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged clean-profile smoke now proves the optional-runtime
+  boundary end to end: Settings only lists AirLLM when `airllm.status` reports
+  installed dependencies, while Marketplace → Tools exposes the AirLLM runtime
+  option and its explicit install action. The worker payload remains staged as
+  an installer seam; Python dependencies and model weights are not pulled into
+  the artifact or smoke profile.
+- **Evidence:** `node --check scripts/smoke-electron-artifact.cjs`, desktop
+  typecheck/build, Electron packaging, and the packaged artifact smoke passed
+  on 2026-12-02; the smoke logs both boundary states for review.
+
 ### Documentation and acceptance baseline — completed in this slice
 
 - **Status / owner:** Done · Codex
