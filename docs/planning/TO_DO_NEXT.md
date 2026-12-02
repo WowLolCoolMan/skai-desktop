@@ -56,6 +56,19 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
   syntax, hygiene, acceptance-evidence, and `git diff --check` passed on
   2026-12-02.
 
+### Settings modal accessibility boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Settings modal now marks the underlying workspace content
+  `aria-hidden` and inert while open. Screen readers and keyboard navigation no
+  longer reach the covered Chat surface, and axe no longer reports those
+  background controls as actionable overlap checks.
+- **Evidence:** Desktop typecheck/build, Electron packaging, Settings matrix
+  with diagnostics, and packaged accessibility acceptance passed on
+  2026-12-02. The scan reports zero WCAG violations, six decorative heuristic
+  patterns, and zero actionable review patterns; the full artifact smoke also
+  passed.
+
 ### Accessibility smoke report classification — completed in this slice
 
 - **Status / owner:** Done · Codex
