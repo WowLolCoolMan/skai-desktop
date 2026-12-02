@@ -19,7 +19,10 @@ public sealed class AirLlmProvider
     public bool CanHandle(AppSettings settings)
         => IsAirLlmProvider(settings.ModelProvider) || (settings.AirLlmAutoFallbackEnabled && IsHuggingFaceModel(settings.Model));
 
-    public bool IsInstalled => ResolveScriptPath() is not null;
+    /// <summary>Reports whether the optional AirLLM dependencies are usable, not merely whether the staged worker exists.</summary>
+    public bool IsInstalled => GetRuntimeStatus(new AppSettings()).DependenciesAvailable;
+
+    public bool IsWorkerAvailable => ResolveScriptPath() is not null;
 
     public AirLlmRuntimeStatus GetRuntimeStatus(AppSettings settings)
     {
