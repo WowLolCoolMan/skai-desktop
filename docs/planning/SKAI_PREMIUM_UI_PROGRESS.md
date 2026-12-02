@@ -451,7 +451,7 @@ builds shared compiler outputs; its isolated rerun passed.
 - #20's packaged Persona smoke selected Release Engineer and started its own
   conversation; #21's Discover smoke searched/selects Qwen3.6-27B and checked
   its availability, license, publisher, and local adapter details. Marketplace
-  host acceptance returned 63 model results across six providers without a
+  host acceptance returned 37 model results across six providers without a
   package download. Captures and limitations are recorded in the Revision 4
   README. Persona and Pet pages remain separate.
 - Finish keyboard/focus, screen-reader, theme, and user-perceived visual

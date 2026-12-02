@@ -339,7 +339,7 @@ selected the listing, and verified that availability, license, publisher,
 capabilities, and the local model adapter guidance appear in the inspector.
 The [selected listing capture](evidence-marketplace-discover-1440.png) shows
 the filtered result and its details. The independent Marketplace host smoke
-returned 63 model results across six providers without downloading model files.
+returned 37 model results across six providers without downloading model files.
 
 ### Installed voices — reference #22
 
