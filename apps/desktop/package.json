@@ -43,6 +43,8 @@
     "monaco-editor": {
       "dompurify": "3.4.18"
     },
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "cross-spawn": "7.1.2",
+    "tar": "8.0.5"
   }
 }

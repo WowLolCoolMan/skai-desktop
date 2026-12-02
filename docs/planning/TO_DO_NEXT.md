@@ -69,6 +69,20 @@ Mark an item done only when the linked workflow has evidence.
 - **Evidence:** `npm run smoke:agent-host` (replacement host smoke passed,
   including the new contradiction-gate assertion).
 
+### Electron dependency audit — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Pinned the vulnerable transitive build dependencies to patched
+  versions through the desktop package overrides: `cross-spawn@7.1.2` and
+  `tar@8.0.5`. A clean-install dry run now resolves those versions, and the
+  desktop audit reports zero vulnerabilities. The Electron artifact still
+  builds successfully after the lockfile update.
+- **Evidence:** `npm --prefix apps/desktop audit --audit-level=high`,
+  `npm --prefix apps/desktop ci --ignore-scripts --dry-run`,
+  `npm run desktop:typecheck`, `npm run desktop:build`, and
+  `npm run package:electron` all pass. GitHub's prior `tar` alert is addressed
+  by the lockfile/override change; its alert page may take time to refresh.
+
 ### Engineering health gate — completed in this pass
 
 - **Status / owner:** Done · Codex
