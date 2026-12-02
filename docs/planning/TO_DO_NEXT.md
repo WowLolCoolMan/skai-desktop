@@ -63,6 +63,9 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   The Agent Host applies the same readiness check before explicit AirLLM chat
   requests. This keeps stale profiles usable without reintroducing AirLLM into
   the default provider list or invoking an unavailable worker.
+- **Clean-install evidence:** `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
+  smoke:electron:artifact` now proves the absent-runtime UI state without
+  relying on the host machine's Python installation.
 
 ### AirLLM catalog suppression — completed in this slice
 

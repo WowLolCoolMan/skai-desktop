@@ -82,7 +82,15 @@ if (artifactManifest.executable !== path.basename(executable) || artifactManifes
 
 const smokeUserDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "skai-electron-smoke-"));
 const smokeAppDataDir = path.join(smokeUserDataDir, "appdata");
+const smokeSettingsPath = path.join(smokeUserDataDir, "settings.json");
 fs.mkdirSync(smokeAppDataDir, { recursive: true });
+const forceAirLlmUnavailable = process.env.SKAI_ARTIFACT_AIRLLM_UNAVAILABLE === "1";
+if (forceAirLlmUnavailable) {
+  // Exercise the clean-install UI branch without changing the developer's
+  // machine or relying on whether Python happens to be installed on the CI
+  // runner. The packaged worker remains present as the Marketplace seam.
+  fs.writeFileSync(smokeSettingsPath, JSON.stringify({ airLlmPythonPath: "skai-airllm-python-does-not-exist" }, null, 2));
+}
 const microphoneFixturePath = path.join(smokeUserDataDir, "microphone-voice-fixture.wav");
 let microphoneFixtureReady = false;
 let microphoneSpeechFixtureBase64 = "";
@@ -150,6 +158,7 @@ const microphoneFixtureArgs = microphoneFixtureReady
   ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${microphoneFixturePath}`]
   : [];
 console.log(`Packaged microphone fixture: ${microphoneFixtureReady ? "repeating Windows System.Speech phrase with silence gaps through Chromium's microphone device" : "no deterministic speech fixture; using the active microphone device"}`);
+if (forceAirLlmUnavailable) console.log("Packaged AirLLM clean-install branch: forcing the optional Python dependency probe to fail");
 const smokeEnv = {
   ...process.env,
   SKAI_ELECTRON_SMOKE: "true",
@@ -159,6 +168,7 @@ const smokeEnv = {
   XDG_CONFIG_HOME: path.join(smokeUserDataDir, "config"),
   XDG_DATA_HOME: path.join(smokeUserDataDir, "data"),
   XDG_CACHE_HOME: path.join(smokeUserDataDir, "cache"),
+  SRAI_SETTINGS_PATH: smokeSettingsPath,
 };
 for (const directory of ["appdata-roaming", "appdata-local", "config", "data", "cache"]) fs.mkdirSync(path.join(smokeUserDataDir, directory), { recursive: true });
 const child = spawn(executable, ["--remote-debugging-port=0", "--disable-gpu", ...displayBackendArgs, ...microphoneFixtureArgs, `--user-data-dir=${smokeUserDataDir}`, `--skai-isolated-smoke-app-data=${smokeAppDataDir}`], { cwd: path.dirname(executable), env: smokeEnv, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
