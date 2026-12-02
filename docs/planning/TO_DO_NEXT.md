@@ -68,6 +68,19 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
   passed on 2026-12-02. Manual screen-reader and native platform review remain
   open.
 
+### Persona hydration race protection — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persona and conversation refreshes now ignore stale
+  out-of-order responses and only the latest request controls loading/error
+  state. This keeps the selected library item and active thread stable during
+  rapid navigation or save/refresh cycles.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop UI_MATRIX_EXERCISE_PERSONA=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02 across five window sizes. Manual platform and
+  accessibility review remain open.
+
 ### Extras popover viewport continuity — completed in this slice
 
 - **Status / owner:** Done · Codex

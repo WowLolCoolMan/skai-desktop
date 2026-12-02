@@ -820,3 +820,26 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: native macOS/Linux sizing,
   screen-reader review, and broader persona response-quality acceptance remain
   open.
+
+### Slice 45 — Persona hydration race protection
+
+- Outcome: Persona Workshop now treats persona-library and conversation-list
+  refreshes as latest-request-wins. A slower response from an earlier refresh
+  can no longer replace a newer library/thread result or clear the current
+  loading state while the latest request is still pending.
+- Success check: desktop typecheck, production build, Electron packaging, and
+  the focused packaged Persona matrix passed on 2026-12-02. The stateful
+  duplicate/create/start-thread flow still completes across all five supported
+  window sizes with no runtime errors.
+- Failure check: stale successes and failures are ignored independently for
+  personas and conversations; current error/loading state is owned only by the
+  newest request. The persisted persona and conversation contracts are
+  unchanged.
+- Disposable profile / cleanup: the packaged smoke uses isolated local
+  persona/thread fixtures and leaves no user records or external accounts
+  modified.
+- Network and privacy boundary: this renderer guard performs no additional
+  network or hosted inference work.
+- Unverified platforms, integrations, or hardware: native platform behavior,
+  manual accessibility, and broader persona response-quality review remain
+  open.

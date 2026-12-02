@@ -826,3 +826,12 @@ and cross-platform acceptance.
 - The packaged Persona matrix still passes all five supported window sizes,
   including stateful duplicate/create/chat coverage. Persona and Pet remain
   separate routes; visual captures at 1920×1080 and 1440×900 are refreshed.
+
+### Persona hydration race protection — 2026-12-02
+
+- Persona library and conversation hydration now use independent
+  latest-request-wins guards. This protects navigation, duplicate, save, and
+  refresh flows from an older delayed Agent Host response replacing the newer
+  selected state.
+- Typecheck, production build, packaging, and the five-size Persona smoke
+  passed after the change; no protocol or persistence contract changed.

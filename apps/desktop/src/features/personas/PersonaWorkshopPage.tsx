@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentResponse, DesktopConversation, DesktopPersona, DesktopPersonaSource } from "../../../shared/contracts";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
 import { navigatePersonaWorkshop, personaWorkshopLocation, type PersonaWorkshopPage as WorkshopPage } from "../../app/navigation";
@@ -44,16 +44,23 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
   const [sandboxReply, setSandboxReply] = useState("");
   const [sandboxBusy, setSandboxBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
+  const personasRequestRef = useRef(0);
+  const threadsRequestRef = useRef(0);
   const request = useCallback((method: string, params?: Record<string, unknown>): Promise<AgentResponse> => window.skaiAgent?.request(method, params) ?? Promise.resolve({ v: 1, id: `persona-${method}`, ok: false, error: { code: "BRIDGE_UNAVAILABLE", message: "The Electron agent bridge is unavailable." } }), []);
   const refreshPersonas = useCallback(async () => {
+    const requestId = ++personasRequestRef.current;
     setPersonasLoading(true);
     try {
       const response = await request("persona.list");
+      if (requestId !== personasRequestRef.current) return;
       if (response.ok) setPersonas((response.result as { personas?: DesktopPersona[] }).personas ?? []);
       else setError(response.error?.message ?? "Personas could not be refreshed.");
     } catch (reason) {
+      if (requestId !== personasRequestRef.current) return;
       setError(reason instanceof Error ? reason.message : "Personas could not be refreshed.");
-    } finally { setPersonasLoading(false); }
+    } finally {
+      if (requestId === personasRequestRef.current) setPersonasLoading(false);
+    }
   }, [request]);
   const persona = personas.find((item) => item.id === location.personaId) ?? null;
   const libraryPersona = personas.find((item) => item.id === selectedLibraryPersonaId) ?? personas[0] ?? null;
@@ -79,14 +86,19 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
   }, []);
 
   const loadThreads = useCallback(async (includeArchived = true) => {
+    const requestId = ++threadsRequestRef.current;
     setThreadLoading(true);
     try {
       const response = await request("conversations.list", { scope: "persona", includeArchived });
+      if (requestId !== threadsRequestRef.current) return;
       if (response.ok) { setThreads((response.result as DesktopConversation[]) ?? []); setThreadError(null); }
       else setThreadError(response.error?.message ?? "Persona conversations could not be loaded.");
     } catch (reason) {
+      if (requestId !== threadsRequestRef.current) return;
       setThreadError(reason instanceof Error ? reason.message : "Persona conversations could not be loaded.");
-    } finally { setThreadLoading(false); }
+    } finally {
+      if (requestId === threadsRequestRef.current) setThreadLoading(false);
+    }
   }, [request]);
   useEffect(() => { void loadThreads(); }, [loadThreads]);
   useEffect(() => { void refreshPersonas(); }, [refreshPersonas]);
