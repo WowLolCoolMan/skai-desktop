@@ -17,6 +17,16 @@ project persistence, and Coding handoff. Live GitHub consent/denial,
 refresh-token lifecycle, partial-clone cleanup, and clone conflict/retry
 acceptance remain open; do not treat this slice as live-account evidence.
 
+The packaged Coding/Monaco acceptance slice is now stable. Project selection is
+anchored optimistically while its file index loads, stale overlapping selections
+are ignored, and the latest failure clears the workspace and returns to Projects.
+The focused smoke also waits for the seeded project file index before opening
+README.md, then verifies Monaco beside the thread across the five supported
+window sizes. The responsive activity dialog no longer overflows its shell, and
+diff review receives the editor-first split at the 1100px matrix width. The
+staged artifact passed the focused run on 2026-12-02; the broader five-run
+release loop and visual Revision 4 continuity pass remain open.
+
 ## Release loop audit — 2026-11-28
 
 The release loop is active. This section is the single triaged issue ledger;
@@ -61,9 +71,10 @@ gate has passed. Capability matrix and debloat references are under
   advanced into accessibility/theme/overflow checks.
 - **Monaco edit acceptance — focused path fixed; broad loop still open.** The
   packaged Coding-panel smoke now drives the isolated Monaco editor through
-  edit → Review diff → return to Editor → save → undo and passes in the
-  disposable fixture project. The full five-consecutive-clean release loop
-  still needs to include this path before release.
+  project selection → delayed file-index hydration → README open → edit →
+  Review diff → return to Editor → save → undo and passes in the disposable
+  fixture project at five window sizes. The full five-consecutive-clean release
+  loop still needs to include this path before release.
 - **WebM short-duration edge needs deterministic coverage.** One artifact run
   reported near-zero metadata duration and exposed a negative seek/timestamp
   boundary. Frame seek times now clamp to the valid non-negative interval, and

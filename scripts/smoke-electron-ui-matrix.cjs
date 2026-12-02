@@ -470,7 +470,7 @@ async function main() {
     return results;
   }, captureMode, longTitle, longWord, seedProject, includeCodingFixture, exerciseChatSchedule, exerciseDocuments, exerciseChatSearch, exerciseChatActions, exerciseChatBase, exerciseWorkspaceSearch);
   if (!Array.isArray(seeded) || seeded.some((result) => result?.ok !== true)) throw new Error(`Seeding the throwaway profile failed: ${JSON.stringify(seeded)}`);
-  const codingProjectId = seeded[3]?.result?.id;
+  const codingProjectId = seeded.find((result) => result?.result?.name === "Revision 4 coding fixture")?.result?.id;
   let codingPaneMigrationVerified = false;
 
   const findings = [];
@@ -955,7 +955,8 @@ async function main() {
           await cdp.evaluate(`document.querySelector('.project-directory-github-actions button')?.click()`);
         }
         if (route === "coding" && process.env.UI_MATRIX_EXERCISE_CODING === "1") {
-          const needsProject = await cdp.evaluate(`Boolean(document.querySelector('.coding-no-project button'))`);
+          const initialCodingState = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if (document.querySelector('.coding-project-heading')) return 'ready'; if (document.querySelector('.coding-no-project button')) return 'needs-project'; await new Promise((r) => setTimeout(r, 50)); } return 'timeout'; })()`);
+          const needsProject = initialCodingState === "needs-project";
           if (needsProject) {
             await clickInRenderer(cdp, ".coding-no-project button");
             const projectsReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.title.endsWith(' · projects')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
@@ -1331,7 +1332,8 @@ async function main() {
             }
             if (exerciseSideChat) continue;
             await selectPanel("Files & Changes");
-            await clickButtonText(cdp, "Files", ".coding-project-browser.is-files-changes-panel .coding-files-changes-switch");
+            const filesViewButton = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .coding-files-changes-switch button')].find((item) => { const rect = item.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && item.textContent?.trim() === 'Files'; }); button?.click(); return Boolean(button); })()`);
+            if (!filesViewButton) throw new Error("Files & Changes did not expose a visible Files view before the Monaco acceptance path.");
             const readmeButton = await cdp.evaluate(`([...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .project-file-item')].find((button) => button.innerText.includes('README.md'))?.getAttribute('title') ?? null)`);
             if (!readmeButton) throw new Error("Files & Changes did not show the seeded README.md.");
             await cdp.evaluateWith(function (fileName) { [...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .project-file-item')].find((item) => item.title === fileName)?.click(); return 1; }, readmeButton);
@@ -1484,10 +1486,41 @@ async function main() {
             if (!queuedActionReady) throw new Error("Queue plan did not transition the saved plan to an explicit Start task state.");
             if (width < 640) await clickButtonText(cdp, "Close planner", ".project-thread-panel");
           }
-          const readme = await cdp.evaluate(`(() => [...document.querySelectorAll('.project-file-item')].find((button) => button.innerText.includes('README.md'))?.getAttribute('title') ?? null)()`);
-          if (readme) await cdp.evaluateWith(function (fileName) { [...document.querySelectorAll('.project-file-item')].find((item) => item.title === fileName)?.click(); return 1; }, readme);
-          const editorReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.monaco-editor-shell .monaco-editor')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
-          if (!editorReady) throw new Error(`Coding workflow did not load Monaco beside its chat thread: ${JSON.stringify(await cdp.evaluate(`(() => ({ title: document.title, mode: document.querySelector('.sidebar-agent-trigger strong')?.textContent?.trim(), selectedFile: document.querySelector('.file-editor-heading span')?.textContent, files: [...document.querySelectorAll('.project-file-item')].map((item) => ({ text: item.innerText, title: item.title })), workspace: document.querySelector('.coding-session-grid')?.className, editor: document.querySelector('#coding-files-workspace')?.outerHTML.slice(0, 300), empty: document.querySelector('.project-file-preview')?.innerText }))()`))}`);
+          const filesWorkspaceTab = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((item) => item.textContent?.trim().startsWith('Files & Changes')); button?.click(); return Boolean(button); })()`);
+          if (filesWorkspaceTab) {
+            const filesWorkspaceReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const tab = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab')].find((item) => item.querySelector('.workspace-tab-select')?.textContent?.trim().startsWith('Files & Changes')); const panel = document.querySelector('.coding-project-browser.is-files-changes-panel'); const rect = panel?.getBoundingClientRect(); if (tab?.classList.contains('is-active') && panel && rect && rect.width > 0 && rect.height > 0 && getComputedStyle(panel).display !== 'none') return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            if (!filesWorkspaceReady) throw new Error("The Coding workspace could not activate Files & Changes before the Monaco acceptance path.");
+            const filesViewButton = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .coding-files-changes-switch button')].find((item) => { const rect = item.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && item.textContent?.trim() === 'Files'; }); button?.click(); return Boolean(button); })()`);
+            if (!filesViewButton) throw new Error("Files & Changes did not expose a visible Files view before the Monaco acceptance path.");
+            const filesViewReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const panel = document.querySelector('.coding-project-browser.is-files-changes-panel.is-files-view'); const rect = panel?.getBoundingClientRect(); if (panel && rect && rect.width > 0 && rect.height > 0) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            if (!filesViewReady) throw new Error("Files & Changes did not render its visible Files view before selecting README.md.");
+            const filesReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const item = [...document.querySelectorAll('.coding-project-browser.is-files-changes-panel.is-files-view .project-file-item')].find((candidate) => { const rect = candidate.getBoundingClientRect(); return rect.width > 0 && rect.height > 0; }); if (item) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            if (!filesReady) throw new Error("Files & Changes stayed empty while waiting for the selected project's file index.");
+          }
+          const readme = await cdp.evaluate(`(() => [...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .project-file-item, .coding-project-browser.is-editor-panel .project-file-item, .project-file-item')].find((button) => { const rect = button.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && button.innerText.includes('README.md'); })?.getAttribute('title') ?? null)()`);
+          if (readme) {
+            const fileSelector = filesWorkspaceTab
+              ? `.coding-project-browser.is-files-changes-panel.is-files-view .project-file-item[title="${readme.replaceAll('"', '\\"')}"]`
+              : `.coding-project-browser.is-editor-panel .project-file-item[title="${readme.replaceAll('"', '\\"')}"]`;
+            const fileOpened = await cdp.evaluateWith(function (selector) {
+              const item = document.querySelector(selector);
+              if (!item) return false;
+              item.scrollIntoView({ block: "center", inline: "nearest" });
+              item.click();
+              return true;
+            }, fileSelector);
+            if (!fileOpened) throw new Error(`The visible project file row for ${readme} was not available.`);
+            const selectedFileReady = await cdp.evaluate(`(async () => { let stable = 0; for (let i = 0; i < 80; i++) { const item = [...document.querySelectorAll('.project-file-item')].find((candidate) => candidate.title === ${JSON.stringify(readme)} && candidate.getBoundingClientRect().width > 0 && candidate.getBoundingClientRect().height > 0); const heading = document.querySelector('.file-editor-heading'); if (item?.getAttribute('aria-current') === 'page' || heading) stable += 1; else stable = 0; if (stable >= 3) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            if (!selectedFileReady) throw new Error(`Selecting ${readme} from the project file list did not update the active file.`);
+          }
+          const editorAlreadyActive = await cdp.evaluate(`(() => { const panel = document.querySelector('.coding-project-browser.is-editor-panel'); return Boolean(panel && panel.getBoundingClientRect().width > 0 && panel.getBoundingClientRect().height > 0 && !panel.classList.contains('is-empty-editor')); })()`);
+          const editorWorkspaceTab = editorAlreadyActive ? false : await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((item) => item.textContent?.trim() === 'Editor'); button?.click(); return Boolean(button); })()`);
+          if (editorWorkspaceTab) {
+            const editorWorkspaceReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { const panel = document.querySelector('.coding-project-browser.is-editor-panel'); if (panel && panel.getBoundingClientRect().width > 0 && panel.getBoundingClientRect().height > 0) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            if (!editorWorkspaceReady) throw new Error("The Coding workspace could not activate its Editor page before the Monaco acceptance path.");
+          }
+          const editorReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if (document.querySelector('.monaco-editor-shell .monaco-editor') && document.querySelector('.file-editor-heading')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+          if (!editorReady) throw new Error(`Coding workflow did not load Monaco beside its chat thread: ${JSON.stringify({ readme, filesWorkspaceTab, ...(await cdp.evaluate(`(() => ({ title: document.title, mode: document.querySelector('.sidebar-agent-trigger strong')?.textContent?.trim(), selectedFile: document.querySelector('.file-editor-heading span')?.textContent, activeTabs: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab')].map((tab) => ({ label: tab.querySelector('.workspace-tab-select')?.textContent?.trim(), active: tab.classList.contains('is-active') })), files: [...document.querySelectorAll('.project-file-item')].map((item) => { const rect = item.getBoundingClientRect(); return { text: item.innerText, title: item.title, rect: [rect.x, rect.y, rect.width, rect.height], display: getComputedStyle(item).display }; }), workspace: document.querySelector('.coding-session-grid')?.className, editor: document.querySelector('#coding-files-workspace')?.outerHTML.slice(0, 300), empty: document.querySelector('.project-file-preview')?.innerText }))()`))})}`);
           if (process.env.UI_MATRIX_CAPTURE === "1" && width === 1440 && height === 900) {
             fs.mkdirSync(captureDirectory, { recursive: true });
             const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });

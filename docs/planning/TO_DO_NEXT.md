@@ -25,11 +25,14 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Result:** Reconciled the seven `docs/codebase/` knowledge documents with
   the current Electron/React/.NET source boundaries, integrations, testing
   strategy, and release concerns. The packaged Coding-panel fixture now
-  passes Monaco edit → Review diff → Editor → save → undo across the five
-  supported window sizes in the focused matrix.
+  passes project selection → delayed file-index hydration → README open →
+  Monaco edit → Review diff → Editor → save → undo across the five supported
+  window sizes in the focused matrix. The workspace now guards against stale
+  overlapping project selections and clears a failed latest selection safely.
 - **Evidence:** `docs/codebase/*.md`,
   `npm run desktop:typecheck`, `npm run desktop:build`,
-  `UI_MATRIX_QUICK=1 UI_MATRIX_EXERCISE_CODING_PANELS=1 npm run smoke:electron:ui-matrix`.
+  `npm run package:electron`,
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run smoke:electron:ui-matrix` (passed 2026-12-02).
 
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.

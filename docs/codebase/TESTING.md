@@ -69,7 +69,7 @@ npm run smoke:agent-host
 - The Settings exercise also verifies the no-client-ID auth guard with
   `UI_MATRIX_ROUTE=settings UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it does not
   contact GitHub or create a credential in the isolated profile.
-- Known gaps: Monaco typing/save E2E needs a stable packaged acceptance path; real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations remain environment-dependent (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
+- The packaged Coding smoke now covers the Monaco acceptance path: project selection, delayed file-index hydration, README open, edit, Review diff, return to Editor, save, and undo. It runs against the staged Electron artifact with `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run smoke:electron:ui-matrix` and passed across five window sizes on 2026-12-02. Remaining gaps are the full five-consecutive-clean release loop, real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
 
 ## 6) Evidence
 

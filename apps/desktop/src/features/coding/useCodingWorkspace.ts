@@ -44,6 +44,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
   const [projectActivity, setProjectActivity] = useState<DesktopProjectActivityEvent[]>([]);
   const [projectActivityBusy, setProjectActivityBusy] = useState(false);
   const projectActivityRequestId = useRef(0);
+  const projectSelectionRequestId = useRef(0);
   const fileReadRequestId = useRef(0);
   const localFileDrafts = useRef(new Map<string, string>());
   const fileDraftSaveTimer = useRef<number | null>(null);
@@ -130,6 +131,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
   };
 
   const selectProject = async (project: DesktopProject, navigateToProject = true) => {
+    const selectionRequestId = ++projectSelectionRequestId.current;
     persistCurrentProjectDraft();
     projectActivityRequestId.current += 1;
     setProjectActivity([]);
@@ -137,11 +139,16 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
     fileReadRequestId.current += 1;
     localStorage.setItem("skai.selectedProject", project.id);
     setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); setGitStatus(null); setGitDiff(null);
+    // Keep the workspace anchored to the user's selection while the file index loads.
+    // A project row should open the Coding surface immediately; a later failed request
+    // still clears this optimistic selection and returns the user to Projects.
+    setSelectedProject(project);
     const response = await request("project.files", { id: project.id });
+    if (selectionRequestId !== projectSelectionRequestId.current) return;
     if (!response.ok) { setSelectedProject(null); setProjectFiles([]); localStorage.removeItem("skai.selectedProject"); onError(`${response.error?.message ?? "Project folder is unavailable."} Reconnect its folder in Projects.`); if (navigateToProject) onNavigate("projects"); return; }
     const result = response.result as { files: DesktopProjectFile[]; protectedFilesSkipped: number; hitEntryLimit: boolean };
+    if (selectionRequestId !== projectSelectionRequestId.current) return;
     setProjectFiles(result.files ?? []);
-    setSelectedProject(project);
     void loadProjectChecks(project.id);
     void loadProjectActivity(project.id);
     setFileSummary(`${result.files.length} readable files · ${result.protectedFilesSkipped} protected names hidden${result.hitEntryLimit ? " · entry limit reached" : ""}`);
