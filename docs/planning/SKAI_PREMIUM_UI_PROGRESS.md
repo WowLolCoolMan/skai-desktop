@@ -59,6 +59,13 @@ Fresh captures show one selected Persona library item and the separate Persona
 thread composer without duplicated fixture rows; the five-size packaged route
 smoke still passes.
 
+The Marketplace lifecycle now has live local-runtime evidence as well as the
+deterministic contract: `npm run smoke:marketplace-real-ollama` installed
+`qwen2.5:0.5b` into a disposable Ollama root, completed local inference,
+removed it, and confirmed the post-removal inventory was empty. The user's
+normal Ollama inventory was unchanged; other adapter families remain on the
+Marketplace release ledger.
+
 ## Release loop audit — 2026-11-28
 
 The release loop is active. This section is the single triaged issue ledger;

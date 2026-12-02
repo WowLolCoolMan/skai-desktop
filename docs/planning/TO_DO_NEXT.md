@@ -556,13 +556,15 @@ Mark an item done only when the linked workflow has evidence.
    adapters, and the other 48 expose no install action. The curated
    `qwen3-coder:30b-a3b-q4_K_M` Ollama route now has update and removal actions
    in Installed; its install/remove contract smoke passes against a disposable
-   loopback runtime and rejects hosted removal. Added the official
+   loopback runtime and rejects hosted removal. The real local lifecycle now
+   also passes on 2026-12-02: a temporary Ollama server installs the official
+   lightweight
    [`qwen2.5:0.5b` model](https://ollama.com/library/qwen2.5%3A0.5b)
-   (398 MB, Apache-2.0) as a low-footprint local option.
-   `npm run smoke:marketplace-real-ollama` passed a real install, `chat.complete`
-   inference, Marketplace removal, and post-removal inventory check against a
-   temporary Ollama server and model directory; the normal user Ollama model
-   inventory was unchanged afterward. `npm run smoke:rea-mcp` now installs
+   (398 MB, Apache-2.0), completes `chat.complete` inference, removes it, and
+   confirms the post-removal inventory is empty. The user's normal Ollama model
+   inventory was unchanged. `npm run smoke:marketplace-real-ollama` passed this
+   isolated flow. The existing deterministic REA/MCP contract continues below.
+   `npm run smoke:rea-mcp` now installs
    pinned `rea-agents@6.7.0` into a disposable npm cache, connects through the
    Skai Agent Host, validates its 207-tool manifest, invokes one explicitly
    read-only tool, revokes the process, and confirms the revoked connection is
@@ -753,8 +755,8 @@ feature backtest. The detailed 2026-11-22 queue snapshot preserves prior notes.
   Ollama models, with host requests pinned to the discovered local endpoint.
   `npm run smoke:marketplace-host` verified the exact curated Qwen3 Coder tag
   reaches Ollama pull/delete APIs on a disposable loopback server and that a
-  hosted delete is rejected. This accepts the UI-to-runtime contract; a real
-  model download/use/remove remains open under item 9.
+  hosted delete is rejected. The real model download/use/remove lifecycle is
+  now covered separately by the 2026-12-02 disposable Ollama smoke under item 9.
 
 - **2026-11-23:** Marketplace voice entries now disclose their local pipeline
   stages before install: isolated runtime, recognition or synthesis package,

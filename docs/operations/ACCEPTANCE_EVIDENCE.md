@@ -640,3 +640,23 @@ an OS-level disk-full condition by filling a developer or CI volume.
   local and the inventory remains Agent Host-backed.
 - Unverified platforms, integrations, or hardware: native voice runtime
   availability and subjective playback quality remain environment-dependent.
+
+### Slice 37 — real local Marketplace model lifecycle
+
+- Outcome: the curated lightweight Ollama entry now has direct packaged-host
+  evidence for install, local inference, removal, and post-removal inventory
+  cleanup. The run uses `qwen2.5:0.5b` so the acceptance path stays bounded.
+- Success check: `npm run smoke:marketplace-real-ollama` passed on 2026-12-02;
+  the smoke started a temporary loopback Ollama server, installed the model
+  through Marketplace, completed `chat.complete`, removed the model, and
+  confirmed `/api/tags` no longer listed it.
+- Failure check: a failed install or inference must cancel and clean up the
+  temporary model; hosted removal remains rejected by the loopback boundary.
+- Disposable profile / cleanup: the temporary Ollama model root and server
+  were isolated under the smoke profile and removed after the run; the user's
+  normal Ollama inventory was unchanged.
+- Network and privacy boundary: the local model download is scoped to the
+  disposable Ollama profile; no hosted inference or user model storage is used.
+- Unverified platforms, integrations, or hardware: other Marketplace model
+  families, remote-provider lifecycle behavior, and non-Windows runtimes remain
+  open under the Marketplace release ledger.
