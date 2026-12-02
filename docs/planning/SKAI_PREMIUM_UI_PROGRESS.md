@@ -802,4 +802,5 @@ and cross-platform acceptance.
   including seeded chat, duplicate, and create exercises. Its cleanup now
   captures detached `dotnet run` Agent Host descendants before Electron exits,
   so repeated visual acceptance runs do not leave workspace build processes
-  behind.
+  behind. A full rerun also passed all 22 routes × five window sizes × four
+  theme/sidebar variants with no runtime or layout findings.

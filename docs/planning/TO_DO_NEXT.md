@@ -334,7 +334,9 @@ Mark an item done only when the linked workflow has evidence.
    Piper/Kokoro profiles, list/detail geometry, availability rows, and reachable
    preview actions. The matrix cleanup now captures detached local Agent Host
    descendants before Electron exits, preventing repeated visual runs from
-   leaving workspace build processes behind.
+   leaving workspace build processes behind. The full matrix rerun passed all
+   22 routes × five window sizes × four theme/sidebar variants with no runtime
+   or layout findings.
    References #1–3 now have paired 1440×900 shared-shell, selected-thread, and
    new-chat evidence; the fresh-chat Project and Model Library shortcuts pass
    navigation checks. Reference #6 now has a packaged active-listening screenshot and an isolated

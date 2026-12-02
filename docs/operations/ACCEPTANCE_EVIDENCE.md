@@ -745,6 +745,8 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Success check: the Persona route matrix with stateful duplicate/create/chat
   exercise passed across five supported window sizes with no runtime errors,
   and a post-run process check found no workspace-local Agent Host process.
+  The full packaged matrix was then rerun at 22 routes × five window sizes ×
+  four theme/sidebar variants with no runtime or layout findings.
 - Disposable profile / cleanup: the matrix continues to use throwaway
   Electron and Agent Host profiles; descendant cleanup is restricted to the
   exact process tree started by that matrix run.
