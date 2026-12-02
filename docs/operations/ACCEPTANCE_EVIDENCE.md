@@ -677,3 +677,36 @@ an OS-level disk-full condition by filling a developer or CI volume.
   local Agent Host/MCP boundary; no hosted Skai inference is used.
 - Unverified platforms, integrations, or hardware: other Marketplace MCP
   packages, remote connection flows, and non-Windows runtimes remain open.
+
+### Slice 39 — local voice adapter acceptance sweep
+
+- Outcome: the remaining high-value Windows x64 voice adapters now have
+  executable evidence at their real Agent Host boundary. Pocket TTS completed
+  an isolated Marketplace install, exposed both ready models, stopped an
+  in-flight generation, produced a valid local WAV, and cleaned up its
+  disposable profile. Qwen3-TTS 0.6B completed an isolated Python 3.12/CPU
+  install, rendered two preset speakers, recovered after cancellation, removed
+  its runtime, and confirmed the model was no longer installed. Chatterbox
+  Nano produced two non-silent 24 kHz WAV samples through the local worker,
+  including an expressive cue path.
+- Success check: `npm run smoke:voice:pocket-tts` passed on 2026-12-02;
+  `npm run smoke:voice:qwen3-tts` passed on 2026-12-02 with WAV sizes
+  284,204/76,844/130,604 bytes; and `npm run smoke:chatterbox-adapter`
+  passed on 2026-12-02 with first/warm samples of 126,764/151,724 bytes and
+  RMS 0.048/0.0423. The existing Kokoro/Piper signal acceptance remains a
+  separate gate.
+- Failure check: local output must be a RIFF/WAVE payload with the expected
+  sample rate and non-silent signal; cancellation must stop the active worker
+  without preventing the next request; isolated installs must not modify the
+  normal model or voice inventory.
+- Disposable profile / cleanup: Pocket TTS and Qwen3-TTS use disposable
+  profiles and remove them after success. The current Chatterbox smoke uses
+  the configured local voice root and verifies install/readiness plus output,
+  but has no remove protocol yet; do not treat it as clean-removal evidence.
+- Network and privacy boundary: the adapters run locally through Agent Host;
+  model downloads are limited to the adapter's documented installer sources.
+  No hosted inference or user credentials are used by these smokes.
+- Unverified platforms, integrations, or hardware: native macOS/Linux voice
+  runtime behavior, microphone/recognition UX, subjective speech quality,
+  Chatterbox remove/reinstall lifecycle, and other Marketplace adapters remain
+  open before a public-readiness claim.

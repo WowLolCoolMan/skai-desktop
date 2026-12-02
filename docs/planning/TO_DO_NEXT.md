@@ -643,9 +643,13 @@ Mark an item done only when the linked workflow has evidence.
     files, loaded successfully, and produced valid WAV for Ryan and Aiden. The
     Agent Host acceptance stopped a long generation, verified the next request
     succeeded, removed the runtime, and confirmed the model was no longer
-    installed. The model offers nine preset speakers and style instructions;
+    installed. Pocket TTS now has the same isolated install/readiness,
+    cancellation, WAV, and cleanup evidence. Chatterbox Nano has a passing
+    local install/readiness and two non-silent 24 kHz speech samples, but its
+    current protocol has no remove operation, so clean-removal evidence remains
+    open. The Qwen3 model offers nine preset speakers and style instructions;
     it does not provide reference cloning, streaming audio frames, or cough and
-    laugh effects. This acceptance does not establish voice quality or
+    laugh effects. These acceptances do not establish voice quality or
     real-time performance. Keep checking remaining marketplace MCP and voice
     adapters against their licenses, runtime requirements, and real workflows.
     Keep credentialed hosted services clearly separated from local catalog
