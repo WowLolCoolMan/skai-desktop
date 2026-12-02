@@ -34,7 +34,7 @@
 
 | Concern | Evidence | Current symptom | Scaling risk | Suggested improvement |
 |---|---|---|---|---|
-| Large renderer/Monaco chunks | `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md` | Vite warns about large bundles | Slower first load and memory pressure | Keep Monaco lazy and profile before changing split boundaries |
+| Large renderer/Monaco chunks | `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `scripts/check-renderer-bundle.cjs` | Vite warns about large bundles | Slower first load and memory pressure | Keep Monaco lazy; `npm run check:renderer-bundle` guards the startup/lazy boundary while first-use profiling and deeper language splitting remain open |
 | Sequential provider/runtime work | `docs/engineering/INTEGRATIONS.md` | Adapters have local bounds but no shared retry/backoff | Slow or repeated failures under poor runtimes | Add a shared health/backoff contract only after evidence |
 | Growing conversation/task stores | `docs/codebase/.codebase-scan.txt`, Agent Host stores | JSON reads/recovery become more expensive | Startup and cleanup latency grows with history | Measure real profile growth and add retention/indexing slices |
 

@@ -130,10 +130,12 @@ gate has passed. Capability matrix and debloat references are under
   records a disposable sub-100 ms WebM and requires valid EBML metadata with a
   non-negative bounded duration before the normal four-frame path proceeds.
   Normal and forced-clean packaged smokes passed on 2026-12-02.
-- **Bundle size warning remains.** Production Vite output still includes a
-  1.4 MB main renderer bundle and a 3.3 MB Monaco bundle. Profile first-use
-  load and split Monaco into a lazily loaded editor route/chunk if the Coding
-  workflow remains intact.
+- **Bundle size warning remains, with a guard now fixed.** Production Vite
+  output keeps the startup renderer at 573,756 bytes and Monaco in its own
+  3,323,285-byte lazy chunk. `npm run check:renderer-bundle` now fails if
+  Monaco is pulled into the startup bundle or either boundary regresses past
+  its current budget. Further first-use profiling and Monaco language-split
+  work remain open.
 - **Cross-platform release acceptance remains open.** Local Windows checks
   pass, but native Linux/X11/Wayland and tray behavior require runner evidence.
 

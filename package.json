@@ -85,6 +85,7 @@
     "desktop:install": "npm --prefix apps/desktop install",
     "desktop:dev": "npm --prefix apps/desktop run dev",
     "desktop:build": "npm --prefix apps/desktop run build",
+    "check:renderer-bundle": "node scripts/check-renderer-bundle.cjs",
     "desktop:typecheck": "npm --prefix apps/desktop run typecheck",
     "package:linux:appimage": "node scripts/package-linux-appimage.cjs",
     "check:syntax:linux-packager": "node --check scripts/package-linux-appimage.cjs",

@@ -10,6 +10,7 @@
 npm test
 npm run desktop:typecheck
 npm run desktop:build
+npm run check:renderer-bundle
 npm run package:electron
 npm run check:protocol-contract
 npm run smoke:electron:artifact

@@ -11,7 +11,7 @@
 | `services/agent-host/` | Persistent stdio protocol host and request handlers | `services/agent-host/Protocol` |
 | `native/SkaiDesktop.Core/` | Headless domain services, persistence, providers, policy | `native/SkaiDesktop.Core` |
 | `native/SkaiDesktop.Core.Tests/` | .NET Core behavior and safety tests | `native/SkaiDesktop.Core.Tests` |
-| `scripts/` | Packaging, audits, smoke tests, and acceptance probes | `scripts/package-electron.cjs`, `scripts/smoke-*.cjs` |
+| `scripts/` | Packaging, audits, smoke tests, bundle checks, and acceptance probes | `scripts/package-electron.cjs`, `scripts/check-renderer-bundle.cjs`, `scripts/smoke-*.cjs` |
 | `docs/` | Product intent, implementation plans, evidence, operations, and guides | `docs/README.md` |
 
 Generated output (`dist/`, `.tmp/`, `node_modules/`, build artifacts) is not a source boundary and must not be used to infer conventions.

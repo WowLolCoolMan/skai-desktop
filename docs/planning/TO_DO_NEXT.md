@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Monaco startup bundle boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Added a build-time renderer bundle guard. It requires the
+  hashed Monaco editor chunk to remain separate from the startup index,
+  rejects Monaco implementation imports in startup JavaScript, and records
+  explicit size budgets (750 KB startup, 4.5 MB Monaco lazy chunk).
+- **Evidence:** `npm run desktop:build` and `npm run check:renderer-bundle`
+  passed on 2026-12-02 with a 573,756-byte startup chunk and a 3,323,285-byte
+  Monaco chunk. First-use profiling and deeper language-level splitting remain
+  open rather than being hidden by the guard.
+
 ### Short WebM duration boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

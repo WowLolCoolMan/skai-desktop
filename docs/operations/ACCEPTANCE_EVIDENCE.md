@@ -1093,3 +1093,24 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: codec behavior outside the
   current Electron/Chromium runtime and native Linux/macOS media acceptance
   remain open.
+
+### Slice 55 — Monaco startup bundle boundary
+
+- Outcome: The renderer build now has a deterministic guard for the Coding
+  editor's first-load boundary. The startup index must not contain Monaco
+  implementation imports, while a separate hashed `monacoEditors` chunk must
+  exist. The check also keeps explicit budgets for the current startup and
+  lazy-editor chunks so later import changes cannot silently make every route
+  pay the editor cost.
+- Success check: `npm run desktop:build` and
+  `npm run check:renderer-bundle` passed on 2026-12-02. The measured output
+  was a 573,756-byte startup JavaScript chunk and a 3,323,285-byte lazy Monaco
+  chunk.
+- Failure check: missing startup/editor chunks, Monaco implementation text in
+  startup JavaScript, startup JavaScript above 750 KB, or lazy Monaco above
+  4.5 MB fails the check.
+- Disposable profile / cleanup: the check reads only the existing renderer
+  build output; it creates no profile, cache, network request, or user data.
+- Unverified platforms, integrations, or hardware: deeper first-use profiling,
+  language-level Monaco splitting, native Linux/macOS behavior, and manual
+  visual/accessibility review remain open.
