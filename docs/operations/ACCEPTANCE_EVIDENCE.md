@@ -966,8 +966,9 @@ an OS-level disk-full condition by filling a developer or CI volume.
   state (`Installed` versus `Install optional runtime`) and optional-runtime
   disclosure is missing. Settings also falls back cleanly when an older profile
   still names AirLLM after its environment has been removed; the hidden option
-  cannot remain as an invalid select value. It does not claim compatible model
-  inference or hardware fit.
+  cannot remain as an invalid select value. The Agent Host rejects an explicit
+  request before compaction or worker startup when the same environment is
+  unavailable. It does not claim compatible model inference or hardware fit.
 - Disposable profile / cleanup: packaged checks use a throwaway Electron and
   Agent Host profile; the AirLLM host smoke uses its bounded fixture and does
   not modify a user's model cache, Python environment, or credentials.

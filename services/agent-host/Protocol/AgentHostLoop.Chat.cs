@@ -299,6 +299,8 @@ public static partial class AgentHostLoop
             if (evidenceSummary is not null) { /* Return the evidence-bounded response without asking the model to improvise. */ }
             else
             {
+            if (explicitAirLlm)
+                airLlm.EnsureRuntimeAvailable(settings);
             if (!documentsOnly && SemanticConversationCompactor.ShouldCompact(messages))
             {
                 var summaryContextTokens = settings.ModelProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase)

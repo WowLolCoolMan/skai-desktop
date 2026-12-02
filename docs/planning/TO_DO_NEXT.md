@@ -59,8 +59,9 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Follow-up hardening:** Settings now treats a persisted AirLLM choice as
   unavailable when the optional environment is absent, selects the first
   available local provider, and links the user back to Marketplace → Tools.
-  This keeps stale profiles usable without reintroducing AirLLM into the default
-  provider list.
+  The Agent Host applies the same readiness check before explicit AirLLM chat
+  requests. This keeps stale profiles usable without reintroducing AirLLM into
+  the default provider list or invoking an unavailable worker.
 
 ### Documentation and acceptance baseline — completed in this slice
 

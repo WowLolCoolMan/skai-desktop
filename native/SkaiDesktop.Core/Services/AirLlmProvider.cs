@@ -25,7 +25,7 @@ public sealed class AirLlmProvider
     {
         var script = ResolveScriptPath();
         if (script is null)
-            return new(false, false, ResolvePythonPath(settings.AirLlmPythonPath), "worker-missing", "The packaged AirLLM worker is unavailable.");
+            return new(false, false, ResolvePythonPath(settings.AirLlmPythonPath), "worker-missing", "The optional AirLLM runtime is unavailable. Open Marketplace → Tools to install it, then retry the readiness check.");
 
         var probe = ProbeRuntime(settings);
         if (!probe.DependenciesAvailable)
@@ -33,6 +33,13 @@ public sealed class AirLlmProvider
         return probe.CudaAvailable
             ? new(true, true, ResolvePythonPath(settings.AirLlmPythonPath), "ready", "AirLLM is ready for local Hugging Face model execution.")
             : new(true, true, ResolvePythonPath(settings.AirLlmPythonPath), "cpu-fallback", "AirLLM is ready to run on CPU. Inference will be slower without an accelerator; 4-bit and 8-bit compression require CUDA.");
+    }
+
+    public void EnsureRuntimeAvailable(AppSettings settings)
+    {
+        var status = GetRuntimeStatus(settings);
+        if (!status.DependenciesAvailable)
+            throw new InvalidOperationException(status.Message);
     }
 
     public bool IsRuntimeAvailable(AppSettings settings)
