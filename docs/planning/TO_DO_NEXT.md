@@ -80,6 +80,18 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   the end-to-end check for the Marketplace installer row and Settings provider
   boundary.
 
+### AirLLM chat-surface suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Chat model picker filters cached AirLLM models unless the
+  optional dependency probe reports ready, and an unavailable persisted choice
+  no longer labels the picker as an active AirLLM route. The Chat capacity
+  popover likewise omits readiness text when the optional runtime is absent.
+- **Evidence:** The rebuilt packaged artifact passed both the installed and
+  deterministic clean-install smoke on 2026-12-02. The clean branch reported
+  `airLlmVisible: false` and `capacityAirLlmVisible: false`; Marketplace still
+  reported the explicit `Install optional runtime` action.
+
 ### Documentation and acceptance baseline — completed in this slice
 
 - **Status / owner:** Done · Codex

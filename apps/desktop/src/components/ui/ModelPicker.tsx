@@ -7,6 +7,7 @@ type ModelPickerProps = {
   provider: string;
   endpoint: string;
   models: Model[];
+  airLlmReady?: boolean | null;
   onChange: (model: Model) => void;
   onOpenModels?: () => void;
 };
@@ -19,7 +20,7 @@ function modelProvider(model: Model, fallback: string) {
   return separator > 0 ? model.model.slice(0, separator) : fallback || "Local runtime";
 }
 
-export function ModelPicker({ model, provider, endpoint, models, onChange, onOpenModels }: ModelPickerProps) {
+export function ModelPicker({ model, provider, endpoint, models, airLlmReady = null, onChange, onOpenModels }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -30,9 +31,12 @@ export function ModelPicker({ model, provider, endpoint, models, onChange, onOpe
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listId = useId();
   const options = useMemo(() => {
-    const current: Model[] = models.some((item) => item.model === model && (item.endpoint === endpoint || item.provider === "AirLLM" && provider === "AirLLM")) ? [] : [{ model, displayName: model, vision: "unknown", capabilities: [], provider, endpoint }];
-    return [...current, ...models];
-  }, [endpoint, model, models, provider]);
+    const visibleModels = airLlmReady === true ? models : models.filter((item) => item.provider !== "AirLLM");
+    const current: Model[] = provider !== "AirLLM" && !visibleModels.some((item) => item.model === model && (item.endpoint === endpoint || item.provider === provider))
+      ? [{ model, displayName: model, vision: "unknown", capabilities: [], provider, endpoint }]
+      : [];
+    return [...current, ...visibleModels];
+  }, [airLlmReady, endpoint, model, models, provider]);
   const filtered = useMemo(() => options.filter((item) => `${item.displayName ?? ""} ${item.model} ${item.provider ?? ""} ${item.capabilities.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase())), [options, query]);
   const isSelected = (item: Model) => item.model === model && (item.provider === "AirLLM" ? provider === "AirLLM" : item.endpoint ? item.endpoint === endpoint : item.provider === provider);
 
@@ -98,7 +102,7 @@ export function ModelPicker({ model, provider, endpoint, models, onChange, onOpe
 
   return <div className="model-picker" ref={rootRef}>
     <button ref={triggerRef} className="model-picker-trigger" type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => setOpen((value) => !value)}>
-      <span className="model-picker-trigger-copy"><span className="model-picker-label">{provider === "AirLLM" ? "MODEL · AIRLLM" : `MODEL · ${provider.toUpperCase()}`}</span><strong>{model || "Choose a local model"}</strong></span>
+      <span className="model-picker-trigger-copy"><span className="model-picker-label">{provider === "AirLLM" ? (airLlmReady === true ? "MODEL · AIRLLM" : "MODEL · UNAVAILABLE") : `MODEL · ${provider.toUpperCase()}`}</span><strong>{model || "Choose a local model"}</strong></span>
       <NavIcon name="chevron-right" />
     </button>
     {open && <div ref={popoverRef} className="model-picker-popover" id={listId} role="dialog" aria-label="Choose local model" onKeyDown={onPopoverKeyDown}>
