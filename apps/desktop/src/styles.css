@@ -3426,6 +3426,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   position: sticky;
   bottom: 0;
   margin: 0;
+  align-self: start;
+  min-height: 0;
+  max-height: 176px;
+}
+.app-content-persona .persona-chat-composer textarea {
+  height: 56px;
+  min-height: 56px;
+  max-height: 140px;
 }
 .app-content-persona .persona-chat-subnav {
   padding-bottom: 2px;
@@ -3436,6 +3444,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .app-content-persona .persona-workshop-content { width: 100%; padding: 18px 16px 28px; }
   .app-content-persona .persona-chat-content { height: auto; overflow: visible; }
   .app-content-persona .persona-chat-content > .persona-chat-transcript { max-height: none; }
+  .app-content-persona .persona-chat-composer { max-height: none; }
+  .app-content-persona .persona-chat-composer textarea { height: auto; }
 }
 .app-content-chat .chat-layout.has-chat-tools { grid-template-columns: minmax(0, 1fr) 280px; }
 .app-content-chat .chat-layout.has-chat-tools .chat-rail { display: grid; }

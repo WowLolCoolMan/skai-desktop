@@ -816,3 +816,13 @@ and cross-platform acceptance.
   summary/refresh controls, and actionable guidance. Typecheck, production
   build, packaging, and the Settings matrix passed; accessibility and native
   platform review remain separate gates.
+
+### Persona chat layout continuity — 2026-12-02
+
+- Corrected a wide-window layout artifact where the Persona Workshop composer
+  could stretch and crowd out the transcript. Desktop input height is now
+  compact and bounded while retaining resize affordance; mobile keeps the
+  fluid override.
+- The packaged Persona matrix still passes all five supported window sizes,
+  including stateful duplicate/create/chat coverage. Persona and Pet remain
+  separate routes; visual captures at 1920×1080 and 1440×900 are refreshed.

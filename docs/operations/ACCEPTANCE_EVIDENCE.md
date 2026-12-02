@@ -798,3 +798,25 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: manual accessibility,
   native macOS/Linux behavior, and the user-facing setup experience for each
   optional runtime remain open.
+
+### Slice 44 — Persona chat composer continuity
+
+- Outcome: Persona Workshop chat now keeps its composer compact and stable at
+  wide desktop sizes, leaving the transcript as the primary work surface while
+  retaining a bounded, user-resizable input. The mobile override remains
+  fluid, and Persona Workshop stays a distinct route from Pet Workshop.
+- Success check: desktop typecheck, production build, Electron packaging, and
+  the focused packaged Persona matrix passed on 2026-12-02 across five window
+  sizes with the persona create/duplicate/start-thread workflow and no runtime
+  errors. Captures at 1920×1080 and 1440×900 show the transcript and composer
+  proportions matching the reference workflow.
+- Failure check: the composer is bounded to its compact desktop range and the
+  textarea remains keyboard-usable/resizable; no chat, persona, or persistence
+  contracts were changed.
+- Disposable profile / cleanup: the UI matrix uses isolated Electron and Agent
+  Host profiles and only seeds disposable local persona/thread fixtures.
+- Network and privacy boundary: this layout slice performs no hosted inference
+  or account operation; persona data remains local to the smoke profile.
+- Unverified platforms, integrations, or hardware: native macOS/Linux sizing,
+  screen-reader review, and broader persona response-quality acceptance remain
+  open.

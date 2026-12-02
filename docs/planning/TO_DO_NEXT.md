@@ -56,6 +56,18 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
   passed on 2026-12-02. The remaining work is manual accessibility and
   platform-specific setup validation, not a missing renderer action.
 
+### Persona chat layout continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Bounded the Persona Workshop desktop composer so it no longer
+  expands into the transcript at wide sizes; retained keyboard entry, manual
+  resize, and the mobile fluid layout. Persona and Pet remain separate pages.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop UI_MATRIX_EXERCISE_PERSONA=1 UI_MATRIX_CAPTURE=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02. Manual screen-reader and native platform review remain
+  open.
+
 ### Extras popover viewport continuity — completed in this slice
 
 - **Status / owner:** Done · Codex
