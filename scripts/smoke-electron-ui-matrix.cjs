@@ -42,6 +42,7 @@ const exerciseBackup = process.env.UI_MATRIX_EXERCISE_BACKUP === "1";
 const exerciseAccessibility = process.env.UI_MATRIX_EXERCISE_ACCESSIBILITY === "1";
 const exerciseCapacity = process.env.UI_MATRIX_EXERCISE_CAPACITY === "1";
 const exercisePersona = process.env.UI_MATRIX_EXERCISE_PERSONA === "1";
+const exerciseContextBudget = process.env.UI_MATRIX_EXERCISE_CONTEXT_BUDGET === "1";
 let taskProgressRequests = 0;
 let taskProgressServerProblem = "";
 let sideChatRequests = 0;
@@ -417,7 +418,7 @@ async function main() {
 
   // Long, awkward content: long titles, unbroken tokens, wide code, tables, many chats, long project names.
   phase = "seed";
-  const captureMode = process.env.UI_MATRIX_CAPTURE === "1" || process.env.UI_MATRIX_EXERCISE_CHAT_COLLABORATION === "1" || exercisePersona;
+  const captureMode = process.env.UI_MATRIX_CAPTURE === "1" || process.env.UI_MATRIX_EXERCISE_CHAT_COLLABORATION === "1" || exercisePersona || exerciseContextBudget;
   const exerciseChatActions = process.env.UI_MATRIX_EXERCISE_CHAT_ACTIONS === "1";
   const exerciseChatBase = process.env.UI_MATRIX_EXERCISE_CHAT_BASE === "1";
   const exerciseDocuments = process.env.UI_MATRIX_EXERCISE_DOCUMENTS === "1";
@@ -2066,6 +2067,18 @@ async function main() {
             if (!cleanDraft) throw new Error("The document composer smoke did not clean up its local fixture draft.");
             console.log(`[documents-composer] ${JSON.stringify(prepared)}`);
           }
+        }
+        if (route === "chat" && exerciseContextBudget && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
+          const selectedThread = await cdp.evaluate(`(() => { const row = [...document.querySelectorAll('.sidebar-history-row')].find((item) => item.innerText.includes('Plan a simple herb garden')); row?.querySelector('.sidebar-history-item')?.click(); return Boolean(row); })()`);
+          if (!selectedThread) throw new Error("The context-budget smoke could not find its seeded everyday conversation.");
+          const composerReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.composer-card textarea')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+          if (!composerReady) throw new Error("The context-budget smoke could not open the Chat composer.");
+          const draftReady = await cdp.evaluate(`(() => { const input = document.querySelector('.composer-card textarea'); const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(input, 'Context budget fixture. '.repeat(12000)); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+          if (!draftReady) throw new Error("Context budget fixture could not populate the Chat composer.");
+          const contextPreview = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const button = document.querySelector('.composer-context-meter'); const label = button?.innerText ?? ''; if (label.includes('Context')) { button.click(); await new Promise((r) => setTimeout(r, 80)); return { label, preview: document.querySelector('.composer-context-preview')?.innerText ?? '', expanded: button.getAttribute('aria-expanded') }; } await new Promise((r) => setTimeout(r, 25)); } return null; })()`);
+          if (!contextPreview?.preview.includes('older message') || contextPreview.expanded !== 'true') throw new Error(`Context budget preview did not expose likely omitted history: ${JSON.stringify(contextPreview)}`);
+          await cdp.evaluate(`(() => { const input = document.querySelector('.composer-card textarea'); const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.composer-context-meter[aria-expanded="true"]')?.click(); return true; })()`);
+          console.log(`[context-budget] ${JSON.stringify({ previewed: true, label: contextPreview.label })}`);
         }
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_VOICE === "1" && width === 1440 && height === 900) {
           await clickInRenderer(cdp, 'button[aria-label="Start voice mode"]');

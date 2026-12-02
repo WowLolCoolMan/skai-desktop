@@ -868,3 +868,26 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: subjective rewrite quality
   across every local model, non-English prompts, and manual accessibility review
   remain open.
+
+### Slice 47 — Composer context omission preview
+
+- Outcome: The Chat composer context meter is now an opt-in preview. It estimates
+  draft and attachment tokens, keeps the newest conversation turns first, and
+  lists the oldest turns that are likely to be omitted when the estimate is
+  over budget.
+- Success check: desktop typecheck, production build, Electron packaging, and
+  the focused packaged Chat matrix passed on 2026-12-02 with
+  `UI_MATRIX_EXERCISE_CONTEXT_BUDGET=1`. The smoke populated an oversized local
+  draft, opened the meter, verified the `older messages may be omitted` preview,
+  and cleared the fixture before exit.
+- Failure check: the UI labels the calculation as approximate and discloses
+  that runtime instructions/tools may consume additional space; opening the
+  preview does not send or mutate the conversation.
+- Disposable profile / cleanup: the packaged smoke uses an isolated Electron
+  and Agent Host profile, seeds a disposable garden conversation, and clears
+  the oversized draft and open popover before completion.
+- Network and privacy boundary: the estimate is renderer-local and performs no
+  model call, upload, or hosted inference.
+- Unverified platforms, integrations, or hardware: exact provider tokenization,
+  runtime reserve sizes, non-English text, and manual screen-reader review remain
+  open; this preview is guidance rather than a hard send-time guarantee.

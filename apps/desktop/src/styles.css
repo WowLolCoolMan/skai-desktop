@@ -4586,7 +4586,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .chat-page .composer-card .composer-actions { display: flex; grid-template-columns: none; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; margin: 0; padding: 8px 12px; border-top: 1px solid color-mix(in srgb, var(--skai-color-border) 55%, transparent); }
 .chat-page .composer-card .composer-action-left,
 .chat-page .composer-card .composer-action-right { display: flex; min-width: 0; align-items: center; gap: 8px; }
-.chat-page .composer-card .composer-action-left { justify-content: flex-start; flex: 1 1 auto; }
+.chat-page .composer-card .composer-action-left { position: relative; justify-content: flex-start; flex: 1 1 auto; }
 .chat-page .composer-card .composer-action-right { justify-content: flex-end; flex: 0 1 auto; }
 .chat-page .composer-card .composer-actions > .composer-action-left { justify-content: flex-start; grid-column: auto; padding-top: 0; }
 .chat-page .composer-card .composer-actions > .composer-action-right { justify-content: flex-end; grid-column: auto; padding-top: 0; }
@@ -5635,12 +5635,17 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 .chat-working-context small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-mode-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 8px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); font-weight: 700; white-space: nowrap; }
 .composer-mode-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--skai-color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skai-color-accent) 12%, transparent); }
-.composer-context-meter { display: inline-flex; min-width: 0; flex-direction: column; gap: 3px; color: var(--skai-color-text-muted); font-size: var(--skai-text-3xs); white-space: nowrap; }
+.composer-context-meter { display: inline-flex; min-width: 0; flex-direction: column; gap: 3px; padding: 0; border: 0; color: var(--skai-color-text-muted); background: transparent; font: inherit; font-size: var(--skai-text-3xs); text-align: left; white-space: nowrap; cursor: pointer; }
+.composer-context-meter:hover, .composer-context-meter:focus-visible { color: var(--skai-color-text); }
 .composer-context-meter-label { overflow: hidden; text-overflow: ellipsis; }
 .composer-context-meter-track { display: block; flex: 0 0 3px; width: 60px; height: 3px; overflow: hidden; border-radius: var(--skai-radius-pill); background: var(--skai-color-border); }
 .composer-context-meter-track > span { display: block; height: 100%; border-radius: inherit; background: var(--skai-color-accent); transition: width 120ms ease; }
 .composer-context-meter.is-near-limit { color: var(--skai-color-warning); }
 .composer-context-meter.is-near-limit .composer-context-meter-track > span { background: var(--skai-color-warning); }
+.composer-context-preview { position: absolute; z-index: 12; right: 0; bottom: calc(100% + 8px); display: grid; width: min(360px, calc(100vw - 32px)); gap: 7px; padding: 12px; border: 1px solid var(--skai-color-border-strong); border-radius: var(--skai-radius-lg); color: var(--skai-color-text); background: var(--skai-color-surface-raised); box-shadow: var(--skai-shadow-lg); white-space: normal; }
+.composer-context-preview strong { font-size: var(--skai-text-xs); }
+.composer-context-preview p, .composer-context-preview span { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); line-height: 1.45; }
+.composer-context-preview ul { display: grid; gap: 4px; max-height: 120px; margin: 0; padding-left: 18px; overflow: auto; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); }
 @media (max-width: 1100px) {
   /* The compact footer has less room; shrink the decorative track before it bleeds past the card. */
   .composer-context-meter-track { width: 60px; max-width: 100%; }

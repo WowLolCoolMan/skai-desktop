@@ -21,6 +21,7 @@ type RecommendedComposerTool = "files" | "audio" | "voice" | "computer" | "plan"
 
 type ComposerSkill = { id: string; name: string; description?: string; category?: string; permissions?: string[]; enabled?: boolean; source?: string };
 type ComposerContextItem = { id: string; label: string; detail: string; shortcut: string; prompt: string };
+type ComposerContextMessage = { role: "user" | "assistant" | "system"; content: string };
 
 const recommendedComposerTools: Record<RecommendedComposerTool, { label: string; detail: string }> = {
   files: { label: "Add files", detail: "Attach local source material" },
@@ -67,6 +68,7 @@ type ChatComposerProps = {
   modeDescription?: string;
   target?: ComposerTarget;
   contextItems?: ComposerContextItem[];
+  contextMessages?: ComposerContextMessage[];
   taskMode?: boolean;
   taskStatus?: string;
 };
@@ -106,13 +108,14 @@ function parsePlannedComputerAction(value: Record<string, unknown>): PlannedComp
 
 
 
-export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
+export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
   const [commandIndex, setCommandIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [editingQueueIndex, setEditingQueueIndex] = useState<number | null>(null);
   const [queueEditDraft, setQueueEditDraft] = useState("");
   const [queueUpdateBusy, setQueueUpdateBusy] = useState(false);
   const [workflowPreferences, setWorkflowPreferences] = useState<CommandPreferences>(readCommandPreferences);
+  const [contextPreviewOpen, setContextPreviewOpen] = useState(false);
 
   const [omniOpen, setOmniOpen] = useState(false);
   const [toolPickerOpen, setToolPickerOpen] = useState(false);
@@ -484,6 +487,19 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   const estimatedContextTokens = Math.max(0, Math.ceil((draft.length + attachments.reduce((total, attachment) => total + attachment.content.length, 0)) / 4));
   const contextBudgetPercent = Math.min(100, Math.round((estimatedContextTokens / contextBudget) * 100));
   const contextBudgetLabel = estimatedContextTokens > 0 ? `Context · ~${estimatedContextTokens.toLocaleString()} / ${contextBudget.toLocaleString()}` : `Context · ${contextBudget.toLocaleString()} available`;
+  const historyBudgetTokens = Math.max(0, contextBudget - estimatedContextTokens);
+  let includedHistoryTokens = 0;
+  let includedHistoryCount = 0;
+  for (let index = contextMessages.length - 1; index >= 0; index -= 1) {
+    const messageTokens = Math.max(1, Math.ceil(contextMessages[index].content.length / 4));
+    if (includedHistoryCount > 0 && includedHistoryTokens + messageTokens > historyBudgetTokens) break;
+    if (includedHistoryCount === 0 && messageTokens > historyBudgetTokens) break;
+    includedHistoryTokens += messageTokens;
+    includedHistoryCount += 1;
+  }
+  const omittedHistoryCount = Math.max(0, contextMessages.length - includedHistoryCount);
+  const omittedHistoryPreview = contextMessages.slice(0, Math.min(3, omittedHistoryCount)).map((message) => `${message.role === "user" ? "You" : message.role === "assistant" ? "Assistant" : "System"}: ${message.content.trim().replace(/\s+/g, " ").slice(0, 120)}${message.content.trim().length > 120 ? "…" : ""}`);
+  const contextPreviewLabel = omittedHistoryCount > 0 ? `~${omittedHistoryCount} older message${omittedHistoryCount === 1 ? "" : "s"} may be omitted` : "Current history fits this estimate";
   const contextCoverageLabel = projectId ? `Project workspace${attachments.length ? ` + ${attachments.length} attachment${attachments.length === 1 ? "" : "s"}` : ""}` : attachments.length ? `${attachments.length} attached source${attachments.length === 1 ? "" : "s"}` : "Prompt only";
   const duplicateAttachmentCount = attachments.length - new Set(attachments.map((attachment) => `${attachment.fileName}\u0000${attachment.mediaType}`)).size;
   const recommendedTools = useMemo<RecommendedComposerTool[]>(() => {
@@ -689,7 +705,8 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
           </section>}
         </div>
         {documentsOnly && <span className="composer-docs-chip"><NavIcon name="document" /> Docs only</span>}
-        <span className={`composer-context-meter${contextBudgetPercent >= 85 ? " is-near-limit" : ""}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={contextBudgetPercent} aria-valuetext={`${contextBudgetLabel}; approximate estimate based on this draft and attached content`} title="Approximate context estimate based on this draft and attached content"><span className="composer-context-meter-label">{contextBudgetLabel}</span><span className="composer-context-meter-track" aria-hidden="true"><span style={{ width: `${contextBudgetPercent}%` }} /></span></span>
+        <button type="button" className={`composer-context-meter${contextBudgetPercent >= 85 || omittedHistoryCount > 0 ? " is-near-limit" : ""}`} aria-expanded={contextPreviewOpen} aria-haspopup="dialog" onClick={() => setContextPreviewOpen((open) => !open)} title="Show the approximate context budget and likely omitted history"><span role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={contextBudgetPercent} aria-valuetext={`${contextBudgetLabel}; approximate estimate based on this draft and attached content`}><span className="composer-context-meter-label">{contextBudgetLabel}</span><span className="composer-context-meter-track" aria-hidden="true"><span style={{ width: `${contextBudgetPercent}%` }} /></span></span><span className="sr-only">{contextPreviewLabel}</span></button>
+        {contextPreviewOpen && <div className="composer-context-preview" role="dialog" aria-label="Context budget preview"><strong>{contextPreviewLabel}</strong><p>Skai keeps the newest turns first. This is an estimate based on message and attachment text; the runtime may reserve additional space for instructions and tools.</p>{omittedHistoryPreview.length > 0 && <ul>{omittedHistoryPreview.map((item) => <li key={item}>{item}</li>)}</ul>}{omittedHistoryCount === 0 && <span>Nothing is currently expected to be omitted from this conversation history.</span>}</div>}
         <span id="attachment-help" className="sr-only">{attachments.length} of 5 attachments. {workflowPreferences.sendBehavior === "enter-sends" ? "Enter" : "Shift+Enter"} to {busy ? "queue" : "send"}; {workflowPreferences.sendBehavior === "enter-sends" ? "Shift+Enter" : "Enter"} starts a new line.</span>
       </div>
       <div className="composer-action-right">

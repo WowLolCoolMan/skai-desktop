@@ -44,6 +44,17 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 
+### Composer context omission preview — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The composer context meter now opens an honest local estimate,
+  keeps newest turns first, and previews older turns likely to be omitted before
+  submission. The estimate explicitly calls out runtime/tool reserve uncertainty.
+- **Evidence:** desktop typecheck/build, Electron packaging, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=chat UI_MATRIX_EXERCISE_CONTEXT_BUDGET=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02. Exact provider tokenization and manual accessibility
+  review remain open.
+
 ### Diagnostics setup guidance — completed in this slice
 
 - **Status / owner:** Done · Codex

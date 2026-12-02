@@ -848,3 +848,16 @@ and cross-platform acceptance.
 - Added `npm run test:prompt-rewrite`, which evaluates the exact renderer guard
   against the reported encryption/antivirus regression. Typecheck, build,
   packaging, and focused Chat matrix passed.
+
+### Composer context omission preview — 2026-12-02
+
+- Added a compact, clickable context meter to the composer. It estimates the
+  current draft/attachment footprint, explains that the newest turns are kept
+  first, and previews the oldest turns likely to be omitted when the estimate
+  exceeds the available budget.
+- Kept the wording explicitly approximate because runtime instructions, tool
+  schemas, provider tokenization, and non-English text can change the final
+  budget at send time. The preview is local-only and opt-in.
+- Verified with desktop typecheck/build, Electron packaging, and a focused
+  packaged Chat smoke that opens the preview under an oversized draft, then
+  restores a clean composer.

@@ -71,6 +71,7 @@ npm run smoke:agent-host
   `UI_MATRIX_ROUTE=settings UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it does not
   contact GitHub or create a credential in the isolated profile.
 - The packaged Coding smoke now covers the Monaco acceptance path: project selection, delayed file-index hydration, README open, edit, Review diff, return to Editor, save, and undo. It runs against the staged Electron artifact with `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run smoke:electron:ui-matrix` and passed across five window sizes on 2026-12-02. `SKAI_RELEASE_LOOP_RUNS=5 npm run smoke:electron:release-loop` then passed five consecutive fresh launches, each including the artifact smoke and Coding-enabled 22-route matrix. Remaining gaps are real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
+- The Chat composer context-preview acceptance path uses `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=chat UI_MATRIX_EXERCISE_CONTEXT_BUDGET=1 npm run smoke:electron:ui-matrix`. It seeds a disposable conversation, fills an oversized draft, verifies the opt-in newest-first omission preview, and clears the draft before exit. The estimate is intentionally guidance rather than a provider-tokenization guarantee.
 
 ## 6) Evidence
 
