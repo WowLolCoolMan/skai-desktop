@@ -6,11 +6,31 @@ import { currentSpeechGeneration, selectedVoiceSettings, speakNativeResponse, st
 import { isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../../services/localOnly";
 import { extractVideoFrameAttachments, isVideoAttachment, videoMediaType } from "./videoFrameExtractor";
 
-function formatModelConnectionError(value: unknown, fallback = "The model request failed.") {
-  const message = value instanceof Error ? value.message : typeof value === "string" ? value : fallback;
-  return /ECONNREFUSED|actively refused|connection refused|failed to fetch|fetch failed/i.test(message)
-    ? "Could not reach the configured model endpoint. Start its runtime or check the endpoint in Models & Providers, then retry."
-    : message || fallback;
+function redactProviderError(value: string) {
+  return value
+    .replace(/(https?:\/\/)([^/\s:@]+):([^@\s/]+)@/gi, "$1$2:[redacted]@")
+    .replace(/\b(api[-_ ]?key|token|secret|password|authorization)\b\s*[:=]\s*[^\s,;]+/gi, "$1: [redacted]")
+    .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, "[redacted]")
+    .trim()
+    .slice(0, 800);
+}
+
+function formatModelConnectionError(value: unknown, fallback = "The model request failed.", context?: { provider?: string; model?: string; hasImages?: boolean }) {
+  const rawMessage = value instanceof Error ? value.message : typeof value === "string" ? value : fallback;
+  const message = redactProviderError(rawMessage) || fallback;
+  const contextLabel = context?.provider || context?.model
+    ? ` Provider: ${(context.provider || "Local API").slice(0, 80)}${context.model ? ` · Model: ${context.model.slice(0, 120)}` : ""}.`
+    : "";
+  if (/ECONNREFUSED|actively refused|connection refused|failed to fetch|fetch failed/i.test(message)) {
+    return `Could not reach the configured model endpoint. Start its runtime or check the endpoint in Models & Providers, then retry.${contextLabel}`;
+  }
+  if (context?.hasImages && /multimodal|image input|vision input|does not support.*image|image.*not supported/i.test(message)) {
+    return `The selected model does not accept image input. Choose a model marked Vision capable in Models, or remove the image attachments.${contextLabel}`;
+  }
+  if (/context length|context window|token limit|too many tokens|maximum context|max context/i.test(message)) {
+    return `The selected model rejected this context size. Remove attachments or choose a model with a larger context window, then retry.${contextLabel}`;
+  }
+  return `${message}${contextLabel}`;
 }
 
 type ChatWorkspaceOptions = {
@@ -270,8 +290,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     setMessages(next); setAttachments([]); setBusy(true); onError(null);
     const savedId = temporary ? null : await saveConversation(next);
     if (mode === "Coding Agent") {
+      const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
       try {
-        const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
         const planned = await request("tasks.plan", {
           title: text.slice(0, 200) || "Coding task",
           instruction: project?.instructions ? `${text}\n\nProject instructions:\n${project.instructions}` : text,
@@ -295,7 +315,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         return;
       } catch (error) {
         setBusy(false);
-        onError(formatModelConnectionError(error, "The coding task could not start."));
+        onError(formatModelConnectionError(error, "The coding task could not start.", { provider: modelMetadata?.provider ?? provider, model: taskModel }));
         return;
       }
     }
@@ -342,14 +362,14 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       response = await request("chat.complete", { provider, endpoint, model: responseModel, modelContextLength: modelMetadata?.contextLength ?? null, messages: next, responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
     } catch (error) {
       setBusy(false);
-      onError(formatModelConnectionError(error));
+      onError(formatModelConnectionError(error, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment }));
       if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
       return;
     } finally {
       unsubscribe?.();
       if (activeChatOperationId.current === operationId) activeChatOperationId.current = null;
     }
-    if (!response.ok) { setBusy(false); onError(formatModelConnectionError(response.error?.message)); if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); } return; }
+    if (!response.ok) { setBusy(false); onError(formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment })); if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); } return; }
     if ((response.result as { cancelled?: boolean } | undefined)?.cancelled) {
       setMessages(next);
       if (!temporary) await saveConversation(next, savedId);
@@ -450,11 +470,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     } catch (error) {
       setMessages(originalMessages);
       setBusy(false);
-      onError(error instanceof Error ? error.message : "The model request failed.");
+      onError(formatModelConnectionError(error, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) }));
       return;
     }
     setBusy(false);
-    if (!response.ok) { setMessages(originalMessages); onError(response.error?.message ?? "The model request failed."); return; }
+    if (!response.ok) { setMessages(originalMessages); onError(formatModelConnectionError(response.error?.message, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) })); return; }
     const completed = [...prefix, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString() }];
     setMessages(completed); const savedConversationId = await saveConversation(completed, conversationId, retryModel, { modelProvider: retryProvider, modelSizeBytes: modelOverride?.sizeBytes ?? modelMetadata?.sizeBytes, modelContextLength: retryContextLength });
     if (originalResponse?.role === "assistant") {
@@ -480,9 +500,17 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const next = [...prefix, edited];
     stopNativeSpeech();
     setMessages(next); setBusy(true); onError(null);
-    const response = await request("chat.complete", { provider, endpoint, model, modelContextLength: modelMetadata?.contextLength ?? null, messages: next, responseMode, skills: skillMentions(next) });
+    let response: Awaited<ReturnType<typeof request>>;
+    try {
+      response = await request("chat.complete", { provider, endpoint, model, modelContextLength: modelMetadata?.contextLength ?? null, messages: next, responseMode, skills: skillMentions(next) });
+    } catch (error) {
+      setMessages(originalMessages);
+      setBusy(false);
+      onError(formatModelConnectionError(error, "The edited message could not be completed.", { provider, model, hasImages: messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/")) }));
+      return false;
+    }
     setBusy(false);
-    if (!response.ok) { setMessages(originalMessages); onError(response.error?.message ?? "The edited message could not be completed."); return false; }
+    if (!response.ok) { setMessages(originalMessages); onError(formatModelConnectionError(response.error?.message, "The edited message could not be completed.", { provider, model, hasImages: messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/")) })); return false; }
     const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString() }];
     setMessages(completed); await saveConversation(completed, conversationId);
     void speakNativeResponse(completed.at(-1)?.content ?? "", false);

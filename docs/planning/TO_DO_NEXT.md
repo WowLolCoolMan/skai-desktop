@@ -30,6 +30,16 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   the real packaged composer menu; typecheck, build, packaging, and the
   acceptance-evidence contract remain required for the slice.
 
+### Provider failure recovery context — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Send, retry, and edit requests now redact credential-shaped
+  details, preserve provider/model context, and translate common connection,
+  image-input, and context-window failures into actionable local recovery
+  guidance. Edit failures restore the prior transcript and clear busy state.
+- **Evidence:** Desktop typecheck/build, Electron packaging, focused Chat UI
+  matrix, hygiene, and diff validation passed on the packaged artifact.
+
 ### AirLLM installed-inventory parity — completed in this slice
 
 - **Status / owner:** Done · Codex

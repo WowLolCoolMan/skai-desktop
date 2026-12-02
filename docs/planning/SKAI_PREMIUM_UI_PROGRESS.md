@@ -934,3 +934,10 @@ Files and folders menu before media is attached. Once an image is present, the
 composer reports whether the confirmed local vision route is ready or asks the
 user to choose a Vision-capable model; it remains advisory so ordinary
 documents and local audio workflows are not blocked.
+
+### Provider failure recovery context — 2026-12-02
+
+Chat send, retry, and edit errors now share redaction and actionable local
+recovery wording. Retry/edit failures identify the provider and model without
+leaking credentials, and an unsuccessful edit restores the prior transcript
+and releases the busy state.

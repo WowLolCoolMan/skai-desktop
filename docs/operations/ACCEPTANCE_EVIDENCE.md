@@ -1231,3 +1231,18 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: provider-specific media
   acceptance still needs live checks against each supported runtime and native
   speech/vision service.
+
+### Slice 62 — Provider failure recovery context
+
+- Outcome: Chat send, retry, and edit failures now share a redacted formatter
+  that preserves actionable connection, image-capability, and context-window
+  guidance while naming the provider/model involved. Edit requests also restore
+  the original transcript and clear the busy state when the bridge rejects or
+  throws.
+- Success check: desktop typecheck/build, Electron packaging, and the Chat UI
+  matrix pass with no runtime errors; `git diff --check` and repository hygiene
+  remain green.
+- Failure check: a raw credential-bearing endpoint, an unbounded provider error,
+  or an edit failure that leaves the composer busy fails the slice review.
+- Unverified platforms, integrations, or hardware: live provider-specific
+  failure wording still needs acceptance against each supported local runtime.
