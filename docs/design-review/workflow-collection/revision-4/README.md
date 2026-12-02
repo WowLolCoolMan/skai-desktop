@@ -297,16 +297,14 @@ the command and isolation evidence remain local to a disposable project.
 ### GitHub repositories — reference #17
 
 The reference calls for a live account repository list, selection, and opening
-the chosen repository as a project. The current desktop-to-Agent Host protocol
-does not expose GitHub device authorization, repository listing, or cloning.
-The core project has device-flow, credential-store, API-client, and workspace
-service code with unit coverage, but these services are not wired to the
-desktop workflow. The visible GitHub controls cover local project changes and
-pull-request creation through the existing CLI session; they do not provide
-the referenced repo picker. Therefore no packaged UI journey exists yet for
-consent denial, repo selection, clone conflict, cancellation, or retry. This
-is a feature/bridge gap in addition to needing an isolated repository fixture;
-see the next step in [the active queue](../../../planning/TO_DO_NEXT.md).
+the chosen repository as a project. The desktop-to-Agent Host protocol now
+exposes bounded device authorization, a connection-gated repository list, and
+a guarded clone-as-project handoff. Settings opens the verification page while
+polling stays in Agent Host; Projects rechecks authorization before cloning.
+The packaged workflow still lacks isolated live evidence for consent denial,
+refresh-token lifecycle, clone conflict, cancellation, and retry, so those
+states remain open rather than implied. See the current acceptance notes in
+[the active queue](../../../planning/TO_DO_NEXT.md).
 
 ### Local model library and download review — references #18–19
 

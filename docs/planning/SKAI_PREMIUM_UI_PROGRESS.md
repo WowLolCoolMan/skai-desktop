@@ -429,7 +429,9 @@ builds shared compiler outputs; its isolated rerun passed.
   was opened for `qwen3:8b` and cancelled without starting a download.
 - #17 GitHub live-account acceptance remains blocked on an isolated test
   repository and scoped test credential/device authorization. #18's selected
-  model state remains unverified because the local Ollama inventory is empty.
+  Qwen3 14B model inspection, Use in chat, and Documents-only inference now
+  pass; an empty host Ollama inventory is not treated as a model-selection
+  failure in the packaged fixture.
 - #20's packaged Persona smoke selected Release Engineer and started its own
   conversation; #21's Discover smoke searched/selects Qwen3.6-27B and checked
   its availability, license, publisher, and local adapter details. Marketplace
