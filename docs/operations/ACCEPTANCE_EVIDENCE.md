@@ -773,3 +773,28 @@ an OS-level disk-full condition by filling a developer or CI volume.
   this regression; production clone credentials remain host-side.
 - Unverified platforms, integrations, or hardware: live-account GitHub flows,
   native macOS/Linux behavior, and manual accessibility acceptance remain open.
+
+### Slice 43 — diagnostics setup guidance stability
+
+- Outcome: the Advanced diagnostics panel now keeps its local health refresh
+  single-flight even when React state changes during the request. A settled
+  five-check snapshot continues to expose actionable route guidance for
+  missing model, voice, or image runtimes instead of leaving the user with a
+  dead-end status card.
+- Success check: desktop typecheck, production build, Electron packaging, and
+  the focused packaged Settings matrix passed on 2026-12-02 with
+  `UI_MATRIX_EXERCISE_DIAGNOSTICS=1`. The smoke observed five diagnostic cards,
+  `Refresh checks`, `Copy summary`, and setup/review actions for non-ready
+  checks; no runtime errors were reported.
+- Failure check: the assertion waits for a settled snapshot, requires the
+  refresh and summary actions, and requires at least one setup/review/retry
+  action whenever a check is not ready. This is intentionally additive and
+  does not claim that an external runtime is installed.
+- Disposable profile / cleanup: the packaged smoke uses its isolated Electron
+  and Agent Host profiles and performs read-only diagnostics; no model, voice,
+  image, credential, or project data is changed.
+- Network and privacy boundary: the checks remain local bridge/runtime probes;
+  the smoke does not upload the summary or contact a hosted inference service.
+- Unverified platforms, integrations, or hardware: manual accessibility,
+  native macOS/Linux behavior, and the user-facing setup experience for each
+  optional runtime remain open.

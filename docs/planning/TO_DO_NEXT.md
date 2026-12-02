@@ -44,6 +44,18 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 
+### Diagnostics setup guidance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Advanced diagnostics now performs one guarded local refresh at a
+  time and the packaged smoke proves that non-ready checks expose setup,
+  review, or retry guidance alongside the five-card health snapshot.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=settings UI_MATRIX_EXERCISE_DIAGNOSTICS=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02. The remaining work is manual accessibility and
+  platform-specific setup validation, not a missing renderer action.
+
 ### Extras popover viewport continuity — completed in this slice
 
 - **Status / owner:** Done · Codex

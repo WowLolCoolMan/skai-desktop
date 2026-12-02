@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentResponse } from "../../../shared/contracts";
 import type { Route } from "../../app/types";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
@@ -38,6 +38,7 @@ function stateLabel(state: DiagnosticCard["state"]) {
 export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
   const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -46,7 +47,8 @@ export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true); setError(""); setNotice("");
     try {
       const entries = await Promise.all([
@@ -67,8 +69,11 @@ export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
         }
       })));
       setSnapshot({ capturedAt: new Date().toISOString(), cards: entries });
-    } finally { setBusy(false); }
-  }, [busy, request]);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [request]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 

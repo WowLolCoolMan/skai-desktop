@@ -806,3 +806,13 @@ and cross-platform acceptance.
   so repeated visual acceptance runs do not leave workspace build processes
   behind. A full rerun also passed all 22 routes × five window sizes × four
   theme/sidebar variants with no runtime or layout findings.
+
+### Diagnostics setup guidance — 2026-12-02
+
+- Stabilized the Advanced diagnostics refresh as a single-flight local check,
+  preventing state-driven effect churn while preserving the existing
+  route-specific setup/review actions for missing runtimes.
+- Added a focused packaged assertion for the five-card health snapshot,
+  summary/refresh controls, and actionable guidance. Typecheck, production
+  build, packaging, and the Settings matrix passed; accessibility and native
+  platform review remain separate gates.
