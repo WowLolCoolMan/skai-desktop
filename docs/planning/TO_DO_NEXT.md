@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM stale-profile startup normalization — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A persisted AirLLM choice no longer becomes the active Chat
+  provider while the optional runtime is absent. Startup uses an ordinary local
+  provider until `airllm.status` confirms readiness, while Settings retains the
+  original choice to show the recovery path back to Marketplace → Tools.
+- **Evidence:** Desktop typecheck, renderer build, Electron packaging, and the
+  forced-clean packaged artifact smoke passed on 2026-12-02. The smoke seeded a
+  stale `provider: AirLLM` profile and observed `MODEL · OLLAMA` with no AirLLM
+  picker/capacity disclosure; the Marketplace install option remained visible.
+
 ### AirLLM server inventory boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

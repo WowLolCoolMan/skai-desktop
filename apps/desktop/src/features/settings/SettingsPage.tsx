@@ -76,6 +76,7 @@ const builtInPetPreviews: Record<string, string> = {
 type SettingsProps = {
   projects: DesktopProject[];
   provider: string;
+  requestedProvider?: string;
   endpoint: string;
   model: string;
   subagentModel?: string;
@@ -270,7 +271,7 @@ export function SettingsPage(props: SettingsProps) {
     finally { setCheckingUpdates(false); }
   };
   const providerChoices = useMemo(() => airLlmStatus?.dependenciesAvailable ? [...baseProviderChoices, airLlmProviderChoice] : baseProviderChoices, [airLlmStatus?.dependenciesAvailable]);
-  const requestedProviderId = localProviderOrFallback(props.provider);
+  const requestedProviderId = localProviderOrFallback(props.requestedProvider ?? props.provider);
   const selectedProviderId = providerChoices.some((choice) => choice.id === requestedProviderId) ? requestedProviderId : providerChoices[0].id;
   const unavailableAirLlmSelection = requestedProviderId === "AirLLM" && selectedProviderId !== "AirLLM";
   const selectedProvider = providerChoices.find((choice) => choice.id === selectedProviderId) ?? providerChoices[0];

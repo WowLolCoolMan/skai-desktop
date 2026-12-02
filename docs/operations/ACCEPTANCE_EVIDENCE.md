@@ -1049,3 +1049,24 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: a live installed AirLLM
   runtime returning a ready cache-backed inventory, model-family compatibility,
   inference, and native macOS/Linux behavior remain open.
+
+### Slice 53 — AirLLM stale-profile startup normalization
+
+- Outcome: a saved AirLLM provider is treated as unavailable until the optional
+  dependency probe succeeds. Workspace startup immediately uses an ordinary
+  local provider, while the requested AirLLM choice is retained for the Settings
+  recovery warning and Marketplace install path. A ready runtime can still
+  restore the explicit AirLLM route after the readiness check.
+- Success check: desktop typecheck, renderer build, Electron packaging, and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` passed on
+  2026-12-02. The forced-clean fixture persisted `provider: AirLLM`; the
+  packaged chat probe reported `providerLabelBeforeOpen: "MODEL · OLLAMA"`, no
+  AirLLM picker/capacity text, and retained the Marketplace install action.
+- Failure check: a stale AirLLM profile must not render an AirLLM chat provider
+  before readiness, and an installed/ready runtime must remain eligible for
+  explicit selection. Settings must still disclose the unavailable saved choice
+  and link to Marketplace → Tools.
+- Disposable profile / cleanup: the artifact smoke writes a throwaway settings
+  file and removes its temporary Electron profile after the run.
+- Unverified platforms, integrations, or hardware: live optional-runtime
+  installation, inference, and native macOS/Linux behavior remain open.
