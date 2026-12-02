@@ -168,6 +168,18 @@ Mark an item done only when the linked workflow has evidence.
   This is a guard slice, not a claim that the protocol surface is fully
   reconciled.
 
+### Persona workflow smoke alignment — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Corrected the packaged persona matrix fixture to follow the
+  product’s actual create flow: it now selects `From my own material` before
+  asserting composition bindings. The UI intentionally withholds those
+  bindings during the public-research identity step until a profile exists.
+- **Evidence:** `npm run check:syntax` and the focused packaged matrix
+  (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop
+  UI_MATRIX_EXERCISE_PERSONA=1 npm run smoke:electron:ui-matrix`) pass across
+  five window sizes with no runtime or layout failures.
+
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; remaining
    incomplete checks are contrast heuristics for decorative or overlapped
