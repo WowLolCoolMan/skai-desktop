@@ -5774,6 +5774,21 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 .global-rail-extras-panel .global-rail-extra-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .global-rail-extras-panel .global-rail-extra-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The Extras menu can contain every optional destination. Keep the popover
+   inside the desktop viewport and let its list scroll instead of allowing the
+   lower feature rows to disappear below the window on short layouts. */
+@media (min-width: 761px) {
+  .global-rail-extras-panel {
+    position: fixed;
+    z-index: 100;
+    top: 12px;
+    left: 68px;
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+  }
+  .global-rail-extras-panel .global-rail-extras-list { overflow-y: auto; }
+}
+
 /* Stable Codex-style tool pane: pane navigation is anchored to the coding
    workspace, while thread navigation remains in the app tab strip above. */
 .app-content-coding:has(#coding-secondary-tab-group) { position: relative; padding-top: 48px; }
