@@ -1,19 +1,61 @@
-# Concerns
+# Codebase Concerns
 
-## Current Risks
+## 1) Top Risks (Prioritized)
 
-- Conversation state is persisted through a local JSON store rather than a transactional database.
-- Client/host contracts are not generated from a single schema.
-- Long-running agent tasks need stronger resume/reconnect semantics.
-- [TODO] Measure conversation-store growth and cleanup behavior on large histories.
+| Severity | Concern | Evidence | Impact | Suggested action |
+|---|---|---|---|---|
+| high | Production signing and signed update metadata are not complete | `docs/operations/RELEASE_READINESS.md` | Unsigned artifacts are unsuitable for broad trusted release | Keep release blocked until CI signing, clean-machine lifecycle, and signed metadata evidence exist |
+| high | Manual accessibility and native Linux/compositor acceptance remain open | `docs/operations/PRODUCTION_READINESS_GAPS.md` | Automated UI checks cannot prove screen-reader or compositor quality | Run platform acceptance and record artifacts before release |
+| high | Handwritten client/host protocol contracts can drift | `apps/desktop/shared/contracts.ts`, `services/agent-host/Protocol/AgentHostLoop.Dispatch.cs` | Runtime failures can occur after a successful TypeScript build | Add contract validation/generation only as a separately scoped slice |
+| medium | Monaco editing acceptance remains sensitive to synthetic keyboard delivery | `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `scripts/smoke-electron-ui-matrix.cjs` | Coding save/review workflow can regress without a reliable interaction check | Stabilize the focused packaged editor smoke and retain a fixture project |
+| medium | Local JSON stores are non-transactional and can grow with history | `services/agent-host`, `docs/engineering/ARCHITECTURE.md` | Recovery, cleanup, and corruption handling are harder at scale | Measure growth and add bounded recovery tests |
 
-## Donor-Informed Direction
+## 2) Technical Debt
 
-- Adopt Odysseus-style durable sessions, message indexes, cleanup, and context compaction where compatible with Skai’s local desktop model.
-- Adopt Agent Desktop-style explicit session identity and recovery boundaries.
+| Debt item | Why it exists | Where | Risk if ignored | Suggested fix |
+|---|---|---|---|---|
+| Large coordinators | State must currently move as a cohesive responsibility | `apps/desktop/src/app/useDesktopWorkspace.ts`, `PluginsPage.tsx`, `electron/main.cjs` | Changes become high-churn and regression-prone | Continue only with bounded owner extraction (`docs/planning/implementation-plans/codebase-refactor.md`) |
+| No formatter/linter contract | Repo relies on review and compiler/audit scripts | root config scan | Inconsistent style and slower review | `[ASK USER]` choose a formatter/linter before adding one |
+| No coverage threshold | Acceptance is scenario-based | `package.json`, `.github/workflows` | Untested paths can hide behind green smoke suites | Add coverage only with a meaningful boundary and runtime budget |
+| Generated artifacts can pollute scans | Build/smoke outputs appear under `.tmp` and `dist` | `docs/codebase/.codebase-scan.txt` | Inventory and hygiene reports become noisy | Keep generated paths excluded from source mapping and clean before release |
 
-## Evidence
+## 3) Security Concerns
 
-- `services/agent-host/Protocol/AgentHostLoop.Conversations.cs`
-- `scripts/smoke-agent-host.cjs`
+| Risk | OWASP category | Evidence | Current mitigation | Gap |
+|---|---|---|---|---|
+| Privileged renderer access | A01 Broken Access Control | `apps/desktop/electron/preload.cjs` | Context isolation, sender checks, typed bridge | Continue bridge audit for every new IPC method |
+| Project command escape | A01/A05 | `docs/engineering/ARCHITECTURE.md`, Agent Host sandbox code | Windows AppContainer/PSEC and Linux Bubblewrap/cgroup fail-closed boundaries | Broader platform/profile acceptance remains open |
+| Credential leakage | A02 Cryptographic Failures | `native/SkaiDesktop.Core/Infrastructure`, `SECURITY.md` | DPAPI/Secret Service where implemented; local-only policy | Cross-platform credential lifecycle and rotation are not uniform |
+| Untrusted document/media content | A03/A05 | `docs/guides/CONVERSATION_IMPORT.md`, safe preview plans | Bounded extraction, sanitization, local-only execution | Broader format coverage and provenance remain limited |
+
+## 4) Performance and Scaling Concerns
+
+| Concern | Evidence | Current symptom | Scaling risk | Suggested improvement |
+|---|---|---|---|---|
+| Large renderer/Monaco chunks | `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md` | Vite warns about large bundles | Slower first load and memory pressure | Keep Monaco lazy and profile before changing split boundaries |
+| Sequential provider/runtime work | `docs/engineering/INTEGRATIONS.md` | Adapters have local bounds but no shared retry/backoff | Slow or repeated failures under poor runtimes | Add a shared health/backoff contract only after evidence |
+| Growing conversation/task stores | `docs/codebase/.codebase-scan.txt`, Agent Host stores | JSON reads/recovery become more expensive | Startup and cleanup latency grows with history | Measure real profile growth and add retention/indexing slices |
+
+## 5) Fragile/High-Churn Areas
+
+| Area | Why fragile | Churn signal | Safe change strategy |
+|---|---|---|---|
+| `apps/desktop/src/styles.css` | Shared layout/theme foundation | top high-churn file in scan | Use semantic tokens and package matrix after every layout change |
+| `apps/desktop/src/app/useDesktopWorkspace.ts` | App-wide route/tab/chat coordination | top high-churn coordinator | Extract one cohesive state owner without changing contracts |
+| `services/agent-host/Protocol` | Many method handlers and background lifecycles | repeated recent partial extractions | Preserve method names, cancellation, and response shapes |
+| `apps/desktop/src/features/coding` | Monaco, files, diff, side panes, task state | active Revision 4 acceptance surface | Use fixture projects and focused packaged smoke before broad matrix |
+
+## 6) `[ASK USER]` Questions
+
+1. `[ASK USER]` Should Skai adopt a repository-wide formatter/linter, and if so which toolchain should be authoritative?
+2. `[ASK USER]` Which supported release platforms should receive manual screen-reader and native-compositor acceptance first: Windows, Ubuntu Linux, or both?
+
+## 7) Evidence
+
 - `docs/codebase/.codebase-scan.txt`
+- `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`
+- `docs/operations/RELEASE_READINESS.md`
+- `docs/operations/PRODUCTION_READINESS_GAPS.md`
+- `docs/engineering/ARCHITECTURE.md`
+- `docs/planning/implementation-plans/codebase-refactor.md`
+- `apps/desktop/electron/preload.cjs`

@@ -1,27 +1,58 @@
-# Testing
+# Testing Patterns
 
-## Test Strategy
+## 1) Test Stack and Commands
 
-- TypeScript compilation validates the desktop client.
-- Vite production build validates bundling.
-- Agent-host smoke tests exercise protocol health, persistence, tasks, personas, and scheduling.
-- Electron UI matrix exercises desktop workflows through the packaged runtime.
-
-## Key Commands
+- Primary test framework: .NET Core test executable/project (`native/SkaiDesktop.Core.Tests`) plus Node.js black-box smoke scripts.
+- Assertion/mocking tools: explicit assertions in C# and Node; disposable loopback HTTP servers, isolated profiles, Electron CDP, and fixture files rather than a renderer mocking framework.
+- Commands:
 
 ```bash
-npm run typecheck --prefix apps/desktop
+npm test
+npm run desktop:typecheck
 npm run desktop:build
-node scripts/smoke-agent-host.cjs
+npm run package:electron
+npm run smoke:electron:artifact
+npm run smoke:electron:accessibility
+npm run smoke:electron:ui-matrix
+npm run smoke:agent-host
 ```
 
-## Coverage Gaps
+## 2) Test Layout
 
-- [TODO] Add a focused client regression test for save retry and local draft recovery.
-- [TODO] Add provider-fallback integration coverage.
+- C# unit/domain tests live in `native/SkaiDesktop.Core.Tests`.
+- Protocol and workflow acceptance lives in root `scripts/smoke-*.cjs` and related `scripts/test-*.cjs` files.
+- Packaged renderer tests launch the built Electron artifact and communicate through CDP; they are not co-located React unit tests.
+- CI orchestration is in `.github/workflows/electron-ci.yml` and `.github/workflows/release.yml`.
 
-## Evidence
+## 3) Test Scope Matrix
 
+| Scope | Covered? | Typical target | Notes |
+|---|---|---|---|
+| Unit/domain | yes | Core stores, policies, sandbox, update logic | `native/SkaiDesktop.Core.Tests`, focused Node tests |
+| Protocol/integration | yes | Agent Host requests, loopback runtimes, MCP, project/Git flows | disposable profile and local fixtures |
+| Packaged E2E | yes | Electron startup, routes, settings, chat, coding, media, accessibility | `smoke-electron-artifact.cjs`, `smoke-electron-ui-matrix.cjs` |
+| Live external services | partial | real Ollama, ComfyUI, GitHub, voice packs, hardware | acceptance is environment-dependent and clearly marked in docs |
+| Manual accessibility/visual | partial | keyboard, screen readers, pet timing, native Linux compositor | automated checks do not replace human acceptance |
+
+## 4) Mocking and Isolation Strategy
+
+- Tests redirect profile paths (`SRAI_*`, `APPDATA`, XDG paths) to disposable temporary directories.
+- Local model/MCP/HTTP fixtures use loopback servers; destructive project actions point at generated temporary projects.
+- Packaged Electron smoke uses a disposable user-data directory and cleans child processes in `finally` blocks.
+- Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
+
+## 5) Coverage and Quality Signals
+
+- No coverage tool or percentage threshold is configured (`[TODO]`).
+- Strong signals are typecheck, build, syntax/audit gates, Core tests, Agent Host protocol smoke, packaged artifact smoke, accessibility, overflow, and the UI matrix.
+- Known gaps: Monaco typing/save E2E needs a stable packaged acceptance path; real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations remain environment-dependent (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
+
+## 6) Evidence
+
+- `native/SkaiDesktop.Core.Tests`
 - `scripts/smoke-agent-host.cjs`
+- `scripts/smoke-electron-artifact.cjs`
+- `scripts/smoke-electron-accessibility.cjs`
 - `scripts/smoke-electron-ui-matrix.cjs`
-- `apps/desktop/package.json`
+- `.github/workflows/electron-ci.yml`
+- `docs/operations/ACCEPTANCE_EVIDENCE.md`

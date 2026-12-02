@@ -1,16 +1,52 @@
-# Integrations
+# External Integrations
 
-## Local Integrations
+## 1) Integration Inventory
 
-| Integration | Purpose | Evidence |
-|---|---|---|
-| Electron | desktop shell and native bridge | `apps/desktop/electron/main.cjs` |
-| Local Agent Host | model, task, conversation, and settings protocol | `services/agent-host` |
-| Monaco | code editing | `apps/desktop/src/features/coding` |
-| Local voice runtimes | speech input/output | `services/agent-host/Protocol`, `scripts/start-skai-realtime-voice.ps1` |
+| System | Type | Purpose | Auth model | Criticality | Evidence |
+|---|---|---|---|---|---|
+| Electron IPC | local process boundary | Window lifecycle, file pickers, host process, protected APIs | sender validation and context isolation | high | `apps/desktop/electron/main.cjs`, `preload.cjs` |
+| Agent Host | local stdio protocol | Model, task, project, conversation, media, MCP, and settings operations | local profile/process boundary | high | `services/agent-host/Protocol` |
+| Ollama / OpenAI-compatible loopback APIs | local HTTP | Chat/model discovery and local inference | endpoint-local; optional local auth | high | `native/SkaiDesktop.Core/Services`, `docs/guides/MODEL_LIBRARY.md` |
+| ComfyUI / Diffusers | local HTTP or worker process | Image generation/edit workflows | local endpoint or managed runtime | medium | `docs/guides/LOCAL_IMAGE_GENERATION.md` |
+| Local voice runtimes | local process/native API | TTS and Whisper transcription | local files/processes | medium | `docs/engineering/ELECTRON_CSHARP_VOICE_ARCHITECTURE.md` |
+| Git/GitHub | local Git plus user-authorized remote | Repository status, review, commit, push, and PR workflows | credential store / GitHub CLI | high for coding workflows | `docs/guides/GITHUB_INTEGRATION.md`, `native/SkaiDesktop.Core/Infrastructure` |
+| MCP stdio/loopback HTTP | local tool protocol | Reviewed tools and server health | connection-specific credentials/approval | medium | `native/SkaiDesktop.Core/Services`, `scripts/smoke-rea-mcp.cjs` |
 
-## Evidence
+## 2) Data Stores
 
+| Store | Role | Access layer | Key risk | Evidence |
+|---|---|---|---|---|
+| Local JSON profile files | Settings, chats, tasks, projects, memory, schedules | Agent Host/Core stores | Growth/recovery is not transactional | `docs/engineering/ARCHITECTURE.md`, `services/agent-host` |
+| Local IndexedDB | Voice clips and generated media metadata | Renderer feature modules | Browser storage lifecycle and retention | `apps/desktop/src/features/catalog/VoiceWorkbench.tsx` |
+| Model/runtime directories | Downloaded models, voice/image runtimes | Core runtime installers | Disk use, checksum, cleanup, and licensing | `docs/guides/MODEL_LIBRARY.md`, `services/airllm` |
+
+## 3) Secrets and Credentials Handling
+
+- Credentials are stored through local protected mechanisms where implemented (Windows DPAPI or Linux Secret Service) rather than in renderer state (`docs/engineering/INTEGRATIONS.md`, `native/SkaiDesktop.Core/Infrastructure`).
+- GitHub and MCP credentials are scoped to the integration/connection; hosted chat model credentials are not a shipped route.
+- The local-only audit and repository hygiene checks reject forbidden hosted inference routes and secret-like artifacts (`scripts/audit-local-only.cjs`, `scripts/check-repo-hygiene.cjs`).
+- Rotation and revocation are integration-specific; MCP revocation uses immutable connection IDs. `[TODO]` Document a single cross-integration credential rotation contract.
+
+## 4) Reliability and Failure Behavior
+
+- Requests use bounded sizes, cancellation, and timeouts in host/provider adapters; long-running work is scheduled in the background with durable task state (`services/agent-host/Protocol/AgentHostLoop.Host.cs`).
+- Marketplace model downloads expose progress/cancel and ModelScope-managed resume; not every runtime-owned download is resumable (`docs/engineering/INTEGRATIONS.md`).
+- There is no uniform retry/backoff/circuit-breaker layer across all integrations. Provider health and resumable-download behavior remain partial.
+- Unsupported hosted routes and unavailable sandboxes fail closed rather than silently switching to another provider (`README.md`, `docs/engineering/ARCHITECTURE.md`).
+
+## 5) Observability for Integrations
+
+- User-visible status, errors, progress, and cancellation are surfaced through protocol responses and feature state.
+- Acceptance scripts record concise pass/fail evidence and sanitized diagnostics; no telemetry vendor or hosted observability pipeline is configured.
+- Missing visibility: unified provider health, structured cross-process tracing, and an end-to-end operation correlation view. `[TODO]` Add correlation IDs to diagnostic export if the product adopts a support trace format.
+
+## 6) Evidence
+
+- `docs/engineering/INTEGRATIONS.md`
+- `docs/engineering/ARCHITECTURE.md`
 - `apps/desktop/electron/main.cjs`
+- `apps/desktop/electron/preload.cjs`
 - `services/agent-host/Protocol/AgentHostLoop.Dispatch.cs`
-- `scripts/start-skai-realtime-voice.ps1`
+- `native/SkaiDesktop.Core/Infrastructure`
+- `docs/guides/MODEL_LIBRARY.md`
+- `docs/guides/LOCAL_IMAGE_GENERATION.md`

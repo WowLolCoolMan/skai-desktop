@@ -47,10 +47,11 @@ gate has passed. Capability matrix and debloat references are under
   command timers now clear on response and the smoke closes its sessions during
   cleanup. In the staged Windows rerun the artifact process exited and the gate
   advanced into accessibility/theme/overflow checks.
-- **Monaco edit acceptance is not green.** The broad Coding UI smoke's
-  synthetic CDP typing did not enable Review diff. The project-editor bridge
-  smoke passes, but packaged keyboard editing/save/undo needs a reliable
-  end-to-end acceptance path before release.
+- **Monaco edit acceptance — focused path fixed; broad loop still open.** The
+  packaged Coding-panel smoke now drives the isolated Monaco editor through
+  edit → Review diff → return to Editor → save → undo and passes in the
+  disposable fixture project. The full five-consecutive-clean release loop
+  still needs to include this path before release.
 - **WebM short-duration edge needs deterministic coverage.** One artifact run
   reported near-zero metadata duration and exposed a negative seek/timestamp
   boundary. Frame seek times now clamp to the valid non-negative interval, and

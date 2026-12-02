@@ -1,39 +1,60 @@
 # Architecture
 
-## Architectural Style
+## 1) Architectural Style
 
-- Primary style: feature-oriented client with a local protocol host.
-- The React client owns presentation and workflow state; the .NET host owns persistence, task execution, and local integrations.
-- Constraints: local-first operation, typed request/response protocol, Electron desktop runtime.
+- Primary style: feature-oriented client with a local protocol host and headless domain services.
+- Why: the renderer composes route/features, Electron exposes a typed preload boundary, and the Agent Host dispatches stable method names into Core services (`apps/desktop/src/features`, `apps/desktop/electron/preload.cjs`, `services/agent-host/Protocol/AgentHostLoop.Dispatch.cs`).
+- Primary constraints: local-first inference, no direct renderer privilege, stable serialized protocol/persistence contracts, and fail-closed project-command isolation (`DESIGN.md`, `docs/engineering/ARCHITECTURE.md`).
 
-## System Flow
+## 2) System Flow
 
 ```text
-UI feature -> request bridge -> AgentHost dispatch -> domain/store -> typed response -> UI state
+user action -> React feature/hook -> typed preload -> Electron/Agent Host request
+  -> dispatch/validation -> Core service or local adapter -> JSON response/progress
+  -> renderer state update -> visible result/recovery action
 ```
 
-1. Feature hooks compose user state.
-2. `request` sends protocol messages through the desktop bridge.
-3. `AgentHostLoop.Dispatch.cs` selects a handler.
-4. Conversation/task handlers load or mutate local state.
-5. Responses update React state and local recovery state.
+1. `App.tsx` and `AppRouteView.tsx` select the active route and feature surface.
+2. Feature hooks call `window.skaiAgent` through the typed preload contract.
+3. Electron validates the sender and forwards protocol requests to the persistent Agent Host.
+4. `AgentHostLoop.Dispatch.cs` selects a handler; validation and domain logic are separated into partials/Core services.
+5. Background methods stream progress or durable task state while responses are serialized through the host write gate.
+6. The renderer renders success, empty, error, cancellation, and retry states without directly touching disk or Node APIs.
 
-## Layer Responsibilities
+## 3) Layer/Module Responsibilities
 
-| Layer | Owns | Must not own | Evidence |
+| Layer/module | Owns | Must not own | Evidence |
 |---|---|---|---|
-| Feature UI | rendering and interaction state | file/database persistence | `apps/desktop/src/features` |
-| Request bridge | transport and correlation | business rules | `apps/desktop/src/app` |
-| Agent host | validation, orchestration, persistence | React rendering | `services/agent-host/Protocol` |
-| Smoke scripts | black-box verification | production behavior | `scripts/smoke-*.cjs` |
+| Route shell | navigation and page composition | provider/file persistence | `apps/desktop/src/app/AppRouteView.tsx` |
+| Feature UI/hooks | interaction state, rendering, bridge calls | privileged filesystem/Node access | `apps/desktop/src/features/chat`, `apps/desktop/src/features/coding` |
+| Electron main/preload | window lifecycle, sender checks, IPC and host process | React business state | `apps/desktop/electron/main.cjs`, `apps/desktop/electron/preload.cjs` |
+| Agent Host protocol | parsing, dispatch, scheduling, progress, lifecycle | DOM/UI rendering | `services/agent-host/Protocol/AgentHostLoop.Host.cs`, `AgentHostLoop.Dispatch.cs` |
+| Core services | persistence, provider adapters, policy, bounded operations | desktop window concerns | `native/SkaiDesktop.Core/Services` |
+| Smoke scripts | disposable black-box acceptance | production behavior | `scripts/smoke-electron-ui-matrix.cjs` |
 
-## Known Risks
+## 4) Reused Patterns
 
-- Client and host request contracts can drift; `conversation.save` recently exposed this.
-- Conversation persistence is file-backed and should gain stronger recovery/cleanup semantics.
+| Pattern | Where found | Why it exists |
+|---|---|---|
+| Adapter/provider | model, image, voice, MCP services | Keeps runtime-specific behavior behind local contracts |
+| Partial service decomposition | Agent Host and Core C# files | Separates responsibilities without changing public protocol names |
+| Durable journal/state store | tasks, conversations, workspace tabs | Enables restart reconciliation and local recovery |
+| Typed request/response protocol | shared contracts and Agent Host | Prevents renderer-to-host shape drift at the boundary |
+| Disposable profile smoke fixture | `scripts/smoke-*.cjs` | Avoids mutating user data during acceptance |
 
-## Evidence
+## 5) Known Architectural Risks
 
-- `apps/desktop/src/features/chat/useChatWorkspace.ts`
-- `services/agent-host/Protocol/AgentHostLoop.Conversations.cs`
+- Client and host contracts are handwritten rather than generated; drift can surface only at runtime (`docs/codebase/CONCERNS.md`, `apps/desktop/shared/contracts.ts`).
+- `useDesktopWorkspace.ts`, `PluginsPage.tsx`, `main.cjs`, and persona research remain high-churn coordinators (`docs/codebase/.codebase-scan.txt`).
+- Local JSON persistence has no transactional database semantics; recovery and growth need continued testing.
+- Background model/media work depends on bounded cancellation and cleanup across process boundaries; incomplete cleanup can leave expensive local work running.
+
+## 6) Evidence
+
+- `apps/desktop/src/app/AppRouteView.tsx`
+- `apps/desktop/electron/preload.cjs`
 - `services/agent-host/Protocol/AgentHostLoop.Dispatch.cs`
+- `services/agent-host/Protocol/AgentHostLoop.Host.cs`
+- `native/SkaiDesktop.Core/Services`
+- `docs/engineering/ARCHITECTURE.md`
+- `docs/planning/implementation-plans/codebase-refactor.md`
