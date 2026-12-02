@@ -429,6 +429,7 @@ public static partial class AgentHostLoop
 
         var role = Clean(persona.Roles, 260);
         var knowledge = Clean(persona.Knowledge, 220);
+        var voice = Clean(persona.Voice, 240);
         if (persona.SubjectType.Equals("character", StringComparison.OrdinalIgnoreCase))
         {
             var evidence = persona.Sources
@@ -442,7 +443,8 @@ public static partial class AgentHostLoop
             var identity = roleIsGeneric
                 ? (string.IsNullOrWhiteSpace(evidence) ? "a fictional character from the selected sources" : $"the selected evidence describes me as {evidence}")
                 : role;
-            return $"I'm {persona.Name}. {identity} What would you like to explore?";
+            var style = string.IsNullOrWhiteSpace(voice) ? string.Empty : $" The selected evidence also describes my voice as {voice}";
+            return $"I'm {persona.Name}. {identity}.{style} What would you like to explore?";
         }
 
         var publicIdentity = string.IsNullOrWhiteSpace(role) ? "a public figure described by the selected sources" : role;

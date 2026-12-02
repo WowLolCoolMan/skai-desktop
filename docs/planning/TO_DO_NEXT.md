@@ -468,11 +468,10 @@ Mark an item done only when the linked workflow has evidence.
    questions are answered by a deterministic knowledge-boundary response.
    Native Core acceptance passes. Focused live checks for Joe Rogan, Boog from
    Open Season, and David Lynch (including the 2025-01-16 cutoff) passed on
-   2026-12-02. The full seven-subject Qwen3 14B run reached 4/7; SpongeBob,
-   David Lynch's broader semantic run, and Boog had model-dependent matcher
-   misses before the focused fixes, so broader acceptance across additional
-   personas and model families remains open. See the [Smart Personas
-   plan](implementation-plans/smart-personas.md).
+   2026-12-02. The full seven-subject Qwen3 14B run now passes 7/7, including
+   the SpongeBob and Boog character openers and David Lynch's cutoff check.
+   Broader acceptance across additional personas, model families, and devices
+   remains open. See the [Smart Personas plan](implementation-plans/smart-personas.md).
 5. **Image runtime coverage — In progress · Codex.** The packaged local
    Diffusers workflow passed on 2026-11-24 using the cached `stabilityai/sd-turbo`
    model: cancellation, real 512×512 generation, history selection, reopen in

@@ -486,11 +486,11 @@ app and representative screenshots and interaction evidence are recorded.
   reviewable profile, and applies deterministic evidence fallbacks instead of
   returning an empty draft. Post-cutoff year questions return a deterministic
   knowledge-boundary response.
-- Evidence: native Core checks, Agent Host build, focused Joe Rogan and Boog
-  live persona smokes, and focused David Lynch cutoff smoke passed on
-  2026-12-02. The full seven-subject run improved from 2/7 to 4/7; the remaining
-  misses are model-dependent semantic matching and are not treated as a release
-  gate. Packaged Persona UI smoke remains green at all five window sizes.
+- Evidence: native Core checks, Agent Host build, focused persona smokes, and
+  the full seven-subject Qwen3 14B live run passed on 2026-12-02, including the
+  David Lynch cutoff boundary. Packaged Persona UI smoke remains green at all
+  five window sizes. Broader cross-model and cross-device quality review is
+  still not a release gate.
 
 ### First pass completed
 
