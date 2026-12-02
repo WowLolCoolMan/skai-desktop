@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM installed-inventory parity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace → Installed & updates now lists AirLLM only when the
+  optional dependency probe is ready. The entry is categorized as a Tool,
+  explains its isolated runtime boundary, and offers a status check without
+  inventing an unsupported uninstall action.
+- **Evidence:** The packaged artifact smoke now asserts installed/clean parity
+  in normal and `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1` runs.
+
 ### Monaco first-use profiling — completed in this slice
 
 - **Status / owner:** Done · Codex

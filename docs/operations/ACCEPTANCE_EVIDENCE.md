@@ -1200,3 +1200,19 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: language-load timing and
   tokenizer behavior on native Linux/macOS, plus full IntelliSense services,
   remain open.
+
+### Slice 60 — AirLLM installed-inventory parity
+
+- Outcome: The optional AirLLM runtime now appears in Marketplace → Installed
+  & updates only after `airllm.status` reports installed dependencies. The
+  record is categorized as a Tool, exposes a truthful health check, and does
+  not pretend that Skai can remove the isolated Python environment.
+- Success check: normal and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` assert
+  that the inventory record matches the dependency probe: visible in the
+  installed branch and absent in the clean branch.
+- Failure check: AirLLM appearing in the clean inventory, missing from an
+  installed inventory, or a fake removal action fails the packaged gate.
+- Unverified platforms, integrations, or hardware: runtime removal UX remains
+  intentionally out of scope until the Agent Host exposes a safe uninstall
+  contract.

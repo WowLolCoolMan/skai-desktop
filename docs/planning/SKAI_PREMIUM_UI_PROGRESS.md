@@ -920,3 +920,9 @@ and cross-platform acceptance.
   measured the markdown registry at 78.9 ms after the README opened, and the
   renderer guard now requires a follow-on language chunk. Full IntelliSense
   services remain intentionally out of scope.
+
+### AirLLM installed-inventory parity — 2026-12-02
+
+The optional AirLLM runtime now has a first-class Installed & updates record
+when its dependency probe is ready. It remains a Tool rather than a built-in
+provider, includes a health check, and is omitted entirely from clean profiles.

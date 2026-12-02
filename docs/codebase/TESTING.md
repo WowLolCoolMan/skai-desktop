@@ -95,6 +95,10 @@ npm run smoke:agent-host
 - The same artifact smoke records a disposable sub-100 ms WebM and probes its local metadata before the normal frame-extraction path. The boundary accepts Chromium's zero/near-zero duration output only when the EBML signature and non-negative bounded duration are valid, preventing negative timestamp regressions from being hidden by the longer clip.
 - When the optional dependencies are absent, Settings hides the AirLLM runtime callout/help and Integrations lists only the ordinary local services; the only exception is a recovery warning for an older profile that still has AirLLM selected. This keeps Marketplace → Tools as the discovery/install surface rather than advertising an unavailable built-in.
 - The packaged artifact smoke explicitly visits Settings → Integrations in both runtime states: clean profiles must contain no AirLLM integrations copy, while an installed runtime may disclose the local AirLLM service.
+- The same artifact smoke visits Marketplace → Installed & updates and asserts
+  the optional AirLLM runtime record is present only when `airllm.status` reports
+  ready dependencies. The record is health-checkable and has no fabricated
+  uninstall action; clean profiles must not show it.
 - The same packaged gate can force that clean-install branch deterministically with `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact`; the 2026-12-02 run reported `dependenciesAvailable: false`, no AirLLM provider option, and an `Install optional runtime` Marketplace action.
 - The Model Library applies the same boundary: cached AirLLM rows and AirLLM guidance are omitted until the dependency probe is ready, so a clean install does not turn an optional runtime into a default model-page recommendation.
 - The Chat model picker and capacity disclosure apply the same boundary: a clean profile does not list cached AirLLM models or advertise an unavailable AirLLM readiness state; the optional route becomes eligible only when the runtime reports dependencies ready.

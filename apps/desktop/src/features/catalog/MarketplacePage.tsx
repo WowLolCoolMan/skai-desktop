@@ -338,6 +338,11 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
   const activeChatModel = localStorage.getItem("skai.model") ?? "";
   const activeSubagentModel = localStorage.getItem("skai.subagentModel") ?? "";
   const installedRecords: InstalledRecord[] = [
+    ...(airLlmStatus?.dependenciesAvailable ? [{ id: "runtime:airllm", category: "Tools", name: "AirLLM runtime", detail: "Optional disk-streamed local runtime", state: "installed", icon: "model" as NavIconName,
+      source: "AirLLM · optional local runtime", version: "Installed locally", lastUpdated: "Install date not recorded", diskUse: "Managed by the isolated Python environment",
+      compatibility: airLlmStatus.status === "ready" ? "Runtime ready · model weights remain separate" : airLlmStatus.status,
+      dependents: ["Optional AirLLM provider"], removalImpact: "Skai does not expose runtime removal yet. Model weights and the default local provider remain separate.",
+      nextStep: "Choose an AirLLM-compatible model explicitly, or recheck runtime readiness.", health: () => void checkAirLlmRuntime() }] : []),
     ...installedModels.map((item) => {
       const dependents = [
         ...(activeChatModel === item.model ? ["Current chat model selection"] : []),
@@ -489,6 +494,21 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
     } finally { setAirLlmInstallBusy(false); }
   }
 
+  const checkAirLlmRuntime = async () => {
+    setInstalledActionStatus("Checking AirLLM runtime readiness…");
+    try {
+      const response = await request("airllm.status");
+      if (!response.ok) throw new Error(response.error?.message ?? "AirLLM runtime status could not be read.");
+      const status = response.result as AirLlmRuntimeStatus;
+      setAirLlmStatus(status);
+      setInstalledActionStatus(status.dependenciesAvailable
+        ? "AirLLM runtime is ready. It remains opt-in and hidden from the default model provider list."
+        : "AirLLM runtime is not ready. Open Tools → AirLLM runtime to review optional setup.");
+    } catch (error) {
+      setInstalledActionStatus(error instanceof Error ? error.message : "AirLLM runtime status could not be read.");
+    }
+  };
+
   const updateVoice = (key: "profileId" | "primaryModelId" | "lowResourceModelId" | "lowResourceMode" | "voiceOutputEnabled", value: string | boolean) => { saveVoiceSetting(key, value); setVoiceSettings(selectedVoiceSettings()); };
   const sectionDescription: Record<Section, string> = {
     Discover: "Choose the next capability you actually need, then review its local requirements before changing this computer.",
@@ -568,8 +588,8 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
         ) : section === "Installed" || section === "Updates" ? (
           <div className="marketplace-installed-layout">
           <div className="marketplace-installed-pane">
-            <div className="panel-heading"><div><p className="section-kicker">LOCAL INVENTORY</p><h3>Installed marketplace items</h3><p className="panel-subtitle">Review marketplace downloads, update compatible items, or remove local installs. To update Skai Desktop, open Settings → Updates.</p></div><div className="marketplace-model-actions"><StatusBadge tone={installedError || installedInventoryError ? "warning" : installedLoading ? "neutral" : "success"}>{installedLoading ? "Refreshing" : `${installedModels.length + (catalog?.skills.filter((item) => item.installed).length ?? 0) + (catalog?.voices.filter((item) => item.installed).length ?? 0) + (catalog?.tools.filter((item) => item.builtIn).length ?? 0) + installedImageAssets.length + installedConnections.length + installedPersonas.length} items`}</StatusBadge><Button variant="secondary" disabled={installedLoading} onClick={() => void loadInstalledModels()}>{installedLoading ? "Refreshing…" : "Refresh inventory"}</Button>{onNavigate && <Button variant="ghost" onClick={() => onNavigate("settings")}>Skai app updates · Settings</Button>}</div></div>
-            <div className="marketplace-installed-filters"><label><span className="sr-only">Filter installed items by category</span><select value={installedCategory} onChange={(event) => setInstalledCategory(event.target.value)} aria-label="Filter installed items by category">{["All", "Models", "Voice profiles", "Skills", "MCP servers", "Skai built-ins", "Personas", "Image assets"].map((category) => <option key={category} value={category}>{category === "All" ? "All installed items" : category}</option>)}</select></label><label className="marketplace-installed-search"><span className="sr-only">Search installed items</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search installed items…" aria-label="Search installed items" /></label></div>
+            <div className="panel-heading"><div><p className="section-kicker">LOCAL INVENTORY</p><h3>Installed marketplace items</h3><p className="panel-subtitle">Review marketplace downloads, update compatible items, or remove local installs. To update Skai Desktop, open Settings → Updates.</p></div><div className="marketplace-model-actions"><StatusBadge tone={installedError || installedInventoryError ? "warning" : installedLoading ? "neutral" : "success"}>{installedLoading ? "Refreshing" : `${installedModels.length + (airLlmStatus?.dependenciesAvailable ? 1 : 0) + (catalog?.skills.filter((item) => item.installed).length ?? 0) + (catalog?.voices.filter((item) => item.installed).length ?? 0) + (catalog?.tools.filter((item) => item.builtIn).length ?? 0) + installedImageAssets.length + installedConnections.length + installedPersonas.length} items`}</StatusBadge><Button variant="secondary" disabled={installedLoading} onClick={() => void loadInstalledModels()}>{installedLoading ? "Refreshing…" : "Refresh inventory"}</Button>{onNavigate && <Button variant="ghost" onClick={() => onNavigate("settings")}>Skai app updates · Settings</Button>}</div></div>
+            <div className="marketplace-installed-filters"><label><span className="sr-only">Filter installed items by category</span><select value={installedCategory} onChange={(event) => setInstalledCategory(event.target.value)} aria-label="Filter installed items by category">{["All", "Models", "Tools", "Voice profiles", "Skills", "MCP servers", "Skai built-ins", "Personas", "Image assets"].map((category) => <option key={category} value={category}>{category === "All" ? "All installed items" : category}</option>)}</select></label><label className="marketplace-installed-search"><span className="sr-only">Search installed items</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search installed items…" aria-label="Search installed items" /></label></div>
             {(installedError || installedInventoryError) && <div className="marketplace-honesty" role="status">{[installedError, installedInventoryError].filter(Boolean).join(" ")}</div>}
             {installedLoading ? <EmptyState title="Checking installed items" description="Reading models and local marketplace inventory from this computer…" /> : (() => {
               const term = query.trim().toLowerCase();
@@ -581,7 +601,7 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
                 return <section className="marketplace-installed-group" key={title}><h4>{title} <span>{filtered.length}</span></h4>{filtered.map((row) => <article className={`marketplace-installed-model${selectedInstalled?.id === row.id ? " is-selected" : ""}`} key={row.id} role="button" tabIndex={0} aria-pressed={selectedInstalled?.id === row.id} onClick={() => selectInstalledItem(row.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectInstalledItem(row.id); } }}><span className="marketplace-installed-model-icon"><NavIcon name={row.icon} /></span><div className="marketplace-installed-model-copy"><strong>{row.name}</strong><small>{row.detail}</small></div><StatusBadge tone={row.state === "limited" ? "warning" : "success"}>{row.state}</StatusBadge></article>)}</section>;
               };
               const rows = [
-                ...["Models", "MCP servers", "Skai built-ins", "Skills", "Voice profiles", "Personas", "Image assets"].map((title) => group(title, installedRecords.filter((item) => item.category === title))),
+                ...["Models", "Tools", "MCP servers", "Skai built-ins", "Skills", "Voice profiles", "Personas", "Image assets"].map((title) => group(title, installedRecords.filter((item) => item.category === title))),
               ];
               return rows.some(Boolean) ? rows : <EmptyState title={query ? "No matching installed items" : "No installed items discovered"} description={query ? "Try another search term." : "Connect a local model runtime or install a compatible tool to see it here."} action={query ? <Button variant="ghost" onClick={() => setQuery("")}>Clear search</Button> : undefined} />;
             })()}
