@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM Marketplace boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** AirLLM is now an optional Marketplace capability rather than a
+  default provider. The Settings provider list only exposes AirLLM after its
+  isolated runtime reports installed dependencies; Marketplace → Tools shows
+  the optional runtime with an explicit setup action and progress/status. Model
+  weights remain a separate choice, and existing AirLLM-compatible model cards
+  continue to require a ready runtime before selection.
+- **Evidence:** Desktop typecheck/build, Electron packaging, packaged artifact
+  smoke, syntax, hygiene, and `git diff --check` passed on 2026-12-02.
+
 ### Documentation and acceptance baseline — completed in this slice
 
 - **Status / owner:** Done · Codex
