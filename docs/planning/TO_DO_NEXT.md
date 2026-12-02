@@ -593,6 +593,9 @@ Mark an item done only when the linked workflow has evidence.
     Its browser acceptance passes duplicate-name clip storage, local preview,
     IndexedDB reload, and individual removal. These synthetic fixtures do not
     exercise voice cloning or train a voice model.
+    The smoke now writes its screenshot to the disposable profile by default;
+    refreshing the tracked Revision 4 evidence requires the explicit
+    `SKAI_WRITE_EVIDENCE=1` opt-in, so ordinary acceptance runs leave Git clean.
     43 of 90 curated entries now have real adapters on Windows x64 (42 on
     other platforms); the catalog smoke checks the platform-specific install
     boundary. Qwen3-TTS 0.6B CustomVoice is now a verified Windows x64 local

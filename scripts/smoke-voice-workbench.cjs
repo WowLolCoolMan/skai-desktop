@@ -167,9 +167,11 @@ async function main() {
   const clipFilterWorks = await evaluate("(() => { const input = document.querySelector('input[aria-label=\"Search clips\"]'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'intro'); input.dispatchEvent(new Event('input', { bubbles: true })); const filtered = document.querySelectorAll('.voice-workbench-clip').length === 1 && document.querySelector('.voice-workbench-clip strong')?.textContent === 'intro.wav'; setter.call(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); return filtered && document.querySelectorAll('.voice-workbench-clip').length === 8; })()");
   if (!clipFilterWorks) throw new Error("Clip search did not filter by name and restore the full list.");
   const referenceDirectory = path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4");
-  fs.mkdirSync(referenceDirectory, { recursive: true });
+  const screenshotPath = process.env.SKAI_WRITE_EVIDENCE === "1"
+    ? (fs.mkdirSync(referenceDirectory, { recursive: true }), path.join(referenceDirectory, "evidence-voice-workbench-clips-1440.png"))
+    : path.join(temp, "evidence-voice-workbench-clips-1440.png");
   const clipScreenshot = await command("Page.captureScreenshot", { format: "png" });
-  fs.writeFileSync(path.join(referenceDirectory, "evidence-voice-workbench-clips-1440.png"), Buffer.from(clipScreenshot.data, "base64"));
+  fs.writeFileSync(screenshotPath, Buffer.from(clipScreenshot.data, "base64"));
 
   await evaluate("location.hash = '#/marketplace'");
   await waitFor("!document.querySelector('.voice-workbench-view')", "leaving Voice Workbench");
