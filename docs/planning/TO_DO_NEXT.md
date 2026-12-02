@@ -138,10 +138,27 @@ Mark an item done only when the linked workflow has evidence.
   plus Markdown preview fixture remains timing-sensitive in the isolated
   smoke harness and should be rerun independently before release.
 
+### Renderer accessibility semantics — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Made the Visuals seed/variation controls a semantic group instead
+  of a labeled generic container. This removes the concrete
+  `aria-prohibited-attr` finding while preserving the existing compact control
+  layout and labels.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and `npm run smoke:electron:accessibility`.
+  The packaged audit covers 16 routes with zero WCAG violations; `#/images`
+  now has zero incomplete checks. Skip-link focus, main landmark, popup
+  relationships, reduced-motion, and 200% text-scale checks also pass.
+  Remaining incomplete axe results are decorative/overlap contrast heuristics;
+  spoken screen-reader output and broader manual assistive-technology review
+  remain open.
+
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
-   packaged audit passes all 16 routes with zero WCAG violations; axe reports
-   one incomplete contrast check for decorative symbol-only icons on Pet
-   Workshop. Skip-link/main-landmark and popup relationships pass. The 22-route
+   packaged audit passes all 16 routes with zero WCAG violations; remaining
+   incomplete checks are contrast heuristics for decorative or overlapped
+   elements, not reported WCAG violations. Skip-link/main-landmark and popup
+   relationships pass. The 22-route
    layout matrix passes five supported window sizes and four theme/sidebar variants with
    no runtime or layout failures. Packaged theme/contrast acceptance passes
    dark, light, system, custom-theme reload/recovery, and narrow-layout states;
