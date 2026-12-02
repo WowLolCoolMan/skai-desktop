@@ -48,7 +48,8 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Status / owner:** Done · Codex
 - **Result:** The packaged clean-profile smoke now proves the optional-runtime
   boundary end to end: Settings only lists AirLLM when `airllm.status` reports
-  installed dependencies, while Marketplace → Tools exposes the AirLLM runtime
+  installed dependencies; absent dependencies also remove its Settings and
+  Integrations guidance, while Marketplace → Tools exposes the AirLLM runtime
   option and its explicit install action. The worker payload remains staged as
   an installer seam; Python dependencies and model weights are not pulled into
   the artifact or smoke profile.

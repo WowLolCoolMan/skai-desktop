@@ -944,8 +944,8 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Outcome: AirLLM is exposed as an optional Marketplace runtime instead of a
   built-in provider. The embedded Marketplace Models → Tools surface keeps the
   AirLLM runtime row reachable beside other local tools, while Settings only
-  adds AirLLM to the provider selector when `airllm.status` reports installed
-  dependencies. The staged worker is an installer seam; Python dependencies
+  adds AirLLM to the provider selector and runtime guidance when `airllm.status`
+  reports installed dependencies. The staged worker is an installer seam; Python dependencies
   and model weights are not downloaded by packaging or smoke setup.
 - Success check: `npm run smoke:airllm` passed with a structured CUDA/NVIDIA
   preflight error and no model-weight download. Desktop typecheck/build,
@@ -965,7 +965,8 @@ an OS-level disk-full condition by filling a developer or CI volume.
   disagrees with the runtime dependency state, if the embedded Tools route
   unmounts before the AirLLM row is visible, or if its button does not match the
   state (`Installed` versus `Install optional runtime`) and optional-runtime
-  disclosure is missing. Settings also falls back cleanly when an older profile
+  disclosure is missing. Settings and Integrations omit AirLLM when the optional
+  environment is absent, while Settings still falls back cleanly when an older profile
   still names AirLLM after its environment has been removed; the hidden option
   cannot remain as an invalid select value. The Agent Host rejects an explicit
   request before compaction or worker startup when the same environment is
