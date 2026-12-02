@@ -14,8 +14,10 @@ the no-client-ID guard; Agent Host advertises and dispatches
 repository browsing is connection-gated and now offers an explicit
 Clone-as-project operation with host-side revalidation, progress, cancellation,
 project persistence, and Coding handoff. Live GitHub consent/denial,
-refresh-token lifecycle, partial-clone cleanup, and clone conflict/retry
-acceptance remain open; do not treat this slice as live-account evidence.
+refresh-token lifecycle, clone conflict/retry, and live cancellation acceptance
+remain open; do not treat this slice as live-account evidence. A deterministic
+native regression now proves that a failed/cancelled clone's partial directory
+is removed only when it is a non-linked child of the selected parent.
 
 The packaged Coding/Monaco acceptance slice is now stable. Project selection is
 anchored optimistically while its file index loads, stale overlapping selections

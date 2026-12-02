@@ -753,3 +753,23 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: this proves test-process
   cleanup on Windows only; it does not replace native Linux/macOS lifecycle or
   manual accessibility acceptance.
+
+### Slice 42 — guarded GitHub clone cleanup
+
+- Outcome: failed or cancelled GitHub clones now remove only the bounded,
+  non-linked destination directory created beneath the selected parent. Existing
+  files, non-empty destinations, and reparse/link roots are rejected before Git
+  runs; cleanup errors never hide the original clone failure.
+- Success check: the native Core suite passed on 2026-12-02, including the
+  disposable partial-clone cleanup regression; desktop typecheck, Agent Host
+  build, and the repository syntax/theme audits also passed.
+- Failure check: cleanup is parent-bound, refuses reparse roots, and does not
+  delete pre-existing non-empty folders. Live GitHub consent, refresh, conflict,
+  cancellation, and retry acceptance remain separate gates.
+- Disposable profile / cleanup: the regression creates a temporary partial
+  destination and removes only that fixture; no GitHub account, repository, or
+  user project is touched.
+- Network and privacy boundary: no network or credential operation is used by
+  this regression; production clone credentials remain host-side.
+- Unverified platforms, integrations, or hardware: live-account GitHub flows,
+  native macOS/Linux behavior, and manual accessibility acceptance remain open.

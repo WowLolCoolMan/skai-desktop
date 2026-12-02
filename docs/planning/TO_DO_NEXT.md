@@ -263,9 +263,10 @@ Mark an item done only when the linked workflow has evidence.
   through Settings → Integrations: the public client ID is saved in settings,
   the user code is opened on GitHub, polling stays in Agent Host, and only the
   resulting access token is written to protected credential storage. Live
-  consent/denial, refresh-token lifecycle, partial-clone cleanup,
-  conflict/cancellation, and retry acceptance remain open and must not be
-  implied by the browser.
+  consent/denial, refresh-token lifecycle, conflict/cancellation, and retry
+  acceptance remain open and must not be implied by the browser. The bounded
+  partial-clone cleanup contract now has deterministic native regression
+  coverage; live-account cleanup still needs an isolated repository.
 
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; remaining
@@ -586,9 +587,10 @@ Mark an item done only when the linked workflow has evidence.
     project** operation: the host rechecks the authorized repository, clones
     into a user-selected existing parent, saves a local project, and opens
     Coding; status and cancellation are explicit protocol operations. The
-    remaining work is live consent/denial, refresh-token acceptance,
-    partial-clone cleanup, conflict, cancellation, and retry acceptance using
-    an isolated repository and scoped test authorization. Do not use a
+    remaining work is live consent/denial, refresh-token acceptance, conflict,
+    cancellation, and retry acceptance using an isolated repository and scoped
+    test authorization. Partial-clone cleanup is covered by a deterministic
+    native regression, but still needs live-account confirmation. Do not use a
     production repository as a fixture.
 
 ## Next up

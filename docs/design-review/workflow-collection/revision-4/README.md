@@ -303,7 +303,9 @@ a guarded clone-as-project handoff. Settings opens the verification page while
 polling stays in Agent Host; Projects rechecks authorization before cloning.
 The packaged workflow still lacks isolated live evidence for consent denial,
 refresh-token lifecycle, clone conflict, cancellation, and retry, so those
-states remain open rather than implied. See the current acceptance notes in
+states remain open rather than implied. Bounded partial-clone cleanup now has
+deterministic native regression evidence, but still needs live-account
+confirmation. See the current acceptance notes in
 [the active queue](../../../planning/TO_DO_NEXT.md).
 
 ### Local model library and download review — references #18–19
