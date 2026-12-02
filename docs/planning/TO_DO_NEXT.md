@@ -179,6 +179,19 @@ Mark an item done only when the linked workflow has evidence.
   UI_MATRIX_EXERCISE_PERSONA=1 npm run smoke:electron:ui-matrix`) pass across
   five window sizes with no runtime or layout failures.
 
+### GitHub Agent Host contract — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Added the first bounded renderer-to-host seam for the existing
+  GitHub core: `github.status` reports secure-storage and connection readiness
+  without returning credentials, while `github.repositories.list` reads the
+  protected token only inside Agent Host and returns a bounded account/repository
+  projection. Repository browsing remains explicitly gated until the user
+  connects GitHub; clone/auth UI is still intentionally open.
+- **Evidence:** `npm run check:protocol-contract` (168 advertised methods),
+  `npm run desktop:typecheck`, and `npm run smoke:agent-host` (secure storage
+  status plus unauthenticated repository-list gating in an isolated profile).
+
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; remaining
    incomplete checks are contrast heuristics for decorative or overlapped

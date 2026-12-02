@@ -50,6 +50,9 @@ public static partial class AgentHostLoop
     private static JsonSettingsStore CreateSettingsStore() =>
         new(Environment.GetEnvironmentVariable("SRAI_SETTINGS_PATH"));
 
+    private static GitHubCredentialStore CreateGitHubCredentialStore() =>
+        new(Environment.GetEnvironmentVariable("SRAI_GITHUB_CREDENTIAL_PATH"));
+
     private static ScheduledTaskStore CreateScheduledTaskStore() =>
         new(Environment.GetEnvironmentVariable("SRAI_SCHEDULED_TASKS_PATH"));
 

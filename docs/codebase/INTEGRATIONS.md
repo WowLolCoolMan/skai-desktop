@@ -23,7 +23,7 @@
 ## 3) Secrets and Credentials Handling
 
 - Credentials are stored through local protected mechanisms where implemented (Windows DPAPI or Linux Secret Service) rather than in renderer state (`docs/engineering/INTEGRATIONS.md`, `native/SkaiDesktop.Core/Infrastructure`).
-- GitHub and MCP credentials are scoped to the integration/connection; hosted chat model credentials are not a shipped route.
+- GitHub and MCP credentials are scoped to the integration/connection; hosted chat model credentials are not a shipped route. The Agent Host now exposes `github.status` and `github.repositories.list` without projecting credentials into the renderer; device-flow UI and clone remain separate open slices.
 - The local-only audit and repository hygiene checks reject forbidden hosted inference routes and secret-like artifacts (`scripts/audit-local-only.cjs`, `scripts/check-repo-hygiene.cjs`).
 - Rotation and revocation are integration-specific; MCP revocation uses immutable connection IDs. `[TODO]` Document a single cross-integration credential rotation contract.
 

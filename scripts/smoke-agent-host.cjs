@@ -25,6 +25,7 @@ const env = {
   SRAI_CORPUS_PATH: path.join(profileRoot, "document-corpus.json"),
   SRAI_CHAT_QUEUE_PATH: path.join(profileRoot, "queued-messages.json"),
   SRAI_MCP_CONNECTIONS_PATH: path.join(profileRoot, "mcp-connections.json"),
+  SRAI_GITHUB_CREDENTIAL_PATH: path.join(profileRoot, "github-user-token.bin"),
   SKAI_SKIP_LEGACY_DATA_MIGRATION: "true",
 };
 spawnSync("git", ["init", "--quiet", tempRoot], { cwd: tempRoot, windowsHide: true });
@@ -137,8 +138,17 @@ async function run() {
   if (chatDeltas.join("") !== "mode smoke reply") throw new Error(`chat.complete did not stream model deltas in order: ${JSON.stringify(chatDeltas)}`);
   if (!visibleDeltaBeforeModelEnd) throw new Error("chat.complete withheld visible text until after model generation ended.");
   const health = await request("runtime.health");
-  if (!health.ok || !health.result?.capabilities?.includes("airllm.status") || !health.result?.capabilities?.includes("conversation.save") || !health.result?.capabilities?.includes("settings.save") || !health.result?.capabilities?.includes("voice.speak") || !health.result?.capabilities?.includes("tasks.execute") || !health.result?.capabilities?.includes("corpus.search") || !health.result?.capabilities?.includes("models.pull.start") || !health.result?.capabilities?.includes("models.pull.status") || !health.result?.capabilities?.includes("models.pull.cancel") || !health.result?.capabilities?.includes("skills.list") || !health.result?.capabilities?.includes("skills.read") || !health.result?.capabilities?.includes("mcp.connections.list") || !health.result?.capabilities?.includes("mcp.connection.connect") || !health.result?.capabilities?.includes("mcp.connection.revoke") || !health.result?.capabilities?.includes("mcp.tool.call") || !health.result?.capabilities?.includes("persona.discover"))
+  if (!health.ok || !health.result?.capabilities?.includes("airllm.status") || !health.result?.capabilities?.includes("github.status") || !health.result?.capabilities?.includes("github.repositories.list") || !health.result?.capabilities?.includes("conversation.save") || !health.result?.capabilities?.includes("settings.save") || !health.result?.capabilities?.includes("voice.speak") || !health.result?.capabilities?.includes("tasks.execute") || !health.result?.capabilities?.includes("corpus.search") || !health.result?.capabilities?.includes("models.pull.start") || !health.result?.capabilities?.includes("models.pull.status") || !health.result?.capabilities?.includes("models.pull.cancel") || !health.result?.capabilities?.includes("skills.list") || !health.result?.capabilities?.includes("skills.read") || !health.result?.capabilities?.includes("mcp.connections.list") || !health.result?.capabilities?.includes("mcp.connection.connect") || !health.result?.capabilities?.includes("mcp.connection.revoke") || !health.result?.capabilities?.includes("mcp.tool.call") || !health.result?.capabilities?.includes("persona.discover"))
     throw new Error("runtime.health did not advertise the replacement persistence capabilities.");
+  const githubStatus = await request("github.status");
+  if (!githubStatus.ok || typeof githubStatus.result?.storageAvailable !== "boolean" || typeof githubStatus.result?.credentialConfigured !== "boolean" || githubStatus.result?.connected !== githubStatus.result?.credentialConfigured)
+    throw new Error(`github.status did not return a bounded connection snapshot: ${JSON.stringify(githubStatus)}`);
+  const githubRepositories = await request("github.repositories.list");
+  if (githubStatus.result.credentialConfigured && !githubRepositories.ok)
+    throw new Error(`github.repositories.list failed while a credential was available: ${JSON.stringify(githubRepositories)}`);
+  if (!githubStatus.result.credentialConfigured && (githubRepositories.ok || !String(githubRepositories.error?.message ?? "").includes("Connect GitHub")))
+    throw new Error(`github.repositories.list did not require an explicit GitHub connection: ${JSON.stringify(githubRepositories)}`);
+  console.log(`GitHub contract smoke passed: secure storage ${githubStatus.result.storageAvailable ? "available" : "unavailable"}; repository browsing is ${githubStatus.result.credentialConfigured ? "connected" : "explicitly gated"}.`);
   const harnesses = await request("harness.adapters.list");
   const harnessEntries = harnesses.result?.adapters;
   const nativeHarness = harnessEntries?.find(adapter => adapter.id === "skai-local");

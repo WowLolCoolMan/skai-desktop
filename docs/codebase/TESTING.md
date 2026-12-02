@@ -49,7 +49,11 @@ npm run smoke:agent-host
 - `check:protocol-contract` compares the TypeScript protocol version with the
   Agent Host version, rejects duplicate method names, and fails when
   `runtime.health` advertises a method without a dispatcher. It also fails if
-  a dispatcher method is omitted from the advertised capability surface.
+  a dispatcher method is omitted from the advertised capability surface. The
+  current surface includes the GitHub status and repository-listing seam.
+- `smoke:agent-host` also verifies that GitHub status never returns a token and
+  that repository listing stays explicitly gated when the isolated profile has
+  no connection.
 - Known gaps: Monaco typing/save E2E needs a stable packaged acceptance path; real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations remain environment-dependent (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
 
 ## 6) Evidence
