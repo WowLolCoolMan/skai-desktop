@@ -1133,3 +1133,24 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: native Linux/macOS editor
   behavior, manual accessibility/visual review, and deeper language-level
   splitting remain open.
+
+### Slice 57 — AirLLM Integrations visibility acceptance
+
+- Outcome: The packaged artifact smoke now checks the Settings → Integrations
+  surface against the optional-runtime readiness signal. AirLLM is absent from
+  ordinary local-services copy when dependencies are unavailable, while an
+  installed runtime may identify the local service. Marketplace remains the
+  discovery/install surface in the clean state.
+- Success check: normal and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` passed
+  on 2026-12-02. The clean branch reported
+  `{ dependenciesAvailable: false, airLlmMentioned: false, boundaryValid: true }`;
+  the installed branch reported
+  `{ dependenciesAvailable: true, airLlmMentioned: true, boundaryValid: true }`.
+- Failure check: missing Integrations tab, a clean-state AirLLM mention, or a
+  readiness/copy mismatch fails the packaged artifact gate.
+- Disposable profile / cleanup: both artifact runs use isolated temporary
+  Electron profiles and remove them after completion; no user settings or
+  runtime installation state is changed.
+- Unverified platforms, integrations, or hardware: native Linux/macOS Settings
+  behavior and live installation failure recovery remain open.

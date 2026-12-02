@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM Integrations visibility acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged artifact gate now checks Settings → Integrations in
+  addition to Models & Providers, Chat, Models, and Marketplace. A clean
+  profile cannot present AirLLM as an ordinary local service; an installed
+  runtime can disclose it alongside the other local services.
+- **Evidence:** Normal and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` passed
+  on 2026-12-02. The clean run reported `airLlmMentioned: false`; the
+  installed run reported `airLlmMentioned: true`, with both boundaries valid.
+
 ### Remove unused Monaco diff surface — completed in this slice
 
 - **Status / owner:** Done · Codex
