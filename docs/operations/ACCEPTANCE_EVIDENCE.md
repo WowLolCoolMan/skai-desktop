@@ -520,7 +520,10 @@ an OS-level disk-full condition by filling a developer or CI volume.
   UI_MATRIX_EXERCISE_COMMAND_WORKFLOWS=1` verifies saved aliases, conflict
   rejection, custom shortcut capture, and toolbar/send persistence. The same
   matrix waits for the asynchronous Permission Center data before asserting
-  its disclosures, and `npm run check:acceptance-evidence` passes.
+  its disclosures. The check observes the component's rendered response (it
+  does not issue a second `security.overview` call) and allows the normal host
+  request deadline when the preceding Advanced diagnostics checks are still
+  draining. `npm run check:acceptance-evidence` passes.
 - Failure check: shortcut conflicts must be rejected without overwriting the
   existing binding; imported aliases must not contain credentials; menu and
   palette actions must keep their visible shortcut, tooltip, and accessible

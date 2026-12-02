@@ -60,8 +60,12 @@ npm run smoke:agent-host
   readiness row with `UI_MATRIX_ROUTE=settings
   UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it verifies the Open Coding and Refresh
   actions and calls `github.status` through the real renderer bridge. The
-  Permission Center check waits on its `security.overview` response before
-  asserting disclosure text, reducing timing-sensitive false failures.
+  Permission Center check polls the panel rendered by its own
+  `security.overview` request before asserting disclosure text. Because the
+  matrix visits every Settings category in one session, the poll allows one
+  normal bridge-request deadline when an earlier Advanced diagnostics check is
+  still draining; it never issues a duplicate request that could race the
+  component.
 - The same matrix can exercise the Projects repository browser with
   `UI_MATRIX_ROUTE=projects UI_MATRIX_EXERCISE_GITHUB_REPOSITORIES=1`; it
   verifies the panel, connection-gated empty state, clone guidance, retry
