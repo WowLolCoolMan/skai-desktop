@@ -19,6 +19,19 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Permission Center matrix timing — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged Settings matrix now observes the Permission Center
+  response rendered by the component itself. It no longer issues a duplicate
+  `security.overview` request that can race the panel, and it allows one normal
+  bridge-request deadline when the preceding Advanced diagnostics checks are
+  still draining.
+- **Evidence:** Focused 1440×900 Settings matrix passed all 14 categories;
+  installed and forced-clean packaged artifact smokes both passed on
+  2026-12-02. Accessibility (16 routes, 0 WCAG violations) and overflow
+  (11 routes × five widths) gates also passed.
+
 ### Settings modal focus boundary — completed in this slice
 
 - **Status / owner:** Done · Codex
