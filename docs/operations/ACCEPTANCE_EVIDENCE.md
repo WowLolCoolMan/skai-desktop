@@ -843,3 +843,28 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: native platform behavior,
   manual accessibility, and broader persona response-quality review remain
   open.
+
+### Slice 46 — Smart Prompt Rewrite shape guard
+
+- Outcome: Smart Prompt Rewrite now asks the local model for a direct,
+  actionable prompt and explicitly keeps cybersecurity drafts in an authorized
+  defensive-analysis scope. Renderer-side validation rejects headings,
+  analysis/recommendation essays, factual malware prose, Markdown wrappers, and
+  oversized answer-shaped candidates; the original draft remains the safe
+  fallback.
+- Success check: `npm run test:prompt-rewrite`, desktop typecheck, production
+  build, Electron packaging, and the focused packaged Chat matrix passed on
+  2026-12-02. The contract test evaluates the same renderer guard and confirms
+  that the reported encryption/antivirus answer-shaped sample is rejected while
+  an actionable defensive prompt is accepted.
+- Failure check: a rejected or failed rewrite never replaces or sends the
+  original draft without the user's choice; intent-overlap checks and the
+  existing editable review dialog remain unchanged.
+- Disposable profile / cleanup: the contract test is source-local and the
+  packaged Chat smoke uses its isolated Electron/Agent Host profile; no user
+  prompts, model files, or network credentials are modified.
+- Network and privacy boundary: rewriting remains local-endpoint only and does
+  not upload drafts to a hosted service.
+- Unverified platforms, integrations, or hardware: subjective rewrite quality
+  across every local model, non-English prompts, and manual accessibility review
+  remain open.

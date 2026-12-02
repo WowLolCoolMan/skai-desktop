@@ -81,6 +81,18 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
   passed on 2026-12-02 across five window sizes. Manual platform and
   accessibility review remain open.
 
+### Smart Prompt Rewrite shape guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Rewrites now request one direct, actionable prompt and keep
+  cybersecurity drafts in an authorized defensive-analysis scope. The renderer
+  rejects heading/essay/factual-malware outputs, Markdown wrappers, and
+  oversized candidates, preserving the original draft as the safe fallback.
+- **Evidence:** `npm run test:prompt-rewrite`, desktop typecheck/build,
+  Electron packaging, and the focused packaged Chat matrix passed on
+  2026-12-02. Subjective quality across local models, non-English prompts, and
+  manual accessibility review remain open.
+
 ### Extras popover viewport continuity — completed in this slice
 
 - **Status / owner:** Done · Codex

@@ -835,3 +835,16 @@ and cross-platform acceptance.
   selected state.
 - Typecheck, production build, packaging, and the five-size Persona smoke
   passed after the change; no protocol or persistence contract changed.
+
+### Smart Prompt Rewrite shape guard — 2026-12-02
+
+- Tightened the local rewrite instruction so the model returns one direct,
+  actionable prompt rather than solving the task. Defensive-security drafts
+  retain an authorized analysis scope and request findings/detections/
+  mitigations instead of malware-development or evasion guidance.
+- Added renderer validation for plain essay openers, heading-based analyses,
+  factual malware prose, Markdown wrappers, and oversized candidates. Invalid
+  candidates fall back to the untouched draft.
+- Added `npm run test:prompt-rewrite`, which evaluates the exact renderer guard
+  against the reported encryption/antivirus regression. Typecheck, build,
+  packaging, and focused Chat matrix passed.

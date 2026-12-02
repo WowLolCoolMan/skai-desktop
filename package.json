@@ -73,6 +73,7 @@
     "smoke:conversation-metadata": "node scripts/smoke-conversation-metadata.cjs",
     "smoke:chat-queue": "node scripts/smoke-chat-queue.cjs",
     "smoke:documents-only": "node scripts/smoke-documents-only.cjs",
+    "test:prompt-rewrite": "node scripts/test-prompt-rewrite-contract.cjs",
     "smoke:memory": "node scripts/smoke-memory.cjs",
     "smoke:workspace-backup": "node scripts/smoke-workspace-backup.cjs",
     "smoke:support-bundle": "node scripts/smoke-support-bundle.cjs",
