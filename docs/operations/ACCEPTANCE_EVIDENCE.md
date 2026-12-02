@@ -1114,3 +1114,22 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: deeper first-use profiling,
   language-level Monaco splitting, native Linux/macOS behavior, and manual
   visual/accessibility review remain open.
+
+### Slice 56 — remove unused Monaco diff surface
+
+- Outcome: Removed the unused `DiffEditor` wrapper and Monaco diff-editor
+  contribution from the Coding bundle. Coding's supported Review diff remains
+  the existing local split-diff surface, so the user-facing workflow is
+  unchanged while the lazy editor payload is smaller.
+- Success check: desktop typecheck/build, `npm run check:renderer-bundle`, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run
+  smoke:electron:ui-matrix` passed on 2026-12-02. The lazy chunk measured
+  3,318,285 bytes and the startup chunk 573,756 bytes.
+- Failure check: a missing editor chunk, a startup Monaco import, a size
+  budget regression, or any Coding matrix runtime/layout failure fails the
+  slice.
+- Disposable profile / cleanup: the matrix uses its existing temporary
+  Electron profile and removes it after the run; no user project is touched.
+- Unverified platforms, integrations, or hardware: native Linux/macOS editor
+  behavior, manual accessibility/visual review, and deeper language-level
+  splitting remain open.

@@ -19,6 +19,17 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Remove unused Monaco diff surface — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Coding route only uses the regular Monaco editor. The unused
+  DiffEditor wrapper and contribution are no longer bundled, reducing the lazy
+  editor chunk without changing the supported project edit/review workflow.
+- **Evidence:** Desktop typecheck/build, `npm run check:renderer-bundle`, and
+  the focused five-window Coding UI matrix passed on 2026-12-02. The lazy
+  Monaco chunk fell from 3,323,285 to 3,318,285 bytes; startup remained
+  573,756 bytes.
+
 ### Monaco startup bundle boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

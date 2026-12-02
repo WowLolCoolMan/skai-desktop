@@ -13,7 +13,6 @@ import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 // Editor features (a subset of monaco-editor's editor.main).
 import "monaco-editor/editor/browser/coreCommands";
 import "monaco-editor/editor/browser/widget/codeEditor/codeEditorWidget";
-import "monaco-editor/editor/browser/widget/diffEditor/diffEditor.contribution";
 import "monaco-editor/editor/contrib/bracketMatching/browser/bracketMatching";
 import "monaco-editor/editor/contrib/clipboard/browser/clipboard";
 import "monaco-editor/editor/contrib/comment/browser/comment";

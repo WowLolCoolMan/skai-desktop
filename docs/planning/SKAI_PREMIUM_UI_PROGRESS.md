@@ -132,7 +132,8 @@ gate has passed. Capability matrix and debloat references are under
   Normal and forced-clean packaged smokes passed on 2026-12-02.
 - **Bundle size warning remains, with a guard now fixed.** Production Vite
   output keeps the startup renderer at 573,756 bytes and Monaco in its own
-  3,323,285-byte lazy chunk. `npm run check:renderer-bundle` now fails if
+  3,318,285-byte lazy chunk after removing the unused DiffEditor contribution.
+  `npm run check:renderer-bundle` now fails if
   Monaco is pulled into the startup bundle or either boundary regresses past
   its current budget. Further first-use profiling and Monaco language-split
   work remain open.
