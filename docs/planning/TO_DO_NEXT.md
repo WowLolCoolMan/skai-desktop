@@ -299,7 +299,7 @@ Mark an item done only when the linked workflow has evidence.
    narrow column. References #26–28 pass composer menu/Voice Mode, Voice
    Workbench clip lifecycle, and Memory save/search/disable/export/remove
    checks. See the Revision 4 README for captures and comparison notes. Open
-   open gaps include live GitHub consent/repository acceptance (#17) and
+   gaps include live GitHub consent/repository acceptance (#17) and
    installed-voice inventory in the isolated packaged profile (#22). Reference
    #18 now passes installed Qwen3 14B inspection, Use in chat, and real local
    Documents-only inference; see the packaged evidence. Visual continuity review
