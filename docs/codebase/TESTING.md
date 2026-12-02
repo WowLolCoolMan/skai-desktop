@@ -48,8 +48,8 @@ npm run smoke:agent-host
 - Strong signals are typecheck, build, syntax/audit gates, Core tests, Agent Host protocol smoke, packaged artifact smoke, accessibility, overflow, and the UI matrix.
 - `check:protocol-contract` compares the TypeScript protocol version with the
   Agent Host version, rejects duplicate method names, and fails when
-  `runtime.health` advertises a method without a dispatcher. It currently
-  reports a warning for older dispatcher methods that are not yet advertised.
+  `runtime.health` advertises a method without a dispatcher. It also fails if
+  a dispatcher method is omitted from the advertised capability surface.
 - Known gaps: Monaco typing/save E2E needs a stable packaged acceptance path; real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations remain environment-dependent (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
 
 ## 6) Evidence

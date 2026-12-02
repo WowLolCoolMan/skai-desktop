@@ -159,14 +159,13 @@ Mark an item done only when the linked workflow has evidence.
 - **Status / owner:** Done · Codex
 - **Result:** Added a focused contract check that compares the TypeScript and
   C# protocol versions, rejects duplicate method names, and fails when
-  `runtime.health` advertises an operation without a dispatcher. The check
-  also reports the existing legacy dispatcher methods that are not advertised
-  yet, preserving that reconciliation as explicit follow-up work rather than
-  silently hiding it.
-- **Evidence:** `npm run check:protocol-contract` (v1; 154 advertised methods
-  have dispatchers; 12 legacy dispatcher methods reported as a warning).
-  This is a guard slice, not a claim that the protocol surface is fully
-  reconciled.
+  `runtime.health` advertises an operation without a dispatcher. The
+  capability list was then reconciled with all dispatcher methods, including
+  model transformation, SSH, delegated task, 3D asset, browser preview, and
+  internet marketplace operations.
+- **Evidence:** `npm run check:protocol-contract` (v1; 166 advertised methods
+  have dispatchers; no warnings). This closes the documented protocol-surface
+  drift for the current method set; future additions must keep the guard green.
 
 ### Persona workflow smoke alignment — completed in this slice
 
