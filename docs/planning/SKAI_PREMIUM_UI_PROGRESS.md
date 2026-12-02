@@ -33,9 +33,15 @@ window sizes, including all 14 Settings categories) and the packaged artifact
 smoke on 2026-12-02. The artifact smoke covered local dictation with permission
 denial/recovery, WebM and MP4 frame sampling, scanned and mixed-PDF OCR, local
 voice capability reporting, Marketplace → Installed, and the Percy companion.
-These are fresh focused runs, not the required five-consecutive-clean release
-loop. Native platform/accessibility sign-off and live external integrations
-remain open.
+The five-consecutive-clean release loop also passed on 2026-12-02. Native
+platform/accessibility sign-off and live external integrations remain open.
+
+The Extras/More-tools popover was then hardened for short desktop windows. It
+now uses a viewport-bounded fixed surface with an internal feature-list
+scroller, so optional destinations remain reachable instead of falling below
+the window. The packaged onboarding smoke checks the popover at all five
+supported window sizes, and the full matrix plus overflow and accessibility
+passes remain green.
 
 ## Release loop audit — 2026-11-28
 

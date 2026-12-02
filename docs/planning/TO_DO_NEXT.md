@@ -44,6 +44,18 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 
+### Extras popover viewport continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Bounded the desktop Extras/More-tools surface to the viewport and
+  moved overflow to its feature list, preserving access to optional routes on
+  short windows. Added a packaged geometry assertion so the popover must remain
+  visible, bounded, and internally scrollable.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, the onboarding-focused packaged UI matrix at five
+  window sizes, the full 22-route quick matrix, `npm run smoke:electron:overflow`,
+  and `npm run smoke:electron:accessibility` (all passed 2026-12-02).
+
 ### Marketplace/model lifecycle acceptance — completed in this slice
 
 - **Status / owner:** Done · Codex
