@@ -92,6 +92,17 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   `airLlmVisible: false` and `capacityAirLlmVisible: false`; Marketplace still
   reported the explicit `Install optional runtime` action.
 
+### AirLLM Coding Activity suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Delegated specialist-model selection in the Coding Activity panel
+  reuses the shared runtime readiness signal. Cached AirLLM entries are hidden
+  on clean installs while ordinary local models remain available; an installed
+  runtime makes the optional route selectable without an extra host status
+  request during page mount.
+- **Evidence:** Desktop typecheck, production build, packaged Electron artifact,
+  and the focused Coding UI matrix passed on 2026-12-02.
+
 ### Documentation and acceptance baseline — completed in this slice
 
 - **Status / owner:** Done · Codex
