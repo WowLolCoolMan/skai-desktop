@@ -18,6 +18,21 @@ keep this queue focused on unfinished work.
 ## Finish the current work
 
 Ordered around open acceptance blockers and the user's explicit priorities.
+
+### Documentation and acceptance baseline — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Reconciled the seven `docs/codebase/` knowledge documents with
+  the current Electron/React/.NET source boundaries, integrations, testing
+  strategy, and release concerns. The packaged Coding-panel fixture now
+  passes Monaco edit → Review diff → Editor → save → undo across the five
+  supported window sizes in the focused matrix.
+- **Evidence:** `docs/codebase/*.md`,
+  `npm run desktop:typecheck`, `npm run desktop:build`,
+  `UI_MATRIX_QUICK=1 UI_MATRIX_EXERCISE_CODING_PANELS=1 npm run smoke:electron:ui-matrix`.
+
+Next slices should be selected from the remaining capability gaps below and
+must retain the same focused-evidence, contract-preserving, push-to-main loop.
 Mark an item done only when the linked workflow has evidence.
 
 ### Engineering health gate — completed in this pass
