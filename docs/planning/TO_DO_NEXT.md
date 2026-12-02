@@ -369,9 +369,10 @@ Mark an item done only when the linked workflow has evidence.
    supported Revision 4 workflow references and their distinct states; #13–16
    now have interaction evidence. #16's dedicated Terminal workspace now
    aligns the command runner with Setup and Files & Diffs; the packaged
-   preflight/command flow and 1440×900 composition check pass. #17 remains
-   unavailable in the desktop workflow because its browse/clone bridge is not
-   wired; see the required implementation in item 10. #18 now has an
+   preflight/command flow and 1440×900 composition check pass. #17's
+   connection-gated browse and clone-as-project handoff are wired; live
+   consent, denial, refresh, conflict, cancellation, and retry acceptance
+   remain open under item 10. #18 now has an
    installed Qwen3 14B selected-model/use-in-chat capture and successful local
    inference; the #19 pull-review flow was tested and cancelled before any
    download. A
