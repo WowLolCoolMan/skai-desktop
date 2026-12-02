@@ -576,8 +576,9 @@ an OS-level disk-full condition by filling a developer or CI volume.
   fields; malformed persona output must not be persisted as the user-facing
   reply; post-cutoff years must not receive model-generated claims.
 - Disposable profile / cleanup: persona smoke uses a temporary Agent Host
-  settings/conversation profile and removes it after each run. No user persona
-  or model inventory is modified.
+  settings/conversation profile, terminates the full Windows Agent Host process
+  tree, and removes the profile after each run. No user persona or model
+  inventory is modified.
 - Network and privacy boundary: live persona smoke uses the configured local
   Ollama endpoint and public research sources; the deterministic fallback only
   reuses bounded saved persona fields and selected evidence excerpts.

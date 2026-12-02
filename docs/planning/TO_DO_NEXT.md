@@ -470,6 +470,8 @@ Mark an item done only when the linked workflow has evidence.
    Open Season, and David Lynch (including the 2025-01-16 cutoff) passed on
    2026-12-02. The full seven-subject Qwen3 14B run now passes 7/7, including
    the SpongeBob and Boog character openers and David Lynch's cutoff check.
+   The smoke harness now terminates the complete Windows Agent Host process
+   tree so repeated acceptance runs cannot leave build outputs locked.
    Broader acceptance across additional personas, model families, and devices
    remains open. See the [Smart Personas plan](implementation-plans/smart-personas.md).
 5. **Image runtime coverage — In progress · Codex.** The packaged local
