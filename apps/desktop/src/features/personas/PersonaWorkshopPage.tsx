@@ -102,7 +102,10 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
     return () => window.removeEventListener("popstate", update);
   }, []);
 
-  const loadThreads = useCallback(async (includeArchived = true) => {
+  // Persona Workshop only exposes active threads. Archived conversations remain
+  // recoverable through backup/export surfaces, but must not reappear in the
+  // Workshop after a reload or inflate its conversation count.
+  const loadThreads = useCallback(async (includeArchived = false) => {
     const requestId = ++threadsRequestRef.current;
     setThreadLoading(true);
     try {

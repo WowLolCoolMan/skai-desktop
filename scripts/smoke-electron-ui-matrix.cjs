@@ -495,7 +495,12 @@ async function main() {
       { name: "Tech Writer", roles: "Drafts and edits clear technical docs", instructions: "Use plain language, organize information clearly, and preserve technical accuracy." },
     ]) { const savedPersona = await r("persona.save", { persona: { ...card, sourceMode: "own-material", subjectType: "character", voice: "Friendly and clear", personality: "Patient, focused, and direct", thinkingStyle: "Work step by step and explain important choices", interactionStyle: "Ask for missing context only when it affects the result", values: "Clarity, accuracy, and useful next steps", knowledge: "Use the supplied material and task context", evidenceBoundaries: "State uncertainty and do not invent unsupported facts", sourceMaterial: card.instructions } }); results.push(savedPersona); personaResponses.push(savedPersona); }
     const releasePersona = personaResponses.find((response) => response?.result?.persona?.name === "Release Engineer")?.result?.persona;
-    if (releasePersona?.id) results.push(await r("conversation.save", { title: "Release readiness check-in", mode: "ChatBot", responseMode: "think", personaId: releasePersona.id, messages: [{ role: "user", content: "How should I prepare this release?" }, { role: "assistant", content: "Start with a focused readiness check: verify the build, smoke the critical workflow, and record any remaining release blockers." }] }));
+    if (releasePersona?.id) {
+      results.push(await r("conversation.save", { title: "Release readiness check-in", mode: "ChatBot", responseMode: "think", personaId: releasePersona.id, messages: [{ role: "user", content: "How should I prepare this release?" }, { role: "assistant", content: "Start with a focused readiness check: verify the build, smoke the critical workflow, and record any remaining release blockers." }] }));
+      const archived = await r("conversation.save", { title: "Archived persona fixture", mode: "ChatBot", responseMode: "think", personaId: releasePersona.id, messages: [] });
+      results.push(archived);
+      if (archived.ok && archived.result?.id) results.push(await r("conversation.metadata.save", { id: archived.result.id, archived: true }));
+    }
     return results;
   }, captureMode, longTitle, longWord, seedProject, includeCodingFixture, exerciseChatSchedule, exerciseDocuments, exerciseChatSearch, exerciseChatActions, exerciseChatBase, exerciseWorkspaceSearch);
   if (!Array.isArray(seeded) || seeded.some((result) => result?.ok !== true)) throw new Error(`Seeding the throwaway profile failed: ${JSON.stringify(seeded)}`);
@@ -1694,6 +1699,8 @@ async function main() {
           await clickButtonContainingText(cdp, "All conversations", ".persona-workshop-nav");
           const threadListReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if ([...document.querySelectorAll('.persona-thread-list button')].some((button) => button.innerText.includes('Release readiness check-in'))) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!threadListReady) throw new Error("The seeded persona conversation did not appear in All conversations.");
+          const archivedVisible = await cdp.evaluate(`([...document.querySelectorAll('.persona-thread-list button')].some((button) => button.innerText.includes('Archived persona fixture')))`);
+          if (archivedVisible) throw new Error("Archived persona conversations reappeared in the active Persona Workshop list.");
           await clickButtonContainingText(cdp, "Release readiness check-in", ".persona-thread-list");
           const seededChatReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if (document.querySelectorAll('.persona-chat-message').length >= 2) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           const seededChat = await cdp.evaluate(`(() => ({ title: document.querySelector('.persona-chat-content h1')?.textContent?.trim(), messages: [...document.querySelectorAll('.persona-chat-message p')].map((item) => item.textContent?.trim()).filter(Boolean), composer: Boolean(document.querySelector('.persona-chat-composer textarea')) }))()`);

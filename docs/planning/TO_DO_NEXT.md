@@ -58,6 +58,20 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
   violations, 6 decorative heuristic patterns, and 5 actionable review
   patterns.
 
+### Persona archive boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persona Workshop now loads active conversations by default. A
+  thread removed from the Workshop stays out of the library, count, and
+  “All conversations” list after reload; archived records remain available to
+  backup/export surfaces.
+- **Evidence:** Desktop typecheck/build, Electron packaging, and the focused
+  packaged Persona matrix (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop
+  UI_MATRIX_EXERCISE_PERSONA=1 UI_MATRIX_CAPTURE=1 npm run
+  smoke:electron:ui-matrix`) passed across five window sizes on 2026-12-02.
+  The fixture now includes an archived persona thread and asserts it is not
+  rendered in the active Workshop list.
+
 ### Persona library selection continuity — completed in this slice
 
 - **Status / owner:** Done · Codex
