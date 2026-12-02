@@ -27,7 +27,7 @@
 |---|---|---|
 | TypeScript compiler | Strict renderer typecheck | `apps/desktop/tsconfig.json`, `apps/desktop/package.json` |
 | Vite | Renderer production build | `apps/desktop/vite.config.ts` |
-| Renderer bundle guard | Startup/lazy Monaco size and import boundary | `scripts/check-renderer-bundle.cjs`, `package.json` |
+| Renderer bundle guard | Startup/lazy Monaco and per-language import boundaries | `scripts/check-renderer-bundle.cjs`, `package.json` |
 | Electron Builder | Portable/installer packaging | `apps/desktop/package.json`, `scripts/package-electron.cjs` |
 | Node syntax/audit scripts | Boundary, hygiene, release, and smoke checks | `package.json`, `scripts/` |
 | .NET test project | Core behavior and safety tests | `native/SkaiDesktop.Core.Tests` |

@@ -912,3 +912,11 @@ and cross-platform acceptance.
   use, and the packaged Coding matrix emits the measured duration after the
   seeded README opens. The 1440×900 run measured 146 ms; this is evidence for
   later language-level splitting, not a fixed performance budget.
+
+### Monaco language-load splitting — 2026-12-02
+
+- Language registries are now dynamically loaded for the selected file instead
+  of being initialized with the editor shell. The packaged Coding matrix
+  measured the markdown registry at 78.9 ms after the README opened, and the
+  renderer guard now requires a follow-on language chunk. Full IntelliSense
+  services remain intentionally out of scope.

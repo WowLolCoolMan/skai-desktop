@@ -42,6 +42,9 @@
   (for example, the Side chat textarea and `Send side task` label), derive
   project identity from the thread-scoped workspace, and exercise reloads when
   validating persisted project/thread state.
+- Coding editor dependencies should remain lazy: keep the Monaco shell behind
+  `monacoLazy.tsx` and load language registries through the selected file's
+  `ensureMonacoLanguage` path rather than adding eager language imports.
 - `[TODO]` No repository-wide coverage threshold is configured; use focused acceptance evidence for each changed boundary.
 
 ## 6) Evidence

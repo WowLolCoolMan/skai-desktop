@@ -1178,3 +1178,25 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: first-use timing on native
   Linux/macOS, cold-start storage variance, and deeper language-level Monaco
   splitting remain open.
+
+### Slice 59 — Monaco language-load splitting
+
+- Outcome: Monaco's supported Monarch registries are now loaded per selected
+  language after the editor shell mounts. The renderer bundle guard requires a
+  follow-on language chunk, and the Coding smoke waits for the seeded README's
+  markdown registry to finish before continuing through edit/review/save/undo.
+- Success check: desktop typecheck/build, `npm run check:renderer-bundle`,
+  Electron packaging, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1
+  UI_MATRIX_EXERCISE_CODING_PANELS=1 npm run smoke:electron:ui-matrix` passed
+  on 2026-12-02. The packaged run reported
+  `[monaco-language-load] {"durationMs":78.9,"measured":true,"language":"markdown"}`.
+- Failure check: missing dynamic language chunk, missing markdown timing,
+  non-finite/negative duration, or any downstream Coding workflow/layout error
+  fails the slice.
+- Disposable profile / cleanup: the packaged matrix uses its existing
+  temporary Electron profile and removes it after the run; no project files or
+  user language caches are modified.
+- Unverified platforms, integrations, or hardware: language-load timing and
+  tokenizer behavior on native Linux/macOS, plus full IntelliSense services,
+  remain open.

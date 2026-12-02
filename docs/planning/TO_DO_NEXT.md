@@ -31,6 +31,16 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   Coding matrix with `UI_MATRIX_EXERCISE_CODING_PANELS=1` passed on 2026-12-02;
   the packaged run reported `durationMs: 146` at 1440×900.
 
+### Monaco language-load splitting — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Monaco's language registries now load on demand for the selected
+  file. The editor shell no longer eagerly initializes every supported
+  tokenizer; the build guard requires at least one follow-on language chunk.
+- **Evidence:** Desktop typecheck/build, renderer bundle guard, Electron
+  packaging, and the focused five-window Coding matrix passed on 2026-12-02.
+  The packaged 1440×900 run reported markdown language loading in `78.9 ms`.
+
 ### AirLLM Integrations visibility acceptance — completed in this slice
 
 - **Status / owner:** Done · Codex

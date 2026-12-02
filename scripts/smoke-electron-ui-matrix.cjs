@@ -1404,6 +1404,9 @@ async function main() {
             const monacoFirstUse = await cdp.evaluate(`(() => { const entry = performance.getEntriesByName('skai.monaco.editor-load').at(-1); return { durationMs: entry ? Math.round(entry.duration * 100) / 100 : null, measured: Boolean(entry), editor: Boolean(document.querySelector('.monaco-editor')) }; })()`);
             if (!monacoFirstUse.measured || !Number.isFinite(monacoFirstUse.durationMs) || monacoFirstUse.durationMs < 0 || !monacoFirstUse.editor) throw new Error(`Monaco first-use timing was not recorded after the editor loaded: ${JSON.stringify(monacoFirstUse)}`);
             console.log(`[monaco-first-use] ${JSON.stringify(monacoFirstUse)}`);
+            const monacoLanguageLoad = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const entry = performance.getEntriesByName('skai.monaco.language-load:markdown').at(-1); if (entry) return { durationMs: Math.round(entry.duration * 100) / 100, measured: true, language: 'markdown' }; await new Promise((resolve) => setTimeout(resolve, 25)); } return { durationMs: null, measured: false, language: 'markdown' }; })()`);
+            if (!monacoLanguageLoad.measured || !Number.isFinite(monacoLanguageLoad.durationMs) || monacoLanguageLoad.durationMs < 0) throw new Error(`Monaco markdown language timing was not recorded after the README editor loaded: ${JSON.stringify(monacoLanguageLoad)}`);
+            console.log(`[monaco-language-load] ${JSON.stringify(monacoLanguageLoad)}`);
             const narrowEditor = await cdp.evaluate(`(document.querySelector('.coding-project-browser.is-editor-panel')?.getBoundingClientRect().width ?? 0) <= 620`);
             if (narrowEditor) {
               await clickButtonText(cdp, "Reveal in tree", ".coding-project-browser.is-editor-panel .file-editor-heading-copy");

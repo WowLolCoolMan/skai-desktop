@@ -40,6 +40,9 @@ Coding restart/session ownership is split deliberately: project selection and
 file hydration live in `features/coding/useCodingWorkspace.ts`, while active
 thread/tab restoration lives in `app/useWorkspaceSessionTabs.ts`. Pane pages
 remain scoped by project/thread in `features/coding/useCodingPaneWorkspace.ts`.
+The Monaco shell and worker setup live in `features/coding/monacoSetup.ts`; its
+language registries are loaded on demand by `monacoEditors.ts` after the active
+file language is known, keeping language payloads out of the first editor chunk.
 
 ## 4) Naming and Organization Rules
 

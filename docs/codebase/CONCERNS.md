@@ -34,7 +34,7 @@
 
 | Concern | Evidence | Current symptom | Scaling risk | Suggested improvement |
 |---|---|---|---|---|
-| Large renderer/Monaco chunks | `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `scripts/check-renderer-bundle.cjs` | Vite warns about large bundles; first-use timing now has a packaged baseline | Slower first load and memory pressure | Keep Monaco lazy; `npm run check:renderer-bundle` guards the startup/lazy boundary, use `[monaco-first-use]` evidence for regressions, and pursue deeper language splitting |
+| Large renderer/Monaco chunks | `docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `scripts/check-renderer-bundle.cjs` | Vite warns about large bundles; first-use and markdown language timing now have packaged baselines | Slower first load and memory pressure | Keep Monaco and language registries lazy; `npm run check:renderer-bundle` guards both boundaries and use `[monaco-first-use]`/`[monaco-language-load]` evidence for regressions |
 | Sequential provider/runtime work | `docs/engineering/INTEGRATIONS.md` | Adapters have local bounds but no shared retry/backoff | Slow or repeated failures under poor runtimes | Add a shared health/backoff contract only after evidence |
 | Growing conversation/task stores | `docs/codebase/.codebase-scan.txt`, Agent Host stores | JSON reads/recovery become more expensive | Startup and cleanup latency grows with history | Measure real profile growth and add retention/indexing slices |
 

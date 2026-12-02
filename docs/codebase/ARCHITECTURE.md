@@ -32,9 +32,11 @@ user action -> React feature/hook -> typed preload -> Electron/Agent Host reques
 | Core services | persistence, provider adapters, policy, bounded operations | desktop window concerns | `native/SkaiDesktop.Core/Services` |
 | Smoke scripts | disposable black-box acceptance | production behavior | `scripts/smoke-electron-ui-matrix.cjs` |
 
-The renderer keeps the Coding editor behind a lazy `monacoEditors` chunk;
-`scripts/check-renderer-bundle.cjs` verifies that boundary after each build so
-route startup does not accidentally import Monaco.
+The renderer keeps the Coding editor behind a lazy `monacoEditors` chunk and
+loads each selected file's Monarch language definition as a follow-on chunk;
+`scripts/check-renderer-bundle.cjs` verifies both boundaries after each build so
+route startup does not accidentally import Monaco or eagerly initialize every
+language.
 
 ## 4) Reused Patterns
 

@@ -18,8 +18,10 @@ const assets = fs.readdirSync(assetsDir).map((name) => {
 });
 const startup = assets.filter((asset) => /^index-.*\.js$/.test(asset.name));
 const monaco = assets.filter((asset) => /^monacoEditors-.*\.js$/.test(asset.name));
+const monacoLanguage = assets.filter((asset) => /^(?:register|javascript)-.*\.js$/.test(asset.name));
 if (startup.length === 0) fail("no hashed startup index JavaScript chunk was found");
 if (monaco.length === 0) fail("no lazy Monaco editor chunk was found");
+if (monacoLanguage.length === 0) fail("no lazy Monaco language chunk was found");
 
 const startupBytes = startup.reduce((sum, asset) => sum + asset.bytes, 0);
 if (startupBytes > maxStartupBytes) fail(`startup JavaScript is ${startupBytes} bytes; expected <= ${maxStartupBytes}`);
@@ -37,6 +39,8 @@ console.log(`[renderer-bundle] passed ${JSON.stringify({
   startupBytes,
   monacoChunks: monaco.map(({ name, bytes }) => ({ name, bytes })),
   monacoBytes,
+  monacoLanguageChunks: monacoLanguage.map(({ name, bytes }) => ({ name, bytes })),
+  monacoLanguageBytes: monacoLanguage.reduce((sum, asset) => sum + asset.bytes, 0),
   maxStartupBytes,
   maxMonacoBytes,
 })}`);
