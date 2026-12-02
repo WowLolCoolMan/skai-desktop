@@ -49,6 +49,12 @@ conversation ID from the selected project's existing Coding Agent thread before
 the pane-scoped Side chat can create work. This keeps project, thread, and pane
 state aligned without changing the host protocol.
 
+Persona Workshop applies the same conservative continuity rule to its library:
+the selected persona is kept in device-local UI state and reconciled against the
+latest `persona.list` response, so returning from a thread or reopening the app
+does not silently switch profiles. The preference is presentation-only and
+never enters persona prompts or host persistence.
+
 ## 5) Known Architectural Risks
 
 - Client and host contracts are handwritten rather than generated; drift can surface only at runtime (`docs/codebase/CONCERNS.md`, `apps/desktop/shared/contracts.ts`).

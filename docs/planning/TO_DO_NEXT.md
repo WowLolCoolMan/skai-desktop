@@ -44,6 +44,18 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
 
+### Persona library selection continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persona Workshop now keeps the selected library profile in
+  device-local presentation state and reconciles it against the latest persona
+  list. Returning from a persona thread or reopening the app no longer silently
+  switches to the first profile; Persona and Pet remain separate pages.
+- **Evidence:** `npm run desktop:typecheck` and the focused packaged Persona
+  matrix (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop
+  UI_MATRIX_EXERCISE_PERSONA=1 npm run smoke:electron:ui-matrix`) passed across
+  five window sizes, including the return-to-library selection assertion.
+
 ### Coding workspace restore and Side chat link — completed in this slice
 
 - **Status / owner:** Done · Codex

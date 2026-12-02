@@ -27,6 +27,7 @@
 ## 4) Error and Logging Conventions
 
 - Renderer calls handle structured `{ ok, result, error }` responses and expose loading/error/empty/retry states (`apps/desktop/src/features`).
+- Presentation-only preferences use best-effort `localStorage` with a safe fallback, and are reconciled against the latest host response before rendering a selected item.
 - Agent Host catches request failures and serializes protocol errors; invalid JSON is reported without terminating the loop (`services/agent-host/Protocol/AgentHostLoop.Host.cs`).
 - Boundary validators reject malformed paths, URLs, sizes, and unsupported routes before side effects (`services/agent-host/Protocol/AgentHostLoop.RequestValidation.cs`).
 - Smoke scripts use explicit failure messages and disposable profile paths; sensitive model/chat content is not printed by acceptance scripts.

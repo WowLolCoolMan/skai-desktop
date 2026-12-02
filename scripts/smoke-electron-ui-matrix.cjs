@@ -1697,6 +1697,8 @@ async function main() {
           await clickButtonText(cdp, "Persona library", ".persona-workshop-nav");
           const libraryRestored = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if (document.querySelector('.persona-library-picker')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!libraryRestored) throw new Error("Persona library did not return after opening the seeded conversation.");
+          const restoredLibraryPersona = await cdp.evaluate(`document.querySelector('.persona-library-detail h2')?.textContent?.trim()`);
+          if (restoredLibraryPersona !== "Release Engineer") throw new Error(`Returning from the persona thread selected the wrong library profile: ${restoredLibraryPersona}`);
           const duplicateControl = await cdp.evaluate(`([...document.querySelectorAll('.persona-library-profile-actions button')].find((button) => button.textContent?.trim() === 'Duplicate')?.click(), Boolean([...document.querySelectorAll('.persona-library-profile-actions button')].find((button) => button.textContent?.trim() === 'Duplicate')))`);
           if (!duplicateControl) throw new Error('Persona details did not expose the Duplicate workflow.');
           const personaCopyReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if (document.querySelector('.persona-library-detail h2')?.textContent?.trim() === 'Release Engineer copy') return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);

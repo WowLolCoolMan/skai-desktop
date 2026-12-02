@@ -7,6 +7,12 @@ what they cover.
 
 ## Current continuation — 2026-12-02
 
+Persona Workshop now restores the last selected library profile in device-local
+UI state and reconciles that choice with the current persona list. The packaged
+persona smoke opens a saved thread, returns to the library, and verifies the
+same profile remains selected before duplicate/create checks; this does not
+change persona prompts or host persistence.
+
 The GitHub slice now includes a bounded device-flow setup in Settings →
 Integrations. The packaged Settings smoke verifies public client-ID setup and
 the no-client-ID guard; Agent Host advertises and dispatches
