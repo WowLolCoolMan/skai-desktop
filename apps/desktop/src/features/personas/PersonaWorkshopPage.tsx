@@ -166,6 +166,7 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       await refreshPersonas();
       return;
     }
+    if (!group) selectLibraryPersona(selected[0].id);
     const title = group ? (groupName.trim() || selected.map((item) => item.name).join(" + ")) : `Chat with ${selected[0].name}`;
     const response = await request("conversation.save", { title, mode: "ChatBot", responseMode: "think", model, modelProvider: provider, messages: [], ...(group ? { isPersonaGroup: true, personaIds } : { personaId: personaIds[0] }) });
     if (!response.ok) { setError(response.error?.message ?? "A persona thread could not be created."); return; }
@@ -182,7 +183,10 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
     open("chat", group ? null : personaIds[0], id);
     void loadThreads(false);
   };
-  const openExistingThread = (thread: DesktopConversation) => open("chat", thread.personaId ?? null, thread.id);
+  const openExistingThread = (thread: DesktopConversation) => {
+    if (!thread.isPersonaGroup && thread.personaId) selectLibraryPersona(thread.personaId);
+    open("chat", thread.personaId ?? null, thread.id);
+  };
   const saveMessages = async (id: string, title: string, next: ThreadMessage[], personaIds: string[], group: boolean) => {
     const response = await request("conversation.save", { id, title, mode: "ChatBot", responseMode: "think", model, modelProvider: provider, messages: next, ...(group ? { isPersonaGroup: true, personaIds } : { personaId: personaIds[0] }) });
     if (!response.ok) throw new Error(response.error?.message ?? "The persona conversation could not be saved.");
