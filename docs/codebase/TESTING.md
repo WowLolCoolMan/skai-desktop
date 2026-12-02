@@ -50,10 +50,10 @@ npm run smoke:agent-host
   Agent Host version, rejects duplicate method names, and fails when
   `runtime.health` advertises a method without a dispatcher. It also fails if
   a dispatcher method is omitted from the advertised capability surface. The
-  current surface includes the GitHub status and repository-listing seam.
+  current surface includes GitHub status, device-flow auth, and repository-listing seams.
 - `smoke:agent-host` also verifies that GitHub status never returns a token and
-  that repository listing stays explicitly gated when the isolated profile has
-  no connection.
+  that device-flow begin requires a client ID and repository listing stays
+  explicitly gated when the isolated profile has no connection.
 - The packaged UI matrix can exercise the user-visible Settings → Integrations
   readiness row with `UI_MATRIX_ROUTE=settings
   UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it verifies the Open Coding and Refresh
@@ -64,6 +64,9 @@ npm run smoke:agent-host
   `UI_MATRIX_ROUTE=projects UI_MATRIX_EXERCISE_GITHUB_REPOSITORIES=1`; it
   verifies the panel, connection-gated empty state, retry action, and safe
   `github.repositories.list` response without requiring a live GitHub token.
+- The Settings exercise also verifies the no-client-ID auth guard with
+  `UI_MATRIX_ROUTE=settings UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it does not
+  contact GitHub or create a credential in the isolated profile.
 - Known gaps: Monaco typing/save E2E needs a stable packaged acceptance path; real microphone/voice quality, native Linux compositor, signed release lifecycle, and some external integrations remain environment-dependent (`docs/planning/SKAI_PREMIUM_UI_PROGRESS.md`, `docs/operations/RELEASE_READINESS.md`).
 
 ## 6) Evidence

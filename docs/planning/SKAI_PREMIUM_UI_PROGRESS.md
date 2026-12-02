@@ -5,6 +5,16 @@ handoffs and temporary screenshot paths. The live Electron artifact and the
 automated acceptance scripts are authoritative; this document only summarizes
 what they cover.
 
+## Current continuation — 2026-12-02
+
+The GitHub slice now includes a bounded device-flow setup in Settings →
+Integrations. The packaged Settings smoke verifies public client-ID setup and
+the no-client-ID guard; Agent Host advertises and dispatches
+`github.auth.begin/poll/cancel`, while credentials remain host-side. Projects
+repository browsing is still read-only and connection-gated. Live GitHub
+consent/denial, refresh-token lifecycle, and clone-as-project acceptance remain
+open; do not treat this slice as live-account evidence.
+
 ## Release loop audit — 2026-11-28
 
 The release loop is active. This section is the single triaged issue ledger;
@@ -126,10 +136,10 @@ builds shared compiler outputs; its isolated rerun passed.
   synthesis works. The focused model matrix passed at all five window sizes;
   screenshot: `evidence-model-installed-1440.png`.
 - `npm run smoke:electron:ui-matrix` completed for Models with no runtime
-  errors. The broad Revision 4 visual comparison remains in progress. #17 has
-  core GitHub service code but no desktop Agent Host/renderer bridge for device
-  authorization, repository listing, or clone/open; an isolated repository and
-  scoped test authorization will also be needed after that workflow is wired.
+  errors. The broad Revision 4 visual comparison remains in progress. #17's
+  desktop bridge now covers bounded device authorization and repository listing;
+  an isolated repository, scoped test authorization, live denial/consent, and
+  clone/open acceptance are still required.
 
 ## Targeted Revision 4 continuity pass — 2026-11-24
 

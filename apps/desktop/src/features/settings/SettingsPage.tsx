@@ -551,6 +551,10 @@ function Integration({ title, detail, status }: { title: string; detail: string;
 
 function GitHubIntegration({ onNavigate }: { onNavigate: (route: Route) => void }) {
   const [status, setStatus] = useState<{ storageAvailable: boolean; storageMethod?: string; credentialConfigured: boolean; connected: boolean; message?: string } | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [clientIdSaving, setClientIdSaving] = useState(false);
+  const [auth, setAuth] = useState<{ id: string; userCode: string; verificationUri: string; expiresAt: string; intervalSeconds: number; retryAfterSeconds?: number; status: "pending" | "error" } | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const refresh = async () => {
     if (busy) return;
@@ -561,8 +565,53 @@ function GitHubIntegration({ onNavigate }: { onNavigate: (route: Route) => void 
       else setStatus(null);
     } finally { setBusy(false); }
   };
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+    void (async () => {
+      const response = await window.skaiAgent?.request("settings.get");
+      if (response?.ok) setClientId((response.result as { githubAppClientId?: string }).githubAppClientId ?? "");
+    })();
+  }, []);
+  useEffect(() => {
+    if (!auth || auth.status !== "pending") return;
+    const timer = window.setTimeout(async () => {
+      const response = await window.skaiAgent?.request("github.auth.poll", { id: auth.id });
+      if (!response?.ok) {
+        setAuth(null);
+        setAuthError(response?.error?.message ?? "GitHub sign-in could not be checked.");
+        return;
+      }
+      const result = response.result as { status?: string; retryAfterSeconds?: number };
+      if (result.status === "connected") {
+        setAuth(null); setAuthError(null); await refresh();
+      } else setAuth({ ...auth, retryAfterSeconds: result.retryAfterSeconds ?? auth.intervalSeconds });
+    }, Math.max(5, auth.retryAfterSeconds ?? auth.intervalSeconds) * 1000);
+    return () => window.clearTimeout(timer);
+  }, [auth]);
+  const saveClientId = async () => {
+    if (clientIdSaving) return;
+    setClientIdSaving(true); setAuthError(null);
+    try {
+      const response = await window.skaiAgent?.request("settings.save", { githubAppClientId: clientId.trim() });
+      if (!response?.ok) throw new Error(response?.error?.message ?? "The GitHub App client ID could not be saved.");
+      setClientId(clientId.trim());
+    } catch (error) { setAuthError(error instanceof Error ? error.message : "The GitHub App client ID could not be saved."); }
+    finally { setClientIdSaving(false); }
+  };
+  const beginAuth = async () => {
+    setAuthError(null);
+    const response = await window.skaiAgent?.request("github.auth.begin", { clientId: clientId.trim() });
+    if (!response?.ok) { setAuthError(response?.error?.message ?? "GitHub sign-in could not start."); return; }
+    const result = response.result as { id: string; userCode: string; verificationUri: string; expiresAt: string; intervalSeconds: number };
+    setAuth({ ...result, status: "pending" });
+    await window.skaiAgent?.updates?.open(result.verificationUri);
+  };
+  const cancelAuth = async () => {
+    if (!auth) return;
+    await window.skaiAgent?.request("github.auth.cancel", { id: auth.id });
+    setAuth(null); setAuthError(null);
+  };
   const connected = status?.connected === true;
   const detail = !status ? "Checking protected GitHub credential storage…" : connected ? "Connected for explicit repository workflows. Credentials stay inside Agent Host." : status.storageAvailable ? "Secure storage is ready. Connect GitHub before browsing repositories; local Git review remains available in Coding." : status.message ?? "Secure GitHub credential storage is unavailable on this device.";
-  return <div className="settings-provider-row"><span><strong>GitHub project workflow</strong><small>{detail}{status?.storageMethod ? ` · ${status.storageMethod}` : ""}</small></span><div className="settings-provider-actions"><StatusBadge tone={connected ? "success" : status?.storageAvailable ? "warning" : "neutral"}>{connected ? "Connected" : status?.storageAvailable ? "Needs setup" : "Unavailable"}</StatusBadge><Button variant="ghost" type="button" onClick={() => onNavigate("coding")}>Open Coding</Button><Button variant="ghost" type="button" disabled={busy} onClick={() => void refresh()}>{busy ? "Checking…" : "Refresh"}</Button></div></div>;
+  return <div className="settings-provider-row settings-github-integration"><span><strong>GitHub project workflow</strong><small>{detail}{status?.storageMethod ? ` · ${status.storageMethod}` : ""}</small></span><div className="settings-provider-actions"><StatusBadge tone={connected ? "success" : status?.storageAvailable ? "warning" : "neutral"}>{connected ? "Connected" : status?.storageAvailable ? "Needs setup" : "Unavailable"}</StatusBadge><Button variant="ghost" type="button" onClick={() => onNavigate("coding")}>Open Coding</Button><Button variant="ghost" type="button" disabled={busy} onClick={() => void refresh()}>{busy ? "Checking…" : "Refresh"}</Button></div>{!connected && status?.storageAvailable && <div className="settings-github-setup"><label><span>GitHub App client ID</span><input value={clientId} onChange={(event) => setClientId(event.target.value)} placeholder="Iv1.…" autoComplete="off" /></label><div><Button variant="secondary" type="button" disabled={clientIdSaving || !clientId.trim()} onClick={() => void saveClientId()}>{clientIdSaving ? "Saving…" : "Save client ID"}</Button><Button type="button" disabled={!clientId.trim() || Boolean(auth)} onClick={() => void beginAuth()}>Connect GitHub</Button></div><small>The client ID is public app configuration, not a secret. Skai stores the resulting token in protected OS credential storage.</small></div>}{auth && <div className="settings-github-auth" role="status"><strong>Enter this code on GitHub: {auth.userCode}</strong><span>Waiting for authorization…</span><div><Button variant="ghost" type="button" onClick={() => void window.skaiAgent?.updates?.open(auth.verificationUri)}>Open github.com</Button><Button variant="secondary" type="button" onClick={() => void cancelAuth()}>Cancel</Button></div></div>}{authError && <p className="form-error" role="alert">{authError}</p>}</div>;
 }

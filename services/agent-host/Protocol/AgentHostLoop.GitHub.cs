@@ -5,6 +5,56 @@ namespace SkaiDesktop.AgentHost.Protocol;
 
 public static partial class AgentHostLoop
 {
+    private static AgentResponse BeginGitHubAuthorization(AgentRequest request)
+    {
+        var settings = CreateSettingsStore().Load();
+        var clientId = OptionalString(request, "clientId")?.Trim() ?? settings.GitHubAppClientId;
+        if (string.IsNullOrWhiteSpace(clientId))
+            throw new InvalidOperationException("Enter a GitHub App client ID before connecting.");
+        var authorization = new GitHubDeviceFlow().BeginAsync(clientId).GetAwaiter().GetResult();
+        var id = Guid.NewGuid().ToString("N");
+        lock (GitHubDeviceAuthorizationsGate)
+        {
+            foreach (var expired in GitHubDeviceAuthorizations.Where(item => item.Value.ExpiresAt <= DateTimeOffset.UtcNow).Select(item => item.Key).ToArray())
+                GitHubDeviceAuthorizations.Remove(expired);
+            GitHubDeviceAuthorizations[id] = authorization;
+        }
+        return new(ProtocolVersion, request.Id, true, new
+        {
+            id,
+            userCode = authorization.UserCode,
+            verificationUri = authorization.VerificationUri.AbsoluteUri,
+            expiresAt = authorization.ExpiresAt,
+            intervalSeconds = authorization.IntervalSeconds,
+            status = "pending"
+        });
+    }
+
+    private static AgentResponse PollGitHubAuthorization(AgentRequest request)
+    {
+        var id = RequiredBoundedString(request, "id", 64);
+        GitHubDeviceAuthorization authorization;
+        lock (GitHubDeviceAuthorizationsGate)
+        {
+            if (!GitHubDeviceAuthorizations.TryGetValue(id, out authorization!))
+                throw new InvalidOperationException("The GitHub sign-in session is no longer available. Start again.");
+        }
+        var result = new GitHubDeviceFlow().PollAsync(authorization).GetAwaiter().GetResult();
+        if (result.IsPending)
+            return new(ProtocolVersion, request.Id, true, new { id, status = "pending", retryAfterSeconds = result.RetryAfterSeconds ?? authorization.IntervalSeconds });
+        var credential = result.Credential ?? throw new InvalidOperationException("GitHub did not return a sign-in credential.");
+        CreateGitHubCredentialStore().WriteAsync(credential.AccessToken).GetAwaiter().GetResult();
+        lock (GitHubDeviceAuthorizationsGate) GitHubDeviceAuthorizations.Remove(id);
+        return new(ProtocolVersion, request.Id, true, new { id, status = "connected" });
+    }
+
+    private static AgentResponse CancelGitHubAuthorization(AgentRequest request)
+    {
+        var id = RequiredBoundedString(request, "id", 64);
+        lock (GitHubDeviceAuthorizationsGate) GitHubDeviceAuthorizations.Remove(id);
+        return new(ProtocolVersion, request.Id, true, new { id, status = "cancelled" });
+    }
+
     private static AgentResponse GetGitHubStatus(AgentRequest request)
     {
         var settings = CreateSettingsStore().Load();

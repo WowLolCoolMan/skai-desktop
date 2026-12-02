@@ -46,6 +46,8 @@ public static partial class AgentHostLoop
     private static readonly CloudVoiceCredentialStore VoiceCredentials = new();
     private static readonly Dictionary<string, CancellationTokenSource> ActiveChatCancellations = new(StringComparer.Ordinal);
     private static readonly object ActiveChatCancellationsGate = new();
+    private static readonly Dictionary<string, GitHubDeviceAuthorization> GitHubDeviceAuthorizations = new(StringComparer.Ordinal);
+    private static readonly object GitHubDeviceAuthorizationsGate = new();
 
     private static JsonSettingsStore CreateSettingsStore() =>
         new(Environment.GetEnvironmentVariable("SRAI_SETTINGS_PATH"));

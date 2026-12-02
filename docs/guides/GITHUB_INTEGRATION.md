@@ -1,10 +1,10 @@
 # GitHub connection and repository workflow
 
-Skai Desktop currently exposes credential-safe GitHub readiness in Settings →
-Integrations and a read-only, connection-gated repository browser in Projects.
-Local Git review/commit/push remains available in Coding. Device-flow sign-in
-and clone-as-project are planned follow-up slices; this guide describes the
-target contract without implying those UI paths are shipped.
+Skai Desktop exposes credential-safe GitHub readiness and device-flow setup in
+Settings → Integrations, plus a read-only, connection-gated repository browser
+in Projects. Local Git review/commit/push remains available in Coding.
+Clone-as-project is still a planned follow-up slice; this guide does not imply
+that cloning is shipped.
 
 Skai Desktop connects directly to GitHub from the desktop app. The GitHub access and refresh tokens are kept in the operating system credential store. Repository browsing, cloning, and pushing happen only when the user asks for them.
 
@@ -22,24 +22,30 @@ The app requests offline_access so expiring GitHub App user tokens can be refres
 
 ## Current shipped workflow
 
-1. Open Settings → Integrations and review the GitHub readiness row. It never
-   exposes a token to the renderer.
-2. Open Projects → GitHub repositories. When GitHub is not connected, the page
+1. Open Settings → Integrations and enter the GitHub App public Client ID. It is
+   stored in ordinary settings because it is not a secret; no client secret is
+   requested.
+2. Click **Connect GitHub**. Skai starts device authorization in Agent Host,
+   opens the approved GitHub verification URL, and shows the short user code.
+   Polling stays in Agent Host; on success only the access token is written to
+   protected OS credential storage. Canceling or a failed poll clears the local
+   pending session.
+3. Open Projects → GitHub repositories. When GitHub is not connected, the page
    explains the missing setup and provides a retry/open-Integrations action.
-3. When a connection exists, the browser can show a bounded repository summary
+4. When a connection exists, the browser can show a bounded repository summary
    and open the repository on GitHub. It is intentionally read-only for now;
    cloning and adding a repository as a local project are not yet available.
-4. Use Coding for local Git review, commit, push, and pull-request workflows.
+5. Use Coding for local Git review, commit, push, and pull-request workflows.
    The reviewed status and contents are fingerprinted; if the repository
    changes before confirmation, the push is rejected and the review must be
    reopened.
 
 ## Planned follow-up
 
-Device-flow sign-in and clone-as-project will be added only after consent,
-access-denial, cancellation, conflict, retry, and isolated-repository
-acceptance checks are available. Do not use a production repository as a
-fixture.
+Live device-flow consent/denial, refresh-token lifecycle, and clone-as-project
+will be accepted only after consent, access-denial, cancellation, conflict,
+retry, and isolated-repository checks are available. Do not use a production
+repository as a fixture.
 
 The push action stages all changes Git sees in that repository, including untracked files not excluded by `.gitignore`. The review dialog shows changed paths, not a line-by-line diff. Review file contents and exclude local-only data before confirming. Commits are made locally before network push; if push fails, the local commit remains and the current branch can be retried after checking its status.
 
