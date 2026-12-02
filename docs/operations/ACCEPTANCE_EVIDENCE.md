@@ -660,3 +660,20 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: other Marketplace model
   families, remote-provider lifecycle behavior, and non-Windows runtimes remain
   open under the Marketplace release ledger.
+
+### Slice 38 — REA MCP Marketplace lifecycle
+
+- Outcome: the reviewed REA Marketplace entry installs into an isolated local
+  npm cache, connects through Agent Host, exposes its discovered tool manifest,
+  and revokes cleanly without leaving the connection usable.
+- Success check: `npm run smoke:rea-mcp` passed on 2026-12-02; the smoke
+  validated 207 tools, invoked one explicitly read-only tool, revoked the
+  process, and confirmed the revoked connection could not be reused.
+- Failure check: the smoke rejects missing package provenance, a non-read-only
+  invocation, or a revoked connection that still responds.
+- Disposable profile / cleanup: the npm cache, Agent Host build output, and
+  connection data are isolated under the smoke profile and removed afterward.
+- Network and privacy boundary: installation and invocation stay inside the
+  local Agent Host/MCP boundary; no hosted Skai inference is used.
+- Unverified platforms, integrations, or hardware: other Marketplace MCP
+  packages, remote connection flows, and non-Windows runtimes remain open.
