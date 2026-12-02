@@ -50,9 +50,10 @@ npm run smoke:agent-host
   Agent Host version, rejects duplicate method names, and fails when
   `runtime.health` advertises a method without a dispatcher. It also fails if
   a dispatcher method is omitted from the advertised capability surface. The
-  current surface includes GitHub status, device-flow auth, and repository-listing seams.
+  current surface includes GitHub status, device-flow auth, repository-listing,
+  and guarded clone-operation seams.
 - `smoke:agent-host` also verifies that GitHub status never returns a token and
-  that device-flow begin requires a client ID and repository listing stays
+  that device-flow begin, repository cloning, and repository listing stay
   explicitly gated when the isolated profile has no connection.
 - The packaged UI matrix can exercise the user-visible Settings → Integrations
   readiness row with `UI_MATRIX_ROUTE=settings
@@ -62,8 +63,9 @@ npm run smoke:agent-host
   asserting disclosure text, reducing timing-sensitive false failures.
 - The same matrix can exercise the Projects repository browser with
   `UI_MATRIX_ROUTE=projects UI_MATRIX_EXERCISE_GITHUB_REPOSITORIES=1`; it
-  verifies the panel, connection-gated empty state, retry action, and safe
-  `github.repositories.list` response without requiring a live GitHub token.
+  verifies the panel, connection-gated empty state, clone guidance, retry
+  action, and safe `github.repositories.list` response without requiring a
+  live GitHub token.
 - The Settings exercise also verifies the no-client-ID auth guard with
   `UI_MATRIX_ROUTE=settings UI_MATRIX_EXERCISE_GITHUB_STATUS=1`; it does not
   contact GitHub or create a credential in the isolated profile.

@@ -98,6 +98,18 @@ type GitHubRepositorySnapshot = {
   repositories?: GitHubRepositorySummary[];
 };
 
+type GitHubCloneState = {
+  id: string;
+  repositoryId: number;
+  repository?: string | null;
+  status: "running" | "completed" | "cancelled" | "failed";
+  projectId?: string | null;
+  projectName?: string | null;
+  folderPath?: string | null;
+  progress?: string[];
+  error?: string | null;
+};
+
 function ProjectActivityTimeline({ projectId, projectName, tasks, events, busy, onRefresh }: { projectId: string; projectName: string; tasks: DesktopTask[]; events: DesktopProjectActivityEvent[]; busy: boolean; onRefresh: () => void }) {
   const [open, setOpen] = useState(false);
   const titleId = `project-activity-title-${useId().replaceAll(":", "")}`;
@@ -186,6 +198,8 @@ export function CodingPage({ conversation, conversationId = null, workspaceTabId
   const [githubBrowserError, setGithubBrowserError] = useState<string | null>(null);
   const [githubSnapshot, setGithubSnapshot] = useState<GitHubRepositorySnapshot | null>(null);
   const [githubRepositoryQuery, setGithubRepositoryQuery] = useState("");
+  const [githubClone, setGithubClone] = useState<GitHubCloneState | null>(null);
+  const [githubCloneError, setGithubCloneError] = useState<string | null>(null);
   const [projectModelChoice, setProjectModelChoice] = useState("");
   const [projectTools, setProjectTools] = useState<string[]>(["Files", "Git", "Terminal"]);
   const projectNameRef = useRef<HTMLInputElement>(null);
@@ -286,6 +300,36 @@ export function CodingPage({ conversation, conversationId = null, workspaceTabId
     } finally { setGithubBrowserBusy(false); }
   };
 
+  const cloneGitHubRepository = async (repository: GitHubRepositorySummary) => {
+    if (githubClone?.status === "running") return;
+    setGithubCloneError(null);
+    const destinationParent = await onPickFolder();
+    if (!destinationParent) return;
+    const response = await window.skaiAgent?.request("github.repositories.clone.start", { repositoryId: repository.id, destinationParent });
+    if (!response?.ok) { setGithubCloneError(response?.error?.message ?? "GitHub repository clone could not start."); return; }
+    setGithubClone(response.result as GitHubCloneState);
+  };
+
+  useEffect(() => {
+    if (!githubClone || githubClone.status !== "running") return;
+    const timer = window.setTimeout(async () => {
+      const response = await window.skaiAgent?.request("github.repositories.clone.status", { id: githubClone.id });
+      if (!response?.ok) { setGithubClone({ ...githubClone, status: "failed", error: response?.error?.message ?? "GitHub clone status could not be read." }); return; }
+      const next = response.result as GitHubCloneState;
+      setGithubClone(next);
+      if (next.status === "completed" && next.projectId && next.projectName && next.folderPath) {
+        onOpenProject({ id: next.projectId, name: next.projectName, instructions: "", folderPaths: [next.folderPath], gitHubRepository: next.repository ?? null, updatedAt: new Date().toISOString() });
+      }
+    }, 1_000);
+    return () => window.clearTimeout(timer);
+  }, [githubClone, onOpenProject]);
+
+  const cancelGitHubClone = async () => {
+    if (!githubClone || githubClone.status !== "running") return;
+    const response = await window.skaiAgent?.request("github.repositories.clone.cancel", { id: githubClone.id });
+    if (response?.ok) setGithubClone(response.result as GitHubCloneState);
+  };
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const folder = params.get("createProjectFolder");
@@ -307,7 +351,7 @@ export function CodingPage({ conversation, conversationId = null, workspaceTabId
     {projectDirectory ? <>
       <PageHeader eyebrow="WORKSPACES" title="Projects" description="Open a project to work with its files, tasks, terminal, and changes." actions={<><Button variant="secondary" onClick={() => void loadGitHubRepositories()} disabled={githubBrowserBusy}><NavIcon name="project" />{githubBrowserBusy ? "Loading GitHub…" : "GitHub repositories"}</Button><Button variant="secondary" onClick={() => void openFolderAsProject()}><NavIcon name="project" />Open folder</Button><Button variant="primary" onClick={() => setDialogOpen(true)}><NavIcon name="plus" />New project</Button></>} />
       <div className="project-directory-toolbar"><label className="project-directory-search"><span className="sr-only">Search projects and folders</span><NavIcon name="search" /><input value={projectQuery} onChange={(event) => setProjectQuery(event.target.value)} placeholder="Search projects and folders…" /></label><span>{visibleProjects.length} {visibleProjects.length === 1 ? "project" : "projects"}</span></div>
-      {githubBrowserOpen && <section className="project-directory-github" aria-label="GitHub repositories"><div className="project-directory-github-heading"><div><p className="section-kicker">GITHUB WORKSPACE</p><h2>{githubSnapshot?.account?.login ? `Repositories for ${githubSnapshot.account.login}` : "Browse GitHub repositories"}</h2><p>Read-only browsing is scoped to the connected account. Clone and add-to-project will be offered in a follow-up workflow.</p></div><div className="project-directory-github-actions"><Button variant="ghost" type="button" onClick={() => setGithubBrowserOpen(false)}>Close</Button><Button variant="secondary" type="button" disabled={githubBrowserBusy} onClick={() => void loadGitHubRepositories()}>{githubBrowserBusy ? "Refreshing…" : "Refresh"}</Button></div></div>{githubBrowserError ? <div className="project-directory-github-empty"><strong>GitHub is not connected</strong><span>{githubBrowserError}</span><div><Button variant="secondary" type="button" onClick={() => onNavigate("settings")}>Open Integrations</Button><Button variant="ghost" type="button" disabled={githubBrowserBusy} onClick={() => void loadGitHubRepositories()}>Try again</Button></div></div> : <><label className="project-directory-search project-directory-github-search"><span className="sr-only">Search GitHub repositories</span><NavIcon name="search" /><input value={githubRepositoryQuery} onChange={(event) => setGithubRepositoryQuery(event.target.value)} placeholder="Filter repositories…" /></label><div className="project-directory-github-list">{(githubSnapshot?.repositories ?? []).filter((repository) => `${repository.fullName} ${repository.description ?? ""}`.toLowerCase().includes(githubRepositoryQuery.trim().toLowerCase())).map((repository) => <div className="project-directory-github-row" key={repository.id}><div><strong>{repository.fullName}</strong><span>{repository.isPrivate ? "Private" : "Public"} · {repository.defaultBranch || "default branch"}</span>{repository.description && <small>{repository.description}</small>}</div><Button variant="ghost" type="button" onClick={() => void window.skaiAgent?.updates?.open(repository.cloneUrl.replace(/\.git$/, ""))}>Open on GitHub</Button></div>)}{(githubSnapshot?.repositories ?? []).length === 0 && <p className="project-directory-github-empty">No repositories were returned for this account.</p>}{(githubSnapshot?.repositories ?? []).length > 0 && !(githubSnapshot?.repositories ?? []).some((repository) => `${repository.fullName} ${repository.description ?? ""}`.toLowerCase().includes(githubRepositoryQuery.trim().toLowerCase())) && <p className="project-directory-github-empty">No repositories match that filter.</p>}</div></>}</section>}
+      {githubBrowserOpen && <section className="project-directory-github" aria-label="GitHub repositories"><div className="project-directory-github-heading"><div><p className="section-kicker">GITHUB WORKSPACE</p><h2>{githubSnapshot?.account?.login ? `Repositories for ${githubSnapshot.account.login}` : "Browse GitHub repositories"}</h2><p>Browse the connected account, then explicitly clone a repository into a local project.</p></div><div className="project-directory-github-actions"><Button variant="ghost" type="button" onClick={() => setGithubBrowserOpen(false)}>Close</Button><Button variant="secondary" type="button" disabled={githubBrowserBusy} onClick={() => void loadGitHubRepositories()}>{githubBrowserBusy ? "Refreshing…" : "Refresh"}</Button></div></div>{githubBrowserError ? <div className="project-directory-github-empty"><strong>GitHub is not connected</strong><span>{githubBrowserError}</span><div><Button variant="secondary" type="button" onClick={() => onNavigate("settings")}>Open Integrations</Button><Button variant="ghost" type="button" disabled={githubBrowserBusy} onClick={() => void loadGitHubRepositories()}>Try again</Button></div></div> : <><label className="project-directory-search project-directory-github-search"><span className="sr-only">Search GitHub repositories</span><NavIcon name="search" /><input value={githubRepositoryQuery} onChange={(event) => setGithubRepositoryQuery(event.target.value)} placeholder="Filter repositories…" /></label>{githubClone && <div className={`project-directory-github-clone is-${githubClone.status}`} role={githubClone.status === "failed" ? "alert" : "status"}><div><strong>{githubClone.status === "running" ? `Cloning ${githubClone.repository ?? "repository"}…` : githubClone.status === "completed" ? "Project ready" : githubClone.status === "cancelled" ? "Clone cancelled" : "Clone needs attention"}</strong><span>{githubClone.error ?? githubClone.progress?.at(-1) ?? (githubClone.status === "completed" ? "Opening the Coding workspace…" : "")}</span></div>{githubClone.status === "running" && <Button variant="secondary" type="button" onClick={() => void cancelGitHubClone()}>Cancel</Button>}{githubClone.status === "failed" && <Button variant="ghost" type="button" onClick={() => setGithubClone(null)}>Dismiss</Button>}</div>}{githubCloneError && <p className="form-error" role="alert">{githubCloneError}</p>}<div className="project-directory-github-list">{(githubSnapshot?.repositories ?? []).filter((repository) => `${repository.fullName} ${repository.description ?? ""}`.toLowerCase().includes(githubRepositoryQuery.trim().toLowerCase())).map((repository) => <div className="project-directory-github-row" key={repository.id}><div><strong>{repository.fullName}</strong><span>{repository.isPrivate ? "Private" : "Public"} · {repository.defaultBranch || "default branch"}</span>{repository.description && <small>{repository.description}</small>}</div><div className="project-directory-github-row-actions"><Button variant="ghost" type="button" onClick={() => void window.skaiAgent?.updates?.open(repository.cloneUrl.replace(/\.git$/, ""))}>Open on GitHub</Button><Button variant="secondary" type="button" disabled={githubClone?.status === "running"} onClick={() => void cloneGitHubRepository(repository)}>Clone as project</Button></div></div>)}{(githubSnapshot?.repositories ?? []).length === 0 && <p className="project-directory-github-empty">No repositories were returned for this account.</p>}{(githubSnapshot?.repositories ?? []).length > 0 && !(githubSnapshot?.repositories ?? []).some((repository) => `${repository.fullName} ${repository.description ?? ""}`.toLowerCase().includes(githubRepositoryQuery.trim().toLowerCase())) && <p className="project-directory-github-empty">No repositories match that filter.</p>}</div></>}</section>}
       {visibleProjects.length === 0 ? <div className="project-directory-empty"><EmptyState title={projects.length === 0 ? "No projects yet" : "No projects match"} description={projects.length === 0 ? "Open a folder or create a project to get started." : "Try a different name or folder path."} action={projects.length === 0 ? <Button variant="secondary" onClick={() => void openFolderAsProject()}><NavIcon name="project" />Open folder</Button> : undefined} /></div> : <div className="project-directory-table" role="table" aria-label="Projects"><div className="project-directory-row project-directory-head" role="row"><span role="columnheader">Name</span><span role="columnheader">Path</span><span role="columnheader">Activity</span><span aria-hidden="true" /></div>{visibleProjects.map((project) => { const projectTaskCount = tasks.filter((task) => task.projectId === project.id).length; const activeProjectTaskCount = tasks.filter((task) => task.projectId === project.id && ["queued", "running", "verifying", "awaiting_approval"].includes(task.status)).length; return <div className="project-directory-row" role="row" key={project.id}><button type="button" className="project-directory-open" role="cell" onClick={() => onOpenProject(project)}><NavIcon name="project" /><span>{project.name}</span></button><span className="project-directory-path" role="cell" title={project.folderPaths.join("\n")}>{project.folderPaths[0] || "No folder connected"}</span><span className="project-directory-activity" role="cell"><strong>{activeProjectTaskCount ? `${activeProjectTaskCount} active` : "Ready"}</strong><small>{projectTaskCount} task{projectTaskCount === 1 ? "" : "s"} · {new Date(project.updatedAt).toLocaleDateString()}</small></span><button type="button" className="project-directory-open-action" role="cell" aria-label={`Open ${project.name}`} onClick={() => onOpenProject(project)}><NavIcon name="arrow-right" /></button></div>; })}</div>}
     </> : <>
       {!selectedProject && <div className="coding-empty-actions"><Button variant="primary" onClick={() => onNavigate("projects")}><NavIcon name="plus" />New coding thread</Button><span>Choose a project first; every coding thread stays attached to a workspace.</span></div>}

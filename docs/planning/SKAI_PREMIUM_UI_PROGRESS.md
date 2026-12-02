@@ -11,9 +11,11 @@ The GitHub slice now includes a bounded device-flow setup in Settings →
 Integrations. The packaged Settings smoke verifies public client-ID setup and
 the no-client-ID guard; Agent Host advertises and dispatches
 `github.auth.begin/poll/cancel`, while credentials remain host-side. Projects
-repository browsing is still read-only and connection-gated. Live GitHub
-consent/denial, refresh-token lifecycle, and clone-as-project acceptance remain
-open; do not treat this slice as live-account evidence.
+repository browsing is connection-gated and now offers an explicit
+Clone-as-project operation with host-side revalidation, progress, cancellation,
+project persistence, and Coding handoff. Live GitHub consent/denial,
+refresh-token lifecycle, partial-clone cleanup, and clone conflict/retry
+acceptance remain open; do not treat this slice as live-account evidence.
 
 ## Release loop audit — 2026-11-28
 

@@ -187,8 +187,8 @@ Mark an item done only when the linked workflow has evidence.
   without returning credentials, while `github.repositories.list` reads the
   protected token only inside Agent Host and returns a bounded account/repository
   projection. Repository browsing remains explicitly gated until the user
-  connects GitHub; clone-as-project is still intentionally open.
-- **Evidence:** `npm run check:protocol-contract` (171 advertised methods),
+  connects GitHub; clone-as-project is now a separate guarded operation.
+- **Evidence:** `npm run check:protocol-contract` (174 advertised methods),
   `npm run desktop:typecheck`, and `npm run smoke:agent-host` (secure storage
   status plus unauthenticated repository-list gating in an isolated profile).
 
@@ -210,9 +210,9 @@ Mark an item done only when the linked workflow has evidence.
   through Settings → Integrations: the public client ID is saved in settings,
   the user code is opened on GitHub, polling stays in Agent Host, and only the
   resulting access token is written to protected credential storage. Live
-  consent/denial, refresh-token lifecycle, clone as a local project, and
-  conflict/cancellation acceptance remain open and must not be implied by the
-  browser.
+  consent/denial, refresh-token lifecycle, partial-clone cleanup,
+  conflict/cancellation, and retry acceptance remain open and must not be
+  implied by the browser.
 
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; remaining
@@ -520,11 +520,14 @@ Mark an item done only when the linked workflow has evidence.
     Agent Host and Settings now expose a bounded device-flow setup: the public
     GitHub App client ID is configured in-app, verification is opened in the
     browser, polling remains host-side, and the access token is stored through
-    protected credential storage. The remaining work is live consent/denial and
-    refresh-token acceptance plus a consented clone-as-project journey. Verify
-    consent denial, access, repo selection/open, conflict, cancellation, and
-    retry using an isolated repository and scoped test authorization. Do not use
-    a production repository as a fixture.
+    protected credential storage. Projects now offers a guarded **Clone as
+    project** operation: the host rechecks the authorized repository, clones
+    into a user-selected existing parent, saves a local project, and opens
+    Coding; status and cancellation are explicit protocol operations. The
+    remaining work is live consent/denial, refresh-token acceptance,
+    partial-clone cleanup, conflict, cancellation, and retry acceptance using
+    an isolated repository and scoped test authorization. Do not use a
+    production repository as a fixture.
 
 ## Next up
 
