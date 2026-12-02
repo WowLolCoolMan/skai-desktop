@@ -44,6 +44,19 @@ must retain the same focused-evidence, contract-preserving, push-to-main loop.
 - **Evidence:** `npm run smoke:marketplace-host` (0 warnings, 0 errors).
 Mark an item done only when the linked workflow has evidence.
 
+### Native core regression coverage — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Re-ran the full native Core test suite after the documentation and
+  packaged-workflow slices. Persistence, redaction, provider boundaries,
+  model/context preflight, Git review, sandbox, durable agent tasks, worktree
+  leases, retention, cancellation, and startup recovery all completed without
+  a failing assertion.
+- **Evidence:** `npm test` (exit 0; `Native core checks passed.`). The run
+  still emits expected Windows API analyzer warnings (`CA1416`) because the
+  cross-platform build reaches Windows-only adapters; no test or build error
+  was reported.
+
 ### Engineering health gate — completed in this pass
 
 - **Status / owner:** Done · Codex
