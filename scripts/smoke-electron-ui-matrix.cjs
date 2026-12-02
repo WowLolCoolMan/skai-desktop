@@ -1664,6 +1664,11 @@ async function main() {
           const seededChatReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if (document.querySelectorAll('.persona-chat-message').length >= 2) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           const seededChat = await cdp.evaluate(`(() => ({ title: document.querySelector('.persona-chat-content h1')?.textContent?.trim(), messages: [...document.querySelectorAll('.persona-chat-message p')].map((item) => item.textContent?.trim()).filter(Boolean), composer: Boolean(document.querySelector('.persona-chat-composer textarea')) }))()`);
           if (!seededChatReady || seededChat.title !== "Release readiness check-in" || !seededChat.messages.some((message) => message.includes("focused readiness check")) || !seededChat.composer) throw new Error(`The saved persona conversation did not render its turns and composer: ${JSON.stringify(seededChat)}`);
+          if (process.env.UI_MATRIX_CAPTURE === "1") {
+            fs.mkdirSync(captureDirectory, { recursive: true });
+            const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
+            fs.writeFileSync(path.join(captureDirectory, `persona-chat-seeded-${width}.png`), Buffer.from(screenshot.data, "base64"));
+          }
           await clickButtonText(cdp, "Persona library", ".persona-workshop-nav");
           const libraryRestored = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if (document.querySelector('.persona-library-picker')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!libraryRestored) throw new Error("Persona library did not return after opening the seeded conversation.");
