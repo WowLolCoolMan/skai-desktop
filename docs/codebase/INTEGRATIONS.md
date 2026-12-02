@@ -30,6 +30,10 @@
 ## 4) Reliability and Failure Behavior
 
 - Requests use bounded sizes, cancellation, and timeouts in host/provider adapters; long-running work is scheduled in the background with durable task state (`services/agent-host/Protocol/AgentHostLoop.Host.cs`).
+- The client/host protocol version and advertised `runtime.health` method
+  surface have a focused drift guard (`scripts/check-agent-protocol-contract.cjs`).
+  It fails closed for advertised methods without dispatchers and reports
+  legacy dispatchers that still need capability-list cleanup.
 - Marketplace model downloads expose progress/cancel and ModelScope-managed resume; not every runtime-owned download is resumable (`docs/engineering/INTEGRATIONS.md`).
 - There is no uniform retry/backoff/circuit-breaker layer across all integrations. Provider health and resumable-download behavior remain partial.
 - Unsupported hosted routes and unavailable sandboxes fail closed rather than silently switching to another provider (`README.md`, `docs/engineering/ARCHITECTURE.md`).

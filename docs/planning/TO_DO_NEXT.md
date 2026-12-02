@@ -154,6 +154,20 @@ Mark an item done only when the linked workflow has evidence.
   spoken screen-reader output and broader manual assistive-technology review
   remain open.
 
+### Agent Host protocol drift guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Added a focused contract check that compares the TypeScript and
+  C# protocol versions, rejects duplicate method names, and fails when
+  `runtime.health` advertises an operation without a dispatcher. The check
+  also reports the existing legacy dispatcher methods that are not advertised
+  yet, preserving that reconciliation as explicit follow-up work rather than
+  silently hiding it.
+- **Evidence:** `npm run check:protocol-contract` (v1; 154 advertised methods
+  have dispatchers; 12 legacy dispatcher methods reported as a warning).
+  This is a guard slice, not a claim that the protocol surface is fully
+  reconciled.
+
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
    packaged audit passes all 16 routes with zero WCAG violations; remaining
    incomplete checks are contrast heuristics for decorative or overlapped
