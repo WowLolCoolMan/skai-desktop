@@ -29,6 +29,18 @@ function initialWorkspaceRoute(): Route {
   return route === "chat" && firstRun ? "onboarding" : route;
 }
 
+function findDiscoveredRuntimeForModel(models: Model[], selectedModel: string, selectedEndpoint: string) {
+  const normalizedModel = selectedModel.trim().toLocaleLowerCase();
+  if (!normalizedModel) return null;
+  const matches = models.filter((entry) => entry.model.trim().toLocaleLowerCase() === normalizedModel && isLocalEndpoint(entry.endpoint ?? ""));
+  if (matches.length === 0) return null;
+  // Keep a configured endpoint when it is serving the selected model. A
+  // matching model discovered on another runtime is only a recovery path for
+  // stale/offline endpoint settings.
+  if (matches.some((entry) => entry.endpoint?.trim().replace(/\/$/, "").toLocaleLowerCase() === selectedEndpoint.trim().replace(/\/$/, "").toLocaleLowerCase())) return null;
+  return matches.find((entry) => entry.provider === "Ollama") ?? matches[0];
+}
+
 export function useDesktopWorkspace(): DesktopWorkspace {
   const agent = useMemo(() => createAgentClient((method, params) => {
     const bridge = window.skaiAgent;
@@ -248,9 +260,25 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       if (!isLocalEndpoint(selectedEndpoint)) return null;
       return request("models.list", { provider: selectedProvider, endpoint: selectedEndpoint });
     }).then((response: AgentResponse | null) => {
-      if (response?.ok) setModels((response.result as Model[]) ?? []);
+      if (!response?.ok) return;
+      setModels((response.result as Model[]) ?? []);
     }).catch(() => { /* Model discovery remains available from Settings if the runtime is offline. */ });
   }, [connection, endpoint, provider, request]);
+  useEffect(() => {
+    if (connection !== "ready" || !model || models.length === 0 || !isLocalEndpoint(endpoint)) return;
+    const discovered = findDiscoveredRuntimeForModel(models, model, endpoint);
+    if (!discovered?.endpoint) return;
+    const nextEndpoint = discovered.endpoint;
+    const nextProvider = localProviderOrFallback(discovered.provider, "Ollama");
+    setEndpoint(nextEndpoint);
+    setProvider(nextProvider);
+    localStorage.setItem("skai.endpoint", nextEndpoint);
+    localStorage.setItem("skai.provider", nextProvider);
+    // Persist the repaired route without touching unrelated preferences. This
+    // makes the fix survive a restart and avoids another refused request.
+    void request("settings.save", { endpoint: nextEndpoint, provider: nextProvider, model }).catch(() => undefined);
+    setError(null);
+  }, [connection, endpoint, model, models, request]);
   useEffect(() => { if (connection !== "ready") return; void request("settings.get").then((settingsResponse) => { if (settingsResponse.ok) { const settings = settingsResponse.result as { endpoint?: string; model?: string; provider?: string; comfyEndpoint?: string; imageWorkflow?: string; threeDWorkflow?: string; subagentModel?: string; subagentModelProvider?: string; subagentModelSizeBytes?: number | null; subagentModelContextLength?: number | null; ollamaContextWindowTokens?: number; localRamBudgetBytes?: number; localGpuBudgetBytes?: number; themeMode?: string; accentColor?: string; interfaceDensity?: string; backdropPreset?: string; reduceMotion?: boolean; developerMode?: boolean; memoryInjectionEnabled?: boolean; smartPromptRewritingEnabled?: boolean }; if (settings.endpoint && isLocalEndpoint(settings.endpoint)) setEndpoint(settings.endpoint); else if (settings.endpoint) setError(LOCAL_ENDPOINT_ERROR); if (settings.model) setModel(settings.model); if (settings.provider) setProvider(localProviderOrFallback(settings.provider)); if (settings.comfyEndpoint && isLocalEndpoint(settings.comfyEndpoint)) { setImageEndpoint(settings.comfyEndpoint); localStorage.setItem("skai.imageEndpoint", settings.comfyEndpoint); } else if (settings.comfyEndpoint) setError(LOCAL_ENDPOINT_ERROR); if (typeof settings.imageWorkflow === "string" && (settings.imageWorkflow.length > 0 || !localStorage.getItem("skai.imageWorkflow"))) { setImageWorkflow(settings.imageWorkflow); localStorage.setItem("skai.imageWorkflow", settings.imageWorkflow); } if (typeof settings.threeDWorkflow === "string" && (settings.threeDWorkflow.length > 0 || !localStorage.getItem("skai.threeDWorkflow"))) { setThreeDWorkflow(settings.threeDWorkflow); localStorage.setItem("skai.threeDWorkflow", settings.threeDWorkflow); } setSubagentModel(settings.subagentModel ?? ""); setSubagentModelProvider(settings.subagentModelProvider ?? ""); setSubagentModelSizeBytes(settings.subagentModelSizeBytes ?? null); setSubagentModelContextLength(settings.subagentModelContextLength ?? null); if ([0, 32768, 131072, 1048576].includes(settings.ollamaContextWindowTokens ?? 0)) setOllamaContextWindowTokens(settings.ollamaContextWindowTokens ?? 0); if (Number.isFinite(settings.localRamBudgetBytes) && (settings.localRamBudgetBytes ?? 0) >= 0) setLocalRamBudgetBytes(settings.localRamBudgetBytes ?? 0); if (Number.isFinite(settings.localGpuBudgetBytes) && (settings.localGpuBudgetBytes ?? 0) >= 0) setLocalGpuBudgetBytes(settings.localGpuBudgetBytes ?? 0); if (settings.themeMode === "light" || settings.themeMode === "dark" || settings.themeMode === "system") setThemeMode(settings.themeMode); if (settings.accentColor) setAccentColor(settings.accentColor); if (settings.interfaceDensity) setDensity(settings.interfaceDensity); if (settings.backdropPreset) setBackdrop(settings.backdropPreset); if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion); if (typeof settings.developerMode === "boolean") setDeveloperMode(settings.developerMode); if (typeof settings.memoryInjectionEnabled === "boolean") setMemoryInjectionEnabled(settings.memoryInjectionEnabled); if (typeof settings.smartPromptRewritingEnabled === "boolean") { setSmartPromptRewritingEnabled(settings.smartPromptRewritingEnabled); localStorage.setItem("skai.smartPromptRewriting", String(settings.smartPromptRewritingEnabled)); } } else setError(settingsResponse.error?.message ?? "Workspace settings could not be loaded."); }).catch(() => setError("Workspace settings could not be loaded.")); }, [connection, request]);
   const loadTaskState = useCallback(async (showLoading = true) => { if (showLoading) setTasksLoading(true); setTasksError(null); try { const [taskResponse, scheduleResponse] = await Promise.all([request("tasks.list"), request("scheduled.list")]); if (!taskResponse.ok) throw new Error(taskResponse.error?.message ?? "Agent tasks could not be loaded."); if (!scheduleResponse.ok) throw new Error(scheduleResponse.error?.message ?? "Scheduled runs could not be loaded."); setTasks((taskResponse.result as DesktopTask[]) ?? []); setScheduledTasks((scheduleResponse.result as DesktopScheduledTask[]) ?? []); } catch (loadError) { setTasksError(loadError instanceof Error ? loadError.message : "Task state could not be loaded."); } finally { if (showLoading) setTasksLoading(false); } }, [request]);
   // Compatibility alias for the existing route action; the user-facing destination is gone.

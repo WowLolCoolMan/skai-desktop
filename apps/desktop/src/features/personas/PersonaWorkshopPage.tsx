@@ -7,6 +7,11 @@ import { PersonasPage } from "./PersonasPage";
 
 type ThreadMessage = { role: "user" | "assistant"; content: string };
 type GroupResult = { turns?: Array<{ personaId: string; personaName: string; content: string }>; researchFindings?: Array<{ title: string; url: string; excerpt: string }> };
+const DEFAULT_OLLAMA_ENDPOINT = "http://127.0.0.1:11434/v1";
+
+function isModelConnectionFailure(response: AgentResponse) {
+  return !response.ok && /ECONNREFUSED|actively refused|connection refused|failed to fetch|fetch failed/i.test(response.error?.message ?? "");
+}
 
 export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model, provider }: { personas: DesktopPersona[]; endpoint: string; model: string; provider: string }) {
   const [personas, setPersonas] = useState(initialPersonas);
@@ -171,7 +176,11 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       await persistUserMessage(activeThread.id, activeThread.title, nextMessages, personaIds, isGroup);
       if (isGroup) {
         const promptMessages = nextMessages.map((item) => ({ role: item.role, content: item.content }));
-        const response = await request("persona.group.complete", { personaIds, research, messages: promptMessages, endpoint, model });
+        let response = await request("persona.group.complete", { personaIds, research, messages: promptMessages, endpoint, model, provider });
+        if (isModelConnectionFailure(response) && endpoint.trim().replace(/\/$/, "").toLocaleLowerCase() !== DEFAULT_OLLAMA_ENDPOINT) {
+          response = await request("persona.group.complete", { personaIds, research, messages: promptMessages, endpoint: DEFAULT_OLLAMA_ENDPOINT, model, provider: "Ollama" });
+          if (response.ok) void request("settings.save", { endpoint: DEFAULT_OLLAMA_ENDPOINT, provider: "Ollama", model });
+        }
         if (!response.ok) throw new Error(response.error?.message ?? "The persona group could not respond.");
         const result = response.result as GroupResult;
         setFindings(result.researchFindings ?? []);
@@ -181,7 +190,11 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
         if (speakGroup) for (const turn of turns) { const voiceId = participants.find((item) => item.id === turn.personaId)?.voiceProfileId; await speakNativeResponse(turn.content, true, voiceId || selectedVoiceSettings().profileId); await waitForLocalSpeechToFinish(); }
       } else {
         const currentPersona = participants[0];
-        const response = await request("chat.complete", { provider, endpoint, model, personaId: currentPersona.id, messages: [...nextMessages.map((item) => ({ role: item.role, content: item.content }))], responseMode: "think" });
+        let response = await request("chat.complete", { provider, endpoint, model, personaId: currentPersona.id, messages: [...nextMessages.map((item) => ({ role: item.role, content: item.content }))], responseMode: "think" });
+        if (isModelConnectionFailure(response) && endpoint.trim().replace(/\/$/, "").toLocaleLowerCase() !== DEFAULT_OLLAMA_ENDPOINT) {
+          response = await request("chat.complete", { provider: "Ollama", endpoint: DEFAULT_OLLAMA_ENDPOINT, model, personaId: currentPersona.id, messages: [...nextMessages.map((item) => ({ role: item.role, content: item.content }))], responseMode: "think" });
+          if (response.ok) void request("settings.save", { endpoint: DEFAULT_OLLAMA_ENDPOINT, provider: "Ollama", model });
+        }
         if (!response.ok) throw new Error(response.error?.message ?? "The persona could not respond.");
         const result = response.result as { content: string };
         const reply = result.content ?? "";
