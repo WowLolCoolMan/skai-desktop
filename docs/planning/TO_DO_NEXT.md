@@ -491,6 +491,9 @@ Mark an item done only when the linked workflow has evidence.
    tree so repeated acceptance runs cannot leave build outputs locked.
    Broader acceptance across additional personas, model families, and devices
    remains open. See the [Smart Personas plan](implementation-plans/smart-personas.md).
+   The packaged Persona matrix now performs its stateful duplicate/create/chat
+   exercise once per throwaway profile, so the 1440px evidence stays free of
+   repeated fixture rows while all five viewport checks still run.
 5. **Image runtime coverage — In progress · Codex.** The packaged local
    Diffusers workflow passed on 2026-11-24 using the cached `stabilityai/sd-turbo`
    model: cancellation, real 512×512 generation, history selection, reopen in

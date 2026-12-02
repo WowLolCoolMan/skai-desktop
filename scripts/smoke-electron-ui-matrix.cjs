@@ -46,6 +46,7 @@ let taskProgressRequests = 0;
 let taskProgressServerProblem = "";
 let sideChatRequests = 0;
 let sideChatServerProblem = "";
+let personaWorkflowExercised = false;
 let resolveTaskProgressPaused;
 let resolveTaskProgressCancelled;
 const taskProgressCancelled = new Promise((resolve) => { resolveTaskProgressCancelled = resolve; });
@@ -1647,7 +1648,7 @@ async function main() {
             await cdp.evaluate(`(() => { for (const element of document.querySelectorAll('*')) if (element.scrollTop) element.scrollTop = 0; window.scrollTo(0, 0); return 1; })()`);
           }
         }
-        if (route === "persona-workshop" && process.env.UI_MATRIX_EXERCISE_PERSONA === "1") {
+        if (route === "persona-workshop" && process.env.UI_MATRIX_EXERCISE_PERSONA === "1" && !personaWorkflowExercised) {
           const personaReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if (document.querySelector('.persona-library-picker > button')) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })()`);
           if (!personaReady) throw new Error("Persona workflow did not load the seeded persona list.");
           await cdp.evaluate(`([...document.querySelectorAll('.persona-library-picker > button')].find((button) => button.querySelector('strong')?.textContent?.trim() === 'Release Engineer')?.click(), 1)`);
@@ -1678,6 +1679,7 @@ async function main() {
           const codingStarterName = await cdp.evaluate(`document.querySelector('.persona-card-fields input')?.value`);
           if (codingStarterName !== "Coding partner") throw new Error(`Selecting the coding persona template did not prefill its profile: ${codingStarterName}`);
           await clickButtonText(cdp, "Back to Workshop");
+          personaWorkflowExercised = true;
         }
         await sleep(process.env.UI_MATRIX_CAPTURE === "1" ? 350 : 120);
         if (process.env.UI_MATRIX_CAPTURE === "1" && (route === "marketplace" || route === "memory")) {
@@ -2355,6 +2357,11 @@ async function main() {
             await clickInRenderer(cdp, ".persona-library-start button");
             const chatReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.persona-chat-content')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!chatReady) throw new Error("Persona workflow could not start a conversation from the selected profile.");
+            if (process.env.UI_MATRIX_CAPTURE === "1" && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
+              fs.mkdirSync(captureDirectory, { recursive: true });
+              const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
+              fs.writeFileSync(path.join(captureDirectory, "persona-chat-1440.png"), Buffer.from(screenshot.data, "base64"));
+            }
           }
           const problems = [];
           if (issues.blank) problems.push("blank page");
