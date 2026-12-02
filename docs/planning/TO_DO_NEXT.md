@@ -33,6 +33,15 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
+
+### Marketplace/model lifecycle acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Re-ran the current host-backed Marketplace contract against a
+  disposable Agent Host profile. The smoke covered all six provider paths and
+  63 model results, including Streamable HTTP MCP session negotiation,
+  read-only approval, denied write, revocation, and fresh-session recovery.
+- **Evidence:** `npm run smoke:marketplace-host` (0 warnings, 0 errors).
 Mark an item done only when the linked workflow has evidence.
 
 ### Engineering health gate — completed in this pass
