@@ -959,7 +959,8 @@ an OS-level disk-full condition by filling a developer or CI volume.
   `docs/design-review/workflow-collection/revision-4/evidence-marketplace-airllm-1440.png`.
   Syntax, hygiene, acceptance-evidence, and `git diff --check` also passed.
   Artifact output recorded both the provider boundary and the Marketplace
-  row/install action.
+  row/install action. Native Core coverage also verifies that `IsInstalled`
+  reflects dependency readiness rather than the staged worker file.
 - Failure check: the artifact smoke fails if Settings provider visibility
   disagrees with the runtime dependency state, if the embedded Tools route
   unmounts before the AirLLM row is visible, or if its button does not match the
