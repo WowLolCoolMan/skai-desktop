@@ -19,6 +19,14 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### A/B Compare optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A/B Compare now follows the same readiness-gated AirLLM model
+  visibility as Chat, Coding, and Settings Agents.
+- **Evidence:** Forced-clean packaged Compare route plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 88.
+
 ### Settings subagent optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

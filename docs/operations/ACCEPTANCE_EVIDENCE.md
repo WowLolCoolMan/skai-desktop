@@ -1697,3 +1697,19 @@ an OS-level disk-full condition by filling a developer or CI volume.
   recovery evidence.
 - Unverified platforms, integrations, or hardware: installed-runtime settings
   acceptance, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 88 — A/B Compare optional-runtime boundary
+
+- Outcome: A/B Compare now hides AirLLM models until the optional runtime is
+  ready, so comparison remains an explicit local-model workflow rather than a
+  second built-in provider surface. Unavailable selections resolve to an empty
+  pane instead of being dispatched.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean packaged Compare route smoke
+  passed on 2026-12-02; the smoke emitted five
+  `[compare-airllm-boundary]` checks (one per window size).
+- Failure check: an AirLLM option in either Compare selector while
+  `airllm.status` reports unavailable is a regression; the clean profile must
+  continue to show the normal local-model empty state and Models handoff.
+- Unverified platforms, integrations, or hardware: installed-runtime compare
+  acceptance, cross-platform renderer behavior, and live AirLLM inference.

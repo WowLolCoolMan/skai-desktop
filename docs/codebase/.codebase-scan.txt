@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+98930f7f Hide unavailable AirLLM from subagent settings
 0a141af4 Hide unavailable AirLLM from Coding project models
 c63f2634 Exercise AirLLM removal in disposable tests
 473ce330 Strengthen Monaco persistence acceptance
@@ -339,13 +340,12 @@ d9cd664a separate optional local provider contract
 6da64d9e refresh codebase scan after AirLLM boundary
 a6fe4009 document optional AirLLM filter visibility
 367a580f document AirLLM marketplace filter boundary
-699cc641 hide unavailable AirLLM model filter
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 208 docs/planning/TO_DO_NEXT.md
+ 209 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -357,11 +357,11 @@ a6fe4009 document optional AirLLM filter visibility
  111 package.json
  108 apps/desktop/src/App.tsx
   98 apps/desktop/src/features/chat/ChatPage.tsx
-  96 docs/operations/ACCEPTANCE_EVIDENCE.md
+  97 docs/operations/ACCEPTANCE_EVIDENCE.md
   93 scripts/smoke-agent-host.cjs
   90 apps/desktop/shared/contracts.ts
+  86 apps/desktop/src/features/settings/SettingsPage.tsx
   86 docs/FUTURE_FEATURES.md
-  85 apps/desktop/src/features/settings/SettingsPage.tsx
 
 === MONOREPO SIGNALS ===
 Sub-package directory found: apps/
@@ -369,7 +369,7 @@ Sub-package directory found: services/
 
 === CODE METRICS ===
 Total files scanned: 4168
-Total lines of code: 260446
+Total lines of code: 260460
 
 Files by language:
   Other: 3137

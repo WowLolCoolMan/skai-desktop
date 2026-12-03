@@ -64,6 +64,11 @@ AirLLM entries are hidden until readiness, and a saved unavailable AirLLM
 choice is cleared rather than written back. The forced-clean Settings matrix
 passed across five window sizes; installed-runtime behavior remains separate.
 
+A/B Compare now uses the same readiness-gated model list. This keeps model
+comparison local and explicit without turning an unavailable AirLLM runtime
+into another provider entry point; the forced-clean packaged Compare route
+passed after the renderer build.
+
 The Extras/More-tools popover was then hardened for short desktop windows. It
 now uses a viewport-bounded fixed surface with an internal feature-list
 scroller, so optional destinations remain reachable instead of falling below

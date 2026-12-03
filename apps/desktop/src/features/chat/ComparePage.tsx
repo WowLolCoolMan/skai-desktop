@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import type { Model, Route } from "../../app/types";
+import { isAirLlmProvider } from "../../services/localOnly";
 import { MessageContent } from "./MessageContent";
 import { NavIcon } from "../../components/ui/NavIcon";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
@@ -24,8 +25,9 @@ function modelOptionLabel(model: Model) {
     : `${model.model} · ${runtime}`;
 }
 
-export function ComparePage({ models, onNavigate, onCompareModel }: {
+export function ComparePage({ models, airLlmReady = null, onNavigate, onCompareModel }: {
   models: Model[];
+  airLlmReady?: boolean | null;
   onNavigate: (route: Route) => void;
   onCompareModel: (model: Model, prompt: string) => Promise<string>;
 }) {
@@ -37,8 +39,9 @@ export function ComparePage({ models, onNavigate, onCompareModel }: {
   const [mode, setMode] = useState<CompareMode>("named");
   const [ratings, setRatings] = useState<Record<CompareSide, number>>({ a: 0, b: 0 });
   const [weights, setWeights] = useState<Record<CompareSide, number>>({ a: 50, b: 50 });
-  const modelA = models.find((model) => modelKey(model) === modelAKey) ?? null;
-  const modelB = models.find((model) => modelKey(model) === modelBKey) ?? null;
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider)), [airLlmReady, models]);
+  const modelA = visibleModels.find((model) => modelKey(model) === modelAKey) ?? null;
+  const modelB = visibleModels.find((model) => modelKey(model) === modelBKey) ?? null;
   const canCompare = Boolean(modelA && modelB && modelAKey !== modelBKey && prompt.trim() && !running);
 
   const selectModel = (side: CompareSide, key: string) => {
@@ -100,13 +103,13 @@ export function ComparePage({ models, onNavigate, onCompareModel }: {
       <Button variant="ghost" type="button" className="compare-back-button" aria-label="Back to chat" onClick={() => onNavigate("chat")}><NavIcon name="chevron-left" /><span>Back</span></Button>
       <h1>A/B Compare</h1>
       <div className="compare-model-selectors">
-        <label className="compare-select compare-select-a"><span className="sr-only">Select Model A</span><select value={modelAKey} disabled={running} onChange={(event) => selectModel("a", event.target.value)}><option value="">Select Model A</option>{models.map((model) => <option key={modelKey(model)} value={modelKey(model)}>{modelOptionLabel(model)}</option>)}</select></label>
+        <label className="compare-select compare-select-a"><span className="sr-only">Select Model A</span><select value={modelAKey} disabled={running} onChange={(event) => selectModel("a", event.target.value)}><option value="">Select Model A</option>{visibleModels.map((model) => <option key={modelKey(model)} value={modelKey(model)}>{modelOptionLabel(model)}</option>)}</select></label>
         <span className="compare-versus" aria-hidden="true">vs</span>
-        <label className="compare-select compare-select-b"><span className="sr-only">Select Model B</span><select value={modelBKey} disabled={running} onChange={(event) => selectModel("b", event.target.value)}><option value="">Select Model B</option>{models.map((model) => <option key={modelKey(model)} value={modelKey(model)}>{modelOptionLabel(model)}</option>)}</select></label>
+        <label className="compare-select compare-select-b"><span className="sr-only">Select Model B</span><select value={modelBKey} disabled={running} onChange={(event) => selectModel("b", event.target.value)}><option value="">Select Model B</option>{visibleModels.map((model) => <option key={modelKey(model)} value={modelKey(model)}>{modelOptionLabel(model)}</option>)}</select></label>
       </div>
       <label className="compare-mode-select"><span>Mode</span><select value={mode} disabled={running} onChange={(event) => setMode(event.target.value as CompareMode)}><option value="named">Named · show model identities</option><option value="blind">Blind · hide model identities</option><option value="weighted">Weighted · rate responses</option></select></label>
     </header>
-    {models.length === 0 && <div className="compare-no-models" role="status">No local models are loaded. Discover models in <button type="button" onClick={() => onNavigate("models")}>Models</button> first.</div>}
+    {visibleModels.length === 0 && <div className="compare-no-models" role="status">No local models are loaded. Discover models in <button type="button" onClick={() => onNavigate("models")}>Models</button> first.</div>}
     <main className="compare-results">{renderPane("a", modelA)}{renderPane("b", modelB)}</main>
     {mode === "weighted" && <div className="compare-weight-strip" aria-label="Weighted scoring controls"><span>Weights</span><label>Model A <input type="number" min="0" max="100" value={weights.a} disabled={running} onChange={(event) => updateWeight("a", Number(event.target.value))} />%</label><label>Model B <input type="number" min="0" max="100" value={weights.b} disabled={running} onChange={(event) => updateWeight("b", Number(event.target.value))} />%</label><strong>{ratings.a * weights.a + ratings.b * weights.b} total weighted points</strong></div>}
     <form className="compare-composer" onSubmit={(event) => void compare(event)}>

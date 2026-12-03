@@ -534,6 +534,17 @@ async function main() {
         await cdp.evaluate(`window.history.pushState({ ...(window.history.state ?? {}), skaiNavigation: { route: '${renderedRoute}', index: 0, length: 1 } }, '', '#/${route}'); window.dispatchEvent(new PopStateEvent('popstate')); 1`);
         const routeReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.title.endsWith(' · ${renderedRoute}')) { await new Promise((resolve) => setTimeout(resolve, 120)); const main = document.getElementById('main-content'); if (main) main.scrollTop = 0; if (main?.parentElement) main.parentElement.scrollTop = 0; return main?.scrollTop === 0 && main?.parentElement?.scrollTop === 0; } await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
         if (!routeReady) throw new Error(`UI matrix did not render #/${route}; expected document title suffix "· ${renderedRoute}" and saw "${await cdp.evaluate("document.title")}".`);
+        if (route === "compare" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+          const compareAirLlmState = await cdp.evaluate(`(() => {
+            const selectors = [...document.querySelectorAll('.compare-model-selectors select')];
+            return {
+              selectors: selectors.length,
+              airLlmOptions: selectors.flatMap((select) => [...select.options].map((option) => option.textContent ?? "")).filter((text) => /airllm/i.test(text)),
+            };
+          })()`);
+          if (compareAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into A/B Compare selectors: ${JSON.stringify(compareAirLlmState)}`);
+          console.log(`[compare-airllm-boundary] ${JSON.stringify(compareAirLlmState)}`);
+        }
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_LONG_LABELS === "1" && ((width === 1440 && height === 900) || (width === 960 && height === 640)) && theme === "dark" && collapsed === "false") {
           const longLabelState = await cdp.evaluate(`(() => {
             const modeButton = document.querySelector('.sidebar-agent-trigger');

@@ -51,6 +51,11 @@ npm run smoke:agent-host
 - Settings → Agents applies the same guard to the subagent picker and clears a
   stale unavailable AirLLM choice before saving; the forced-clean Settings
   matrix covers the route's five supported window sizes.
+- A/B Compare receives the readiness flag explicitly and filters its two model
+  selectors before resolving a comparison target; a clean packaged route must
+  show the normal no-model handoff when AirLLM is unavailable. The focused
+  matrix emits `[compare-airllm-boundary]` and fails if either selector contains
+  an AirLLM option.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals
