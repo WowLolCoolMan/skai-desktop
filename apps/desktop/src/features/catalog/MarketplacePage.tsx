@@ -133,7 +133,11 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
     let active = true;
     const refreshVoices = async () => {
       await refreshInstalledVoiceModels();
-      if (active) setVoiceSettings(selectedVoiceSettings());
+      if (active) {
+        setVoiceSettings(selectedVoiceSettings());
+        const refreshed = await request("marketplace.catalog");
+        if (refreshed.ok) setCatalog(refreshed.result as MarketplaceCatalog);
+      }
     };
     void refreshVoices();
     window.addEventListener("skai:voice-models-updated", refreshVoices);
