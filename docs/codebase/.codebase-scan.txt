@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+f0c5915c Document cross-workflow UI and AirLLM audit
 3526377a Refresh knowledge scan after UI matrix verification
 01704c36 Record full UI matrix after evidence repair
 8f026d78 Refresh codebase scan for Revision 4 evidence
@@ -339,13 +340,12 @@ ccba2a8e Keep AirLLM developer setup out of user artifacts
 e0562696 Refresh packaged accessibility evidence
 833621d1 Reconcile latest packaged acceptance dates
 23823b81 Record full Marketplace regression evidence
-f3dbc991 Align Marketplace model counts with visible results
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 228 docs/planning/TO_DO_NEXT.md
+ 229 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -354,7 +354,7 @@ f3dbc991 Align Marketplace model counts with visible results
  142 scripts/smoke-electron-ui-matrix.cjs
  139 apps/desktop/src/app/useDesktopWorkspace.ts
  136 apps/desktop/src/app/AppRouteView.tsx
- 122 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 123 docs/operations/ACCEPTANCE_EVIDENCE.md
  111 package.json
  108 apps/desktop/src/App.tsx
  102 apps/desktop/src/features/chat/ChatPage.tsx
@@ -410,5 +410,7 @@ matrix passed across 22 routes and five window sizes.
 docs/operations/ACCEPTANCE_EVIDENCE.md: Slices 105 and 106 recorded.
 The cross-workflow visual audit found no concrete packaged layout regression;
 AirLLM installed and forced-clean Marketplace states both passed.
+Revision 4 README wording now separates verified desktop references from
+remaining mobile, GitHub, and native-platform acceptance gaps.
 
 === SCAN COMPLETE ===

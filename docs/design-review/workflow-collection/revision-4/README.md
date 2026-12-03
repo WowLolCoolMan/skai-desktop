@@ -64,8 +64,11 @@ browser acceptance smokes. A model-backed Side chat task now passes after
 reload: the project selection and Coding Agent conversation are restored, the
 isolated Local API fixture completes the two-request read-then-summary flow,
 and the result remains beside the main thread in the secondary project-tools
-strip. The #16–30 visual continuity review remains open. Persona Workshop and Pet Workshop
-remain separate routes. The Video page remains a planned concept.
+strip. The targeted continuity review now also covers the packaged Projects,
+Terminal, Marketplace, Persona, and Pets states; Persona Workshop and Pet
+Workshop remain separate routes. The remaining open work is reference-specific
+mobile/platform review and live GitHub acceptance, not a blanket layout gap.
+The Video page remains a planned concept.
 
 ### Image workflow continuity evidence
 
@@ -200,10 +203,13 @@ This page keeps task review in the
 project's Activity drawer beside the Coding Agent thread rather than navigating
 to a separate task page.
 
-The per-reference visual pass remains open for references #16–30. References
-#13–15 now have packaged desktop captures and focused Coding workspace flows;
-the remaining reference-specific states still need comparison and interaction
-evidence.
+The targeted packaged review now covers references #12, #13–16, #20–21, and
+#30 with paired captures and workflow checks. Reference #12 remains a visible
+shell approximation because Projects stays inside the shared workspace; the
+native mobile folder picker is untested. References #13–15 still need mobile
+and deeper keyboard/accessibility comparison, and #17 still needs an isolated
+live GitHub consent/repository test. These are explicit follow-ups rather than
+evidence that the desktop layout is missing.
 
 ### Schedule from a conversation — reference #10
 
@@ -481,7 +487,7 @@ The packaged mobile panel pass also has [single-pane Chat](evidence-coding-panel
 [Changes](evidence-coding-panel-changes-390.png) captures. The main thread and
 right-side panel stack vertically at 390×844; there is no horizontal overflow.
 
-The full packaged matrix passed 20 routes at five window sizes across dark and
+The full packaged matrix passed 22 routes at five window sizes across dark and
 light themes with expanded and collapsed sidebars, with no runtime errors or
 layout findings. After the matrix exposed a clipped Recent Projects section
 label, the sidebar control sizing was corrected and the dedicated overflow
@@ -495,7 +501,7 @@ beside the main thread; this workflow exposed and fixed omission handling for
 unknown model size/context metadata. Changes without a Git repository show an
 inline status message and can be refreshed through Project actions.
 
-After the Image changes, the packaged layout matrix captured all 20 routes at
+After the Image changes, the packaged layout matrix captured all 22 routes at
 1440×900 in the dark expanded-sidebar state with no renderer or layout findings.
 Focused interaction smokes passed for queueing, search/import, task handoff and
 journal/schedules, project file/terminal flows, Memory, MCP, Marketplace, and
@@ -511,12 +517,13 @@ advance the review but do not close it.
 
 This is route and representative-flow evidence, not proof that every numbered
 image has been matched. Several references describe distinct states within one
-route. References #4–8, #16, #19–21, #23, and #26–31 now have targeted workflow
-evidence; see the individual notes above and the progress log. Do not mark the
-Revision 4 continuity pass complete until remaining supported journeys have
-paired screenshots and interaction evidence, and the listed environmental
-blockers are resolved. Local model-backed inference must be verified against
-an available local runtime; a rendered page is not inference evidence. See
+route. References #4–8, #12–16, #19–21, #23, and #26–31 now have targeted
+workflow evidence; see the individual notes above and the progress log. Do not
+mark the Revision 4 continuity pass complete until the remaining supported
+journeys have paired screenshots and interaction evidence, and the listed
+environmental blockers are resolved. Local model-backed inference must be
+verified against an available local runtime; a rendered page is not inference
+evidence. See
 [UI evidence](../../../planning/SKAI_PREMIUM_UI_PROGRESS.md) and [the active
 queue](../../../planning/TO_DO_NEXT.md).
 
