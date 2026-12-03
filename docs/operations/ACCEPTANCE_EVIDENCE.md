@@ -2037,3 +2037,29 @@ an OS-level disk-full condition by filling a developer or CI volume.
   compositor/accessibility behavior, signed update metadata, live GitHub
   consent/refresh/conflict/cancellation/retry flows, installed AirLLM model
   compatibility, and GPU-backed inference.
+
+### Slice 105 — Revision 4 Coding evidence link integrity
+
+- Outcome: The Revision 4 README's Files & Changes reference now resolves to a
+  tracked packaged screenshot instead of a broken link. The image shows the
+  main Coding thread retained beside the right-side Files & Changes page, with
+  the project file list and changed-file state visible at the approved desktop
+  size. A sibling metadata sidecar records the capture environment.
+- Success check: the README image-link audit found no missing `.png` targets;
+  `git diff --check`, `npm run check:acceptance-evidence`, and
+  `npm run check:hygiene` passed on 2026-12-03.
+- Failure check: a missing reference image, missing metadata sidecar, or a
+  capture that replaces the main thread instead of preserving the right-side
+  Files & Changes page is a regression.
+- Disposable profile / cleanup: the source capture came from the existing
+  throwaway packaged UI-matrix profile; no user project or model data was
+  modified.
+- Platform / OS: Windows packaged Electron, 1440×900, dark theme, expanded
+  sidebar; source capture app revision `3b3e6e14`.
+- Before screenshot: broken README target `evidence-coding-panel-files-1440.png`.
+- After screenshot: `docs/design-review/workflow-collection/revision-4/evidence-coding-panel-files-1440.png`;
+  metadata: `evidence-coding-panel-files-1440.png.evidence.json`.
+- Comparison: matches the approved Coding split hierarchy and Files & Changes
+  layout; live Git review and mobile Git review remain separate acceptance gaps.
+- Unverified platforms, integrations, or hardware: native Linux/macOS
+  compositor/accessibility behavior and live GitHub/Git review flows.

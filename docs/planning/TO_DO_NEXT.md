@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Revision 4 Coding evidence link — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Restored the missing `evidence-coding-panel-files-1440.png`
+  artifact referenced by the Revision 4 README. It is a fresh packaged
+  1440×900 Files & Changes capture with an adjacent evidence metadata sidecar.
+- **Evidence:** README image-link audit, `check:acceptance-evidence`, and
+  repository hygiene pass; see Acceptance Evidence Slice 105.
+
 ### Coding visual continuity and optional AirLLM Marketplace boundary — verified in this slice
 
 - **Status / owner:** Verified · Codex
