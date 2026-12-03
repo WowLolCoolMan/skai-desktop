@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM default-artifact payload guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged artifact smoke now rejects AirLLM virtual environments,
+  Python package trees, and model-weight extensions. The default artifact keeps
+  only the small Marketplace installer/worker seam.
+- **Evidence:** Forced-clean packaged artifact smoke passed; see Acceptance
+  Evidence Slice 80.
+
 ### Marketplace-only AirLLM model setup handoff — completed in this slice
 
 - **Status / owner:** Done · Codex

@@ -68,6 +68,18 @@ if (!fs.existsSync(packagedAirLlmWorker)) {
   console.error(`Packaged AirLLM worker does not exist: ${packagedAirLlmWorker}`);
   process.exit(1);
 }
+const packagedAirLlmRoot = path.dirname(packagedAirLlmWorker);
+const collectRelativeFiles = (directory, prefix = "") => fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  const relative = path.join(prefix, entry.name);
+  const fullPath = path.join(directory, entry.name);
+  return entry.isDirectory() ? collectRelativeFiles(fullPath, relative) : [relative];
+});
+const packagedAirLlmFiles = collectRelativeFiles(packagedAirLlmRoot);
+const bundledAirLlmPayload = packagedAirLlmFiles.filter((file) => /(^|[\\/])(venv|site-packages)([\\/]|$)|\.(?:safetensors|gguf|onnx|pt|pth|bin|ckpt)$/i.test(file));
+if (bundledAirLlmPayload.length > 0) {
+  console.error(`The default artifact bundled AirLLM dependencies or model weights: ${bundledAirLlmPayload.join(", ")}`);
+  process.exit(1);
+}
 const artifactManifestPath = path.join(artifactRoot, "artifact-manifest.json");
 if (!fs.existsSync(artifactManifestPath)) {
   console.error(`Packaged artifact manifest does not exist: ${artifactManifestPath}`);
