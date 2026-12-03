@@ -1,6 +1,6 @@
 # Skai Desktop capability matrix
 
-Snapshot: repository audit, 2026-12-02.
+Snapshot: repository audit, 2026-12-03.
 
 This is the current product-facing capability map for the Electron desktop
 application. It is intentionally conservative: `working` means an implemented

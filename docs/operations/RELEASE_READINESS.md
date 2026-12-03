@@ -1,6 +1,6 @@
 # Skai Desktop first-release readiness
 
-Last audited: 2026-12-02
+Last audited: 2026-12-03
 
 Target release: **0.1.5**. Status: **release candidate; unsigned testing release pending CI and artifact publication**.
 
@@ -13,7 +13,7 @@ Target release: **0.1.5**. Status: **release candidate; unsigned testing release
 - One-shot dictation now uses installed local Whisper large-v3 to record/transcribe WebM directly when available (five-minute and 20 MB caps); otherwise it can use the browser's on-device recognition path. Real microphone transcription, cancellation, and device-error acceptance still need a live run.
 - `npm run smoke:voice:acceptance` creates a synthetic PCM tone and validates its WAV container, then probes native speech synthesis (Windows SAPI or a supported Linux speech command). It does not validate speech-recognition packs, microphone capture, transcription accuracy, or cancellation. `--require-native-tts` gates synthesis only. The packaged Electron smoke separately probes Chromium's local recognition API and fail-closed unavailable-language path; on the current Windows host it reports `en-US` recognition unavailable while keeping dictation local. Real microphone, spoken-audio accuracy, and cancellation acceptance remain open.
 - The Windows smoke gate passed all 22 staged checks on 2026-12-02, including core tests, Electron-only architecture/release audits, packaged companion/AirLLM verification, themes, task replanning, accessibility, and responsive overflow coverage.
-- The latest packaged UI matrix passed on 2026-12-02: 22 routes × 5 supported window sizes × 4 theme/sidebar variants, with no runtime or layout failures. The focused Coding path also passed the delayed file-index → Monaco edit → Review diff → save → undo workflow, and the five-run fresh-launch release loop stayed green. Live visual, keyboard, and cross-platform acceptance remain open.
+- The latest packaged UI matrix passed on 2026-12-03: 22 routes × 5 supported window sizes with no runtime or layout failures; the prior 4 theme/sidebar-variant pass also remains green. The focused Coding path passed the delayed file-index → Monaco edit → Review diff → save → undo workflow, and the five-run fresh-launch release loop stayed green. Live visual, keyboard, and cross-platform acceptance remain open.
 - `npm run check:pet-assets` passed for all 56 eleven-frame strips, exact rest-pose seams, visible motion, eleven-frame blinks, and Blaze's effects; `npm run test:pet` passed wander and attack behavior checks.
 - Additional project, conversation, queue, memory, and PDF protocol smokes passed against the isolated Agent Host build.
 - The portable Electron artifact now bundles the renderer, Electron runtime, and a self-contained Agent Host; its startup smoke verifies the rendered settings and pet surfaces. AirLLM remains an optional Marketplace runtime: the worker payload is staged only as an explicit installer seam, Settings hides the provider until dependencies are installed, and no Python dependencies or model weights are pulled into the default artifact profile.

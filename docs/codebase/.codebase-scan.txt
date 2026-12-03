@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+23823b81 Record full Marketplace regression evidence
 f3dbc991 Align Marketplace model counts with visible results
 4ed5aa50 Document optional runtime release boundary
 f90aab3e Fail closed for unavailable AirLLM inventories
@@ -339,7 +340,6 @@ f9bde4d6 Hide unavailable AirLLM from model compare
 c63f2634 Exercise AirLLM removal in disposable tests
 473ce330 Strengthen Monaco persistence acceptance
 c41af0f2 Make AirLLM runtime removable from Marketplace
-79a0b5f4 Keep AirLLM setup in Marketplace
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
@@ -354,8 +354,8 @@ c41af0f2 Make AirLLM runtime removable from Marketplace
  140 scripts/smoke-electron-ui-matrix.cjs
  139 apps/desktop/src/app/useDesktopWorkspace.ts
  136 apps/desktop/src/app/AppRouteView.tsx
+ 111 docs/operations/ACCEPTANCE_EVIDENCE.md
  111 package.json
- 110 docs/operations/ACCEPTANCE_EVIDENCE.md
  108 apps/desktop/src/App.tsx
  102 apps/desktop/src/features/chat/ChatPage.tsx
   94 scripts/smoke-agent-host.cjs

@@ -8,7 +8,9 @@ remain unchanged across the product rename.
 The 2026-12-02 Windows evidence pass is green: 22 staged smoke checks,
 packaged artifact startup, the 22-route UI matrix across five window sizes,
 accessibility (zero WCAG violations), overflow, themes, and five consecutive
-fresh-launch release-loop runs. These checks reduce renderer and packaged-workflow
+fresh-launch release-loop runs. A fresh packaged quick-matrix regression on
+2026-12-03 also passed all 22 routes × five window sizes after the Marketplace
+optional-runtime changes. These checks reduce renderer and packaged-workflow
 risk but do not replace the platform, signing, live-service, or manual acceptance
 listed below.
 
