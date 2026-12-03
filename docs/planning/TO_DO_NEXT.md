@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Marketplace-only AirLLM model setup handoff — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** AirLLM model review no longer sends users to Settings. Both the
+  review dialog and model cards now open Marketplace → Tools, where the
+  optional runtime install action lives.
+- **Evidence:** Renderer typecheck/build, Electron packaging, and the focused
+  clean Marketplace matrix passed; see Acceptance Evidence Slice 79.
+
 ### Optional AirLLM host-catalog regression guard — completed in this slice
 
 - **Status / owner:** Done · Codex

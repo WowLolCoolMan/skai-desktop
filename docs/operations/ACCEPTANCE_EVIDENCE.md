@@ -1544,3 +1544,18 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: installed AirLLM inference,
   GPU scheduling, and platform-specific runtime behavior remain separate
   acceptance work.
+
+### Slice 79 — Marketplace-only AirLLM model setup handoff
+
+- Outcome: unavailable AirLLM model cards and the model-review dialog now send
+  users to the explicit Marketplace → Tools setup row instead of Settings.
+  The review copy also names the Marketplace install path, keeping the optional
+  runtime boundary consistent from discovery through model selection.
+- Success check: renderer typecheck/build, Electron packaging, and the focused
+  clean Marketplace matrix passed on 2026-12-02. The matrix continued to
+  verify the unavailable runtime hides the AirLLM install-path filter while the
+  Tools row remains reachable with its install action.
+- Failure check: any unavailable AirLLM model route that links to Settings or
+  says to install from Settings fails this slice.
+- Unverified platforms, integrations, or hardware: installed AirLLM model
+  cards still require a ready runtime and real model/hardware acceptance.

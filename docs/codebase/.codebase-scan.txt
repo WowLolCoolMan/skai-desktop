@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+f0818bc1 Guard optional AirLLM catalog boundary
 d9b549d4 Surface Marketplace model license status
 6c949ee6 Normalize Marketplace provider filters
 f7cecf4c Harden optional AirLLM marketplace boundary
@@ -339,13 +340,12 @@ e53507ef refresh codebase scan after AirLLM hardening
 3a44656c harden airllm discover tab acceptance
 affb82d3 guard optional airllm marketplace discoverability
 8c4639ba track exact artifact release gates
-b795816b gate release on exact artifact UI checks
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 199 docs/planning/TO_DO_NEXT.md
+ 200 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -357,10 +357,10 @@ b795816b gate release on exact artifact UI checks
  111 package.json
  108 apps/desktop/src/App.tsx
   98 apps/desktop/src/features/chat/ChatPage.tsx
-  91 scripts/smoke-agent-host.cjs
+  92 scripts/smoke-agent-host.cjs
   90 apps/desktop/shared/contracts.ts
+  86 docs/operations/ACCEPTANCE_EVIDENCE.md
   86 docs/FUTURE_FEATURES.md
-  85 docs/operations/ACCEPTANCE_EVIDENCE.md
   85 apps/desktop/src/features/settings/SettingsPage.tsx
 
 === MONOREPO SIGNALS ===
@@ -368,12 +368,12 @@ Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 3958
-Total lines of code: 255983
+Total files scanned: 3992
+Total lines of code: 256588
 
 Files by language:
-  Other: 2945
-  Python: 582
+  Other: 2976
+  Python: 585
   C#: 282
   TypeScript/React: 87
   TypeScript: 49
