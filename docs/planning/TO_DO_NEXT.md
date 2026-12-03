@@ -19,6 +19,19 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Coding visual continuity and optional AirLLM Marketplace boundary — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** Fresh packaged Coding captures cover the Revision 4 workflow
+  states without a layout change: main thread + Monaco editor, Markdown
+  preview, Files & Changes, and the separate Side chat split. AirLLM remains
+  opt-in: clean Models/Chat/Coding surfaces hide it, while Marketplace → Tools
+  keeps an explicit install-on-demand row and disclosure.
+- **Evidence:** Focused packaged Coding and Marketplace UI-matrix runs passed on
+  2026-12-03. Host and worker smoke also passed the clean AirLLM catalog,
+  fail-closed inventory, and preflight checks; see Acceptance Evidence Slice
+  104. Captures are in `.tmp/ui-matrix-review/`.
+
 ### Coding file-index and Markdown preview acceptance race — completed in this slice
 
 - **Status / owner:** Done · Codex

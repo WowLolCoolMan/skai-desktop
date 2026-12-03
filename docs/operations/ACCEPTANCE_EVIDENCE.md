@@ -1991,3 +1991,49 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: native non-Windows
   compositor/accessibility behavior, live external project folders, and the
   separate loopback Side chat model fixture remain open.
+
+### Slice 104 — Coding visual continuity and optional AirLLM Marketplace boundary
+
+- Outcome: Fresh packaged captures cover the Revision 4 Coding workflow as
+  separate, intentional states: the main Coding thread with Monaco + project
+  files, Markdown preview, Files & Changes, and the Codex-style Side chat split.
+  No layout change was needed after comparison; the captured split geometry and
+  editor hierarchy match the approved reference structure. The same clean
+  profile keeps AirLLM out of default model surfaces while Marketplace → Tools
+  exposes the explicit install-on-demand runtime row and setup disclosure.
+- Success check: the focused packaged Coding UI matrix passed with
+  `UI_MATRIX_VIEWPORT=1440x900`, `UI_MATRIX_EXERCISE_CODING=1`, and
+  `UI_MATRIX_EXERCISE_CODING_PANELS=1`, producing
+  `coding-panel-monaco-with-files-1440.png`,
+  `coding-panel-markdown-preview-1440.png`, and
+  `coding-panel-files-changes-files-1440.png` in `.tmp/ui-matrix-review/`.
+  The focused Marketplace matrix passed with
+  `UI_MATRIX_EXERCISE_MARKETPLACE=1` and `UI_MATRIX_EXERCISE_AIRLLM=1`,
+  reporting `ready:false`, no AirLLM install-path filter/card, 45 visible
+  models, and a Tools row labeled `Install optional runtime`. `npm run
+  smoke:agent-host` and `npm run smoke:airllm` also passed on 2026-12-03.
+- Failure check: an empty editor before file selection, hidden/overlapping
+  Coding panes, a Side chat that replaces the main thread instead of splitting
+  it, or AirLLM text/cards/providers appearing before the optional runtime is
+  installed is a regression.
+- Disposable profile / cleanup: all packaged UI runs used the throwaway
+  matrix profile; host and worker smokes used disposable runtime/settings and
+  cache paths. No user model cache, Python environment, project files, or
+  credentials were modified.
+- Platform / OS: Windows packaged Electron, 1440×900, dark theme, expanded
+  desktop sidebar; app revision `3b3e6e14`.
+- Network and privacy boundary: the Marketplace fixture is local and bounded;
+  no hosted inference or credentials are used. Live Hugging Face search and
+  installed-runtime inference remain separate acceptance work.
+- Before screenshot: `docs/design-review/workflow-collection/revision-4/evidence-coding-panel-monaco-1440.png`.
+- After screenshots: `.tmp/ui-matrix-review/coding-panel-monaco-with-files-1440.png`,
+  `.tmp/ui-matrix-review/coding-panel-markdown-preview-1440.png`,
+  `.tmp/ui-matrix-review/coding-panel-files-changes-files-1440.png`.
+- Comparison: matches the approved Codex-style split hierarchy and spacing;
+  the pre-file-selection editor remains intentionally empty until a project
+  file is chosen. Remaining follow-up is manual cross-platform/accessibility
+  review and live AirLLM inference.
+- Unverified platforms, integrations, or hardware: native Linux/macOS
+  compositor/accessibility behavior, signed update metadata, live GitHub
+  consent/refresh/conflict/cancellation/retry flows, installed AirLLM model
+  compatibility, and GPU-backed inference.
