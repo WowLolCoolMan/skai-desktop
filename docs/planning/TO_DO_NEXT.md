@@ -19,6 +19,17 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Separate built-in and optional local-provider contracts — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The clean-install local-provider collection no longer includes
+  AirLLM. Optional-provider normalization remains supported for persisted
+  profiles and explicit Marketplace selection, preventing future UI code from
+  accidentally advertising AirLLM as a built-in route.
+- **Evidence:** Typecheck, production build, renderer-bundle check, Electron
+  packaging, and the forced-clean Marketplace matrix passed; see Acceptance
+  Evidence Slice 73.
+
 ### Hide unavailable AirLLM install-path filter — completed in this slice
 
 - **Status / owner:** Done · Codex

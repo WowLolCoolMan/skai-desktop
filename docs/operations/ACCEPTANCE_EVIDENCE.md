@@ -1441,3 +1441,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
   fails this slice.
 - Unverified platforms, integrations, or hardware: installed-runtime model
   catalog quality and live GPU inference remain separate acceptance work.
+
+### Slice 73 — Separate built-in and optional local-provider contracts
+
+- Outcome: the renderer's local-provider contract now keeps ordinary clean-
+  install routes (`Ollama`, `LM Studio`, and `Local API`) in `LOCAL_PROVIDERS`
+  while declaring `AirLLM` in a separate `OPTIONAL_LOCAL_PROVIDERS` list.
+  Existing normalization and validation still accept a persisted or explicitly
+  selected AirLLM provider, but future UI code cannot accidentally treat it as
+  part of the default provider collection.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run check:renderer-bundle`, `npm run package:electron`, and the focused
+  clean Marketplace matrix from Slice 72 passed on 2026-12-02.
+- Failure check: a clean-install provider collection containing AirLLM, a
+  rejected canonical/legacy AirLLM provider token, or a changed Marketplace
+  install action fails this slice.
+- Unverified platforms, integrations, or hardware: this is a renderer
+  contract hardening slice; installed AirLLM inference and platform-specific
+  runtime behavior remain open.

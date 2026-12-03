@@ -10,6 +10,12 @@
 | Functions/variables | camelCase in TS/JS; PascalCase methods/types in C# | `onNavigate`, `AgentResponse` | `apps/desktop/src`, `services/agent-host` |
 | Constants/env vars | local constants camelCase; environment keys uppercase | `voiceModelRoot`, `SRAI_SETTINGS_PATH` | `apps/desktop`, `services/agent-host` |
 
+Optional local runtimes must be declared separately from clean-install
+provider collections. `LOCAL_PROVIDERS` is the ordinary built-in route list;
+`OPTIONAL_LOCAL_PROVIDERS` is for runtimes such as AirLLM that may be accepted
+by persistence/normalization but must only enter user-facing choices after a
+readiness probe succeeds (`apps/desktop/src/services/localOnly.ts`).
+
 ## 2) Formatting and Linting
 
 - Formatter: `[TODO]` No repository formatter configuration was found.
