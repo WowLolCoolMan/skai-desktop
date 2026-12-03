@@ -40,6 +40,10 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   `discoverActive: true` and `airLlmVisible: false`; see Acceptance Evidence
   Slice 69.
 
+The installed-worker adapter smoke also passed on 2026-12-02, returning a
+structured CUDA/NVIDIA preflight result without downloading model weights; full
+AirLLM model inference remains intentionally open in the capability matrix.
+
 ### Exact-artifact release UI gates — completed in this slice
 
 - **Status / owner:** Done · Codex
