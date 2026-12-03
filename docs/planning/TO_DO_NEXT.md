@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM Marketplace discoverability guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged artifact smoke now proves AirLLM is absent from the
+  default Marketplace Discover surface but remains available through the
+  explicit Tools category with its state-matched install action.
+- **Evidence:** `node --check scripts/smoke-electron-artifact.cjs` and the
+  forced-clean `npm run smoke:electron:artifact` passed; see Acceptance
+  Evidence Slice 69.
+
 ### Exact-artifact release UI gates — completed in this slice
 
 - **Status / owner:** Done · Codex

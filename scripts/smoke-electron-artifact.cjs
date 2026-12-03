@@ -481,6 +481,8 @@ async function main() {
   const airLlmIntegrationsState = JSON.parse(airLlmIntegrationsResult);
   const marketplaceState = JSON.parse(marketplaceResult);
   const airLlmMarketplaceState = JSON.parse(airLlmMarketplaceResult);
+  const airLlmDiscoverResult = await evaluate(mainTarget, "(async () => { location.hash = '#/marketplace'; window.dispatchEvent(new PopStateEvent('popstate')); for (let waited = 0; waited < 10000 && !document.querySelector('.plugins-customize-nav'); waited += 100) await new Promise((resolve) => setTimeout(resolve, 100)); await new Promise((resolve) => setTimeout(resolve, 250)); return JSON.stringify({ route: location.hash, airLlmVisible: document.body.innerText.includes('AirLLM') }); })()");
+  const airLlmDiscoverState = JSON.parse(airLlmDiscoverResult);
   console.log(`Tools Installed tab: ${toolsInstalledResult}`);
   const installedState = JSON.parse(installedResult);
   const modelsState = JSON.parse(modelsResult);
@@ -490,12 +492,14 @@ async function main() {
   const error = dictationState.error.toLowerCase();
   console.log(`AirLLM provider boundary: ${JSON.stringify(airLlmProviderState)}`);
   console.log(`AirLLM Integrations boundary: ${JSON.stringify(airLlmIntegrationsState)}`);
+  console.log(`AirLLM Discover boundary: ${JSON.stringify(airLlmDiscoverState)}`);
   console.log(`Permission Center boundary: ${JSON.stringify(permissionState)}`);
   console.log(`AirLLM Marketplace option: ${JSON.stringify(airLlmMarketplaceState)}`);
   console.log(`AirLLM Chat picker boundary: ${JSON.stringify(chatModelState)}`);
   if (toolsInstalledState.airLlmInstalled !== (!forceAirLlmUnavailable && toolsInstalledState.dependenciesAvailable)) {
     throw new Error(`AirLLM installed inventory boundary failed: ${JSON.stringify(toolsInstalledState)}`);
   }
+  if (airLlmDiscoverState.airLlmVisible) throw new Error(`AirLLM leaked into the default Marketplace Discover surface: ${JSON.stringify(airLlmDiscoverState)}`);
   const dictationFailClosed = !dictationState.button || (dictationState.button && dictationState.started && dictationState.stopped && dictationState.settled
     && (microphoneFixtureReady
       ? dictationState.transcript && dictationState.fixtureMatched

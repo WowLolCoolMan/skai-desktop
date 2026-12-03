@@ -1356,3 +1356,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: the release workflow still
   needs a completed signed Windows run and native Linux compositor review;
   adding the CI gates does not substitute for those external acceptance steps.
+
+### Slice 69 — Marketplace Discoverability boundary for AirLLM
+
+- Outcome: the packaged artifact smoke now asserts that the default Marketplace
+  Discover surface contains no AirLLM text, while the explicit Marketplace →
+  Tools view still exposes the optional runtime row and its install action.
+  This prevents the optional capability from reading like a built-in catalog
+  product while preserving a discoverable setup path.
+- Success check: `node --check scripts/smoke-electron-artifact.cjs` and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` passed on
+  2026-12-02; the clean run reported `AirLLM Discover boundary:
+  {"route":"#/marketplace","airLlmVisible":false}` and retained the
+  `Install optional runtime` Marketplace action.
+- Failure check: any AirLLM text on Marketplace Discover, a missing Tools row,
+  or a missing state-matched install action fails the artifact gate.
+- Unverified platforms, integrations, or hardware: the installed dependency
+  branch and native Linux/macOS Marketplace rendering remain platform-specific
+  acceptance work.
