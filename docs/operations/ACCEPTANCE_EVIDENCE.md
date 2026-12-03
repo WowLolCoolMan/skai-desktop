@@ -1927,7 +1927,12 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Success check: the Core project uses explicit two-file content entries, the
   Electron packaging step stages the same two files, and the artifact smoke
   allowlist rejects any README or installer script. Typecheck, packaging, and
-  the forced-clean packaged AirLLM boundary must pass after this change.
+  the forced-clean packaged AirLLM boundary must pass after this change. The
+  follow-up verification on 2026-12-03 also passed `npm run
+  smoke:marketplace-host` and `npm run smoke:airllm`: the Marketplace host
+  lifecycle recovered a fresh session after revoke, and the installed-worker
+  preflight returned its bounded CUDA/NVIDIA capability error without pulling
+  model weights.
 - Failure check: a packaged `agent-host/airllm` tree containing a developer
   setup script, README, virtual environment, package tree, or model weights is
   a regression; Marketplace installation must still find `requirements.txt`.
