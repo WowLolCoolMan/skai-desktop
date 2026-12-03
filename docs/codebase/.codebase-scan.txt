@@ -320,6 +320,8 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+01704c36 Record full UI matrix after evidence repair
+8f026d78 Refresh codebase scan for Revision 4 evidence
 442b8b52 Restore Revision 4 Coding evidence capture
 20ab35f4 Refresh codebase knowledge scan after acceptance slice
 993f793e Document Coding continuity and optional AirLLM boundary
@@ -338,8 +340,6 @@ e0562696 Refresh packaged accessibility evidence
 23823b81 Record full Marketplace regression evidence
 f3dbc991 Align Marketplace model counts with visible results
 4ed5aa50 Document optional runtime release boundary
-f90aab3e Fail closed for unavailable AirLLM inventories
-d68c30e9 Hide optional AirLLM model cards until installed
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
@@ -354,7 +354,7 @@ d68c30e9 Hide optional AirLLM model cards until installed
  142 scripts/smoke-electron-ui-matrix.cjs
  139 apps/desktop/src/app/useDesktopWorkspace.ts
  136 apps/desktop/src/app/AppRouteView.tsx
- 121 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 122 docs/operations/ACCEPTANCE_EVIDENCE.md
  111 package.json
  108 apps/desktop/src/App.tsx
  102 apps/desktop/src/features/chat/ChatPage.tsx
@@ -368,11 +368,11 @@ Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 4512
+Total files scanned: 4513
 Total lines of code: 267466
 
 Files by language:
-  Other: 3451
+  Other: 3452
   Python: 630
   C#: 282
   TypeScript/React: 87
@@ -405,7 +405,8 @@ No performance testing configs detected.
 
 === RECENT ACCEPTANCE SLICE (2026-12-03) ===
 docs/design-review/workflow-collection/revision-4/evidence-coding-panel-files-1440.png:
-restored the tracked Files & Changes reference capture and metadata sidecar.
+tracked Files & Changes reference capture restored; post-repair packaged UI
+matrix passed across 22 routes and five window sizes.
 docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 105 recorded.
 
 === SCAN COMPLETE ===
