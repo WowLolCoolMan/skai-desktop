@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+0e336383 harden case-insensitive optional AirLLM boundary
 0bc0c7ee record airllm adapter preflight evidence
 4ca70e86 refresh capability matrix evidence
 3a44656c harden airllm discover tab acceptance
@@ -339,19 +340,18 @@ dea6dc07 add redacted diagnostics export
 1c38546e add composer media capability preflight
 583fda3c record packaged AirLLM marketplace evidence
 2b925e0a surface AirLLM in installed inventory
-f2bfaad3 split Monaco language loading
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 190 docs/planning/TO_DO_NEXT.md
+ 191 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
  145 scripts/audit-native-ui.cjs
  143 native/ServerRock.Native/MainPage.xaml.cs
- 137 apps/desktop/src/app/useDesktopWorkspace.ts
+ 138 apps/desktop/src/app/useDesktopWorkspace.ts
  133 apps/desktop/src/app/AppRouteView.tsx
  129 scripts/smoke-electron-ui-matrix.cjs
  111 package.json
