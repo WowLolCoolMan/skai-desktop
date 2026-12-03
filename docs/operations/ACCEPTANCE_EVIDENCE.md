@@ -2047,7 +2047,9 @@ an OS-level disk-full condition by filling a developer or CI volume.
   size. A sibling metadata sidecar records the capture environment.
 - Success check: the README image-link audit found no missing `.png` targets;
   `git diff --check`, `npm run check:acceptance-evidence`, and
-  `npm run check:hygiene` passed on 2026-12-03.
+  `npm run check:hygiene` passed on 2026-12-03. The post-artifact packaged
+  regression also passed `UI_MATRIX_QUICK=1 npm run smoke:electron:ui-matrix`
+  across 22 routes × 5 window sizes with no runtime or layout errors.
 - Failure check: a missing reference image, missing metadata sidecar, or a
   capture that replaces the main thread instead of preserving the right-side
   Files & Changes page is a regression.
