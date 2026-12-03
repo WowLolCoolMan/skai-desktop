@@ -545,6 +545,14 @@ async function main() {
           if (compareAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into A/B Compare selectors: ${JSON.stringify(compareAirLlmState)}`);
           console.log(`[compare-airllm-boundary] ${JSON.stringify(compareAirLlmState)}`);
         }
+        if (route === "chat" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+          const retryAirLlmState = await cdp.evaluate(`(() => ({
+            controls: document.querySelectorAll('.message-retry-model').length,
+            airLlmOptions: [...document.querySelectorAll('.message-retry-model option')].map((option) => option.textContent ?? '').filter((text) => /airllm/i.test(text)),
+          }))()`);
+          if (retryAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into Chat retry controls: ${JSON.stringify(retryAirLlmState)}`);
+          console.log(`[chat-retry-airllm-boundary] ${JSON.stringify(retryAirLlmState)}`);
+        }
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_LONG_LABELS === "1" && ((width === 1440 && height === 900) || (width === 960 && height === 640)) && theme === "dark" && collapsed === "false") {
           const longLabelState = await cdp.evaluate(`(() => {
             const modeButton = document.querySelector('.sidebar-agent-trigger');

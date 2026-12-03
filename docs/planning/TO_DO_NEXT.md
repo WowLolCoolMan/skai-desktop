@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Chat retry optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Historical assistant replies now filter their “Retry with
+  model” control through the AirLLM readiness boundary, so an unavailable
+  optional runtime cannot reappear after startup or runtime failure.
+- **Evidence:** Forced-clean packaged Chat fixture plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 89.
+
 ### A/B Compare optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

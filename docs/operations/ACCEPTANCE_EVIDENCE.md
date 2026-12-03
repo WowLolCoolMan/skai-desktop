@@ -1713,3 +1713,17 @@ an OS-level disk-full condition by filling a developer or CI volume.
   continue to show the normal local-model empty state and Models handoff.
 - Unverified platforms, integrations, or hardware: installed-runtime compare
   acceptance, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 89 — Chat retry optional-runtime boundary
+
+- Outcome: Historical assistant replies no longer reintroduce unavailable
+  AirLLM models through their “Retry with model” dropdown. The retry surface
+  now receives the same readiness state as the primary Chat model picker.
+- Success check: renderer typecheck/build/package plus the forced-clean
+  packaged Chat route smoke passed on 2026-12-02; the route emitted
+  `[chat-retry-airllm-boundary]` with no AirLLM options (and checks any retry
+  controls when a seeded assistant reply is present).
+- Failure check: any AirLLM option in `.message-retry-model` while the runtime
+  is unavailable is a regression.
+- Unverified platforms, integrations, or hardware: installed-runtime retry
+  acceptance, cross-platform renderer behavior, and live AirLLM inference.

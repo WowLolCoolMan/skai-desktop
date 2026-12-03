@@ -56,6 +56,9 @@ npm run smoke:agent-host
   show the normal no-model handoff when AirLLM is unavailable. The focused
   matrix emits `[compare-airllm-boundary]` and fails if either selector contains
   an AirLLM option.
+- Historical assistant replies use the same readiness boundary for their
+  “Retry with model” control; the Chat fixture emits
+  `[chat-retry-airllm-boundary]` in a forced-clean run.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals
