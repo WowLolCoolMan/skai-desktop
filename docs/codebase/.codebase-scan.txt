@@ -62,6 +62,29 @@
 .tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.Tokenization.dll
 .tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.Tokens.dll
 .tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\XTerm.NET.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\airllm
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\diffusers
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\Porta.Pty.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\runtimes
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\XTerm.NET.dll
 .tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8
 .tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\airllm
 .tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\diffusers
@@ -154,52 +177,29 @@
 .tmp\agent-host-smoke\13004-1796250456112-8188256bf6b41\UglyToad.PdfPig.Tokenization.dll
 .tmp\agent-host-smoke\13004-1796250456112-8188256bf6b41\UglyToad.PdfPig.Tokens.dll
 .tmp\agent-host-smoke\13004-1796250456112-8188256bf6b41\XTerm.NET.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\airllm
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\diffusers
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\Google.FlatBuffers.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\Porta.Pty.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\runtimes
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.AgentHost.deps.json
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.AgentHost.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.AgentHost.exe
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.AgentHost.pdb
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.AgentHost.runtimeconfig.json
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.Core.deps.json
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.Core.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\SkaiDesktop.Core.pdb
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\System.Security.Cryptography.ProtectedData.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.Core.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.Fonts.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.Package.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.Tokenization.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.Tokens.dll
-.tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\XTerm.NET.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\airllm
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\diffusers
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\Google.FlatBuffers.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\Porta.Pty.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\runtimes
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.AgentHost.deps.json
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.AgentHost.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.AgentHost.exe
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.AgentHost.pdb
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.AgentHost.runtimeconfig.json
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.Core.deps.json
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.Core.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\SkaiDesktop.Core.pdb
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\System.Security.Cryptography.ProtectedData.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.Core.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.Fonts.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.Package.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.Tokenization.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.Tokens.dll
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\XTerm.NET.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\airllm
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\diffusers
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\Porta.Pty.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\runtimes
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\XTerm.NET.dll
 
 === STACK DETECTION (manifest files) ===
 
@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+c41af0f2 Make AirLLM runtime removable from Marketplace
 79a0b5f4 Keep AirLLM setup in Marketplace
 d0a4dbc9 Clarify optional AirLLM model runtime labels
 7b2c34ba Tighten optional AirLLM artifact allowlist
@@ -339,13 +340,12 @@ a6fe4009 document optional AirLLM filter visibility
 2fadacf7 harden stale AirLLM profile recovery
 8beb663f refresh codebase scan after evidence pass
 3bc74658 record AirLLM matrix regression evidence
-e53507ef refresh codebase scan after AirLLM hardening
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 204 docs/planning/TO_DO_NEXT.md
+ 205 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -357,8 +357,8 @@ e53507ef refresh codebase scan after AirLLM hardening
  111 package.json
  108 apps/desktop/src/App.tsx
   98 apps/desktop/src/features/chat/ChatPage.tsx
-  92 docs/operations/ACCEPTANCE_EVIDENCE.md
-  92 scripts/smoke-agent-host.cjs
+  93 docs/operations/ACCEPTANCE_EVIDENCE.md
+  93 scripts/smoke-agent-host.cjs
   90 apps/desktop/shared/contracts.ts
   86 docs/FUTURE_FEATURES.md
   85 apps/desktop/src/features/settings/SettingsPage.tsx
@@ -368,12 +368,12 @@ Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 4063
-Total lines of code: 258252
+Total files scanned: 4168
+Total lines of code: 260425
 
 Files by language:
-  Other: 3041
-  Python: 591
+  Other: 3137
+  Python: 600
   C#: 282
   TypeScript/React: 87
   TypeScript: 49
@@ -383,13 +383,13 @@ Top 10 largest files:
 .tmp\agent-host-smoke\UglyToad.PdfPig.dll: 4152.0KB
 .tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.dll: 4152.0KB
 .tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.dll: 4152.0KB
 .tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.dll: 4152.0KB
 .tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.dll: 4152.0KB
 .tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.dll: 4152.0KB
 .tmp\agent-host-smoke\13004-1796250456112-8188256bf6b41\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\13632-1796268719799-fe640b7259c09\UglyToad.PdfPig.dll: 4152.0KB
 .tmp\agent-host-smoke\14248-1796223305332-5c71101e6b26\UglyToad.PdfPig.dll: 4152.0KB
-.tmp\agent-host-smoke\14460-1796208672844-10b8b6af8793d8\UglyToad.PdfPig.dll: 4152.0KB
-.tmp\agent-host-smoke\14728-1796242175992-a9bc4e824385a\UglyToad.PdfPig.dll: 4152.0KB
 
 === CI/CD PIPELINES ===
 CI/CD: GitHub Actions

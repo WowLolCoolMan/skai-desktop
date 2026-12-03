@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Host-backed Monaco persistence acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged Coding smoke now compares the seeded README through
+  the real Agent Host before editing, after Save edit, and after Undo. Monaco's
+  visible working copy is also checked, closing the gap where a renderer could
+  repaint or disable controls without persisting the model content.
+- **Evidence:** `node --check scripts/smoke-electron-ui-matrix.cjs` and the
+  quick packaged UI matrix passed across five window sizes; see Acceptance
+  Evidence Slice 84. Manual/live project and native platform acceptance remain
+  open.
+
 ### AirLLM optional-runtime removal lifecycle — completed in this slice
 
 - **Status / owner:** Done · Codex

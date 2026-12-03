@@ -1627,3 +1627,23 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: real installed-runtime
   removal on Windows/macOS/Linux and full AirLLM model inference remain open;
   acceptance must use a disposable profile and runtime fixture.
+
+### Slice 84 — host-backed Monaco edit persistence
+
+- Outcome: the packaged Coding/Monaco smoke now establishes the seeded
+  README's Agent Host content before editing, verifies the expected working
+  copy is rendered in Monaco, reads the file back after Save edit, and reads it
+  again after Undo. A repaint-only editor change, stale React draft, or UI-only
+  undo state can no longer satisfy the acceptance path.
+- Success check: `node --check scripts/smoke-electron-ui-matrix.cjs` and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 UI_MATRIX_QUICK=1
+  UI_MATRIX_EXERCISE_CODING_PANELS=1 npm run smoke:electron:ui-matrix` passed on
+  2026-12-02. The run covered 22 routes across five window sizes and emitted
+  host-backed `[monaco-edit-persistence]` evidence for every exercised
+  viewport.
+- Failure check: a missing baseline, missing working-copy marker, Save result
+  that is not visible through `project.file.read`, or Undo result that differs
+  from the baseline fails this slice.
+- Unverified platforms, integrations, or hardware: real user projects,
+  native Linux/macOS compositor behavior, and manual accessibility remain
+  separate acceptance work.

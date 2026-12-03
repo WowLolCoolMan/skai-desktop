@@ -32,9 +32,11 @@ The focused smoke also waits for the seeded project file index before opening
 README.md, then verifies Monaco beside the thread across the five supported
 window sizes. The responsive activity dialog no longer overflows its shell, and
 diff review receives the editor-first split at the 1100px matrix width. The
-staged artifact passed the focused run on 2026-12-02; the broader five-run
-release loop passed five consecutive fresh launches on 2026-12-02; the visual
-Revision 4 continuity pass remains open.
+staged artifact now also reads the seeded README through Agent Host before Save
+edit and Undo, proving the working copy is persisted and restored rather than
+only repainting Monaco. The focused run passed on 2026-12-02; the broader
+five-run release loop passed five consecutive fresh launches on 2026-12-02;
+the visual Revision 4 continuity pass remains open.
 
 The same staged artifact then passed the full quick UI matrix (22 routes × five
 window sizes, including all 14 Settings categories) and the packaged artifact
