@@ -1388,10 +1388,12 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Success check: `npm run desktop:typecheck`, `npm test`,
   `npm run desktop:build`, `npm run check:renderer-bundle`,
   `npm run package:electron`, `npm run check:acceptance-evidence`,
-  `npm run check:hygiene`, and the forced-clean
+  `npm run check:hygiene`, `UI_MATRIX_QUICK=1 npm run
+  smoke:electron:ui-matrix`, and the forced-clean
   `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` all
-  passed on 2026-12-02. Native coverage also asserts both canonical and
-  lowercase provider labels are recognized as AirLLM.
+  passed on 2026-12-02. The packaged matrix covered 22 routes × 5 window
+  sizes with no runtime errors. Native coverage also asserts both canonical
+  and lowercase provider labels are recognized as AirLLM.
 - Failure check: any lower-/mixed-case AirLLM model visible in a clean Models,
   Coding, Chat, or host inventory surface, or routed as a non-AirLLM provider
   after selection, fails the slice review.

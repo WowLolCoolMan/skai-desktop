@@ -26,7 +26,8 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   the same case-insensitive AirLLM provider identity. Clean installs cannot
   leak a cached optional-runtime model through a lowercase provider label.
 - **Evidence:** Typecheck, Core tests, build, renderer bundle, packaging,
-  acceptance/hygiene checks, and forced-clean packaged artifact smoke passed;
+  the 22-route × five-size packaged UI matrix, acceptance/hygiene checks, and
+  forced-clean packaged artifact smoke passed;
   see Acceptance Evidence Slice 70.
 
 ### AirLLM Marketplace discoverability guard — completed in this slice
