@@ -481,7 +481,7 @@ async function main() {
   const airLlmIntegrationsState = JSON.parse(airLlmIntegrationsResult);
   const marketplaceState = JSON.parse(marketplaceResult);
   const airLlmMarketplaceState = JSON.parse(airLlmMarketplaceResult);
-  const airLlmDiscoverResult = await evaluate(mainTarget, "(async () => { location.hash = '#/marketplace'; window.dispatchEvent(new PopStateEvent('popstate')); for (let waited = 0; waited < 10000 && !document.querySelector('.plugins-customize-nav'); waited += 100) await new Promise((resolve) => setTimeout(resolve, 100)); await new Promise((resolve) => setTimeout(resolve, 250)); return JSON.stringify({ route: location.hash, airLlmVisible: document.body.innerText.includes('AirLLM') }); })()");
+  const airLlmDiscoverResult = await evaluate(mainTarget, "(async () => { const waitFor = async (selector) => { for (let waited = 0; waited < 10000; waited += 100) { const element = document.querySelector(selector); if (element) return element; await new Promise((resolve) => setTimeout(resolve, 100)); } return null; }; location.hash = '#/marketplace'; window.dispatchEvent(new PopStateEvent('popstate')); const nav = await waitFor('.plugins-customize-nav'); const discover = [...(nav?.querySelectorAll('button') ?? [])].find((button) => button.querySelector('span')?.textContent?.trim() === 'Discover'); discover?.click(); await new Promise((resolve) => setTimeout(resolve, 250)); return JSON.stringify({ route: location.hash, discoverActive: discover?.getAttribute('aria-current') === 'page', airLlmVisible: document.body.innerText.includes('AirLLM') }); })()");
   const airLlmDiscoverState = JSON.parse(airLlmDiscoverResult);
   console.log(`Tools Installed tab: ${toolsInstalledResult}`);
   const installedState = JSON.parse(installedResult);
@@ -499,7 +499,7 @@ async function main() {
   if (toolsInstalledState.airLlmInstalled !== (!forceAirLlmUnavailable && toolsInstalledState.dependenciesAvailable)) {
     throw new Error(`AirLLM installed inventory boundary failed: ${JSON.stringify(toolsInstalledState)}`);
   }
-  if (airLlmDiscoverState.airLlmVisible) throw new Error(`AirLLM leaked into the default Marketplace Discover surface: ${JSON.stringify(airLlmDiscoverState)}`);
+  if (!airLlmDiscoverState.discoverActive || airLlmDiscoverState.airLlmVisible) throw new Error(`AirLLM Discover boundary failed: ${JSON.stringify(airLlmDiscoverState)}`);
   const dictationFailClosed = !dictationState.button || (dictationState.button && dictationState.started && dictationState.stopped && dictationState.settled
     && (microphoneFixtureReady
       ? dictationState.transcript && dictationState.fixtureMatched

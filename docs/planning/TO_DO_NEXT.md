@@ -29,6 +29,17 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   forced-clean `npm run smoke:electron:artifact` passed; see Acceptance
   Evidence Slice 69.
 
+### AirLLM Discover-tab assertion hardening — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged boundary smoke now clicks the top-level Discover tab
+  and requires it to be active before asserting AirLLM is absent. A prior
+  Tools/Installed navigation state cannot satisfy the clean-install guard by
+  accident.
+- **Evidence:** Forced-clean `npm run smoke:electron:artifact` passed with
+  `discoverActive: true` and `airLlmVisible: false`; see Acceptance Evidence
+  Slice 69.
+
 ### Exact-artifact release UI gates — completed in this slice
 
 - **Status / owner:** Done · Codex

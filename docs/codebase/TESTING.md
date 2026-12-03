@@ -101,6 +101,7 @@ npm run smoke:agent-host
   ready dependencies. The record is health-checkable and has no fabricated
   uninstall action; clean profiles must not show it.
 - The same packaged gate can force that clean-install branch deterministically with `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact`; the 2026-12-02 run reported `dependenciesAvailable: false`, no AirLLM provider option, and an `Install optional runtime` Marketplace action.
+- The clean artifact gate explicitly selects the top-level Marketplace **Discover** tab before checking the body text, so a persisted or previously visited Tools view cannot make the Discoverability assertion pass accidentally; it requires `discoverActive: true` and no AirLLM text, then separately verifies the Tools row and install action.
 - The Model Library applies the same boundary: cached AirLLM rows and AirLLM guidance are omitted until the dependency probe is ready, so a clean install does not turn an optional runtime into a default model-page recommendation.
 - The Chat model picker and capacity disclosure apply the same boundary: a clean profile does not list cached AirLLM models or advertise an unavailable AirLLM readiness state; the optional route becomes eligible only when the runtime reports dependencies ready.
 - Coding Activity applies the same boundary to delegated specialist-model selection: cached AirLLM models stay out of the dropdown until the shared runtime readiness signal is true, without adding a blocking status request to the Coding page.
