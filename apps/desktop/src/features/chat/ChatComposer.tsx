@@ -8,7 +8,7 @@ import { ComposerCommandMenu } from "../../components/ui/ComposerCommandMenu";
 import { AttachmentList } from "./AttachmentList";
 import { composerCommands, type ComposerCommand } from "./composerCommands";
 import { saveVoiceSetting, stopNativeSpeech } from "../../services/nativeTts";
-import { isAirLlmProvider, isLocalEndpoint } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider, isLocalEndpoint } from "../../services/localOnly";
 import { useChatComposerVoice } from "./useChatComposerVoice";
 import { commandPreferencesEvent, readCommandPreferences, type CommandPreferences } from "../commands/preferences";
 import "./VoiceTranscriptControls.css";
@@ -229,7 +229,8 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   }, [attachments, contextItems, contextQuery, projects]);
   const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider)), [airLlmReady, models]);
   const selectedModelEntry = models.find((item) => item.model === model);
-  const optionalModelUnavailable = (isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true;
+  const optionalModelUnavailable = ((isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true)
+    || (provider === "Ollama" && airLlmReady !== true && isAirLlmModelId(model));
   const activeCommandId = commandMatches[commandIndex] ? `composer-command-${commandMatches[commandIndex].id}` : undefined;
   const activeContextId = contextMatches[commandIndex] ? `composer-command-${contextMatches[commandIndex].id}` : undefined;
   const computerVisionModel = useMemo(() => {

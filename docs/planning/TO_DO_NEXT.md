@@ -28,6 +28,16 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Evidence:** Forced-clean packaged artifact smoke plus typecheck/build/
   packaging passed; see Acceptance Evidence Slice 95.
 
+### Stale AirLLM active-model startup boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persisted AirLLM provider/model selections now stay pending until
+  the optional runtime is ready; startup, conversation restore, provider
+  changes, and model selection clear stale optional state instead of routing an
+  AirLLM model through a normal local provider.
+- **Evidence:** Forced-clean packaged artifact smoke plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 96.
+
 ### Coding task-history optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

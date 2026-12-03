@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Model } from "../../app/types";
-import { isAirLlmProvider } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 import { NavIcon } from "./NavIcon";
 
 type ModelPickerProps = {
@@ -32,7 +32,8 @@ export function ModelPicker({ model, provider, endpoint, models, airLlmReady = n
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listId = useId();
   const selectedModelEntry = models.find((item) => item.model === model);
-  const optionalModelUnavailable = (isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true;
+  const optionalModelUnavailable = ((isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true)
+    || (provider === "Ollama" && airLlmReady !== true && isAirLlmModelId(model));
   const options = useMemo(() => {
     const visibleModels = airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider));
     const current: Model[] = !optionalModelUnavailable && !isAirLlmProvider(provider) && !visibleModels.some((item) => item.model === model && (item.endpoint === endpoint || item.provider === provider))

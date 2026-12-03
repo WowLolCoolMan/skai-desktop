@@ -1824,3 +1824,23 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: installed-runtime
   preferred-model refresh, cross-platform renderer behavior, and live AirLLM
   inference.
+
+### Slice 96 — Stale AirLLM active-model startup boundary
+
+- Outcome: A persisted AirLLM provider/model pair is now held as a pending
+  selection while the optional runtime is unavailable. Workspace startup and
+  conversation restore render a neutral local-provider state instead of
+  sending an AirLLM model ID through Ollama; the requested model is restored
+  only after the dependency probe reports ready. The Chat picker/composer also
+  fail closed for a stale Hugging Face repository ID during restore races.
+- Success check: `node --check scripts/smoke-electron-artifact.cjs`,
+  `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean packaged artifact smoke
+  passed on 2026-12-02. The Chat picker boundary now records the active model
+  label and fails if a stale `Qwen/Qwen3-32B` selection survives the clean
+  profile; the passing run reports `Choose a local model`.
+- Failure check: a clean profile must not retain a persisted AirLLM model name
+  in the primary picker trigger, and selecting a normal provider/model must
+  clear the pending optional selection.
+- Unverified platforms, integrations, or hardware: installed-runtime model
+  restoration, cross-platform renderer behavior, and live AirLLM inference.

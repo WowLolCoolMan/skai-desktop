@@ -21,8 +21,9 @@ function readPreferredChatModel(): { model: string; provider: string; endpoint?:
 }
 const preferredChatModel = readPreferredChatModel();
 export const defaultEndpoint = localEndpointOrFallback(preferredChatModel?.endpoint ?? localStorage.getItem("skai.endpoint"), "http://localhost:11434/v1");
-export const defaultModel = preferredChatModel?.model ?? localStorage.getItem("skai.model") ?? "llama3.2";
 const persistedProvider = localProviderOrFallback(preferredChatModel?.provider ?? localStorage.getItem("skai.provider"));
+const persistedModel = preferredChatModel?.model ?? localStorage.getItem("skai.model") ?? "llama3.2";
+export const defaultModel = isAirLlmProvider(persistedProvider) ? "" : persistedModel;
 // Do not let a stale optional-provider preference leak into the first renderer
 // frame. Agent Host settings hydration keeps the requested value separately so
 // Settings can still explain how to restore it after Marketplace setup.

@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+b8f496d8 Hide stale AirLLM preferred models
 d38d785a Hide stale AirLLM task history labels
 c08fbf51 Close stale AirLLM model picker boundary
 b5e4596a Keep unavailable AirLLM out of user-facing context
@@ -339,13 +340,12 @@ d0a4dbc9 Clarify optional AirLLM model runtime labels
 54f581a5 Record packaged AirLLM handoff evidence
 790a0754 Route AirLLM setup through Marketplace
 f0818bc1 Guard optional AirLLM catalog boundary
-d9b549d4 Surface Marketplace model license status
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 216 docs/planning/TO_DO_NEXT.md
+ 217 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -356,11 +356,11 @@ d9b549d4 Surface Marketplace model license status
  136 apps/desktop/src/app/AppRouteView.tsx
  111 package.json
  108 apps/desktop/src/App.tsx
- 104 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 105 docs/operations/ACCEPTANCE_EVIDENCE.md
  101 apps/desktop/src/features/chat/ChatPage.tsx
   93 scripts/smoke-agent-host.cjs
   90 apps/desktop/shared/contracts.ts
-  86 apps/desktop/src/features/settings/SettingsPage.tsx
+  87 apps/desktop/src/features/settings/SettingsPage.tsx
   86 docs/FUTURE_FEATURES.md
 
 === MONOREPO SIGNALS ===
@@ -369,7 +369,7 @@ Sub-package directory found: services/
 
 === CODE METRICS ===
 Total files scanned: 4168
-Total lines of code: 260542
+Total lines of code: 260571
 
 Files by language:
   Other: 3137

@@ -17,6 +17,12 @@ export function isAirLlmProvider(value: string | null | undefined): boolean {
   return value?.trim().toLowerCase() === "airllm";
 }
 
+/** AirLLM uses Hugging Face repository IDs; Ollama's explicit proxy IDs use hf.co/. */
+export function isAirLlmModelId(value: string | null | undefined): boolean {
+  const normalized = value?.trim().toLowerCase() ?? "";
+  return normalized.includes("/") && !normalized.startsWith("hf.co/");
+}
+
 export function localProviderOrFallback(value: string | null | undefined, fallback: LocalProvider = "Ollama"): LocalProvider {
   switch (value?.trim().toLowerCase()) {
     case "ollama": return "Ollama";
