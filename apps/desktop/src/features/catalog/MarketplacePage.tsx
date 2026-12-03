@@ -339,14 +339,31 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
     } catch (error) { setInstalledActionStatus(error instanceof Error ? error.message : `${label} could not be removed.`); }
     finally { setInstalledActionBusy(false); }
   };
+  const removeAirLlmRuntime = async () => {
+    if (installedActionBusy) return;
+    if (!window.confirm("Remove Skai's isolated AirLLM Python runtime? Hugging Face model weights, cache files, and saved settings will be retained.")) return;
+    setInstalledActionBusy(true); setInstalledActionStatus("Removing the optional AirLLM runtime…");
+    try {
+      const response = await request("airllm.remove");
+      const result = response.result as { removed?: boolean; status?: string; error?: string } | undefined;
+      if (!response.ok || !result?.removed) throw new Error(result?.error ?? response.error?.message ?? "AirLLM runtime could not be removed.");
+      const refreshed = await request("airllm.status");
+      if (refreshed.ok) setAirLlmStatus(refreshed.result as AirLlmRuntimeStatus);
+      window.dispatchEvent(new CustomEvent("skai:airllm-status-updated"));
+      setSelectedInstalledId(null);
+      setInstalledActionStatus("AirLLM's optional runtime was removed. Model weights, cache files, and settings were retained.");
+    } catch (error) {
+      setInstalledActionStatus(error instanceof Error ? error.message : "AirLLM runtime could not be removed.");
+    } finally { setInstalledActionBusy(false); }
+  };
   const activeChatModel = localStorage.getItem("skai.model") ?? "";
   const activeSubagentModel = localStorage.getItem("skai.subagentModel") ?? "";
   const installedRecords: InstalledRecord[] = [
     ...(airLlmStatus?.dependenciesAvailable ? [{ id: "runtime:airllm", category: "Tools", name: "AirLLM runtime", detail: "Optional disk-streamed local runtime", state: "installed", icon: "model" as NavIconName,
       source: "AirLLM · optional local runtime", version: "Installed locally", lastUpdated: "Install date not recorded", diskUse: "Managed by the isolated Python environment",
       compatibility: airLlmStatus.status === "ready" ? "Runtime ready · model weights remain separate" : airLlmStatus.status,
-      dependents: ["Optional AirLLM provider"], removalImpact: "Skai does not expose runtime removal yet. Model weights and the default local provider remain separate.",
-      nextStep: "Choose an AirLLM-compatible model explicitly, or recheck runtime readiness.", health: () => void checkAirLlmRuntime() }] : []),
+      dependents: ["Optional AirLLM provider"], removalImpact: "Removes only Skai's isolated AirLLM Python environment. Hugging Face model weights, cache files, and settings remain separate.",
+      nextStep: "Reinstall from Marketplace → Tools when you need AirLLM again.", remove: () => void removeAirLlmRuntime(), health: () => void checkAirLlmRuntime() }] : []),
     ...installedModels.map((item) => {
       const dependents = [
         ...(activeChatModel === item.model ? ["Current chat model selection"] : []),

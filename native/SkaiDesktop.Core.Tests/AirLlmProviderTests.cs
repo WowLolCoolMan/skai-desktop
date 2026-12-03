@@ -32,5 +32,8 @@ internal static class AirLlmProviderTests
         Check(AirLlmProvider.ShouldAutoFallback(new AppSettings { Model = "Qwen/Qwen3-32B", AirLlmAutoFallbackEnabled = true }, "http://localhost:11434/v1", new InvalidOperationException("model does not fit in memory"), true), "AirLLM fallback is allowed only for a local known-capacity failure");
         Check(!AirLlmProvider.ShouldAutoFallback(new AppSettings { Model = "Qwen/Qwen3-32B", AirLlmAutoFallbackEnabled = true }, "https://example.test/v1", new InvalidOperationException("model does not fit in memory"), true), "AirLLM fallback never changes a hosted route");
         Check(!AirLlmProvider.ShouldAutoFallback(new AppSettings { Model = "Qwen/Qwen3-32B", AirLlmAutoFallbackEnabled = true }, "http://localhost:11434/v1", new InvalidOperationException("invalid API key"), true), "AirLLM fallback does not retry unrelated failures");
+        var managedRoot = AirLlmRuntimeInstaller.GetManagedInstallRoot();
+        Check(string.Equals(Path.GetFileName(managedRoot), "AirLLM", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(Path.GetFileName(Path.GetDirectoryName(managedRoot) ?? string.Empty), "Skai", StringComparison.OrdinalIgnoreCase), "AirLLM removal is scoped to Skai's managed optional-runtime folder");
     }
 }

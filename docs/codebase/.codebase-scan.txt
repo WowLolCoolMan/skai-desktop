@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+79a0b5f4 Keep AirLLM setup in Marketplace
 d0a4dbc9 Clarify optional AirLLM model runtime labels
 7b2c34ba Tighten optional AirLLM artifact allowlist
 3822e25b Guard optional AirLLM artifact payload
@@ -339,13 +340,12 @@ a6fe4009 document optional AirLLM filter visibility
 8beb663f refresh codebase scan after evidence pass
 3bc74658 record AirLLM matrix regression evidence
 e53507ef refresh codebase scan after AirLLM hardening
-0e336383 harden case-insensitive optional AirLLM boundary
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 203 docs/planning/TO_DO_NEXT.md
+ 204 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -357,8 +357,8 @@ e53507ef refresh codebase scan after AirLLM hardening
  111 package.json
  108 apps/desktop/src/App.tsx
   98 apps/desktop/src/features/chat/ChatPage.tsx
+  92 docs/operations/ACCEPTANCE_EVIDENCE.md
   92 scripts/smoke-agent-host.cjs
-  91 docs/operations/ACCEPTANCE_EVIDENCE.md
   90 apps/desktop/shared/contracts.ts
   86 docs/FUTURE_FEATURES.md
   85 apps/desktop/src/features/settings/SettingsPage.tsx
@@ -369,7 +369,7 @@ Sub-package directory found: services/
 
 === CODE METRICS ===
 Total files scanned: 4063
-Total lines of code: 258172
+Total lines of code: 258252
 
 Files by language:
   Other: 3041

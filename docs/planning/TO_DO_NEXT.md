@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM optional-runtime removal lifecycle — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Installed & updates now exposes a guarded Remove action for the
+  optional AirLLM runtime. Agent Host refuses removal while setup is running,
+  while any chat/coding/subagent provider still selects AirLLM, or while
+  automatic fallback is enabled. Removal deletes only Skai's managed Python
+  environment; model weights, cache files, and settings remain separate.
+- **Evidence:** Native path-scope coverage, protocol contract, Agent Host smoke,
+  packaged build, and clean artifact smoke passed; see Acceptance Evidence
+  Slice 83.
+
 ### Marketplace-only AirLLM setup surface — completed in this slice
 
 - **Status / owner:** Done · Codex

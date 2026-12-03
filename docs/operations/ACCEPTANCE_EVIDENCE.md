@@ -1609,3 +1609,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: installed-runtime removal,
   GPU-backed inference, and model compatibility remain separate acceptance
   work.
+
+### Slice 83 — guarded optional AirLLM runtime removal
+
+- Outcome: Installed & updates exposes removal for the optional AirLLM runtime.
+  Agent Host blocks removal while setup is active, while any chat/coding/
+  subagent provider selects AirLLM, or while automatic fallback is enabled.
+  A successful removal deletes only Skai's managed Python environment; model
+  weights, cache files, and settings are retained.
+- Success check: native tests assert the managed `Skai/AirLLM` scope;
+  `npm run check:protocol-contract`, `npm run agent-host:build`, renderer
+  typecheck/build, Electron packaging, and the clean artifact smoke passed on
+  2026-12-02. The removal endpoint was not invoked against the user's profile.
+- Failure check: an active AirLLM selection, active setup operation, reparse
+  point, or path outside the managed optional-runtime folder is denied without
+  deleting files.
+- Unverified platforms, integrations, or hardware: real installed-runtime
+  removal on Windows/macOS/Linux and full AirLLM model inference remain open;
+  acceptance must use a disposable profile and runtime fixture.

@@ -111,6 +111,35 @@ public static partial class AgentHostLoop
         }
     }
 
+    private static AgentResponse RemoveAirLlmInstall(AgentRequest request)
+    {
+        lock (AirLlmInstallsGate)
+        {
+            if (AirLlmInstalls.Values.Any(operation => operation.State == "running"))
+                return new(ProtocolVersion, request.Id, true, new { removed = false, status = "blocked", error = "AirLLM setup is still running. Wait for it to finish or cancel it before removing the runtime." });
+        }
+
+        var settings = CreateSettingsStore().Load();
+        var selectedAirLlm = AirLlmProvider.IsAirLlmProvider(settings.ModelProvider)
+            || AirLlmProvider.IsAirLlmProvider(settings.CodingModelProvider)
+            || AirLlmProvider.IsAirLlmProvider(settings.SubagentModelProvider);
+        if (selectedAirLlm || settings.AirLlmAutoFallbackEnabled)
+            return new(ProtocolVersion, request.Id, true, new
+            {
+                removed = false,
+                status = "blocked",
+                error = "Choose another provider/model and disable automatic AirLLM fallback before removing the optional runtime.",
+            });
+
+        var result = AirLlmRuntimeInstaller.RemoveInstall();
+        return new(ProtocolVersion, request.Id, true, new
+        {
+            removed = result.Removed,
+            status = result.Status,
+            error = result.Error,
+        });
+    }
+
     private static AgentResponse AirLlmInstallResponse(AgentRequest request, AirLlmInstallOperation operation) => new(ProtocolVersion, request.Id, true, new
     {
         id = operation.Id,

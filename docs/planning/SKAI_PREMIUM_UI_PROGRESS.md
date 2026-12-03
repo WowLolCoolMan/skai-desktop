@@ -973,3 +973,13 @@ Marketplace model search re-read the Agent Host readiness response while
 mounted, so the opt-in provider and model catalog become available without a
 route reload. The Agent Host remains authoritative; the event never carries
 credentials or runtime details.
+
+### AirLLM optional-runtime lifecycle — 2026-12-02
+
+Installed & updates now gives the optional AirLLM runtime a guarded Remove
+action. The host refuses removal while setup is active, while a chat/coding/
+subagent setting still depends on AirLLM, or while automatic fallback is on.
+The managed-folder check refuses links/reparse points and removes only Skai's
+isolated Python environment; model weights, cache files, and settings remain
+untouched. This keeps AirLLM a reversible Marketplace option rather than a
+sticky built-in dependency.
