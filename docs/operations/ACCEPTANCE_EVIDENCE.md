@@ -1836,7 +1836,7 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Success check: `node --check scripts/smoke-electron-artifact.cjs`,
   `npm run desktop:typecheck`, `npm run desktop:build`,
   `npm run package:electron`, and the forced-clean packaged artifact smoke
-  passed on 2026-12-02. The Chat picker boundary now records the active model
+  passed on 2026-12-03. The Chat picker boundary now records the active model
   label and fails if a stale `Qwen/Qwen3-32B` selection survives the clean
   profile; the passing run reports `Choose a local model`.
 - Failure check: a clean profile must not retain a persisted AirLLM model name
