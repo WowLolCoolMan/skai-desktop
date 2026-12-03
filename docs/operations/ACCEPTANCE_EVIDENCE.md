@@ -1376,3 +1376,25 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: the installed dependency
   branch and native Linux/macOS Marketplace rendering remain platform-specific
   acceptance work.
+
+### Slice 70 — Case-insensitive AirLLM visibility boundary
+
+- Outcome: the Chat model picker, renderer model lists, Coding Activity's
+  specialist-model picker, workspace model selection, and the Agent Host model
+  inventory now normalize provider identifiers before applying the optional
+  AirLLM boundary. A cached or returned `airllm` label cannot bypass the
+  clean-install suppression simply because its casing differs from the
+  canonical provider token.
+- Success check: `npm run desktop:typecheck`, `npm test`,
+  `npm run desktop:build`, `npm run check:renderer-bundle`,
+  `npm run package:electron`, `npm run check:acceptance-evidence`,
+  `npm run check:hygiene`, and the forced-clean
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` all
+  passed on 2026-12-02. Native coverage also asserts both canonical and
+  lowercase provider labels are recognized as AirLLM.
+- Failure check: any lower-/mixed-case AirLLM model visible in a clean Models,
+  Coding, Chat, or host inventory surface, or routed as a non-AirLLM provider
+  after selection, fails the slice review.
+- Unverified platforms, integrations, or hardware: a live installed AirLLM
+  runtime still needs GPU-backed inference acceptance; this slice covers the
+  provider-identity boundary only.

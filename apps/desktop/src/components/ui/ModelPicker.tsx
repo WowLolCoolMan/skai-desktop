@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Model } from "../../app/types";
+import { isAirLlmProvider } from "../../services/localOnly";
 import { NavIcon } from "./NavIcon";
 
 type ModelPickerProps = {
@@ -31,14 +32,14 @@ export function ModelPicker({ model, provider, endpoint, models, airLlmReady = n
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listId = useId();
   const options = useMemo(() => {
-    const visibleModels = airLlmReady === true ? models : models.filter((item) => item.provider !== "AirLLM");
-    const current: Model[] = provider !== "AirLLM" && !visibleModels.some((item) => item.model === model && (item.endpoint === endpoint || item.provider === provider))
+    const visibleModels = airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider));
+    const current: Model[] = !isAirLlmProvider(provider) && !visibleModels.some((item) => item.model === model && (item.endpoint === endpoint || item.provider === provider))
       ? [{ model, displayName: model, vision: "unknown", capabilities: [], provider, endpoint }]
       : [];
     return [...current, ...visibleModels];
   }, [airLlmReady, endpoint, model, models, provider]);
   const filtered = useMemo(() => options.filter((item) => `${item.displayName ?? ""} ${item.model} ${item.provider ?? ""} ${item.capabilities.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase())), [options, query]);
-  const isSelected = (item: Model) => item.model === model && (item.provider === "AirLLM" ? provider === "AirLLM" : item.endpoint ? item.endpoint === endpoint : item.provider === provider);
+  const isSelected = (item: Model) => item.model === model && (isAirLlmProvider(item.provider) ? isAirLlmProvider(provider) : item.endpoint ? item.endpoint === endpoint : item.provider === provider);
 
   const close = (restoreFocus = true) => {
     setOpen(false);
@@ -102,13 +103,13 @@ export function ModelPicker({ model, provider, endpoint, models, airLlmReady = n
 
   return <div className="model-picker" ref={rootRef}>
     <button ref={triggerRef} className="model-picker-trigger" type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => setOpen((value) => !value)}>
-      <span className="model-picker-trigger-copy"><span className="model-picker-label">{provider === "AirLLM" ? (airLlmReady === true ? "MODEL · AIRLLM" : "MODEL · UNAVAILABLE") : `MODEL · ${provider.toUpperCase()}`}</span><strong>{model || "Choose a local model"}</strong></span>
+      <span className="model-picker-trigger-copy"><span className="model-picker-label">{isAirLlmProvider(provider) ? (airLlmReady === true ? "MODEL · AIRLLM" : "MODEL · UNAVAILABLE") : `MODEL · ${provider.toUpperCase()}`}</span><strong>{model || "Choose a local model"}</strong></span>
       <NavIcon name="chevron-right" />
     </button>
     {open && <div ref={popoverRef} className="model-picker-popover" id={listId} role="dialog" aria-label="Choose local model" onKeyDown={onPopoverKeyDown}>
       <div className="model-picker-heading"><div><span className="section-kicker">LOCAL MODELS</span><strong>Choose a model</strong></div><span>{filtered.length} available</span></div>
       <input ref={searchRef} className="model-picker-search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onSearchKeyDown} placeholder="Search models…" aria-label="Search local models" aria-controls={`${listId}-options`} aria-expanded="true" role="combobox" aria-autocomplete="list" aria-activedescendant={filtered[activeIndex] ? `${listId}-option-${activeIndex}` : undefined} />
-      {filtered.length ? <div className="model-picker-options" id={`${listId}-options`} role="listbox" aria-label="Available local models">{filtered.map((item, index) => { const selected = isSelected(item); return <button ref={(node) => { optionRefs.current[index] = node; }} className={`model-picker-option ${selected ? "is-selected" : ""} ${index === activeIndex ? "is-active" : ""}`} id={`${listId}-option-${index}`} key={modelKey(item)} type="button" role="option" aria-selected={selected} onMouseEnter={() => setActiveIndex(index)} onFocus={() => setActiveIndex(index)} onKeyDown={(event) => onOptionKeyDown(event, index)} onClick={() => choose(item)}><span className="model-picker-option-copy"><strong>{item.displayName || item.model}</strong><small>{modelProvider(item, provider)} · {item.vision.toLowerCase() === "supported" ? "Vision capable" : item.vision.toLowerCase() === "unknown" ? "Capability unknown" : "Text only"} · {item.capabilities.join(" · ") || "Text generation"}{item.provider === "AirLLM" ? " · slower disk-streamed runtime" : ""}</small></span>{selected && <span className="model-picker-check" aria-label="Selected">Selected</span>}</button>; })}</div> : <div className="model-picker-empty"><strong>No local models found</strong><span>Start a supported local runtime, then discover its models.</span>{onOpenModels && <button type="button" onClick={() => { close(false); onOpenModels(); }}>Open Models</button>}</div>}
+      {filtered.length ? <div className="model-picker-options" id={`${listId}-options`} role="listbox" aria-label="Available local models">{filtered.map((item, index) => { const selected = isSelected(item); return <button ref={(node) => { optionRefs.current[index] = node; }} className={`model-picker-option ${selected ? "is-selected" : ""} ${index === activeIndex ? "is-active" : ""}`} id={`${listId}-option-${index}`} key={modelKey(item)} type="button" role="option" aria-selected={selected} onMouseEnter={() => setActiveIndex(index)} onFocus={() => setActiveIndex(index)} onKeyDown={(event) => onOptionKeyDown(event, index)} onClick={() => choose(item)}><span className="model-picker-option-copy"><strong>{item.displayName || item.model}</strong><small>{modelProvider(item, provider)} · {item.vision.toLowerCase() === "supported" ? "Vision capable" : item.vision.toLowerCase() === "unknown" ? "Capability unknown" : "Text only"} · {item.capabilities.join(" · ") || "Text generation"}{isAirLlmProvider(item.provider) ? " · slower disk-streamed runtime" : ""}</small></span>{selected && <span className="model-picker-check" aria-label="Selected">Selected</span>}</button>; })}</div> : <div className="model-picker-empty"><strong>No local models found</strong><span>Start a supported local runtime, then discover its models.</span>{onOpenModels && <button type="button" onClick={() => { close(false); onOpenModels(); }}>Open Models</button>}</div>}
       <p className="model-picker-hint">↑ ↓ browse · Enter select · Esc close</p>
     </div>}
   </div>;

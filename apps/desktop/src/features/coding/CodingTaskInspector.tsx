@@ -130,7 +130,7 @@ function taskStageIndex(status: string) {
 
 export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = null, projectChecks, projectChecksBusy, projectCheckBusy, gitStatus, gitDiffReady, gitDiffBusy, onReviewChanges, onLoadProjectChecks, onRunProjectCheck, onCancelTask, onTransitionTask, onSteerTask, onDelegateTask, onOpenTaskWorktree, onPlanTask, onExecuteTask }: CodingTaskInspectorProps) {
   const recentTasks = [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => model.provider !== "AirLLM"), [airLlmReady, models]);
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => model.provider?.trim().toLowerCase() !== "airllm"), [airLlmReady, models]);
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [selectedCheckId, setSelectedCheckId] = useState("");
   const [stoppingTaskIds, setStoppingTaskIds] = useState<string[]>([]);

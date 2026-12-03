@@ -166,7 +166,7 @@ public static partial class AgentHostLoop
                 runtime = route.Runtime,
                 routingEvidence = route.Evidence,
                 provider = model.Provider == "Current local endpoint" ? providerId : model.Provider,
-                endpoint = model.Provider == "AirLLM" ? null : model.Endpoint,
+                endpoint = string.Equals(model.Provider, "AirLLM", StringComparison.OrdinalIgnoreCase) ? null : model.Endpoint,
                 sizeBytes = model.SizeBytes,
                 contextLength = model.ContextLength,
                 isLoaded = model.IsLoaded,

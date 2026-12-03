@@ -9,6 +9,10 @@ export function isLocalProvider(value: string): value is LocalProvider {
   return LOCAL_PROVIDERS.includes(value as LocalProvider);
 }
 
+export function isAirLlmProvider(value: string | null | undefined): boolean {
+  return value?.trim().toLowerCase() === "airllm";
+}
+
 export function localProviderOrFallback(value: string | null | undefined, fallback: LocalProvider = "Ollama"): LocalProvider {
   return value && isLocalProvider(value) ? value : fallback;
 }

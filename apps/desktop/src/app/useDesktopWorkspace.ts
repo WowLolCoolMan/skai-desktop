@@ -9,7 +9,7 @@ import type { ConnectionState, CorpusDocument, MemoryEntry, Model, Route, ThemeM
 import type { DesktopWorkspace } from "./desktopWorkspaceTypes";
 import { defaultEndpoint, defaultModel, defaultProvider, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, readAgentMode, readPetInteractionDemoPreference, readSidebarWidth, readStoredBoolean, readThemeMode, SIDEBAR_WIDTH_KEY } from "./workspacePreferences";
 import { createAgentClient } from "../services/agentClient";
-import { isLocalEndpoint, LOCAL_ENDPOINT_ERROR, localEndpointOrFallback, localProviderOrFallback } from "../services/localOnly";
+import { isAirLlmProvider, isLocalEndpoint, LOCAL_ENDPOINT_ERROR, localEndpointOrFallback, localProviderOrFallback } from "../services/localOnly";
 import { useChatWorkspace } from "../features/chat/useChatWorkspace";
 import { useCodingWorkspace } from "../features/coding/useCodingWorkspace";
 import { loadImageHistory, pruneImageHistoryBefore, saveImageHistory, type ImageHistoryEntry } from "../features/catalog/imageHistory";
@@ -412,7 +412,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const pullModel = async (modelId: string, onProgress: (message: string) => void): Promise<boolean> => { if (!isLocalEndpoint(endpoint) || provider !== "Ollama") { setError("Model downloads are currently available only through a local Ollama endpoint."); return false; } const started = await request("models.pull.start", { endpoint, model: modelId }); if (!started.ok) { setError(started.error?.message ?? "Local model download could not start."); return false; } const operationId = (started.result as { id?: string }).id; if (!operationId) { setError("Local model download did not return an operation ID."); return false; } activeModelPullId.current = operationId; for (let attempt = 0; attempt < 600; attempt += 1) { await new Promise((resolve) => window.setTimeout(resolve, 500)); const status = await request("models.pull.status", { id: operationId }); if (!status.ok) { setError(status.error?.message ?? "Local model download status was unavailable."); activeModelPullId.current = null; return false; } const result = status.result as { status: string; progress?: string[]; error?: string }; for (const message of result.progress ?? []) onProgress(message); if (result.status === "completed") { setError(null); activeModelPullId.current = null; return true; } if (result.status === "failed" || result.status === "cancelled") { setError(result.error ?? "Local model download did not complete."); activeModelPullId.current = null; return false; } } setError("Local model download timed out; the local operation may still be running."); return false; };
   const cancelModelPull = async (): Promise<boolean> => { const id = activeModelPullId.current; if (!id) return false; const response = await request("models.pull.cancel", { id }); if (!response.ok) { setError(response.error?.message ?? "Local model cancellation failed."); return false; } setError(null); return true; };
   const compareModel = async (selectedModel: Model, prompt: string): Promise<string> => {
-    const selectedProvider = selectedModel.provider === "AirLLM" ? "AirLLM" : selectedModel.provider === "LM Studio" ? "LM Studio" : selectedModel.provider === "Ollama" ? "Ollama" : "Local API";
+    const selectedProvider = isAirLlmProvider(selectedModel.provider) ? "AirLLM" : selectedModel.provider === "LM Studio" ? "LM Studio" : selectedModel.provider === "Ollama" ? "Ollama" : "Local API";
     const selectedEndpoint = selectedModel.endpoint || endpoint;
     if (!isLocalEndpoint(selectedEndpoint)) throw new Error(LOCAL_ENDPOINT_ERROR);
     const response = await request("chat.complete", { provider: selectedProvider, endpoint: selectedEndpoint, model: selectedModel.model, modelContextLength: selectedModel.contextLength ?? null, messages: [{ role: "user", content: prompt }], responseMode: "think", maxTokens: 1200 });
@@ -539,7 +539,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   }, [coding.openProjectFile, coding.selectProject, onNavigate]);
 
   const selectModel = (nextModel: Model) => {
-    const selectedProvider = nextModel.provider === "AirLLM" ? "AirLLM" : nextModel.provider === "LM Studio" ? "LM Studio" : nextModel.provider === "Ollama" ? "Ollama" : "Local API";
+    const selectedProvider = isAirLlmProvider(nextModel.provider) ? "AirLLM" : nextModel.provider === "LM Studio" ? "LM Studio" : nextModel.provider === "Ollama" ? "Ollama" : "Local API";
     setModel(nextModel.model);
     setRequestedProvider(selectedProvider);
     setProvider(selectedProvider);

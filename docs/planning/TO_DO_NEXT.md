@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Case-insensitive AirLLM visibility boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Models, Coding Activity, and Agent Host inventory checks now use
+  the same case-insensitive AirLLM provider identity. Clean installs cannot
+  leak a cached optional-runtime model through a lowercase provider label.
+- **Evidence:** Typecheck, Core tests, build, renderer bundle, packaging,
+  acceptance/hygiene checks, and forced-clean packaged artifact smoke passed;
+  see Acceptance Evidence Slice 70.
+
 ### AirLLM Marketplace discoverability guard — completed in this slice
 
 - **Status / owner:** Done · Codex
