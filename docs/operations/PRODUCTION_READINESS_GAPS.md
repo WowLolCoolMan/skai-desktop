@@ -48,7 +48,11 @@ listed below.
 
 - Improve model-library explanations for compatibility, task support, licensing, download size, import progress, and failure recovery.
 - Add clearer per-provider capability messaging before a user attaches unsupported media.
-- Improve voice availability messaging and recovery across OS speech-service differences.
+- Voice Marketplace availability and setup messaging is now explicit: supported
+  engines remain discoverable, installable entries provide a local setup action,
+  and voice controls stay hidden until a runtime is installed. Native speech
+  quality, OS speech-service differences, and recovery still need live
+  platform acceptance.
 - Keep the packaged UI matrix green across supported window sizes; live keyboard and assistive-technology behavior still needs acceptance on each supported platform.
 - Keep the redacted, exportable diagnostics report stable and easy to attach to a bug report. The current `skai-diagnostics.v1` export includes check metadata and a local report ID, but no prompts, attachments, or credentials; cross-process operation tracing remains optional future work.
 

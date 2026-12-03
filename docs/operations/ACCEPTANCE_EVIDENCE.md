@@ -1260,3 +1260,23 @@ an OS-level disk-full condition by filling a developer or CI volume.
   or a credential-shaped value surviving redaction fails the slice review.
 - Unverified platforms, integrations, or hardware: native file-save UX and
   external bug-report attachment workflows remain manual acceptance items.
+
+### Slice 64 — Voice Marketplace availability and setup messaging
+
+- Outcome: Marketplace → Voices now lists supported voice engines whether or
+  not they are installed. Each entry reports installed, ready-to-install,
+  supported-but-unavailable, or unavailable state; installable entries expose
+  the verified local installer, while voice controls stay hidden until a local
+  runtime is actually available.
+- Success check: desktop typecheck/build, renderer bundle check, Electron
+  packaging, and the focused packaged matrix passed with
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=marketplace UI_MATRIX_VIEWPORT=1440x900
+  UI_MATRIX_EXERCISE_VOICE_MARKETPLACE=1 npm run smoke:electron:ui-matrix`.
+  The run reported 16 voice rows and a visible `LOCAL VOICE SETUP` readiness
+  panel on 2026-12-02.
+- Failure check: an empty Voices catalog, a selected voice without a clear
+  readiness state, or voice selectors rendered before any runtime is installed
+  fails the slice review.
+- Unverified platforms, integrations, or hardware: actual download quality,
+  native speech-service differences, and live install cancellation remain
+  environment-dependent acceptance items.

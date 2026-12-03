@@ -116,6 +116,7 @@ npm run smoke:agent-host
 - The Chat composer media preflight is covered by the same UI matrix's `UI_MATRIX_EXERCISE_OMNIMODAL=1` path. It opens Add → Files and folders and requires the rendered menu to include a Vision capability hint, so users receive provider guidance before attaching images without making unsupported media a hard blocker.
 - Chat provider failure handling is exercised through the normal packaged Chat matrix and compile gates. Send, retry, and edit paths share the redacted formatter; edit failure recovery is covered by the code contract that restores the previous message list and clears the busy state before surfacing the actionable provider/model guidance.
 - The packaged Settings matrix settles the five-card Local health snapshot and requires Refresh checks, Copy summary, Download report, and setup/retry actions. The report schema is `skai-diagnostics.v1`; the renderer redacts credential-shaped values before creating the local JSON download.
+- The focused Marketplace voice matrix uses `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=marketplace UI_MATRIX_VIEWPORT=1440x900 UI_MATRIX_EXERCISE_VOICE_MARKETPLACE=1 npm run smoke:electron:ui-matrix`. It opens Marketplace → Voices, requires the supported voice rows to render, and verifies the selected detail exposes a `LOCAL VOICE SETUP` readiness state before any voice selectors are shown. It is intentionally a rendered-flow check; pack download quality, platform speech-service behavior, and cancellation remain covered by the voice adapter acceptance scripts.
 
 ## 6) Evidence
 

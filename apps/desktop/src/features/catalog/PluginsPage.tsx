@@ -333,6 +333,21 @@ export function PluginsPage({
   }, [catalogSection, query, view]);
 
   const entries = useMemo(() => createMarketplaceEntries(skills, tools, connections, query, curated, internetItems), [connections, curated, internetItems, query, skills, tools]);
+  const installVoiceById = (voiceId: string) => {
+    const adapterByVoiceId: Record<string, string> = {
+      "kokoro-82m-onnx": "local-voice-kokoro",
+      "kokoro-82m": "local-voice-kokoro",
+      piper: "local-voice-piper",
+      chatterbox: "local-voice-chatterbox",
+      "pocket-tts": "local-voice-pocket-tts",
+      "qwen3-tts": "local-voice-qwen3-tts",
+      "whisper-large-v3": "local-voice-whisper",
+    };
+    const adapter = adapterByVoiceId[voiceId];
+    const entry = adapter ? entries.find((item) => item.adapter === adapter) : undefined;
+    if (entry) void installVoiceEntry(entry);
+    else setNotice("This voice is cataloged, but no verified local installer is connected yet.");
+  };
   const sectionEntries = useMemo(() => filterMarketplaceEntries(entries, catalogSection), [catalogSection, entries]);
   const selected = sectionEntries.find((entry) => entry.id === selectedId) ?? null;
   const groupedEntries = useMemo(() => groupMarketplaceEntries(sectionEntries), [sectionEntries]);
@@ -416,6 +431,8 @@ export function PluginsPage({
             onSelectAirLlmModel={onSelectAirLlmModel}
             onImageChange={onImageChange}
             onImportWorkflow={onImportWorkflow}
+            onInstallVoice={installVoiceById}
+            voiceBusy={voiceBusy}
           />
         ) : (
           <>

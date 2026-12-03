@@ -35,6 +35,7 @@ const exerciseSideChat = process.env.UI_MATRIX_EXERCISE_SIDE_CHAT === "1";
 const exerciseProjectTerminal = process.env.UI_MATRIX_EXERCISE_PROJECT_TERMINAL === "1";
 const exerciseMcpReview = process.env.UI_MATRIX_EXERCISE_MCP_REVIEW === "1";
 const exerciseAirLlm = process.env.UI_MATRIX_EXERCISE_AIRLLM === "1";
+const exerciseVoiceMarketplace = process.env.UI_MATRIX_EXERCISE_VOICE_MARKETPLACE === "1";
 const exerciseOnboarding = process.env.UI_MATRIX_EXERCISE_ONBOARDING === "1";
 const exerciseWorkspaceSearch = process.env.UI_MATRIX_EXERCISE_WORKSPACE_SEARCH === "1";
 const exerciseCodingCollapsedLayout = process.env.UI_MATRIX_EXERCISE_CODING_LAYOUT === "1";
@@ -811,6 +812,22 @@ async function main() {
             fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-marketplace-airllm-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
           console.log(`[marketplace-airllm] ${JSON.stringify({ embeddedTools: true, row: true, ...airLlmState })}`);
+        }
+        if (route === "marketplace" && exerciseVoiceMarketplace && width === 1440 && height === 900) {
+          const voiceNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if ([...document.querySelectorAll('.plugins-customize-nav > button')].some((item) => item.textContent?.trim() === 'Voices')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+          if (!voiceNavReady) throw new Error("Marketplace did not mount its category navigation.");
+          const openedVoices = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.plugins-customize-nav > button')].find((item) => item.textContent?.trim() === 'Voices'); if (!button) return false; button.click(); return true; })()`);
+          if (!openedVoices) throw new Error("Marketplace did not expose its Voices section.");
+          const voiceCatalogReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if (document.querySelector('.marketplace-nav-panel') && document.querySelector('button.marketplace-row')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+          if (!voiceCatalogReady) throw new Error("Marketplace Voices did not load its local voice catalog.");
+          const voiceState = await cdp.evaluate(`(() => { const rows = [...document.querySelectorAll('button.marketplace-row')].filter((row) => row.innerText.includes('Voice') || row.querySelector('.marketplace-row-icon')); const selected = document.querySelector('.marketplace-detail'); const body = selected?.innerText ?? ''; const setup = selected?.querySelector('[aria-label="Voice availability"]'); const install = [...(selected?.querySelectorAll('button') ?? [])].find((button) => ['Install locally', 'Installed'].includes(button.textContent?.trim())); return { rows: rows.length, detail: Boolean(selected), setup: Boolean(setup), setupText: setup?.innerText ?? '', installLabel: install?.textContent?.trim() ?? '', hasAvailabilityCopy: /installed|install|supported|available/i.test(body) }; })()`);
+          if (!voiceState.rows || !voiceState.detail || !voiceState.setup || !voiceState.hasAvailabilityCopy) throw new Error(`Marketplace Voices did not expose clear readiness and setup state: ${JSON.stringify(voiceState)}`);
+          if (process.env.UI_MATRIX_CAPTURE === "1") {
+            fs.mkdirSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4"), { recursive: true });
+            const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
+            fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-marketplace-voices-1440.png"), Buffer.from(screenshot.data, "base64"));
+          }
+          console.log(`[marketplace-voices] ${JSON.stringify(voiceState)}`);
         }
         if (route === "marketplace" && exerciseMcpReview && width === 1440 && height === 900) {
           await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.plugins-customize-nav > button')].find((item) => item.textContent?.includes('Tools')); button?.click(); return Boolean(button); })()`);

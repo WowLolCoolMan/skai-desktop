@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Voice Marketplace availability and setup messaging — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Supported voice engines are visible in Marketplace → Voices even
+  before installation. Installable entries expose their verified local setup
+  action and explicit availability note; voice selectors and preview controls
+  are shown only for installed runtimes.
+- **Evidence:** Packaged 1440×900 matrix passed with
+  `UI_MATRIX_EXERCISE_VOICE_MARKETPLACE=1`; typecheck, build, renderer bundle,
+  packaging, syntax, and hygiene checks passed. See Acceptance Evidence Slice
+  64. Live speech quality and OS-specific recovery remain open.
+
 ### Composer media capability preflight — completed in this slice
 
 - **Status / owner:** Done · Codex

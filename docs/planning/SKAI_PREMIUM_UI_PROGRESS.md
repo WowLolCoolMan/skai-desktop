@@ -950,3 +950,13 @@ redacted details plus a local report UUID. The same ID appears in Copy summary
 so a user can refer to one snapshot across a support conversation. It
 explicitly excludes prompts, conversation content, attachments, and
 credentials; cross-process tracing is still not enabled.
+
+### Voice Marketplace availability and setup messaging — 2026-12-02
+
+Marketplace → Voices now shows supported voice engines before installation,
+with explicit installed/ready/limited/unavailable states. Installable engines
+use the same verified local adapter path as the catalog browser, while the
+voice profile and preview controls remain unavailable until a runtime is
+installed. The packaged 1440×900 Marketplace smoke reported 16 rows and a
+visible `LOCAL VOICE SETUP` panel; native speech quality and OS-specific
+speech-service recovery remain open.
