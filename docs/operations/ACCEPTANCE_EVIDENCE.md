@@ -1494,3 +1494,20 @@ an OS-level disk-full condition by filling a developer or CI volume.
   this slice.
 - Unverified platforms, integrations, or hardware: installed AirLLM catalog
   quality and GPU-backed inference remain separate acceptance work.
+
+### Slice 76 — Renderer Marketplace provider-filter recovery
+
+- Outcome: Marketplace Models canonicalizes persisted provider filters before
+  local filtering and active-filter counting. A stale lower-/mixed-case
+  `airllm` value therefore matches the same optional route as `AirLLM` while
+  readiness is being refreshed, instead of briefly showing an empty or
+  misleading result set.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run check:renderer-bundle`, and the focused clean Marketplace matrix
+  passed on 2026-12-02; the matrix continued to hide the AirLLM install-path
+  filter before readiness and expose the Marketplace Tools install action.
+- Failure check: a persisted lower-/mixed-case provider causing a client-side
+  mismatch, a noncanonical active-filter count, or an AirLLM filter visible
+  before readiness fails this slice.
+- Unverified platforms, integrations, or hardware: installed-runtime catalog
+  quality and GPU-backed AirLLM inference remain separate acceptance work.

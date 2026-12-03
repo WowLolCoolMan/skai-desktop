@@ -31,6 +31,16 @@ export type MarketplaceModelFilters = {
 
 const normalizeTag = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
+export function canonicalMarketplaceProvider(value: string) {
+  const normalized = normalizeTag(value);
+  if (normalized === "all providers") return "All providers";
+  if (normalized === "hugging face") return "Hugging Face";
+  if (normalized === "modelscope") return "ModelScope";
+  if (normalized === "airllm") return "AirLLM";
+  if (normalized === "ollama") return "Ollama";
+  return value.trim();
+}
+
 export function marketplaceModelFilterOptions(includeAirLlm = true) {
   return {
     tasks: ["All tasks", "Chat", "Code", "Embeddings", "Image", "Audio", "Video", "Vision", "Speech"],
@@ -59,10 +69,11 @@ export function filterMarketplaceModels(models: MarketplaceModel[], filters: Mar
   const normalizedTask = filters.task === "All tasks" ? "" : normalizeTag(filters.task);
   const normalizedLibrary = filters.library === "All libraries" ? "" : normalizeTag(filters.library);
   const normalizedApp = filters.app === "All install paths" || filters.app === "All apps" ? "" : normalizeTag(filters.app);
+  const normalizedProvider = normalizeTag(canonicalMarketplaceProvider(filters.provider));
 
   return models.filter((model) => {
-    const matchesProvider = filters.provider === "All providers"
-      || (filters.provider === "AirLLM" ? model.requiresAirLlm === true : model.source === filters.provider && !model.requiresAirLlm);
+    const matchesProvider = normalizedProvider === "all providers"
+      || (normalizedProvider === "airllm" ? model.requiresAirLlm === true : normalizeTag(model.source) === normalizedProvider && !model.requiresAirLlm);
     const matchesSize = sizeMatches(model);
     const tags = model.tags.map(normalizeTag);
     const taskAliases: Record<string, string[]> = {
@@ -87,7 +98,7 @@ export function filterMarketplaceModels(models: MarketplaceModel[], filters: Mar
 
 export function countActiveMarketplaceModelFilters(filters: MarketplaceModelFilters) {
   return [
-    filters.provider !== "All providers",
+    canonicalMarketplaceProvider(filters.provider) !== "All providers",
     filters.task !== "All tasks",
     filters.library !== "All libraries",
     filters.app !== "All install paths" && filters.app !== "All apps",

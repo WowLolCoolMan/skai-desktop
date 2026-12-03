@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentResponse } from "../../../shared/contracts";
 import type { Model } from "../../app/types";
-import { countActiveMarketplaceModelFilters, filterMarketplaceModels, isMarketplaceModelInstallRouteAvailable, marketplaceModelFilterOptions, type MarketplaceModel } from "./marketplaceModelFilters";
+import { canonicalMarketplaceProvider, countActiveMarketplaceModelFilters, filterMarketplaceModels, isMarketplaceModelInstallRouteAvailable, marketplaceModelFilterOptions, type MarketplaceModel } from "./marketplaceModelFilters";
 
 type LocalCapacity = { ramTotalBytes?: number | null; ramAvailableBytes?: number | null; gpu?: { name?: string; totalBytes?: number | null; availableBytes?: number | null; budgetBytes?: number | null; processUsageBytes?: number | null; measurementSource?: string | null; availabilityScope?: string | null } | null; measurementNote?: string | null };
 type MarketplaceSection = "Discover" | "Models" | "Image models" | "Voices" | "Image workflows" | "Skills" | "Tools" | "Installed" | "Updates";
@@ -31,7 +31,8 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
   const capacityLoadStartedRef = useRef(false);
   const [modelError, setModelError] = useState<string | null>(null);
   const [uncensored, setUncensored] = useState(false);
-  const [provider, setProvider] = useState(() => marketplacePreference("models.provider", "All providers"));
+  const [provider, setProviderState] = useState(() => canonicalMarketplaceProvider(marketplacePreference("models.provider", "All providers")));
+  const setProvider = (value: string) => setProviderState(canonicalMarketplaceProvider(value));
   const [size, setSize] = useState(() => marketplacePreference("models.size", "Any size"));
   const [taskFilter, setTaskFilter] = useState(() => marketplacePreference("models.task", "All tasks"));
   const [libraryFilter, setLibraryFilter] = useState(() => marketplacePreference("models.library", "All libraries"));

@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Renderer Marketplace provider-filter recovery — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace Models now canonicalizes persisted provider labels
+  before local filtering and active-filter counting, keeping stale lowercase
+  `airllm` state aligned with the host's optional-runtime boundary.
+- **Evidence:** Renderer typecheck/build, bundle budget, and focused clean
+  Marketplace matrix passed; see Acceptance Evidence Slice 76.
+
 ### Case-insensitive optional AirLLM Marketplace boundary — completed in this slice
 
 - **Status / owner:** Done · Codex
