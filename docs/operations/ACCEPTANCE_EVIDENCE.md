@@ -1898,3 +1898,20 @@ an OS-level disk-full condition by filling a developer or CI volume.
   unavailable, is a regression.
 - Unverified platforms, integrations, or hardware: installed-runtime model
   refresh, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 100 — Marketplace-only AirLLM user guidance
+
+- Outcome: missing AirLLM dependencies now report only the user-facing
+  Marketplace → Tools setup path. The runtime status no longer exposes the
+  repository's scripted installer location, keeping development bootstrap
+  details out of shipped recovery and install guidance.
+- Success check: `npm test` passed on 2026-12-03 with an explicit readiness
+  assertion that the missing-runtime message contains Marketplace guidance and
+  no `services/airllm` installer path. The existing AirLLM and Agent Host
+  catalog gates also passed in the same run.
+- Failure check: a clean or unavailable runtime message that points users to a
+  repository installer, or an AirLLM setup surface outside Marketplace → Tools,
+  is a regression.
+- Unverified platforms, integrations, or hardware: installed-runtime model
+  compatibility, real AirLLM inference, and cross-platform behavior remain
+  open.

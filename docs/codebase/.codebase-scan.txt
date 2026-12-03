@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+e0562696 Refresh packaged accessibility evidence
 833621d1 Reconcile latest packaged acceptance dates
 23823b81 Record full Marketplace regression evidence
 f3dbc991 Align Marketplace model counts with visible results
@@ -339,7 +340,6 @@ f9bde4d6 Hide unavailable AirLLM from model compare
 98930f7f Hide unavailable AirLLM from subagent settings
 0a141af4 Hide unavailable AirLLM from Coding project models
 c63f2634 Exercise AirLLM removal in disposable tests
-473ce330 Strengthen Monaco persistence acceptance
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
@@ -354,7 +354,7 @@ c63f2634 Exercise AirLLM removal in disposable tests
  140 scripts/smoke-electron-ui-matrix.cjs
  139 apps/desktop/src/app/useDesktopWorkspace.ts
  136 apps/desktop/src/app/AppRouteView.tsx
- 111 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 112 docs/operations/ACCEPTANCE_EVIDENCE.md
  111 package.json
  108 apps/desktop/src/App.tsx
  102 apps/desktop/src/features/chat/ChatPage.tsx
@@ -368,12 +368,12 @@ Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 4236
-Total lines of code: 261790
+Total files scanned: 4270
+Total lines of code: 262392
 
 Files by language:
-  Other: 3199
-  Python: 606
+  Other: 3230
+  Python: 609
   C#: 282
   TypeScript/React: 87
   TypeScript: 49

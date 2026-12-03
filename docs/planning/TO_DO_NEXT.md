@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Marketplace-only AirLLM user guidance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Missing-runtime readiness guidance now points users only to
+  Marketplace → Tools. The shipped message no longer exposes the repository's
+  scripted installer path, so AirLLM remains an optional user-installed tool.
+- **Evidence:** Native Core test assertion plus AirLLM and Agent Host smoke;
+  see Acceptance Evidence Slice 100.
+
 ### Marketplace visible-model count boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

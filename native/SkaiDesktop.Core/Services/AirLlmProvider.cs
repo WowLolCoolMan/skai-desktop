@@ -47,7 +47,7 @@ public sealed class AirLlmProvider
         {
             var probe = ProbeRuntime(settings);
             status = !probe.DependenciesAvailable
-                ? new(true, false, python, "dependencies-missing", "Open Marketplace → Tools and install the optional AirLLM runtime, then retry the readiness check. For scripted development setup, the repository's services/airllm installer remains available.")
+                ? new(true, false, python, "dependencies-missing", "Open Marketplace → Tools and install the optional AirLLM runtime, then retry the readiness check.")
                 : probe.CudaAvailable
                     ? new(true, true, python, "ready", "AirLLM is ready for local Hugging Face model execution.")
                     : new(true, true, python, "cpu-fallback", "AirLLM is ready to run on CPU. Inference will be slower without an accelerator; 4-bit and 8-bit compression require CUDA.");
