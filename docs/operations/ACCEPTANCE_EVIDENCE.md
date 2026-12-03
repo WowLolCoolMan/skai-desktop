@@ -902,8 +902,11 @@ an OS-level disk-full condition by filling a developer or CI volume.
   value instead of an unnamed progress surface.
 - Success check: desktop typecheck, production build, Electron packaging, the
   packaged accessibility scan, and the focused context-budget Chat smoke passed
-  on 2026-12-02. The accessibility scan now reports zero WCAG violations across
-  all 16 inspected routes while the context preview still opens and cleans up.
+  on 2026-12-02. A fresh packaged run on 2026-12-03 again reported zero WCAG
+  violations across all 16 inspected routes, with keyboard landmarks/focus,
+  reduced-motion propagation, 200% text scaling, modal focus wrapping, and
+  model-picker/overflow-menu semantics passing; the context preview still opens
+  and cleans up.
 - Failure check: the meter remains a button-controlled preview with the same
   approximate wording and no send or persistence side effects.
 - Disposable profile / cleanup: packaged checks use isolated Electron and Agent
