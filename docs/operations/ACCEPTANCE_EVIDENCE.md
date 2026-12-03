@@ -1788,3 +1788,20 @@ an OS-level disk-full condition by filling a developer or CI volume.
   remains available through the normal local picker.
 - Unverified platforms, integrations, or hardware: installed-runtime picker
   refresh, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 94 — Coding task-history optional-runtime boundary
+
+- Outcome: Coding task inspection and the project active-agent roster now use
+  the same readiness gate as Chat and model selection. A stale AirLLM task or
+  delegated child task is presented as `Optional runtime unavailable` while
+  the optional runtime is absent, rather than advertising a built-in model.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean packaged Coding matrix
+  passed on 2026-12-02 across five window sizes. The matrix emits
+  `[coding-airllm-boundary]` and checks project details, context, active-agent
+  roster, task model context, and delegated child-model labels for leakage.
+- Failure check: any visible `AirLLM` text in those Coding history/roster
+  surfaces while `airllm.status` is unavailable is a regression; ready local
+  models remain unchanged.
+- Unverified platforms, integrations, or hardware: installed-runtime task
+  history refresh, cross-platform renderer behavior, and live AirLLM inference.

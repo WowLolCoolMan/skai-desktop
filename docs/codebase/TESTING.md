@@ -74,6 +74,12 @@ npm run smoke:agent-host
   stale AirLLM model from returning through the picker trigger or persisted
   vision preference after startup fallback; the Chat matrix guard checks those
   controls alongside retry options.
+- Coding task history applies the same fail-closed display rule: task model
+  context, delegated child-agent labels, and the active project-agent roster
+  replace stale unavailable AirLLM metadata with `Optional runtime unavailable`.
+  The forced-clean Coding matrix includes those selectors in
+  `[coding-airllm-boundary]`, so a historical task cannot silently make AirLLM
+  look like a built-in model after the runtime is removed or becomes missing.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

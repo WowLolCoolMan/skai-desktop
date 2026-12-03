@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Coding task-history optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Coding task details, delegated child-agent history, and the
+  project active-agent roster now neutralize stale AirLLM labels until the
+  optional Marketplace runtime is ready.
+- **Evidence:** Forced-clean packaged Coding matrix plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 94.
+
 ### Primary model-picker optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

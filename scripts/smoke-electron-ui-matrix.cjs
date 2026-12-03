@@ -573,7 +573,7 @@ async function main() {
         }
         if (route === "coding" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
           const codingAirLlmState = await cdp.evaluate(`(() => {
-            const text = [...document.querySelectorAll('.coding-project-details, .coding-context-strip')].map((element) => element.textContent ?? '').join(' ');
+            const text = [...document.querySelectorAll('.coding-project-details, .coding-context-strip, .coding-project-agent-roster, .coding-task-model-context, .coding-task-child-model')].map((element) => element.textContent ?? '').join(' ');
             return { visibleAirLlmText: text.match(/airllm/ig) ?? [], unavailableLabel: text.includes('Optional runtime unavailable') };
           })()`);
           if (codingAirLlmState.visibleAirLlmText.length > 0) throw new Error(`Unavailable AirLLM leaked into Coding context labels: ${JSON.stringify(codingAirLlmState)}`);
