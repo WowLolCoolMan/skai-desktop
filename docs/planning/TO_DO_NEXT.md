@@ -19,6 +19,17 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Optional-runtime display-label boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Onboarding, Chat context/capacity summaries, and Coding project
+  context now neutralize stale AirLLM labels while the optional Marketplace
+  runtime is unavailable. Actual request routing remains governed by the host
+  readiness check.
+- **Evidence:** Forced-clean packaged Chat/Search/Compare/Onboarding/Coding
+  matrix plus typecheck/build/packaging passed; see Acceptance Evidence Slice
+  92.
+
 ### Chat capability-preference optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

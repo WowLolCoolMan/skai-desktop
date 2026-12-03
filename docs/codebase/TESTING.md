@@ -64,6 +64,11 @@ npm run smoke:agent-host
 - The Chat composer’s persisted vision-model preference also respects the
   boundary, so an unavailable AirLLM vision choice cannot be selected for
   image or computer-use planning.
+- User-facing context labels follow the same fail-closed rule: onboarding,
+  Chat context/capacity summaries, and Coding project context replace stale
+  unavailable AirLLM metadata with a neutral unavailable label. The forced
+  clean UI matrix emits `[onboarding-airllm-boundary]` and
+  `[coding-airllm-boundary]` and fails on visible AirLLM text in those surfaces.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

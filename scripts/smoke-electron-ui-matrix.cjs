@@ -561,6 +561,22 @@ async function main() {
           if (searchAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into workspace search model filters: ${JSON.stringify(searchAirLlmState)}`);
           console.log(`[workspace-search-airllm-boundary] ${JSON.stringify(searchAirLlmState)}`);
         }
+        if (route === "onboarding" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+          const onboardingAirLlmState = await cdp.evaluate(`(() => {
+            const text = document.querySelector('.onboarding-page')?.innerText ?? '';
+            return { visibleAirLlmText: text.match(/airllm/ig) ?? [], unavailableLabel: text.includes('optional runtime unavailable') };
+          })()`);
+          if (onboardingAirLlmState.visibleAirLlmText.length > 0) throw new Error(`Unavailable AirLLM leaked into onboarding labels: ${JSON.stringify(onboardingAirLlmState)}`);
+          console.log(`[onboarding-airllm-boundary] ${JSON.stringify(onboardingAirLlmState)}`);
+        }
+        if (route === "coding" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+          const codingAirLlmState = await cdp.evaluate(`(() => {
+            const text = [...document.querySelectorAll('.coding-project-details, .coding-context-strip')].map((element) => element.textContent ?? '').join(' ');
+            return { visibleAirLlmText: text.match(/airllm/ig) ?? [], unavailableLabel: text.includes('Optional runtime unavailable') };
+          })()`);
+          if (codingAirLlmState.visibleAirLlmText.length > 0) throw new Error(`Unavailable AirLLM leaked into Coding context labels: ${JSON.stringify(codingAirLlmState)}`);
+          console.log(`[coding-airllm-boundary] ${JSON.stringify(codingAirLlmState)}`);
+        }
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_LONG_LABELS === "1" && ((width === 1440 && height === 900) || (width === 960 && height === 640)) && theme === "dark" && collapsed === "false") {
           const longLabelState = await cdp.evaluate(`(() => {
             const modeButton = document.querySelector('.sidebar-agent-trigger');

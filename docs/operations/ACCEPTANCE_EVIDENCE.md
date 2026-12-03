@@ -1754,3 +1754,20 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: installed-runtime vision
   preference acceptance, cross-platform renderer behavior, and live AirLLM
   inference.
+
+### Slice 92 — Optional-runtime display-label boundary
+
+- Outcome: stale AirLLM selections no longer advertise the optional provider in
+  onboarding, Chat context/capacity summaries, or Coding project context when
+  the managed runtime is unavailable. The request path remains unchanged; only
+  user-facing labels and model metadata are neutralized until readiness returns.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean packaged UI matrix covering
+  Chat, Search, Compare, Onboarding, and Coding passed on 2026-12-02. The
+  matrix emitted `[onboarding-airllm-boundary]` and
+  `[coding-airllm-boundary]` with no visible AirLLM text.
+- Failure check: any stale `AirLLM` label in those user-facing context surfaces
+  while `airllm.status` is unavailable is a regression; the actual provider
+  request must still fail through the existing host readiness guard.
+- Unverified platforms, integrations, or hardware: installed-runtime display
+  refresh, cross-platform renderer behavior, and live AirLLM inference.

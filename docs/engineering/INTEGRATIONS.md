@@ -8,7 +8,9 @@
   readiness check and can run the bundled JSON-lines worker when its user-local
   Python environment is installed; Chat, retry, vision preflight, Workspace
   Search, Coding, Settings subagent, and A/B Compare model pickers stay hidden
-  until that readiness check succeeds.
+  until that readiness check succeeds. Onboarding, Chat context/capacity
+  summaries, and Coding project summaries also use neutral unavailable labels
+  for stale persisted selections.
 - ComfyUI is the current image workflow integration, using local queue/poll behavior and local output handling.
 - OS-native speech/TTS is available as a local capability; a complete local STT/TTS model marketplace path is not finished.
 
