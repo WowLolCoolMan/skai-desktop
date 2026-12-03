@@ -121,6 +121,11 @@ internal static class ModelLibraryTests
         var imageRoute = ModelRuntimeRouter.Route("ComfyUI", "flux1-dev", files: ["diffusion_model.safetensors"]);
         Check(imageRoute.Format == ModelFormat.SafeTensors && imageRoute.Runtime == "ComfyUI" && imageRoute.Task == ModelTask.TextToImage,
             "runtime router maps diffusion weights to the ComfyUI adapter");
+        var airLlmRoute = ModelRuntimeRouter.Route("AirLLM", "Qwen/Qwen3-32B", files: ["model.safetensors"], capabilities: ["text-generation"]);
+        Check(airLlmRoute.Format == ModelFormat.SafeTensors && airLlmRoute.Runtime == "AirLLM runtime" && airLlmRoute.Task == ModelTask.TextGeneration,
+            "runtime router keeps optional AirLLM models labeled as AirLLM instead of exposing the PyTorch implementation detail");
+        var pytorchRoute = ModelRuntimeRouter.Route("Local model", "custom-model", files: ["model.pt"]);
+        Check(pytorchRoute.Runtime == "PyTorch sidecar", "generic PyTorch artifacts retain their implementation-specific runtime label");
         var resilientInventory = new ModelLibraryService(new HttpClient(new StubHandler((request, _) =>
         {
             if (request.RequestUri?.Port == 1234 && request.RequestUri.AbsolutePath == "/api/v1/models")

@@ -1577,3 +1577,19 @@ an OS-level disk-full condition by filling a developer or CI volume.
   AirLLM directory fails this slice.
 - Unverified platforms, integrations, or hardware: the guard does not establish
   installed AirLLM inference, GPU scheduling, or runtime performance.
+
+### Slice 81 — AirLLM model runtime identity cleanup
+
+- Outcome: installed AirLLM model rows now present `AirLLM runtime` as their
+  user-facing runtime label. Generic PyTorch artifacts retain `PyTorch
+  sidecar`, so the implementation detail no longer makes an optional AirLLM
+  model look like an unrelated cache entry or a second built-in provider.
+- Success check: `npm test` passed on 2026-12-02, including explicit native
+  routing assertions for AirLLM and generic PyTorch artifacts. The existing
+  packaged Models/Marketplace boundary remains the acceptance surface for
+  verifying that the optional row is hidden until the runtime is ready.
+- Failure check: an AirLLM model rendered with `PyTorch sidecar`, a generic
+  PyTorch artifact losing its implementation route, or a clean profile
+  exposing the optional model before readiness fails this slice.
+- Unverified platforms, integrations, or hardware: installed AirLLM inference,
+  model-family compatibility, and GPU-backed performance remain open.

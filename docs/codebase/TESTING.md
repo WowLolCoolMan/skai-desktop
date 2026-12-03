@@ -119,6 +119,7 @@ npm run smoke:agent-host
 - The Marketplace renderer canonicalizes persisted provider filters before local filtering, so a stale lower-/mixed-case `airllm` value cannot produce an empty or misleading client-side result while the host readiness probe is still settling; see Acceptance Evidence Slice 76.
 - Marketplace model cards expose a compact license badge: published terms are visible before expansion, while missing metadata is labeled `License review` and repeated in the detail/review copy instead of looking install-ready by default. The Marketplace UI matrix asserts this card-level signal before opening details; see Acceptance Evidence Slice 77.
 - The Agent Host `models.list` boundary is server-side as well: ordinary provider inventories and an explicit-but-unready AirLLM request exclude Hugging Face cache snapshots. Cache-backed rows are returned only when AirLLM is explicitly selected and its dependency probe is ready, so a stale local cache cannot masquerade as an installed runtime.
+- Cache-backed AirLLM rows use the formatted repository identity and the user-facing runtime label `AirLLM runtime`; the implementation detail `PyTorch sidecar` remains reserved for generic PyTorch artifacts. This keeps an optional model understandable without promoting the worker implementation as a separate provider.
 - Optional-runtime provider checks are case-insensitive across the stack: the
   Chat picker, Models and Coding renderers normalize provider labels before
   filtering, workspace selection canonicalizes the chosen route, and the Agent

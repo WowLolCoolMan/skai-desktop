@@ -54,10 +54,10 @@ passes remain green.
 The model inventory received a small clarity pass after a packaged review
 showed an AirLLM entry labeled only as “Hugging Face cache.” Cached snapshots
 now display the formatted repository/model identity while clear image/audio/
-diffusion snapshots stay out of the chat inventory. The optional AirLLM/PyTorch
-route metadata remains visible for eligible text models. Native and packaged
-Models checks pass; the cache fixture is disposable and does not touch a
-user's real model store.
+diffusion snapshots stay out of the chat inventory. Eligible optional models
+now use the explicit `AirLLM runtime` label; `PyTorch sidecar` remains only for
+generic PyTorch artifacts. Native and packaged Models checks pass; the cache
+fixture is disposable and does not touch a user's real model store.
 
 The Persona UI capture loop was also tightened: duplicate/create/chat actions
 run once per disposable profile instead of once per viewport. The fixture now

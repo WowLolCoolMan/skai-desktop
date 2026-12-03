@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM model runtime identity cleanup — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Installed AirLLM models now show `AirLLM runtime` instead of the
+  worker implementation label `PyTorch sidecar`. Generic PyTorch artifacts
+  retain their implementation label, keeping the optional route clear without
+  turning it into another built-in provider.
+- **Evidence:** `npm test` passed with explicit AirLLM and generic PyTorch
+  routing assertions; see Acceptance Evidence Slice 81.
+
 ### AirLLM default-artifact payload guard — completed in this slice
 
 - **Status / owner:** Done · Codex
