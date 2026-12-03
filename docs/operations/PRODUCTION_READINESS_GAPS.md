@@ -33,7 +33,7 @@ listed below.
 - Verify Linux keyring setup and provide actionable installation guidance when Secret Service is unavailable.
 - Exercise GitHub empty-permission, permission-denied, network-failure, clone-conflict, cancellation, and retry states in isolated profiles with real credentials.
 - Verify the Claude Code bridge on supported OSes with the official CLI installed, including sign-in, reauthorization, cancellation, missing-CLI guidance, and no-key secret isolation.
-- Make provider failures preserve actionable context without exposing secrets, and ensure every retry path restores sensible keyboard focus.
+- Keep provider failures actionable without exposing secrets, and complete live keyboard-focus acceptance for every retry/edit recovery path. Send, retry, and edit now preserve provider/model context with redaction in the packaged Chat path.
 
 ## P1 — interaction and accessibility acceptance
 
@@ -50,7 +50,7 @@ listed below.
 - Add clearer per-provider capability messaging before a user attaches unsupported media.
 - Improve voice availability messaging and recovery across OS speech-service differences.
 - Keep the packaged UI matrix green across supported window sizes; live keyboard and assistive-technology behavior still needs acceptance on each supported platform.
-- Add user-facing diagnostics that are redacted, exportable, and easy to attach to a bug report without including credentials or private content.
+- Keep the redacted, exportable diagnostics report stable and easy to attach to a bug report. The current `skai-diagnostics.v1` export includes check metadata and a local report ID, but no prompts, attachments, or credentials; cross-process operation tracing remains optional future work.
 
 ## Exit criteria
 

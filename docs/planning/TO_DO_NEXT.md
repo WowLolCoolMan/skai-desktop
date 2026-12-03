@@ -50,6 +50,18 @@ Ordered around open acceptance blockers and the user's explicit priorities.
   alongside refresh/copy and setup guidance; build, packaging, hygiene, and
   acceptance-contract checks remain required.
 
+### Diagnostics report correlation ID — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Each local health snapshot now receives a local UUID that appears
+  in Copy summary and the redacted `skai-diagnostics.v1` download. The ID is a
+  support reference for one snapshot only; it does not add telemetry or expose
+  prompts, attachments, or credentials.
+- **Evidence:** The focused Settings diagnostics matrix now requires a valid
+  report ID in addition to the five settled checks, setup actions, and export
+  controls. Typecheck, build, packaging, hygiene, acceptance-contract, and
+  diff checks remain required for this slice.
+
 ### AirLLM installed-inventory parity — completed in this slice
 
 - **Status / owner:** Done · Codex

@@ -946,5 +946,7 @@ and releases the busy state.
 
 The local health snapshot now has a Download report action that creates a
 `skai-diagnostics.v1` JSON attachment containing only check metadata and
-redacted details. It explicitly excludes prompts, conversation content, and
-credentials so users can attach the file to a bug report safely.
+redacted details plus a local report UUID. The same ID appears in Copy summary
+so a user can refer to one snapshot across a support conversation. It
+explicitly excludes prompts, conversation content, attachments, and
+credentials; cross-process tracing is still not enabled.

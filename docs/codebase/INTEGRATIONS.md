@@ -42,8 +42,8 @@
 ## 5) Observability for Integrations
 
 - User-visible status, errors, progress, and cancellation are surfaced through protocol responses and feature state.
-- Acceptance scripts record concise pass/fail evidence and sanitized diagnostics; no telemetry vendor or hosted observability pipeline is configured.
-- Missing visibility: unified provider health, structured cross-process tracing, and an end-to-end operation correlation view. `[TODO]` Add correlation IDs to diagnostic export if the product adopts a support trace format.
+- Acceptance scripts record concise pass/fail evidence and sanitized diagnostics; no telemetry vendor or hosted observability pipeline is configured. Advanced diagnostics can export a redacted `skai-diagnostics.v1` report with a local report ID for support conversations; prompts, attachments, and credentials are not included.
+- Missing visibility: unified provider health, structured cross-process tracing, and an end-to-end operation correlation view. The diagnostics report ID identifies one snapshot only; `[TODO]` add cross-process operation correlation IDs if the product adopts a support trace format.
 
 The packaged Coding acceptance path uses a disposable loopback
 OpenAI-compatible endpoint for the model-backed Side chat check. It intentionally
