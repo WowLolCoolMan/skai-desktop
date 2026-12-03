@@ -29,7 +29,6 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
   const initialModelSearchStartedRef = useRef(false);
   const lastProviderSearchRef = useRef<string | null>(null);
   const capacityLoadStartedRef = useRef(false);
-  const airLlmLoadStartedRef = useRef(false);
   const [modelError, setModelError] = useState<string | null>(null);
   const [uncensored, setUncensored] = useState(false);
   const [provider, setProvider] = useState(() => marketplacePreference("models.provider", "All providers"));
@@ -79,13 +78,6 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
         if (response.ok) setLocalCapacity(response.result as LocalCapacity);
       }).catch(() => undefined);
     }
-    if (!airLlmLoadStartedRef.current) {
-      airLlmLoadStartedRef.current = true;
-      void request("airllm.status").then((response) => {
-        if (response.ok) setAirLlmReady(Boolean((response.result as { dependenciesAvailable?: boolean }).dependenciesAvailable));
-        else setAirLlmReady(false);
-      }).catch(() => setAirLlmReady(false));
-    }
     if (!initialModelSearchStartedRef.current) {
       initialModelSearchStartedRef.current = true;
       void searchModels(query, uncensored, provider, provider === "Ollama" && !query.trim());
@@ -93,6 +85,18 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
       void searchModels(query, uncensored, provider);
     }
   }, [section, provider]);
+
+  useEffect(() => {
+    if (section !== "Models") return;
+    let active = true;
+    const refreshAirLlmStatus = () => void request("airllm.status").then((response) => {
+      if (!active) return;
+      setAirLlmReady(Boolean(response.ok && (response.result as { dependenciesAvailable?: boolean })?.dependenciesAvailable));
+    }).catch(() => { if (active) setAirLlmReady(false); });
+    refreshAirLlmStatus();
+    window.addEventListener("skai:airllm-status-updated", refreshAirLlmStatus);
+    return () => { active = false; window.removeEventListener("skai:airllm-status-updated", refreshAirLlmStatus); };
+  }, [request, section]);
 
   const useAirLlmModel = (model: MarketplaceModel) => {
     if (!model.requiresAirLlm || !onSelectAirLlmModel) return;

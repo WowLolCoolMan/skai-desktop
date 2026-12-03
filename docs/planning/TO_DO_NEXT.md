@@ -19,6 +19,17 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM Marketplace readiness propagation — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A successful optional-runtime install now refreshes already-open
+  Settings, Model Library, and Marketplace model-search surfaces through the
+  `skai:airllm-status-updated` renderer event. No route reload is required, and
+  listeners are removed when their surface unmounts.
+- **Evidence:** Desktop typecheck/build, renderer bundle check, Electron
+  packaging, and both normal and forced-clean `npm run smoke:electron:artifact`
+  branches pass.
+
 ### Voice Marketplace availability and setup messaging — completed in this slice
 
 - **Status / owner:** Done · Codex

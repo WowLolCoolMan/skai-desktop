@@ -61,6 +61,13 @@ latest `persona.list` response, so returning from a thread or reopening the app
 does not silently switch profiles. The preference is presentation-only and
 never enters persona prompts or host persistence.
 
+Optional runtime readiness is a renderer event boundary rather than a second
+source of truth. Marketplace refreshes `airllm.status` after an install and
+dispatches `skai:airllm-status-updated`; Settings, Model Library, and the
+Marketplace model-search hook re-read the host response and remove their
+listeners on unmount. The event only invalidates UI state—the Agent Host
+remains authoritative for dependency readiness and model visibility.
+
 ## 5) Known Architectural Risks
 
 - Client and host contracts are handwritten rather than generated; drift can surface only at runtime (`docs/codebase/CONCERNS.md`, `apps/desktop/shared/contracts.ts`).

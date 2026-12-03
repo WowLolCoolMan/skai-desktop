@@ -960,3 +960,12 @@ voice profile and preview controls remain unavailable until a runtime is
 installed. The packaged 1440×900 Marketplace smoke reported 16 rows and a
 visible `LOCAL VOICE SETUP` panel; native speech quality and OS-specific
 speech-service recovery remain open.
+
+### AirLLM Marketplace readiness propagation — 2026-12-02
+
+Completing the optional AirLLM Marketplace setup now broadcasts a renderer-only
+`skai:airllm-status-updated` invalidation event. Settings, Model Library, and
+Marketplace model search re-read the Agent Host readiness response while
+mounted, so the opt-in provider and model catalog become available without a
+route reload. The Agent Host remains authoritative; the event never carries
+credentials or runtime details.

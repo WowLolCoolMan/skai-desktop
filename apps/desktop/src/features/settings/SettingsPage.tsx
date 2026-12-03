@@ -170,11 +170,13 @@ export function SettingsPage(props: SettingsProps) {
   useEffect(() => {
     if (activeCategory !== "Models & Providers" && activeCategory !== "Integrations") return;
     let active = true;
-    void window.skaiAgent?.request("airllm.status").then((response) => {
+    const refreshAirLlmStatus = () => void window.skaiAgent?.request("airllm.status").then((response) => {
       if (!active) return;
       setAirLlmStatus(response?.ok ? response.result as AirLlmRuntimeStatus : { workerAvailable: false, dependenciesAvailable: false, pythonCommand: "", status: "unavailable", message: response?.error?.message ?? "The local Agent Host is unavailable." });
     }).catch(() => { if (active) setAirLlmStatus({ workerAvailable: false, dependenciesAvailable: false, pythonCommand: "", status: "unavailable", message: "AirLLM readiness could not be checked." }); });
-    return () => { active = false; };
+    refreshAirLlmStatus();
+    window.addEventListener("skai:airllm-status-updated", refreshAirLlmStatus);
+    return () => { active = false; window.removeEventListener("skai:airllm-status-updated", refreshAirLlmStatus); };
   }, [activeCategory]);
   useEffect(() => {
     let active = true;

@@ -492,7 +492,13 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
         setAirLlmInstall(session);
       }
       const refreshed = await request("airllm.status");
-      if (refreshed.ok) setAirLlmStatus(refreshed.result as AirLlmRuntimeStatus);
+      if (refreshed.ok) {
+        setAirLlmStatus(refreshed.result as AirLlmRuntimeStatus);
+        // Other open surfaces (Settings, Model Library, and the model search
+        // pane) may already be mounted. Tell them to re-read the same
+        // readiness contract instead of requiring a route reload.
+        window.dispatchEvent(new CustomEvent("skai:airllm-status-updated"));
+      }
     } catch (error) {
       setAirLlmInstall({ id: "", status: "failed", progress: [], error: error instanceof Error ? error.message : "AirLLM setup failed." });
     } finally { setAirLlmInstallBusy(false); }

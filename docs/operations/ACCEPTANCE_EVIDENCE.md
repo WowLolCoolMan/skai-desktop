@@ -1280,3 +1280,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: actual download quality,
   native speech-service differences, and live install cancellation remain
   environment-dependent acceptance items.
+
+### Slice 65 — AirLLM Marketplace readiness propagation
+
+- Outcome: Completing the optional AirLLM Marketplace install now broadcasts
+  the same `airllm.status` readiness contract to already-open Settings, Model
+  Library, and Marketplace model-search surfaces. The optional provider/model
+  route becomes available without a route reload, while a failed or unavailable
+  probe keeps those surfaces hidden.
+- Success check: desktop typecheck/build, renderer bundle check, Electron
+  packaging, the focused Marketplace UI matrix, and both normal/forced-clean
+  AirLLM artifact branches pass. The Marketplace install path dispatches
+  `skai:airllm-status-updated` only after a successful readiness refresh;
+  listeners remove themselves when their surface unmounts.
+- Failure check: a stale AirLLM provider list after install, an optional model
+  filter that remains visible after a failed probe, or a listener that survives
+  unmount fails the slice review.
+- Unverified platforms, integrations, or hardware: a real dependency download
+  and GPU-backed AirLLM inference remain explicit environment-dependent tests.

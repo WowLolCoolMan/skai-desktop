@@ -792,6 +792,8 @@ async function main() {
           console.log(`[marketplace-discovery] ${JSON.stringify({ query: "Qwen3.6-27B", selected: true, details: "availability and license visible" })}`);
         }
         if (route === "marketplace" && exerciseAirLlm && width === 1440 && height === 900) {
+          const modelsNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if ([...document.querySelectorAll('.plugins-customize-nav > button')].some((item) => item.querySelector('span')?.textContent?.trim() === 'Models')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+          if (!modelsNavReady) throw new Error("Marketplace did not mount its category navigation for the AirLLM optional-runtime check.");
           const openedModels = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.plugins-customize-nav > button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Models'); if (!button) return false; button.click(); return true; })()`);
           if (!openedModels) throw new Error("Marketplace did not expose its Models hub for the AirLLM optional-runtime check.");
           const embeddedNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.marketplace-nav-panel')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);

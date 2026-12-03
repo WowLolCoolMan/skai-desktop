@@ -68,10 +68,12 @@ export function ModelsPage({ models, capacity, onDiscover, onPull, onCancelPull,
   const [airLlmInstalled, setAirLlmInstalled] = useState(false);
   useEffect(() => {
     let active = true;
-    void window.skaiAgent?.request("airllm.status").then((response) => {
+    const refreshAirLlmStatus = () => void window.skaiAgent?.request("airllm.status").then((response) => {
       if (active && response?.ok) setAirLlmInstalled(Boolean((response.result as { dependenciesAvailable?: boolean }).dependenciesAvailable));
     }).catch(() => { if (active) setAirLlmInstalled(false); });
-    return () => { active = false; };
+    refreshAirLlmStatus();
+    window.addEventListener("skai:airllm-status-updated", refreshAirLlmStatus);
+    return () => { active = false; window.removeEventListener("skai:airllm-status-updated", refreshAirLlmStatus); };
   }, []);
   const visibleModels = useMemo(() => airLlmInstalled ? models : models.filter((model) => model.provider !== "AirLLM"), [airLlmInstalled, models]);
   const filtered = useMemo(() => visibleModels.filter((model) => `${model.displayName ?? ""} ${model.model} ${model.provider ?? ""} ${model.runtime ?? ""} ${model.format ?? ""} ${model.task ?? ""} ${model.capabilities.join(" ")}`.toLowerCase().includes(query.trim().toLowerCase())), [visibleModels, query]);
