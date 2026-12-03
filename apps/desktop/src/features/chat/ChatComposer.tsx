@@ -8,7 +8,7 @@ import { ComposerCommandMenu } from "../../components/ui/ComposerCommandMenu";
 import { AttachmentList } from "./AttachmentList";
 import { composerCommands, type ComposerCommand } from "./composerCommands";
 import { saveVoiceSetting, stopNativeSpeech } from "../../services/nativeTts";
-import { isLocalEndpoint } from "../../services/localOnly";
+import { isAirLlmProvider, isLocalEndpoint } from "../../services/localOnly";
 import { useChatComposerVoice } from "./useChatComposerVoice";
 import { commandPreferencesEvent, readCommandPreferences, type CommandPreferences } from "../commands/preferences";
 import "./VoiceTranscriptControls.css";
@@ -57,6 +57,7 @@ type ChatComposerProps = {
   endpoint: string;
   model: string;
   models: Model[];
+  airLlmReady?: boolean | null;
   placeholder?: string;
   modelControl?: ReactNode;
   onOpenTaskPlanner?: () => void;
@@ -108,7 +109,7 @@ function parsePlannedComputerAction(value: Record<string, unknown>): PlannedComp
 
 
 
-export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
+export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, airLlmReady = null, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
   const [commandIndex, setCommandIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [editingQueueIndex, setEditingQueueIndex] = useState<number | null>(null);
@@ -226,31 +227,34 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     const query = contextQuery.toLowerCase();
     return candidates.filter((candidate) => `${candidate.label} ${candidate.detail} ${candidate.shortcut}`.toLowerCase().includes(query)).slice(0, 12);
   }, [attachments, contextItems, contextQuery, projects]);
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider)), [airLlmReady, models]);
   const activeCommandId = commandMatches[commandIndex] ? `composer-command-${commandMatches[commandIndex].id}` : undefined;
   const activeContextId = contextMatches[commandIndex] ? `composer-command-${contextMatches[commandIndex].id}` : undefined;
   const computerVisionModel = useMemo(() => {
-    const fallback: Model = { model, provider, endpoint, vision: "unknown", capabilities: [] };
+    const fallback: Model = airLlmReady !== true && isAirLlmProvider(provider)
+      ? visibleModels[0] ?? { model: "", provider: "", endpoint, vision: "unknown", capabilities: [] }
+      : { model, provider, endpoint, vision: "unknown", capabilities: [] };
     let preferred: { model?: unknown; provider?: unknown; endpoint?: unknown } = {};
     try {
       const stored = JSON.parse(localStorage.getItem("skai.preferredModels.v1") ?? "{}");
       if (stored && typeof stored === "object" && stored.vision && typeof stored.vision === "object") preferred = stored.vision;
     } catch { /* A missing or malformed preference falls back to discovered models. */ }
     const preferredInventory = typeof preferred.model === "string"
-      ? models.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
+      ? visibleModels.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
       : undefined;
-    const supported = models.filter((item) => item.vision.toLowerCase() === "supported");
+    const supported = visibleModels.filter((item) => item.vision.toLowerCase() === "supported");
     const sameProviderVision = supported.find((item) => (item.provider ?? provider) === provider);
     if (preferredInventory?.vision.toLowerCase() === "supported") return preferredInventory;
     if (sameProviderVision) return sameProviderVision;
     if (supported[0]) return supported[0];
-    if (typeof preferred.model === "string") return {
+    if (typeof preferred.model === "string" && !(airLlmReady !== true && isAirLlmProvider(typeof preferred.provider === "string" ? preferred.provider : provider))) return {
       ...fallback,
       model: preferred.model,
       provider: typeof preferred.provider === "string" ? preferred.provider : provider,
       endpoint: typeof preferred.endpoint === "string" && preferred.endpoint ? preferred.endpoint : endpoint,
     };
     return preferredInventory ?? fallback;
-  }, [endpoint, model, models, provider]);
+  }, [endpoint, model, provider, visibleModels]);
   const visionCapabilityConfirmed = computerVisionModel.vision.toLowerCase() === "supported";
   const visionModelLabel = computerVisionModel.displayName || computerVisionModel.model;
   const imageCapabilityHint = visionCapabilityConfirmed
@@ -487,7 +491,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   };
 
   const hasMessageContent = draft.trim().length > 0 || attachments.length > 0;
-  const selectedModel = models.find((item) => item.model === model && (item.provider ?? provider) === provider);
+  const selectedModel = visibleModels.find((item) => item.model === model && (item.provider ?? provider) === provider);
   const contextBudget = selectedModel?.contextLength && selectedModel.contextLength > 0 ? selectedModel.contextLength : 8_192;
   const estimatedContextTokens = Math.max(0, Math.ceil((draft.length + attachments.reduce((total, attachment) => total + attachment.content.length, 0)) / 4));
   const contextBudgetPercent = Math.min(100, Math.round((estimatedContextTokens / contextBudget) * 100));

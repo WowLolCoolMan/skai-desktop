@@ -19,6 +19,14 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Chat capability-preference optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persisted Chat vision preferences now ignore unavailable AirLLM
+  models, including image capability preflight and computer-use planning.
+- **Evidence:** Forced-clean packaged Chat route plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 91.
+
 ### Workspace search optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

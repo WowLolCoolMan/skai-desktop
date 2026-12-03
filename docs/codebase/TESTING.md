@@ -61,6 +61,9 @@ npm run smoke:agent-host
   `[chat-retry-airllm-boundary]` in a forced-clean run.
 - Workspace search filters and local model results use the same boundary, with
   `[workspace-search-airllm-boundary]` covering the packaged Search route.
+- The Chat composer’s persisted vision-model preference also respects the
+  boundary, so an unavailable AirLLM vision choice cannot be selected for
+  image or computer-use planning.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

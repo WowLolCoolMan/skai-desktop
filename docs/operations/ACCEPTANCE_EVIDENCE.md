@@ -1740,3 +1740,17 @@ an OS-level disk-full condition by filling a developer or CI volume.
   optional runtime is unavailable is a regression.
 - Unverified platforms, integrations, or hardware: installed-runtime search
   acceptance, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 91 — Chat capability-preference optional-runtime boundary
+
+- Outcome: Chat’s persisted vision-model preference now filters through the
+  AirLLM readiness state. An unavailable optional provider cannot be revived
+  by image capability preflight or computer-use screenshot planning.
+- Success check: renderer typecheck/build/package plus the forced-clean
+  packaged Chat route smoke passed on 2026-12-02; the route emitted the retry
+  boundary guard at all five window sizes.
+- Failure check: a stale AirLLM vision preference must not be chosen when
+  `airllm.status` reports unavailable.
+- Unverified platforms, integrations, or hardware: installed-runtime vision
+  preference acceptance, cross-platform renderer behavior, and live AirLLM
+  inference.
