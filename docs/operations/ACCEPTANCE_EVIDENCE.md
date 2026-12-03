@@ -1568,14 +1568,16 @@ an OS-level disk-full condition by filling a developer or CI volume.
 ### Slice 80 — AirLLM default-artifact payload guard
 
 - Outcome: packaged artifact smoke checks the staged AirLLM directory against a
-  five-file allowlist and rejects virtual environments, Python package trees,
+  two-file allowlist (`requirements.txt` and `skai_airllm.py`) and rejects
+  developer README/install scripts, virtual environments, Python package trees,
   and common model-weight extensions. The shipped default payload therefore
-  remains an installer/worker seam rather than a bundled AirLLM runtime or
-  model cache.
-- Success check: `node --check scripts/smoke-electron-artifact.cjs` and the
-  forced-clean `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
-  smoke:electron:artifact` passed on 2026-12-02; the artifact still exposed the
-  Marketplace install action while reporting no installed AirLLM runtime.
+  remains a minimal Marketplace worker seam rather than a bundled AirLLM
+  runtime or model cache.
+- Success check: `node --check scripts/smoke-electron-artifact.cjs`, renderer
+  typecheck/build, Electron packaging, and the forced-clean
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` passed on
+  2026-12-03; the artifact still exposed the Marketplace install action while
+  reporting no installed AirLLM runtime.
 - Failure check: any dependency tree or model-weight file under the packaged
   AirLLM directory fails this slice.
 - Unverified platforms, integrations, or hardware: the guard does not establish
@@ -1914,4 +1916,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
   is a regression.
 - Unverified platforms, integrations, or hardware: installed-runtime model
   compatibility, real AirLLM inference, and cross-platform behavior remain
+  open.
+
+### Slice 101 — AirLLM Marketplace-only artifact seam
+
+- Outcome: The packaged Agent Host now carries only the optional AirLLM worker
+  and dependency manifest required by Marketplace installation. Developer
+  README and direct install scripts remain source-only and are not shipped in
+  the default artifact.
+- Success check: the Core project uses explicit two-file content entries, the
+  Electron packaging step stages the same two files, and the artifact smoke
+  allowlist rejects any README or installer script. Typecheck, packaging, and
+  the forced-clean packaged AirLLM boundary must pass after this change.
+- Failure check: a packaged `agent-host/airllm` tree containing a developer
+  setup script, README, virtual environment, package tree, or model weights is
+  a regression; Marketplace installation must still find `requirements.txt`.
+- Unverified platforms, integrations, or hardware: installed-runtime model
+  compatibility, real AirLLM inference, and cross-platform packaging remain
   open.

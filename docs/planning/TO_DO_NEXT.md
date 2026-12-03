@@ -28,6 +28,16 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Evidence:** Native Core test assertion plus AirLLM and Agent Host smoke;
   see Acceptance Evidence Slice 100.
 
+### Marketplace-only AirLLM artifact seam — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged Agent Host output now carries only the AirLLM worker and
+  dependency manifest needed by the Marketplace installer. The repository
+  README and direct install scripts remain available for developers but are no
+  longer pushed in the default user artifact.
+- **Evidence:** Explicit Core content entries, allowlisted packaging, and the
+  forced-clean packaged AirLLM boundary; see Acceptance Evidence Slice 101.
+
 ### Marketplace visible-model count boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

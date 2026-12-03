@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+9609c8e0 Reconcile AirLLM Marketplace-only documentation
 285dcf99 Keep AirLLM setup guidance Marketplace-only
 e0562696 Refresh packaged accessibility evidence
 833621d1 Reconcile latest packaged acceptance dates
@@ -339,7 +340,6 @@ d5e0ad28 Hide unavailable AirLLM from workspace search
 849ad746 Hide unavailable AirLLM from chat retry
 f9bde4d6 Hide unavailable AirLLM from model compare
 98930f7f Hide unavailable AirLLM from subagent settings
-0a141af4 Hide unavailable AirLLM from Coding project models
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
@@ -361,7 +361,7 @@ f9bde4d6 Hide unavailable AirLLM from model compare
   94 scripts/smoke-agent-host.cjs
   90 apps/desktop/shared/contracts.ts
   87 apps/desktop/src/features/settings/SettingsPage.tsx
-  86 docs/FUTURE_FEATURES.md
+  86 docs/codebase/TESTING.md
 
 === MONOREPO SIGNALS ===
 Sub-package directory found: apps/
@@ -369,7 +369,7 @@ Sub-package directory found: services/
 
 === CODE METRICS ===
 Total files scanned: 4304
-Total lines of code: 262992
+Total lines of code: 262997
 
 Files by language:
   Other: 3261

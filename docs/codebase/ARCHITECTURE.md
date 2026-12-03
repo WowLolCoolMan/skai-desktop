@@ -73,6 +73,9 @@ rapid route mounts. This is deliberately a short-lived coordination layer,
 not a second cache of installed state: mutating flows still re-read the host.
 The native AirLLM probe has a bounded result cache with an explicit
 post-install invalidation, avoiding repeated Python startup during navigation.
+The packaged Agent Host carries only `airllm/requirements.txt` and
+`airllm/skai_airllm.py` for that Marketplace seam; developer setup scripts and
+README are source-only and are not copied into the user artifact.
 Electron window coordinates are normalized at the native `setPosition`
 boundary so JavaScript negative zero cannot escape into platform APIs.
 
