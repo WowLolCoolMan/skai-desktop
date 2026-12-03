@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Settings preferred-model optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The General settings preferred-model matrix now hides stale
+  AirLLM inventory entries while the optional runtime is unavailable, including
+  the live-runtime-removal case.
+- **Evidence:** Forced-clean packaged artifact smoke plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 95.
+
 ### Coding task-history optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

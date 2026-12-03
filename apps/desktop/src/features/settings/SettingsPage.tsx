@@ -290,7 +290,7 @@ export function SettingsPage(props: SettingsProps) {
         <div className="settings-content-scroll" ref={settingsContentRef}>
         <div className="settings-section-heading"><div><p className="section-kicker">{activeCategory.toUpperCase()}</p><h1>{activeCategory}</h1><p>{categoryDescription(activeCategory)}</p></div></div>
 
-        {activeCategory === "General" && <><AboutYouSetting /><PreferredModelsSetting props={props} change={change} /><CloseBehaviorSetting /><TaskNotificationSettings projects={props.projects} /><div className="settings-callout"><strong>Current model: {props.model}</strong><span>{selectedProvider.label} · {selectedProvider.detail} Model and endpoint controls are grouped under Models &amp; Providers.</span><Button variant="secondary" type="button" onClick={() => setActiveCategory("Models & Providers")}>Configure models &amp; providers</Button></div></>}
+        {activeCategory === "General" && <><AboutYouSetting /><PreferredModelsSetting props={props} airLlmReady={airLlmInstalled} change={change} /><CloseBehaviorSetting /><TaskNotificationSettings projects={props.projects} /><div className="settings-callout"><strong>Current model: {props.model}</strong><span>{selectedProvider.label} · {selectedProvider.detail} Model and endpoint controls are grouped under Models &amp; Providers.</span><Button variant="secondary" type="button" onClick={() => setActiveCategory("Models & Providers")}>Configure models &amp; providers</Button></div></>}
         {activeCategory === "Shortcuts" && <CommandWorkflowSettings />}
 
         {activeCategory === "Appearance" && <><AppearancePreview /><div className="settings-field"><label>Color theme<select value={props.themeMode} onChange={(event) => change("themeMode", event.target.value)}><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></label>{/* Theme: the old Accent select (Cyan/Violet/Amber/Rose) was removed at the user's request: nothing read it. Appearance → Layout and motion → Accent sets the accent now. */}</div><ThemeSettings /><div className="settings-field"><label>Interface density<select value={props.density} onChange={(event) => change("density", event.target.value)}><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></label><label>Backdrop<select value={props.backdrop} onChange={(event) => change("backdrop", event.target.value)}><option value="none">None</option><option value="deep-sea">Deep sea</option><option value="deep-space">Deep space</option></select></label></div><Toggle label="Reduced motion" detail="Minimize interface animations and decorative movement." checked={props.reduceMotion} onChange={(value) => change("reduceMotion", value)} /></>}
@@ -353,16 +353,16 @@ function readPreferredModels(): PreferredModelMap {
 
 function modelChoiceKey(model: Model) { return `${model.provider ?? "Local API"}::${model.model}`; }
 
-function PreferredModelsSetting({ props, change }: { props: SettingsProps; change: (key: string, value: string | boolean) => void }) {
+function PreferredModelsSetting({ props, airLlmReady = null, change }: { props: SettingsProps; airLlmReady?: boolean | null; change: (key: string, value: string | boolean) => void }) {
   const [preferred, setPreferred] = useState<PreferredModelMap>(readPreferredModels);
   const [codingModelId, setCodingModelId] = useState(() => readPreferredModels().coding?.model ?? "");
   const [codingModelStatus, setCodingModelStatus] = useState("");
   const [voiceSettings, setVoiceSettings] = useState(selectedVoiceSettings);
   const modelOptions = useMemo(() => {
-    const options = [...props.models];
-    if (props.model && !options.some((model) => model.model === props.model && (model.provider ?? "") === props.provider)) options.unshift({ model: props.model, displayName: props.model, provider: props.provider, endpoint: props.endpoint, vision: "unknown", capabilities: [] });
+    const options = props.models.filter((model) => airLlmReady === true || !isAirLlmProvider(model.provider));
+    if (props.model && (airLlmReady === true || !isAirLlmProvider(props.provider)) && !options.some((model) => model.model === props.model && (model.provider ?? "") === props.provider)) options.unshift({ model: props.model, displayName: props.model, provider: props.provider, endpoint: props.endpoint, vision: "unknown", capabilities: [] });
     return options;
-  }, [props.endpoint, props.model, props.models, props.provider]);
+  }, [airLlmReady, props.endpoint, props.model, props.models, props.provider]);
   useEffect(() => {
     let active = true;
     void window.skaiAgent?.request("settings.get").then((response) => {

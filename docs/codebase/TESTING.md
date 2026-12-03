@@ -80,6 +80,10 @@ npm run smoke:agent-host
   The forced-clean Coding matrix includes those selectors in
   `[coding-airllm-boundary]`, so a historical task cannot silently make AirLLM
   look like a built-in model after the runtime is removed or becomes missing.
+- Settings → General → Preferred models also filters stale AirLLM inventory
+  rows with the same readiness signal. The packaged artifact smoke emits an
+  `AirLLM preferred-model boundary` result and fails if any preferred-model
+  option mentions AirLLM in a clean profile.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

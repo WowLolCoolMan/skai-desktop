@@ -1805,3 +1805,22 @@ an OS-level disk-full condition by filling a developer or CI volume.
   models remain unchanged.
 - Unverified platforms, integrations, or hardware: installed-runtime task
   history refresh, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 95 — Settings preferred-model optional-runtime boundary
+
+- Outcome: Settings → General → Preferred models now filters stale AirLLM
+  inventory rows until the optional runtime is ready. Removing the runtime
+  while Settings remains open can no longer make AirLLM appear as a normal
+  chat, coding, rewrite, or vision assignment.
+- Success check: `node --check scripts/smoke-electron-artifact.cjs`,
+  `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean packaged artifact smoke
+  passed on 2026-12-02. The artifact emitted an AirLLM preferred-model
+  boundary result with `dependenciesAvailable: false`, `airLlmOptions: []`,
+  and `boundaryValid: true`.
+- Failure check: any AirLLM option in `.settings-preferred-model-grid` while
+  the dependency probe is unavailable is a regression; the installed-runtime
+  branch may show the optional model assignments normally.
+- Unverified platforms, integrations, or hardware: installed-runtime
+  preferred-model refresh, cross-platform renderer behavior, and live AirLLM
+  inference.
