@@ -59,6 +59,8 @@ npm run smoke:agent-host
 - Historical assistant replies use the same readiness boundary for their
   “Retry with model” control; the Chat fixture emits
   `[chat-retry-airllm-boundary]` in a forced-clean run.
+- Workspace search filters and local model results use the same boundary, with
+  `[workspace-search-airllm-boundary]` covering the packaged Search route.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

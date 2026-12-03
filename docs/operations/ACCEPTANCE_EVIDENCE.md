@@ -1727,3 +1727,16 @@ an OS-level disk-full condition by filling a developer or CI volume.
   is unavailable is a regression.
 - Unverified platforms, integrations, or hardware: installed-runtime retry
   acceptance, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 90 — Workspace search optional-runtime boundary
+
+- Outcome: Workspace Search now excludes unavailable AirLLM models from its
+  local model results and Model filter, preventing stale runtime inventory from
+  becoming a searchable built-in surface.
+- Success check: renderer typecheck/build/package plus the forced-clean
+  packaged Search route smoke passed on 2026-12-02; the route emitted
+  `[workspace-search-airllm-boundary]` with no AirLLM options.
+- Failure check: any AirLLM option in the Search Model filter while the
+  optional runtime is unavailable is a regression.
+- Unverified platforms, integrations, or hardware: installed-runtime search
+  acceptance, cross-platform renderer behavior, and live AirLLM inference.

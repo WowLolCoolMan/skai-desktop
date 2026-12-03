@@ -6,8 +6,9 @@
 - AirLLM is an optional local provider path, installed from Marketplace →
   Tools rather than pushed as a built-in. The packaged Agent Host exposes a
   readiness check and can run the bundled JSON-lines worker when its user-local
-  Python environment is installed; Chat, Coding, Settings subagent, and A/B
-  Compare model pickers stay hidden until that readiness check succeeds.
+  Python environment is installed; Chat, retry, Workspace Search, Coding,
+  Settings subagent, and A/B Compare model pickers stay hidden until that
+  readiness check succeeds.
 - ComfyUI is the current image workflow integration, using local queue/poll behavior and local output handling.
 - OS-native speech/TTS is available as a local capability; a complete local STT/TTS model marketplace path is not finished.
 

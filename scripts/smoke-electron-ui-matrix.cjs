@@ -553,6 +553,14 @@ async function main() {
           if (retryAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into Chat retry controls: ${JSON.stringify(retryAirLlmState)}`);
           console.log(`[chat-retry-airllm-boundary] ${JSON.stringify(retryAirLlmState)}`);
         }
+        if (route === "search" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+          const searchAirLlmState = await cdp.evaluate(`(() => ({
+            modelOptions: [...document.querySelectorAll('.workspace-search-filters select')].find((select) => select.parentElement?.textContent?.includes('Model'))?.options.length ?? 0,
+            airLlmOptions: [...document.querySelectorAll('.workspace-search-filters select option')].map((option) => option.textContent ?? '').filter((text) => /airllm/i.test(text)),
+          }))()`);
+          if (searchAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into workspace search model filters: ${JSON.stringify(searchAirLlmState)}`);
+          console.log(`[workspace-search-airllm-boundary] ${JSON.stringify(searchAirLlmState)}`);
+        }
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_LONG_LABELS === "1" && ((width === 1440 && height === 900) || (width === 960 && height === 640)) && theme === "dark" && collapsed === "false") {
           const longLabelState = await cdp.evaluate(`(() => {
             const modeButton = document.querySelector('.sidebar-agent-trigger');

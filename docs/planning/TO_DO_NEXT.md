@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Workspace search optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Workspace Search now hides unavailable AirLLM models from local
+  results and its model filter, completing the stale-inventory boundary across
+  the remaining global model-discovery surface.
+- **Evidence:** Forced-clean packaged Search route plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 90.
+
 ### Chat retry optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex
