@@ -68,6 +68,14 @@ Marketplace model-search hook re-read the host response and remove their
 listeners on unmount. The event only invalidates UI state—the Agent Host
 remains authoritative for dependency readiness and model visibility.
 
+Marketplace and Models also share identical in-flight read requests across
+rapid route mounts. This is deliberately a short-lived coordination layer,
+not a second cache of installed state: mutating flows still re-read the host.
+The native AirLLM probe has a bounded result cache with an explicit
+post-install invalidation, avoiding repeated Python startup during navigation.
+Electron window coordinates are normalized at the native `setPosition`
+boundary so JavaScript negative zero cannot escape into platform APIs.
+
 ## 5) Known Architectural Risks
 
 - Client and host contracts are handwritten rather than generated; drift can surface only at runtime (`docs/codebase/CONCERNS.md`, `apps/desktop/shared/contracts.ts`).

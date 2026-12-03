@@ -1298,3 +1298,24 @@ an OS-level disk-full condition by filling a developer or CI volume.
   unmount fails the slice review.
 - Unverified platforms, integrations, or hardware: a real dependency download
   and GPU-backed AirLLM inference remain explicit environment-dependent tests.
+
+### Slice 66 — Optional-runtime probe and packaged viewport stability
+
+- Outcome: repeated Marketplace/Model Library mounts now share identical
+  in-flight read requests, while the native AirLLM readiness probe caches its
+  bounded result and invalidates after installation. Pet wander coordinates
+  normalize negative zero before crossing Electron's native window boundary.
+  This keeps optional-runtime discovery responsive during route/viewport
+  transitions and prevents a monitor edge from poisoning later Coding checks.
+- Success check: native core tests, desktop typecheck/build, Electron
+  packaging, and the full quick packaged UI matrix passed on 2026-12-02:
+  `UI_MATRIX_QUICK=1 npm run smoke:electron:ui-matrix` reported 22 routes ×
+  5 window sizes × 1 theme/sidebar variant with no runtime errors. The matrix
+  also records the Permission Center readiness contract and Coding harness
+  refresh after repeated Marketplace/Models visits.
+- Failure check: a stuck harness refresh after a preceding Marketplace or
+  Models route, duplicate in-flight bootstrap reads, a negative-zero native
+  coordinate, or a stale AirLLM status after installation fails the slice.
+- Unverified platforms, integrations, or hardware: Linux/macOS native window
+  coordinate coercion and an actually installed AirLLM environment still need
+  platform-specific acceptance.

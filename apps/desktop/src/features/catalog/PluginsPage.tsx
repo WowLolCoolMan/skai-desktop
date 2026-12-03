@@ -27,6 +27,23 @@ import { useMarketplaceMcp, type McpConnection, type McpTool } from "./useMarket
 import { refreshInstalledVoiceModels } from "../../services/nativeTts";
 export { VoiceWorkbench } from "./VoiceWorkbench";
 
+type MarketplaceReadResponse = Awaited<ReturnType<typeof request>>;
+const marketplaceReadInflight = new Map<string, Promise<MarketplaceReadResponse>>();
+
+// Marketplace aliases can mount/unmount rapidly while the workspace matrix
+// changes routes or viewport sizes. Share identical read requests while one
+// is still in flight so an abandoned page cannot queue duplicate Agent Host
+// work behind the next page.
+function sharedMarketplaceRead(key: string, method: string, params?: Record<string, unknown>) {
+  const existing = marketplaceReadInflight.get(key);
+  if (existing) return existing;
+  const pending = request(method, params).finally(() => {
+    if (marketplaceReadInflight.get(key) === pending) marketplaceReadInflight.delete(key);
+  });
+  marketplaceReadInflight.set(key, pending);
+  return pending;
+}
+
 export function PluginsPage({
   onNavigate,
   onSelectAirLlmModel,
@@ -247,9 +264,9 @@ export function PluginsPage({
     try {
       const [catalogResponse, skillsResponse, connectionsResponse] =
         await Promise.all([
-          request("marketplace.catalog"),
-          request("skills.list"),
-          request("mcp.connections.list"),
+          sharedMarketplaceRead("catalog", "marketplace.catalog"),
+          sharedMarketplaceRead("skills", "skills.list"),
+          sharedMarketplaceRead("mcp-connections", "mcp.connections.list"),
         ]);
       void refreshInstalledVoiceModels();
       if (!catalogResponse.ok)
@@ -293,7 +310,7 @@ export function PluginsPage({
   }, []);
   useEffect(() => {
     let active = true;
-    void request("system.capacity").then((response) => {
+    void sharedMarketplaceRead("system-capacity", "system.capacity").then((response) => {
       if (active && response.ok) setHardware(response.result as typeof hardware);
     });
     return () => { active = false; };
@@ -304,14 +321,15 @@ export function PluginsPage({
     const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
     const provider = localStorage.getItem("skai.provider") ?? "Ollama";
     setRuntimeStatus("Checking");
-    void request("models.runtime.status", { endpoint, provider }).then(async (response) => {
+    const runtimeKey = `runtime-status:${endpoint}:${provider}`;
+    void sharedMarketplaceRead(runtimeKey, "models.runtime.status", { endpoint, provider }).then(async (response) => {
       if (!active) return;
       if (!response.ok || !(response.result as { available?: boolean } | undefined)?.available) {
         setRuntimeModelCount(0);
         setRuntimeStatus("unavailable");
         return;
       }
-      const inventory = await request("models.list", { endpoint, provider });
+      const inventory = await sharedMarketplaceRead(`models:${endpoint}:${provider}`, "models.list", { endpoint, provider });
       if (!active) return;
       const result = (inventory.result as Array<{ provider?: string }>) ?? [];
       setRuntimeModelCount(result.filter((model) => model.provider?.toLowerCase() === provider.toLowerCase()).length);

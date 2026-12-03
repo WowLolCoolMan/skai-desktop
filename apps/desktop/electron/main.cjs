@@ -782,8 +782,15 @@ function movePetTowardTarget() {
   const position = grid.clampPetPosition(petWanderWalk.positionAt(elapsed));
   const screenX = area.x + position.x;
   const screenY = area.y + position.y;
-  const targetX = Math.trunc(screenX);
-  const targetY = Math.trunc(screenY);
+  // Electron's native window bridge rejects JavaScript's negative zero even
+  // though it is a safe integer. Normalize both axes before crossing that
+  // boundary so a monitor/work-area edge at -0 cannot stop the wander loop.
+  const nativeCoordinate = (value) => {
+    const integer = Math.trunc(value);
+    return Object.is(integer, -0) ? 0 : integer;
+  };
+  const targetX = nativeCoordinate(screenX);
+  const targetY = nativeCoordinate(screenY);
   if (!Number.isSafeInteger(targetX) || !Number.isSafeInteger(targetY) || Math.abs(targetX) > 10_000_000 || Math.abs(targetY) > 10_000_000) {
     warnSafely("[pet] Skipping wander step with invalid screen coordinates.");
     petWanderWalk = null;

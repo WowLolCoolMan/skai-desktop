@@ -81,6 +81,7 @@ public static partial class AgentHostLoop
                 try
                 {
                     await new AirLlmRuntimeInstaller().InstallAsync(operation.AddProgress, operation.Cancellation.Token).ConfigureAwait(false);
+                    AirLlmProvider.InvalidateRuntimeStatusCache();
                     operation.Complete();
                 }
                 catch (OperationCanceledException) when (operation.Cancellation.IsCancellationRequested) { operation.Cancelled(); }

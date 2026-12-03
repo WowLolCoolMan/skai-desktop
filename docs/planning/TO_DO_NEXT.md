@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Optional-runtime probe and packaged viewport stability — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace/Models read requests now share in-flight work across
+  rapid route mounts; AirLLM readiness probes cache and invalidate after setup;
+  pet wander normalizes negative-zero native coordinates. This removes the
+  multi-viewport harness-refresh flake without making AirLLM visible by
+  default.
+- **Evidence:** Native tests, desktop typecheck/build, Electron packaging,
+  direct pet-wander checks, and `UI_MATRIX_QUICK=1 npm run
+  smoke:electron:ui-matrix` passed (22 routes × five window sizes).
+
 ### AirLLM Marketplace readiness propagation — completed in this slice
 
 - **Status / owner:** Done · Codex

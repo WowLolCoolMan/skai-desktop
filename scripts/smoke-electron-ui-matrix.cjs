@@ -2455,7 +2455,10 @@ async function main() {
               if (refreshedHarnesses) break;
               await sleep(200);
             }
-            if (!refreshedHarnesses) throw new Error("Refreshing executable detection did not return the harness catalog to its ready state.");
+            if (!refreshedHarnesses) {
+              const harnessState = await cdp.evaluate(`(() => ({ phase: ${JSON.stringify(phase)}, viewport: [innerWidth, innerHeight], buttons: [...document.querySelectorAll('.coding-harness-adapters button')].map((item) => ({ text: item.innerText, disabled: item.disabled })), summary: document.querySelector('.coding-harness-adapters summary')?.innerText ?? null, error: document.querySelector('.coding-harness-adapters .form-error')?.innerText ?? null }))()`);
+              throw new Error(`Refreshing executable detection did not return the harness catalog to its ready state: ${JSON.stringify(harnessState)}`);
+            }
             if (process.env.UI_MATRIX_CAPTURE === "1" && width === 1440 && height === 900) {
               fs.mkdirSync(captureDirectory, { recursive: true });
               const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
