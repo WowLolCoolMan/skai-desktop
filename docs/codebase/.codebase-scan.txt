@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+790a0754 Route AirLLM setup through Marketplace
 f0818bc1 Guard optional AirLLM catalog boundary
 d9b549d4 Surface Marketplace model license status
 6c949ee6 Normalize Marketplace provider filters
@@ -339,13 +340,12 @@ e53507ef refresh codebase scan after AirLLM hardening
 4ca70e86 refresh capability matrix evidence
 3a44656c harden airllm discover tab acceptance
 affb82d3 guard optional airllm marketplace discoverability
-8c4639ba track exact artifact release gates
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 200 docs/planning/TO_DO_NEXT.md
+ 201 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -359,7 +359,7 @@ affb82d3 guard optional airllm marketplace discoverability
   98 apps/desktop/src/features/chat/ChatPage.tsx
   92 scripts/smoke-agent-host.cjs
   90 apps/desktop/shared/contracts.ts
-  86 docs/operations/ACCEPTANCE_EVIDENCE.md
+  87 docs/operations/ACCEPTANCE_EVIDENCE.md
   86 docs/FUTURE_FEATURES.md
   85 apps/desktop/src/features/settings/SettingsPage.tsx
 
