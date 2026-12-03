@@ -75,6 +75,12 @@ const collectRelativeFiles = (directory, prefix = "") => fs.readdirSync(director
   return entry.isDirectory() ? collectRelativeFiles(fullPath, relative) : [relative];
 });
 const packagedAirLlmFiles = collectRelativeFiles(packagedAirLlmRoot);
+const allowedAirLlmFiles = new Set(["README.md", "install.ps1", "install.sh", "requirements.txt", "skai_airllm.py"]);
+const unexpectedAirLlmFiles = packagedAirLlmFiles.filter((file) => !allowedAirLlmFiles.has(file.replaceAll("\\", "/")));
+if (unexpectedAirLlmFiles.length > 0) {
+  console.error(`The default artifact contains unreviewed AirLLM seam files: ${unexpectedAirLlmFiles.join(", ")}`);
+  process.exit(1);
+}
 const bundledAirLlmPayload = packagedAirLlmFiles.filter((file) => /(^|[\\/])(venv|site-packages)([\\/]|$)|\.(?:safetensors|gguf|onnx|pt|pth|bin|ckpt)$/i.test(file));
 if (bundledAirLlmPayload.length > 0) {
   console.error(`The default artifact bundled AirLLM dependencies or model weights: ${bundledAirLlmPayload.join(", ")}`);

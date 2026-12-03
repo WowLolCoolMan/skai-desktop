@@ -1564,10 +1564,11 @@ an OS-level disk-full condition by filling a developer or CI volume.
 
 ### Slice 80 — AirLLM default-artifact payload guard
 
-- Outcome: packaged artifact smoke recursively inspects the staged AirLLM
-  directory and rejects virtual environments, Python package trees, and common
-  model-weight extensions. The shipped default payload therefore remains an
-  installer/worker seam rather than a bundled AirLLM runtime or model cache.
+- Outcome: packaged artifact smoke checks the staged AirLLM directory against a
+  five-file allowlist and rejects virtual environments, Python package trees,
+  and common model-weight extensions. The shipped default payload therefore
+  remains an installer/worker seam rather than a bundled AirLLM runtime or
+  model cache.
 - Success check: `node --check scripts/smoke-electron-artifact.cjs` and the
   forced-clean `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
   smoke:electron:artifact` passed on 2026-12-02; the artifact still exposed the
