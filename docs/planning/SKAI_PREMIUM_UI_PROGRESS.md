@@ -59,6 +59,11 @@ runtime cannot be selected indirectly from a project. Desktop typecheck passed
 for this focused renderer slice; the broader installed-runtime and live
 inference gates remain open.
 
+Settings → Agents now closes the same stale-profile gap for subagent models:
+AirLLM entries are hidden until readiness, and a saved unavailable AirLLM
+choice is cleared rather than written back. The forced-clean Settings matrix
+passed across five window sizes; installed-runtime behavior remains separate.
+
 The Extras/More-tools popover was then hardened for short desktop windows. It
 now uses a viewport-bounded fixed surface with an internal feature-list
 scroller, so optional destinations remain reachable instead of falling below

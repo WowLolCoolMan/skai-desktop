@@ -19,6 +19,14 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Settings subagent optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Settings → Agents now hides AirLLM subagent entries until the
+  optional runtime is ready and clears stale unavailable choices on save.
+- **Evidence:** Forced-clean Settings matrix plus typecheck/build/packaging
+  passed; see Acceptance Evidence Slice 87.
+
 ### Coding project model optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

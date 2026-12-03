@@ -48,6 +48,9 @@ npm run smoke:agent-host
 - The Coding project model profile follows the same optional-runtime boundary
   as Chat and specialist delegation: renderer checks keep AirLLM out of the
   Project default picker and ignore stored profiles until `airLlmReady` is true.
+- Settings → Agents applies the same guard to the subagent picker and clears a
+  stale unavailable AirLLM choice before saving; the forced-clean Settings
+  matrix covers the route's five supported window sizes.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

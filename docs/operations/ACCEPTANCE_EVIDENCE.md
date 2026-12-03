@@ -1681,3 +1681,19 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: a real installed AirLLM
   project profile, cross-platform renderer acceptance, and live model
   inference remain open.
+
+### Slice 87 — Settings subagent optional-runtime boundary
+
+- Outcome: Settings → Agents now filters AirLLM from the subagent model picker
+  while the optional runtime is unavailable. A stale saved AirLLM choice is
+  treated as empty and cannot be written back until readiness is restored.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean Settings matrix passed on
+  2026-12-02; the matrix covered all 14 Settings categories across five
+  window sizes with `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1`.
+- Failure check: an unavailable AirLLM option appearing under Agents, or a
+  stale unavailable choice being saved again, is a regression. The clean
+  profile's Settings/provider and Marketplace boundary assertions remain the
+  recovery evidence.
+- Unverified platforms, integrations, or hardware: installed-runtime settings
+  acceptance, cross-platform renderer behavior, and live AirLLM inference.
