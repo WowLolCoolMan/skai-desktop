@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+3bc74658 record AirLLM matrix regression evidence
 e53507ef refresh codebase scan after AirLLM hardening
 0e336383 harden case-insensitive optional AirLLM boundary
 0bc0c7ee record airllm adapter preflight evidence
@@ -339,13 +340,12 @@ cd5308a4 refresh voice marketplace state after install
 dea6dc07 add redacted diagnostics export
 8f25b3b7 harden chat provider failure recovery
 1c38546e add composer media capability preflight
-583fda3c record packaged AirLLM marketplace evidence
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 191 docs/planning/TO_DO_NEXT.md
+ 192 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
