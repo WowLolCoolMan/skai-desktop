@@ -40,6 +40,16 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Evidence:** Desktop typecheck/build, Electron packaging, focused Chat UI
   matrix, hygiene, and diff validation passed on the packaged artifact.
 
+### Redacted diagnostics export — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Advanced diagnostics can now download a `skai-diagnostics.v1`
+  report containing only local check metadata and redacted detail text. The
+  action is explicit about excluding prompts and credentials.
+- **Evidence:** Settings UI matrix now requires the Download report action
+  alongside refresh/copy and setup guidance; build, packaging, hygiene, and
+  acceptance-contract checks remain required.
+
 ### AirLLM installed-inventory parity — completed in this slice
 
 - **Status / owner:** Done · Codex

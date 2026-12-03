@@ -35,6 +35,15 @@ function stateLabel(state: DiagnosticCard["state"]) {
   return state === "ready" ? "Ready" : state === "error" ? "Needs attention" : state === "warning" ? "Review" : "Unknown";
 }
 
+function redactDiagnosticText(value: string) {
+  return value
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/(https?:\/\/)([^/\s:@]+):([^@\s/]+)@/gi, "$1$2:[redacted]@")
+    .replace(/\b(api[-_ ]?key|token|secret|password|authorization)\b\s*[:=]\s*[^\s,;]+/gi, "$1: [redacted]")
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b/g, "[redacted credential]")
+    .slice(0, 800);
+}
+
 export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
   const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,9 +94,26 @@ export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
 
   const copySummary = async () => {
     if (!snapshot) return;
-    const text = ["Skai local diagnostics", `Captured: ${snapshot.capturedAt}`, ...snapshot.cards.map((card) => `${card.label}: ${stateLabel(card.state)} — ${card.detail}`)].join("\n");
+    const text = ["Skai local diagnostics", `Captured: ${snapshot.capturedAt}`, ...snapshot.cards.map((card) => `${card.label}: ${stateLabel(card.state)} — ${redactDiagnosticText(card.detail)}`)].join("\n");
     const copied = await window.skaiAgent?.clipboard?.writeText(text);
     setNotice(copied ? "Diagnostic summary copied to the local clipboard." : "Clipboard access is unavailable in this session.");
+  };
+
+  const downloadReport = () => {
+    if (!snapshot) return;
+    const report = {
+      format: "skai-diagnostics.v1",
+      capturedAt: snapshot.capturedAt,
+      exportedAt: new Date().toISOString(),
+      checks: snapshot.cards.map((card) => ({ id: card.id, label: card.label, state: card.state, detail: redactDiagnosticText(card.detail) })),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `skai-diagnostics-${new Date().toISOString().replace(/[.:]/g, "-")}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    setNotice("Redacted diagnostics report downloaded. It contains check results only; no prompts or credentials.");
   };
 
   return <section className="diagnostics-panel" aria-labelledby="diagnostics-panel-title">
@@ -95,7 +121,7 @@ export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
       <div><p className="section-kicker">DEVELOPER DIAGNOSTICS</p><h3 id="diagnostics-panel-title">Local health snapshot</h3><p>Run a read-only check across the bridge, model, voice, image, and capacity runtimes. Nothing is uploaded.</p></div>
       <StatusBadge tone={snapshot ? (snapshot.cards.some((card) => card.state === "error") ? "warning" : "success") : "neutral"}>{summary}</StatusBadge>
     </div>
-    <div className="diagnostics-panel-actions"><Button variant="secondary" type="button" disabled={busy} onClick={() => void refresh()}>{busy ? "Checking locally…" : "Refresh checks"}</Button><Button variant="ghost" type="button" disabled={!snapshot} onClick={() => void copySummary()}>Copy summary</Button>{snapshot && <span className="settings-help">Captured {new Date(snapshot.capturedAt).toLocaleTimeString()}</span>}</div>
+    <div className="diagnostics-panel-actions"><Button variant="secondary" type="button" disabled={busy} onClick={() => void refresh()}>{busy ? "Checking locally…" : "Refresh checks"}</Button><Button variant="ghost" type="button" disabled={!snapshot} onClick={() => void copySummary()}>Copy summary</Button><Button variant="ghost" type="button" disabled={!snapshot} onClick={downloadReport}>Download report</Button>{snapshot && <span className="settings-help">Captured {new Date(snapshot.capturedAt).toLocaleTimeString()}</span>}</div>
     {snapshot && <div className="diagnostics-card-grid" aria-label="Local diagnostic checks">{snapshot.cards.map((card) => {
       const fix = card.state !== "ready" ? fixDestinations[card.id] : undefined;
       return <article className={`diagnostics-card is-${card.state}`} key={card.id}><div className="diagnostics-card-copy"><strong>{card.label}</strong><small>{card.detail}</small></div><div className="diagnostics-card-actions"><StatusBadge tone={tone(card.state)}>{stateLabel(card.state)}</StatusBadge>{fix && onNavigate ? <Button variant="primary" type="button" title={`Fix ${card.label}`} aria-label={`Fix ${card.label}`} onClick={() => onNavigate(fix.route)}>{fix.label}</Button> : card.state !== "ready" ? <Button variant="ghost" type="button" title={`Retry ${card.label} check`} aria-label={`Retry ${card.label} check`} onClick={() => void refresh()}>Retry</Button> : null}</div></article>;

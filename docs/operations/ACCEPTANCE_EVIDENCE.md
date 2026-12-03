@@ -1246,3 +1246,17 @@ an OS-level disk-full condition by filling a developer or CI volume.
   or an edit failure that leaves the composer busy fails the slice review.
 - Unverified platforms, integrations, or hardware: live provider-specific
   failure wording still needs acceptance against each supported local runtime.
+
+### Slice 63 — Redacted diagnostics export
+
+- Outcome: Settings → Advanced → Local health snapshot now offers a local-only
+  Download report action. The `skai-diagnostics.v1` JSON contains check ids,
+  states, timestamps, and redacted detail text only; prompts, conversation
+  content, and credentials are excluded.
+- Success check: the packaged Settings UI matrix settles all five checks and
+  requires Refresh checks, Copy summary, Download report, and setup/retry
+  guidance where a check is not ready.
+- Failure check: a missing download action, absent report schema, or
+  credential-shaped value surviving redaction fails the slice review.
+- Unverified platforms, integrations, or hardware: native file-save UX and
+  external bug-report attachment workflows remain manual acceptance items.

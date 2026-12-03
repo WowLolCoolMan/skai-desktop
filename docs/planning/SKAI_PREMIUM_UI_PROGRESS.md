@@ -941,3 +941,10 @@ Chat send, retry, and edit errors now share redaction and actionable local
 recovery wording. Retry/edit failures identify the provider and model without
 leaking credentials, and an unsuccessful edit restores the prior transcript
 and releases the busy state.
+
+### Redacted diagnostics export — 2026-12-02
+
+The local health snapshot now has a Download report action that creates a
+`skai-diagnostics.v1` JSON attachment containing only check metadata and
+redacted details. It explicitly excludes prompts, conversation content, and
+credentials so users can attach the file to a bug report safely.
