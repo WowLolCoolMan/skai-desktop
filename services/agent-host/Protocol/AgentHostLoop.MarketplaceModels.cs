@@ -15,6 +15,16 @@ public static partial class AgentHostLoop
         var query = OptionalString(request, "query") ?? string.Empty;
         var uncensored = request.Params?.TryGetProperty("uncensored", out var uncensoredValue) == true && uncensoredValue.ValueKind == JsonValueKind.True;
         var providerFilter = (OptionalString(request, "provider") ?? "All providers").Trim();
+        // Provider filters come from persisted UI state and external clients, so
+        // treat their spelling as case-insensitive while keeping one canonical
+        // value for the routing checks below. This is especially important for
+        // the optional AirLLM entry, which must remain hidden when unavailable
+        // regardless of how a stale client spells the provider id.
+        if (string.Equals(providerFilter, "All providers", StringComparison.OrdinalIgnoreCase)) providerFilter = "All providers";
+        else if (string.Equals(providerFilter, "Hugging Face", StringComparison.OrdinalIgnoreCase)) providerFilter = "Hugging Face";
+        else if (string.Equals(providerFilter, "ModelScope", StringComparison.OrdinalIgnoreCase)) providerFilter = "ModelScope";
+        else if (string.Equals(providerFilter, "AirLLM", StringComparison.OrdinalIgnoreCase)) providerFilter = "AirLLM";
+        else if (string.Equals(providerFilter, "Ollama", StringComparison.OrdinalIgnoreCase)) providerFilter = "Ollama";
         var curatedOnly = OptionalBoolean(request, "curatedOnly");
         if (providerFilter is not ("All providers" or "Hugging Face" or "ModelScope" or "AirLLM" or "Ollama"))
             throw new InvalidOperationException("Choose a supported model source.");

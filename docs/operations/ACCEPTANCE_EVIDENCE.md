@@ -1478,3 +1478,19 @@ an OS-level disk-full condition by filling a developer or CI volume.
   slice.
 - Unverified platforms, integrations, or hardware: installed AirLLM inference
   and platform-specific runtime behavior remain open.
+
+### Slice 75 — Case-insensitive optional AirLLM Marketplace boundary
+
+- Outcome: the Agent Host canonicalizes Marketplace model-source filters before
+  routing them. Persisted or external values such as `airllm` now follow the
+  same optional-runtime gate as the canonical `AirLLM` label, rather than being
+  rejected or accidentally treated as a different source.
+- Success check: `npm run smoke:agent-host` passed on 2026-12-02 with lowercase
+  `airllm` requests for both Marketplace model search and local model inventory;
+  the unavailable catalog remained empty and no cached AirLLM snapshot was
+  exposed before installation.
+- Failure check: a lower-/mixed-case provider filter being rejected, routed to
+  the default catalog, or exposing AirLLM before dependencies are ready fails
+  this slice.
+- Unverified platforms, integrations, or hardware: installed AirLLM catalog
+  quality and GPU-backed inference remain separate acceptance work.

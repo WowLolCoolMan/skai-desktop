@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Case-insensitive optional AirLLM Marketplace boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Agent Host Marketplace filters now canonicalize provider labels,
+  so stale lowercase `airllm` values remain valid while respecting the hidden-
+  until-installed catalog gate.
+- **Evidence:** `npm run smoke:agent-host` passed with lowercase AirLLM search
+  and inventory requests; see Acceptance Evidence Slice 75.
+
 ### Stale AirLLM startup-frame suppression — completed in this slice
 
 - **Status / owner:** Done · Codex

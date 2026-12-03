@@ -207,14 +207,17 @@ async function run() {
   const airLlm = await request("airllm.status");
   if (!airLlm.ok || airLlm.result?.workerAvailable !== true || typeof airLlm.result?.message !== "string")
     throw new Error(`airllm.status did not report the packaged worker: ${JSON.stringify(airLlm)}`);
-  const unavailableAirLlmModels = await request("marketplace.models.search", { query: "qwen", provider: "AirLLM" });
-  if (!unavailableAirLlmModels.ok || unavailableAirLlmModels.result?.models?.some(model => model.requiresAirLlm))
+  // Exercise the same case-insensitive provider boundary used by persisted
+  // client state. Lowercase AirLLM must remain a valid filter but expose no
+  // catalog before the optional runtime is installed.
+  const unavailableAirLlmModels = await request("marketplace.models.search", { query: "qwen", provider: "airllm" });
+  if (!unavailableAirLlmModels.ok || (unavailableAirLlmModels.result?.models?.length ?? 0) !== 0 || unavailableAirLlmModels.result?.models?.some(model => model.requiresAirLlm))
     throw new Error(`Marketplace exposed AirLLM models before the optional runtime was installed: ${JSON.stringify(unavailableAirLlmModels)}`);
   console.log(`Optional AirLLM model catalog gate passed: ${JSON.stringify({ dependenciesAvailable: airLlm.result?.dependenciesAvailable, models: unavailableAirLlmModels.result?.models?.length ?? 0 })}`);
   const defaultModelInventory = await request("models.list", { provider: "Ollama", endpoint: "http://127.0.0.1:1/v1" });
   if (!defaultModelInventory.ok || defaultModelInventory.result?.some(model => model.provider === "AirLLM"))
     throw new Error(`Default model inventory exposed a cached AirLLM snapshot before installation: ${JSON.stringify(defaultModelInventory)}`);
-  const unavailableAirLlmInventory = await request("models.list", { provider: "AirLLM", endpoint: "http://127.0.0.1:1/v1" });
+  const unavailableAirLlmInventory = await request("models.list", { provider: "airllm", endpoint: "http://127.0.0.1:1/v1" });
   if (!unavailableAirLlmInventory.ok || unavailableAirLlmInventory.result?.some(model => model.provider === "AirLLM"))
     throw new Error(`Unavailable AirLLM inventory exposed a cached snapshot: ${JSON.stringify(unavailableAirLlmInventory)}`);
   console.log(`Optional AirLLM inventory gate passed: ${JSON.stringify({ defaultModels: defaultModelInventory.result?.length ?? 0, unavailableAirLlmModels: unavailableAirLlmInventory.result?.length ?? 0 })}`);
