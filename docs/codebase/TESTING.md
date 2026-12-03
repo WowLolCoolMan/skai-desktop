@@ -42,6 +42,9 @@ npm run smoke:agent-host
 - Tests redirect profile paths (`SRAI_*`, `APPDATA`, XDG paths) to disposable temporary directories.
 - Local model/MCP/HTTP fixtures use loopback servers; destructive project actions point at generated temporary projects.
 - Packaged Electron smoke uses a disposable user-data directory and cleans child processes in `finally` blocks.
+- AirLLM removal tests use a temporary `Skai/AirLLM`-shaped directory and the
+  internal managed-root guard; they never create or delete the user's real
+  LocalAppData runtime.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

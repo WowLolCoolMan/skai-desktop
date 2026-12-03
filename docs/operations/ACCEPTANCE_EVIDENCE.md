@@ -1647,3 +1647,18 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: real user projects,
   native Linux/macOS compositor behavior, and manual accessibility remain
   separate acceptance work.
+
+### Slice 85 — disposable AirLLM removal exercise
+
+- Outcome: the native AirLLM removal guard now has a disposable fixture path in
+  Core tests. The test creates a `Skai/AirLLM`-shaped runtime tree, invokes the
+  same managed-root deletion logic used by the production endpoint, and
+  asserts the fixture is removed without touching the user's LocalAppData
+  profile.
+- Success check: `npm test` passed on 2026-12-02, including both the production
+  managed-root scope assertion and the disposable removal assertion.
+- Failure check: a removal result that is not `removed`, or a fixture directory
+  left behind after the operation, fails the native test suite.
+- Unverified platforms, integrations, or hardware: a real installed runtime,
+  locked files, reparse points, and cross-platform installer behavior still
+  need manual/disposable acceptance on each target OS.

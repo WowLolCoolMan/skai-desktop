@@ -9,13 +9,21 @@ public sealed class AirLlmRuntimeInstaller
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Skai", "AirLLM");
 
     public static AirLlmRemovalResult RemoveInstall()
+        => RemoveInstallCore(GetManagedInstallRoot(), GetManagedInstallRoot());
+
+    internal static AirLlmRemovalResult RemoveInstall(string disposableManagedRoot)
+        => RemoveInstallCore(disposableManagedRoot, disposableManagedRoot);
+
+    private static AirLlmRemovalResult RemoveInstallCore(string root, string expectedRoot)
     {
-        var root = GetManagedInstallRoot();
-        var expectedParent = Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Skai"));
         try
         {
             var fullRoot = Path.GetFullPath(root);
-            if (!fullRoot.Equals(Path.Combine(expectedParent, "AirLLM"), StringComparison.OrdinalIgnoreCase))
+            var expectedFullRoot = Path.GetFullPath(expectedRoot);
+            var parentName = Path.GetFileName(Path.GetDirectoryName(fullRoot) ?? string.Empty);
+            if (!string.Equals(Path.GetFileName(fullRoot), "AirLLM", StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(parentName, "Skai", StringComparison.OrdinalIgnoreCase)
+                || !fullRoot.Equals(expectedFullRoot, StringComparison.OrdinalIgnoreCase))
                 return new(false, "blocked", "The AirLLM runtime path is not Skai's managed optional-runtime folder.");
             if (!Directory.Exists(fullRoot)) return new(true, "not-installed", null);
 

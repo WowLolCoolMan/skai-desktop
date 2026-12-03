@@ -35,5 +35,10 @@ internal static class AirLlmProviderTests
         var managedRoot = AirLlmRuntimeInstaller.GetManagedInstallRoot();
         Check(string.Equals(Path.GetFileName(managedRoot), "AirLLM", StringComparison.OrdinalIgnoreCase)
             && string.Equals(Path.GetFileName(Path.GetDirectoryName(managedRoot) ?? string.Empty), "Skai", StringComparison.OrdinalIgnoreCase), "AirLLM removal is scoped to Skai's managed optional-runtime folder");
+        var disposableRoot = Path.Combine(Path.GetTempPath(), $"skai-airllm-removal-{Guid.NewGuid():N}", "Skai", "AirLLM");
+        Directory.CreateDirectory(Path.Combine(disposableRoot, "venv", "Scripts"));
+        File.WriteAllText(Path.Combine(disposableRoot, "venv", "Scripts", "python.exe"), "disposable runtime fixture");
+        var removal = AirLlmRuntimeInstaller.RemoveInstall(disposableRoot);
+        Check(removal.Removed && removal.Status == "removed" && !Directory.Exists(disposableRoot), "AirLLM removal deletes the disposable managed runtime root");
     }
 }

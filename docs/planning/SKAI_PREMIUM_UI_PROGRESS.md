@@ -46,6 +46,12 @@ voice capability reporting, Marketplace → Installed, and the Percy companion.
 The five-consecutive-clean release loop also passed on 2026-12-02. Native
 platform/accessibility sign-off and live external integrations remain open.
 
+The AirLLM removal lifecycle now has a disposable native exercise as well. Core
+tests create a temporary `Skai/AirLLM` runtime tree, run the same guarded
+deletion logic exposed by the Installed & updates action, and verify the tree is
+removed without touching the user's profile. Real installed-runtime removal and
+cross-platform locked-file/reparse-point acceptance remain open.
+
 The Extras/More-tools popover was then hardened for short desktop windows. It
 now uses a viewport-bounded fixed surface with an internal feature-list
 scroller, so optional destinations remain reachable instead of falling below

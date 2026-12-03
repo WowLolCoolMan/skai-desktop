@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Disposable AirLLM removal exercise — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Native Core tests now invoke the managed AirLLM removal logic
+  against a temporary `Skai/AirLLM` fixture and verify the runtime tree is
+  actually deleted. The user profile is never used by the test.
+- **Evidence:** `npm test` passed with the production path-scope and fixture
+  deletion checks; see Acceptance Evidence Slice 85.
+
 ### Host-backed Monaco persistence acceptance — completed in this slice
 
 - **Status / owner:** Done · Codex
