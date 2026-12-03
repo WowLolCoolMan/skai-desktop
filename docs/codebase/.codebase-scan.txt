@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+6c949ee6 Normalize Marketplace provider filters
 f7cecf4c Harden optional AirLLM marketplace boundary
 d671ee8a suppress stale AirLLM startup label
 d9cd664a separate optional local provider contract
@@ -339,13 +340,12 @@ affb82d3 guard optional airllm marketplace discoverability
 8c4639ba track exact artifact release gates
 b795816b gate release on exact artifact UI checks
 d514d6df add chat evidence metadata
-bbd63c3f record clean chat capability boundary
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 197 docs/planning/TO_DO_NEXT.md
+ 198 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -361,7 +361,7 @@ bbd63c3f record clean chat capability boundary
   90 apps/desktop/shared/contracts.ts
   86 docs/FUTURE_FEATURES.md
   85 apps/desktop/src/features/settings/SettingsPage.tsx
-  83 docs/operations/ACCEPTANCE_EVIDENCE.md
+  84 docs/operations/ACCEPTANCE_EVIDENCE.md
 
 === MONOREPO SIGNALS ===
 Sub-package directory found: apps/
@@ -369,7 +369,7 @@ Sub-package directory found: services/
 
 === CODE METRICS ===
 Total files scanned: 3887
-Total lines of code: 254416
+Total lines of code: 254419
 
 Files by language:
   Other: 2880

@@ -802,6 +802,12 @@ async function main() {
           if (!openedModels) throw new Error("Marketplace did not expose its Models hub for the AirLLM optional-runtime check.");
           const embeddedNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.marketplace-nav-panel')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
           if (!embeddedNavReady) throw new Error("Marketplace Models hub did not mount its embedded navigation.");
+          if (process.env.UI_MATRIX_EXERCISE_MARKETPLACE === "1") {
+            const modelCardsReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.marketplace-model-card-meta')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
+            if (!modelCardsReady) throw new Error("Marketplace Models did not expose model cards for the license-status check.");
+            const licenseSignal = await cdp.evaluate(`(() => [...document.querySelectorAll('.marketplace-model-card-meta')].some((item) => /License review|Apache|MIT|GPL|CC-BY|Llama/i.test(item.innerText)))()`);
+            if (!licenseSignal) throw new Error("Marketplace model cards did not expose a compact license status signal before details expansion.");
+          }
           const cleanAirLlmFilterState = await cdp.evaluate(`(async () => { const status = await window.skaiAgent.request('airllm.status'); const ready = Boolean(status.ok && status.result?.dependenciesAvailable); const options = [...document.querySelectorAll('select option')].map((option) => option.textContent?.trim()).filter(Boolean); return { ready, installPathOption: options.includes('AirLLM') }; })()`);
           if (!cleanAirLlmFilterState.ready && cleanAirLlmFilterState.installPathOption) throw new Error(`Marketplace Models advertised the AirLLM install-path filter before the optional runtime was installed: ${JSON.stringify(cleanAirLlmFilterState)}`);
           const openedTools = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.marketplace-nav-panel button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Tools'); if (!button) return false; button.click(); return true; })()`);

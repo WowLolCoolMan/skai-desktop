@@ -1511,3 +1511,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
   before readiness fails this slice.
 - Unverified platforms, integrations, or hardware: installed-runtime catalog
   quality and GPU-backed AirLLM inference remain separate acceptance work.
+
+### Slice 77 — Marketplace model license decision signal
+
+- Outcome: each Marketplace model card now surfaces its published license (or a
+  compact `License review` warning when the catalog has no license metadata)
+  before the details disclosure. The details and install-review dialog retain
+  the full source-review guidance, so unknown terms cannot look equivalent to a
+  verified permissive license.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run check:renderer-bundle`, and the focused Marketplace discovery matrix
+  passed on 2026-12-02; the matrix asserts the card-level license signal before
+  opening details, and selected model details continued to expose availability
+  and license metadata.
+- Failure check: a model with no published license appearing with the same
+  neutral treatment as a known license, or a known license disappearing from
+  card/details review, fails this slice.
+- Unverified platforms, integrations, or hardware: upstream license accuracy
+  remains dependent on publisher metadata and still requires human review.

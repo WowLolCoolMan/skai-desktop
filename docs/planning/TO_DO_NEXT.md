@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Marketplace model license decision signal — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Model cards now show published license terms up front and mark
+  missing metadata as `License review`, while retaining detailed source-review
+  copy before installation.
+- **Evidence:** Renderer typecheck/build, bundle budget, and focused Marketplace
+  discovery matrix passed; see Acceptance Evidence Slice 77.
+
 ### Renderer Marketplace provider-filter recovery — completed in this slice
 
 - **Status / owner:** Done · Codex
