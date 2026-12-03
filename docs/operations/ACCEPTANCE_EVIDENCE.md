@@ -1338,3 +1338,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: live screen-reader review,
   native Linux compositor behavior, and a real installed AirLLM dependency
   remain outside this rendered clean-profile check.
+
+### Slice 68 — Exact-artifact release UI gates
+
+- Outcome: the Windows release workflow now exercises the packaged artifact
+  through the quick UI matrix, responsive overflow gate, and theme gate after
+  the existing packaged accessibility audit. The checks run against the staged
+  release tree rather than a development server, closing the workflow gap
+  where release CI previously stopped after startup/accessibility coverage.
+- Success check: `npm run check:syntax` and
+  `npm run audit:release-workflow` pass, and the same packaged commands pass
+  locally on the exact Windows artifact: `UI_MATRIX_QUICK=1 npm run
+  smoke:electron:ui-matrix`, `npm run smoke:electron:overflow`, and `npm run
+  smoke:electron:themes`.
+- Failure check: a missing release-workflow invocation, a development-server
+  URL, or any failing exact-artifact UI/overflow/theme gate fails the slice.
+- Unverified platforms, integrations, or hardware: the release workflow still
+  needs a completed signed Windows run and native Linux compositor review;
+  adding the CI gates does not substitute for those external acceptance steps.

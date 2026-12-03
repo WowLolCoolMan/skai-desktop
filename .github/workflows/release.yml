@@ -98,6 +98,23 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: npm run smoke:electron:accessibility
+      - name: Exercise exact Windows artifact UI matrix
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:UI_MATRIX_QUICK = '1'
+          npm run smoke:electron:ui-matrix
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows UI matrix failed.' }
+      - name: Exercise exact Windows artifact overflow and theme gates
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm run smoke:electron:overflow
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows overflow gate failed.' }
+          npm run smoke:electron:themes
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows theme gate failed.' }
       - name: Verify isolated missing-runtime recovery
         if: runner.os == 'Windows'
         shell: pwsh

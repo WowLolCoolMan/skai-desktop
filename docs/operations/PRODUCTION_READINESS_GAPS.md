@@ -15,7 +15,7 @@ listed below.
 ## P0 — release blockers
 
 - Maintain the capability matrix and close the remaining Electron release gates.
-- Run the final smoke, bug-check, accessibility, and UI checklist against the exact packaged artifacts, not only development builds.
+- Run the final smoke, bug-check, accessibility, overflow, theme, and UI checklist against the exact packaged artifacts, not only development builds. The Windows release workflow now invokes the packaged quick UI matrix plus overflow and theme gates after artifact accessibility; the published-run evidence is still required before release.
 - Configure and verify code signing for every published desktop target, including certificate provenance, timestamping, notarization where applicable, and published checksums.
 - Produce trusted Electron installers/uninstallers and verify clean install, upgrade, data retention, uninstall, and rollback behavior.
 - Validate packaged runtime behavior on Windows 11, supported Windows 10 editions, Ubuntu, Debian, Fedora, and Arch; record architecture and runtime versions separately.
