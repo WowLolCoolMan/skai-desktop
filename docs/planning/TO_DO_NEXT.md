@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Marketplace model-card optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace Models now hides AirLLM-compatible model cards until
+  the optional runtime is ready. AirLLM remains available through the explicit
+  Marketplace → Tools install row, rather than appearing as a built-in model
+  route during catalog loading or stale payloads.
+- **Evidence:** Focused clean Marketplace matrix plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 97.
+
 ### Settings preferred-model optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

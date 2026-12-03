@@ -106,11 +106,16 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
 
   const { tasks: taskOptions, libraries: libraryOptions } = useMemo(() => marketplaceModelFilterOptions(false), []);
   const appOptions = useMemo(() => marketplaceModelFilterOptions(airLlmReady === true).apps, [airLlmReady]);
-  const filteredModels = useMemo(() => filterMarketplaceModels(models, {
+  // AirLLM is an optional Marketplace runtime, not a built-in model route.
+  // Keep the renderer fail-closed as well as the host: a stale or future
+  // catalog payload must not make optional models look available before the
+  // runtime readiness probe completes.
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !model.requiresAirLlm), [airLlmReady, models]);
+  const filteredModels = useMemo(() => filterMarketplaceModels(visibleModels, {
     provider, size, task: taskFilter, library: libraryFilter, app: appFilter, context: contextFilter, uncensored,
     availableRamBytes: localCapacity?.ramAvailableBytes,
     availableGpuBytes: localCapacity?.gpu?.availableBytes,
-  }), [appFilter, contextFilter, libraryFilter, localCapacity?.gpu?.availableBytes, localCapacity?.ramAvailableBytes, models, provider, size, taskFilter, uncensored]);
+  }), [appFilter, contextFilter, libraryFilter, localCapacity?.gpu?.availableBytes, localCapacity?.ramAvailableBytes, provider, size, taskFilter, uncensored, visibleModels]);
   const activeModelFilterCount = countActiveMarketplaceModelFilters({ provider, size, task: taskFilter, library: libraryFilter, app: appFilter, context: contextFilter, uncensored });
   const activeLocalRuntime = localStorage.getItem("skai.provider") ?? "Ollama";
   const providerOptions = useMemo(() => ["All providers", "Hugging Face", "ModelScope", ...(activeRuntimeAvailable && activeLocalRuntime === "Ollama" ? ["Ollama"] : []), ...(airLlmReady ? ["AirLLM"] : [])], [activeLocalRuntime, activeRuntimeAvailable, airLlmReady]);

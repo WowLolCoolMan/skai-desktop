@@ -1844,3 +1844,21 @@ an OS-level disk-full condition by filling a developer or CI volume.
   clear the pending optional selection.
 - Unverified platforms, integrations, or hardware: installed-runtime model
   restoration, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 97 — Marketplace model-card optional-runtime boundary
+
+- Outcome: Marketplace Models now fail closed in the renderer as well as the
+  Agent Host. AirLLM-compatible model cards are hidden until the optional
+  runtime readiness probe is true, including the initial loading window and
+  stale/future catalog payloads. The AirLLM runtime remains discoverable only
+  through Marketplace → Tools, where its explicit install action lives.
+- Success check: `node --check scripts/smoke-electron-ui-matrix.cjs`,
+  `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the focused clean Marketplace matrix passed
+  on 2026-12-03. The matrix now asserts that clean Models has no AirLLM cards
+  or install-path filter while Tools still exposes the optional runtime row.
+- Failure check: any `Requires AirLLM`/`Optional AirLLM needed` model card or
+  `AirLLM` install-path option while `airllm.status` is unavailable is a
+  regression; installed-runtime Models may show the compatible catalog.
+- Unverified platforms, integrations, or hardware: installed-runtime model
+  card refresh, cross-platform renderer behavior, and live AirLLM inference.
