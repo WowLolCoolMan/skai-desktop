@@ -69,6 +69,11 @@ npm run smoke:agent-host
   unavailable AirLLM metadata with a neutral unavailable label. The forced
   clean UI matrix emits `[onboarding-airllm-boundary]` and
   `[coding-airllm-boundary]` and fails on visible AirLLM text in those surfaces.
+- The primary `ModelPicker` and Chat vision preflight also inspect the raw
+  model inventory, not only the normalized provider state. This prevents a
+  stale AirLLM model from returning through the picker trigger or persisted
+  vision preference after startup fallback; the Chat matrix guard checks those
+  controls alongside retry options.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

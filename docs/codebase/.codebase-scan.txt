@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+b5e4596a Keep unavailable AirLLM out of user-facing context
 4bfa9a8e Hide unavailable AirLLM from chat capability preflight
 d5e0ad28 Hide unavailable AirLLM from workspace search
 849ad746 Hide unavailable AirLLM from chat retry
@@ -339,25 +340,24 @@ f0818bc1 Guard optional AirLLM catalog boundary
 d9b549d4 Surface Marketplace model license status
 6c949ee6 Normalize Marketplace provider filters
 f7cecf4c Harden optional AirLLM marketplace boundary
-d671ee8a suppress stale AirLLM startup label
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 213 docs/planning/TO_DO_NEXT.md
+ 214 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
  145 scripts/audit-native-ui.cjs
  143 native/ServerRock.Native/MainPage.xaml.cs
  138 apps/desktop/src/app/useDesktopWorkspace.ts
- 135 apps/desktop/src/app/AppRouteView.tsx
- 135 scripts/smoke-electron-ui-matrix.cjs
+ 136 apps/desktop/src/app/AppRouteView.tsx
+ 136 scripts/smoke-electron-ui-matrix.cjs
  111 package.json
  108 apps/desktop/src/App.tsx
- 101 docs/operations/ACCEPTANCE_EVIDENCE.md
- 100 apps/desktop/src/features/chat/ChatPage.tsx
+ 102 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 101 apps/desktop/src/features/chat/ChatPage.tsx
   93 scripts/smoke-agent-host.cjs
   90 apps/desktop/shared/contracts.ts
   86 apps/desktop/src/features/settings/SettingsPage.tsx
@@ -369,7 +369,7 @@ Sub-package directory found: services/
 
 === CODE METRICS ===
 Total files scanned: 4168
-Total lines of code: 260514
+Total lines of code: 260526
 
 Files by language:
   Other: 3137

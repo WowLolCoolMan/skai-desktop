@@ -228,10 +228,12 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     return candidates.filter((candidate) => `${candidate.label} ${candidate.detail} ${candidate.shortcut}`.toLowerCase().includes(query)).slice(0, 12);
   }, [attachments, contextItems, contextQuery, projects]);
   const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider)), [airLlmReady, models]);
+  const selectedModelEntry = models.find((item) => item.model === model);
+  const optionalModelUnavailable = (isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true;
   const activeCommandId = commandMatches[commandIndex] ? `composer-command-${commandMatches[commandIndex].id}` : undefined;
   const activeContextId = contextMatches[commandIndex] ? `composer-command-${contextMatches[commandIndex].id}` : undefined;
   const computerVisionModel = useMemo(() => {
-    const fallback: Model = airLlmReady !== true && isAirLlmProvider(provider)
+    const fallback: Model = optionalModelUnavailable
       ? visibleModels[0] ?? { model: "", provider: "", endpoint, vision: "unknown", capabilities: [] }
       : { model, provider, endpoint, vision: "unknown", capabilities: [] };
     let preferred: { model?: unknown; provider?: unknown; endpoint?: unknown } = {};
@@ -242,19 +244,23 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     const preferredInventory = typeof preferred.model === "string"
       ? visibleModels.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
       : undefined;
+    const preferredEntry = typeof preferred.model === "string"
+      ? models.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
+      : undefined;
+    const preferredModelUnavailable = (isAirLlmProvider(typeof preferred.provider === "string" ? preferred.provider : preferredEntry?.provider) || isAirLlmProvider(preferredEntry?.provider)) && airLlmReady !== true;
     const supported = visibleModels.filter((item) => item.vision.toLowerCase() === "supported");
     const sameProviderVision = supported.find((item) => (item.provider ?? provider) === provider);
     if (preferredInventory?.vision.toLowerCase() === "supported") return preferredInventory;
     if (sameProviderVision) return sameProviderVision;
     if (supported[0]) return supported[0];
-    if (typeof preferred.model === "string" && !(airLlmReady !== true && isAirLlmProvider(typeof preferred.provider === "string" ? preferred.provider : provider))) return {
+    if (typeof preferred.model === "string" && !preferredModelUnavailable) return {
       ...fallback,
       model: preferred.model,
       provider: typeof preferred.provider === "string" ? preferred.provider : provider,
       endpoint: typeof preferred.endpoint === "string" && preferred.endpoint ? preferred.endpoint : endpoint,
     };
     return preferredInventory ?? fallback;
-  }, [endpoint, model, provider, visibleModels]);
+  }, [airLlmReady, endpoint, model, models, optionalModelUnavailable, provider, visibleModels]);
   const visionCapabilityConfirmed = computerVisionModel.vision.toLowerCase() === "supported";
   const visionModelLabel = computerVisionModel.displayName || computerVisionModel.model;
   const imageCapabilityHint = visionCapabilityConfirmed

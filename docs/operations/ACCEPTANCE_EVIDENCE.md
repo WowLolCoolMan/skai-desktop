@@ -1771,3 +1771,20 @@ an OS-level disk-full condition by filling a developer or CI volume.
   request must still fail through the existing host readiness guard.
 - Unverified platforms, integrations, or hardware: installed-runtime display
   refresh, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 93 — Primary model-picker optional-runtime boundary
+
+- Outcome: a stale AirLLM model cannot reappear through the primary Chat model
+  picker or persisted vision-model preflight after startup normalizes the
+  provider to an ordinary local runtime. The picker shows a neutral unavailable
+  state, and vision fallback only uses visible ready models.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean packaged Chat matrix passed
+  on 2026-12-02 across five window sizes. The
+  `[chat-retry-airllm-boundary]` guard now checks retry options, the primary
+  picker trigger, and vision-control text for AirLLM leakage.
+- Failure check: a stale unavailable AirLLM model name/provider in the primary
+  picker or vision-preflight fallback is a regression; selecting a ready model
+  remains available through the normal local picker.
+- Unverified platforms, integrations, or hardware: installed-runtime picker
+  refresh, cross-platform renderer behavior, and live AirLLM inference.

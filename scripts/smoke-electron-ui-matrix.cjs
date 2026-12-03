@@ -549,8 +549,10 @@ async function main() {
           const retryAirLlmState = await cdp.evaluate(`(() => ({
             controls: document.querySelectorAll('.message-retry-model').length,
             airLlmOptions: [...document.querySelectorAll('.message-retry-model option')].map((option) => option.textContent ?? '').filter((text) => /airllm/i.test(text)),
+            triggerText: document.querySelector('.model-picker-trigger')?.textContent ?? '',
+            visionText: [...document.querySelectorAll('.composer-capability-hint, .computer-use-model')].map((element) => element.textContent ?? '').join(' '),
           }))()`);
-          if (retryAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into Chat retry controls: ${JSON.stringify(retryAirLlmState)}`);
+          if (retryAirLlmState.airLlmOptions.length > 0 || /airllm/i.test(`${retryAirLlmState.triggerText} ${retryAirLlmState.visionText}`)) throw new Error(`Unavailable AirLLM leaked into Chat model or vision controls: ${JSON.stringify(retryAirLlmState)}`);
           console.log(`[chat-retry-airllm-boundary] ${JSON.stringify(retryAirLlmState)}`);
         }
         if (route === "search" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {

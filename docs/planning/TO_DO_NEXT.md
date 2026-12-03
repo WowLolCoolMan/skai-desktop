@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Primary model-picker optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The primary Chat model picker and vision preflight now detect
+  stale AirLLM metadata even after provider normalization, keeping unavailable
+  model names out of the picker trigger and vision fallback path.
+- **Evidence:** Forced-clean packaged Chat matrix plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 93.
+
 ### Optional-runtime display-label boundary — completed in this slice
 
 - **Status / owner:** Done · Codex
