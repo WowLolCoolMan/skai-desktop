@@ -425,3 +425,9 @@ docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 107 recorded.
 Packaged Coding smoke passed at 390x844 and 1440x900 after the fix.
 
 === SCAN COMPLETE ===
+Recent acceptance update (2026-12-03): Slice 108 passed the forced-clean
+packaged Electron artifact smoke. AirLLM remains Marketplace-only: a clean
+profile has no AirLLM provider/model/integrations/discover/chat/installed
+surface, while Marketplace -> Tools exposes the explicit optional-runtime
+install action. This verifies the existing optional-runtime boundary without
+downloading Python dependencies or model weights.

@@ -2142,3 +2142,33 @@ an OS-level disk-full condition by filling a developer or CI volume.
   has a stable 44px hit area, and tab labels/actions remain visible after file
   reveal and panel switching. Remaining gaps are live GitHub review and native
   Linux/macOS compositor/accessibility coverage.
+
+### Slice 108 — AirLLM Marketplace-only clean-install boundary
+
+- Outcome: The optional AirLLM runtime is not presented as a built-in provider
+  or default model source. A clean profile keeps AirLLM out of Settings,
+  Integrations, Discover, the Model Library, Chat model controls, and the
+  installed inventory; Marketplace → Tools remains the single explicit setup
+  path and offers `Install optional runtime`.
+- Success check: `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
+  smoke:electron:artifact` passed on 2026-12-03. The packaged result reported
+  `dependenciesAvailable: false`, no provider or preferred-model options, no
+  Integrations/Discover/Chat leakage, and a state-matched Marketplace Tools
+  row with the optional-runtime disclosure and install action.
+- Failure check: showing AirLLM in any default surface before dependency
+  readiness, treating a Hugging Face cache folder as an installed provider, or
+  removing the Marketplace install row is a regression. The same smoke also
+  confirms a clean profile does not count AirLLM in Installed & updates.
+- Disposable profile / cleanup: the artifact smoke used its throwaway profile,
+  forced the dependency probe to fail, and did not download Python packages or
+  model weights.
+- Platform / OS: Windows packaged Electron; 1440×900 main window with the
+  standard packaged UI flow.
+- Network and privacy boundary: local fixtures only; no hosted inference,
+  credentials, or user model cache was used.
+- Comparison: the optional runtime now has the same discover → review → install
+  treatment as other Marketplace tools such as REA, while readiness-gated
+  provider/model surfaces remain quiet until the user installs it.
+- Unverified platforms, integrations, or hardware: native Linux/macOS
+  compositor/accessibility behavior, live GitHub review flows, installed
+  AirLLM model compatibility, and GPU-backed inference.

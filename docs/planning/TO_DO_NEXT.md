@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM Marketplace-only boundary — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** AirLLM is hidden from default provider/model surfaces and clean
+  installed inventory. Marketplace → Tools remains the explicit optional
+  runtime install path, matching the REA-style discover/review/install flow.
+- **Evidence:** Acceptance Evidence Slice 108; forced-clean packaged artifact
+  smoke passed with no Settings, Integrations, Discover, Models, Chat, or
+  Installed leakage and a working `Install optional runtime` action.
+- **Open follow-up:** validate installed AirLLM compatibility/inference on
+  supported hardware; do not promote it into default provider choices.
+
 ### Mobile Coding split/tab continuity — verified in this slice
 
 - **Status / owner:** Verified · Codex
