@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+56f7cfa7 Keep AirLLM recovery guidance Marketplace-only
 67462978 Record optional AirLLM verification evidence
 5e439f0e Clarify optional AirLLM artifact readiness
 c1d49fdc Refresh packaged Coding acceptance evidence
@@ -339,7 +340,6 @@ b8f496d8 Hide stale AirLLM preferred models
 d38d785a Hide stale AirLLM task history labels
 c08fbf51 Close stale AirLLM model picker boundary
 b5e4596a Keep unavailable AirLLM out of user-facing context
-4bfa9a8e Hide unavailable AirLLM from chat capability preflight
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
@@ -354,13 +354,13 @@ b5e4596a Keep unavailable AirLLM out of user-facing context
  140 scripts/smoke-electron-ui-matrix.cjs
  139 apps/desktop/src/app/useDesktopWorkspace.ts
  136 apps/desktop/src/app/AppRouteView.tsx
- 115 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 116 docs/operations/ACCEPTANCE_EVIDENCE.md
  111 package.json
  108 apps/desktop/src/App.tsx
  102 apps/desktop/src/features/chat/ChatPage.tsx
   94 scripts/smoke-agent-host.cjs
+  90 docs/codebase/TESTING.md
   90 apps/desktop/shared/contracts.ts
-  89 docs/codebase/TESTING.md
   87 apps/desktop/src/features/settings/SettingsPage.tsx
 
 === MONOREPO SIGNALS ===

@@ -91,7 +91,8 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Status / owner:** Done · Codex
 - **Result:** Coding task details, delegated child-agent history, and the
   project active-agent roster now neutralize stale AirLLM labels until the
-  optional Marketplace runtime is ready.
+  optional Marketplace runtime is ready, including legacy Hugging Face model
+  IDs whose persisted provider field is missing.
 - **Evidence:** Forced-clean packaged Coding matrix plus typecheck/build/
   packaging passed; see Acceptance Evidence Slice 94.
 

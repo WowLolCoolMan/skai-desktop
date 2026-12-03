@@ -1800,9 +1800,13 @@ an OS-level disk-full condition by filling a developer or CI volume.
   the same readiness gate as Chat and model selection. A stale AirLLM task or
   delegated child task is presented as `Optional runtime unavailable` while
   the optional runtime is absent, rather than advertising a built-in model.
+- The guard also classifies a legacy Hugging Face repository ID as optional
+  AirLLM when its persisted provider field is missing, so provider-less stale
+  task history cannot bypass the readiness gate.
 - Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
   `npm run package:electron`, and the forced-clean packaged Coding matrix
-  passed on 2026-12-02 across five window sizes. The matrix emits
+  passed on 2026-12-02 across five window sizes. The focused Coding matrix
+  rerun on 2026-12-03 also passed across five window sizes. The matrix emits
   `[coding-airllm-boundary]` and checks project details, context, active-agent
   roster, task model context, and delegated child-model labels for leakage.
 - Failure check: any visible `AirLLM` text in those Coding history/roster

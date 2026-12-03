@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { DesktopProjectCheck, DesktopTask, DesktopGitStatus, DesktopTaskWorkerDraft } from "../../../shared/contracts";
 import type { Model } from "../../app/types";
 import { Button, Card, EmptyState } from "../../components/ui/Primitives";
-import { isAirLlmProvider } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 
 type CodingTaskInspectorProps = {
   projectId: string;
@@ -120,7 +120,7 @@ function taskActionVersion(task: DesktopTask) {
 }
 
 function taskModelLabel(model: string | null | undefined, provider: string | null | undefined, airLlmReady: boolean | null | undefined) {
-  if (model && isAirLlmProvider(provider) && airLlmReady !== true) return "Optional runtime unavailable";
+  if (model && (isAirLlmProvider(provider) || isAirLlmModelId(model)) && airLlmReady !== true) return "Optional runtime unavailable";
   return model ? `${provider || "Local runtime"} · ${model}` : "Inherited coding model · resolved when execution starts";
 }
 
@@ -136,7 +136,7 @@ function taskStageIndex(status: string) {
 
 export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = null, projectChecks, projectChecksBusy, projectCheckBusy, gitStatus, gitDiffReady, gitDiffBusy, onReviewChanges, onLoadProjectChecks, onRunProjectCheck, onCancelTask, onTransitionTask, onSteerTask, onDelegateTask, onOpenTaskWorktree, onPlanTask, onExecuteTask }: CodingTaskInspectorProps) {
   const recentTasks = [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => model.provider?.trim().toLowerCase() !== "airllm"), [airLlmReady, models]);
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider) && !isAirLlmModelId(model.model)), [airLlmReady, models]);
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [selectedCheckId, setSelectedCheckId] = useState("");
   const [stoppingTaskIds, setStoppingTaskIds] = useState<string[]>([]);
