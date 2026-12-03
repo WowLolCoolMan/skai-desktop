@@ -91,7 +91,7 @@ if (forceAirLlmUnavailable) {
   // runner. The packaged worker remains present as the Marketplace seam.
   // Keep a stale AirLLM selection in this fixture as well: a removed optional
   // runtime must normalize to a local provider before the chat surface renders.
-  fs.writeFileSync(smokeSettingsPath, JSON.stringify({ provider: "AirLLM", model: "Qwen/Qwen3-32B", endpoint: "http://localhost:11434/v1", airLlmPythonPath: "skai-airllm-python-does-not-exist" }, null, 2));
+  fs.writeFileSync(smokeSettingsPath, JSON.stringify({ provider: "airllm", model: "Qwen/Qwen3-32B", endpoint: "http://localhost:11434/v1", airLlmPythonPath: "skai-airllm-python-does-not-exist" }, null, 2));
 }
 const microphoneFixturePath = path.join(smokeUserDataDir, "microphone-voice-fixture.wav");
 let microphoneFixtureReady = false;

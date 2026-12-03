@@ -19,6 +19,17 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Stale AirLLM profile recovery — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persisted provider values are canonicalized case-insensitively,
+  including lowercase `airllm`, so an optional runtime that is no longer
+  installed reaches the Settings recovery path instead of being silently
+  replaced with the fallback provider.
+- **Evidence:** Typecheck, build, renderer-bundle, packaging, and the
+  forced-clean packaged artifact smoke passed; see Acceptance Evidence Slice
+  71.
+
 ### Case-insensitive AirLLM visibility boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

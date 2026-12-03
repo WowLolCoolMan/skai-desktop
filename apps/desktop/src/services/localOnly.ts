@@ -14,7 +14,13 @@ export function isAirLlmProvider(value: string | null | undefined): boolean {
 }
 
 export function localProviderOrFallback(value: string | null | undefined, fallback: LocalProvider = "Ollama"): LocalProvider {
-  return value && isLocalProvider(value) ? value : fallback;
+  switch (value?.trim().toLowerCase()) {
+    case "ollama": return "Ollama";
+    case "lm studio": return "LM Studio";
+    case "local api": return "Local API";
+    case "airllm": return "AirLLM";
+    default: return fallback;
+  }
 }
 
 export function isLocalEndpoint(value: string) {

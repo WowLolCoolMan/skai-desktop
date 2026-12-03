@@ -1400,3 +1400,24 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: a live installed AirLLM
   runtime still needs GPU-backed inference acceptance; this slice covers the
   provider-identity boundary only.
+
+### Slice 71 — Stale AirLLM profile recovery
+
+- Outcome: persisted provider selections are now canonicalized before they
+  enter the local-provider boundary. A stale lowercase `airllm` profile is
+  restored as the canonical optional provider token, so Settings can present
+  the normal optional-runtime recovery path instead of silently falling back
+  to Ollama or another local provider.
+- Success check: `npm run desktop:typecheck`, `node --check
+  scripts/smoke-electron-artifact.cjs`, `npm run desktop:build`,
+  `npm run check:renderer-bundle`, `npm run package:electron`, and the
+  forced-clean `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
+  smoke:electron:artifact` passed on 2026-12-02. The artifact fixture stores
+  `provider: "airllm"` and still proves the clean Chat/Discover suppression
+  plus the Marketplace Tools install action.
+- Failure check: a lowercase or whitespace-padded persisted provider that is
+  discarded before Settings can explain the missing optional runtime, or a
+  clean artifact that leaks AirLLM into Chat/Discover, fails this slice.
+- Unverified platforms, integrations, or hardware: live installed AirLLM
+  inference and platform-specific profile migration remain open acceptance
+  work.

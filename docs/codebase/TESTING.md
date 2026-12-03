@@ -119,6 +119,10 @@ npm run smoke:agent-host
   filtering, workspace selection canonicalizes the chosen route, and the Agent
   Host normalizes the model-inventory decision. This keeps cached
   `airllm`/`AirLLM` labels behind the same clean-install boundary.
+- Persisted local profiles are canonicalized before that boundary is applied;
+  the packaged AirLLM fixture uses lowercase `airllm` to verify stale profiles
+  still reach the optional-runtime recovery path rather than silently falling
+  back to another provider.
 - The replacement-shell host smoke seeds one disposable Qwen-shaped cache snapshot and asserts both the default Ollama inventory and unavailable AirLLM inventory omit it. Native `ModelLibraryService` coverage continues to verify that an explicitly enabled cache scan still discovers a valid text-generation snapshot and excludes diffusion/audio assets.
 - The focused Marketplace visual matrix can exercise the same optional-runtime route with `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=marketplace UI_MATRIX_EXERCISE_AIRLLM=1 UI_MATRIX_CAPTURE=1 npm run smoke:electron:ui-matrix`. At the 1440×900 reference size it opens Models → Tools, selects the AirLLM row, verifies the stateful install control and optional-runtime disclosure, and captures `docs/design-review/workflow-collection/revision-4/evidence-marketplace-airllm-1440.png`. Runtime dependency parity remains owned by the artifact smoke because the visual matrix intentionally checks rendered behavior only.
 - The Chat composer media preflight is covered by the same UI matrix's `UI_MATRIX_EXERCISE_OMNIMODAL=1` path. It opens Add → Files and folders and requires the rendered menu to include a Vision capability hint, so users receive provider guidance before attaching images without making unsupported media a hard blocker.
