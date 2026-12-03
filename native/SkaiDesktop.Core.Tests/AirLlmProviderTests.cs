@@ -19,7 +19,8 @@ internal static class AirLlmProviderTests
         var unavailableStatus = new AirLlmProvider().GetRuntimeStatus(unavailableSettings);
         Check(!unavailableStatus.DependenciesAvailable && unavailableStatus.Status == "dependencies-missing", "AirLLM readiness detects a missing optional Python environment");
         Check(unavailableStatus.Message.Contains("Marketplace", StringComparison.Ordinal)
-            && !unavailableStatus.Message.Contains("services/airllm", StringComparison.OrdinalIgnoreCase), "AirLLM missing-runtime guidance keeps Marketplace as the user setup path");
+            && !unavailableStatus.Message.Contains("services/airllm", StringComparison.OrdinalIgnoreCase)
+            && !unavailableStatus.Message.Contains("SKAI_AIRLLM_SCRIPT", StringComparison.Ordinal), "AirLLM missing-runtime guidance keeps Marketplace as the user setup path");
         try
         {
             new AirLlmProvider().EnsureRuntimeAvailable(unavailableSettings);

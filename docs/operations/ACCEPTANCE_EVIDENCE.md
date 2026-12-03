@@ -1906,7 +1906,9 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Outcome: missing AirLLM dependencies now report only the user-facing
   Marketplace → Tools setup path. The runtime status no longer exposes the
   repository's scripted installer location, keeping development bootstrap
-  details out of shipped recovery and install guidance.
+  details out of shipped recovery and install guidance. Direct inference
+  startup now reuses that same bounded message instead of exposing the
+  developer `SKAI_AIRLLM_SCRIPT` override.
 - Success check: `npm test` passed on 2026-12-03 with an explicit readiness
   assertion that the missing-runtime message contains Marketplace guidance and
   no `services/airllm` installer path. The existing AirLLM and Agent Host
