@@ -860,6 +860,8 @@ async function main() {
             const airLlmCardText = await cdp.evaluate(`(() => [...document.querySelectorAll('.marketplace-model-card')].map((card) => card.innerText ?? '').filter((text) => /Requires AirLLM|Optional AirLLM needed/i.test(text)))()`);
             throw new Error(`Marketplace Models exposed an AirLLM card before the optional runtime was installed: ${JSON.stringify({ cleanAirLlmFilterState, airLlmCardText })}`);
           }
+           const modelCountState = await cdp.evaluate(`(() => { const parse = (value) => Number((value ?? '').match(/^[0-9]+/)?.[0] ?? -1); const top = document.querySelector('.marketplace-search-row > span')?.textContent ?? ''; const list = document.querySelector('.marketplace-model-list-toolbar > span')?.textContent ?? ''; return { top, list, topCount: parse(top), listCount: parse(list) }; })()`);
+           if (modelCountState.topCount < 0 || modelCountState.listCount < 0 || modelCountState.topCount !== modelCountState.listCount) throw new Error(`Marketplace model counts disagree between the search toolbar and visible results: ${JSON.stringify(modelCountState)}`);
           const openedTools = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.marketplace-nav-panel button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Tools'); if (!button) return false; button.click(); return true; })()`);
           if (!openedTools) throw new Error("Marketplace Models hub did not expose its embedded Tools section.");
           const airLlmRowReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if ([...document.querySelectorAll('button.marketplace-row')].some((row) => row.innerText.includes('AirLLM runtime'))) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
@@ -875,7 +877,7 @@ async function main() {
             const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
             fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-marketplace-airllm-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
-          console.log(`[marketplace-airllm] ${JSON.stringify({ embeddedModelsFilter: cleanAirLlmFilterState, airLlmCardVisible, embeddedTools: true, row: true, ...airLlmState })}`);
+           console.log(`[marketplace-airllm] ${JSON.stringify({ embeddedModelsFilter: cleanAirLlmFilterState, airLlmCardVisible, modelCountState, embeddedTools: true, row: true, ...airLlmState })}`);
         }
         if (route === "marketplace" && exerciseVoiceMarketplace && width === 1440 && height === 900) {
           const voiceNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if ([...document.querySelectorAll('.plugins-customize-nav > button')].some((item) => item.textContent?.trim() === 'Voices')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);

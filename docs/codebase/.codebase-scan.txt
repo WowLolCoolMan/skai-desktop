@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+4ed5aa50 Document optional runtime release boundary
 f90aab3e Fail closed for unavailable AirLLM inventories
 d68c30e9 Hide optional AirLLM model cards until installed
 27160f82 Refresh AirLLM acceptance date
@@ -339,7 +340,6 @@ c63f2634 Exercise AirLLM removal in disposable tests
 c41af0f2 Make AirLLM runtime removable from Marketplace
 79a0b5f4 Keep AirLLM setup in Marketplace
 d0a4dbc9 Clarify optional AirLLM model runtime labels
-7b2c34ba Tighten optional AirLLM artifact allowlist
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
@@ -369,7 +369,7 @@ Sub-package directory found: services/
 
 === CODE METRICS ===
 Total files scanned: 4236
-Total lines of code: 261788
+Total lines of code: 261790
 
 Files by language:
   Other: 3199

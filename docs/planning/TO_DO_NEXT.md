@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Marketplace visible-model count boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Models search toolbar now reports the filtered visible-model
+  count rather than the raw catalog payload count. Optional AirLLM rows hidden
+  before runtime readiness can no longer make the Marketplace headline appear
+  to contain results that the user cannot see.
+- **Evidence:** Focused clean Marketplace matrix compares the search-toolbar
+  count with the visible model-list count; see Acceptance Evidence Slice 99.
+
 ### Marketplace model-card optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

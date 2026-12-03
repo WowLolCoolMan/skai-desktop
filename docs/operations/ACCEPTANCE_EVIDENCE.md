@@ -1878,3 +1878,18 @@ an OS-level disk-full condition by filling a developer or CI volume.
   ordinary Ollama/LM Studio inventories remain separate paths.
 - Unverified platforms, integrations, or hardware: installed-runtime AirLLM
   inventory and inference, cross-platform host behavior, and GPU scheduling.
+
+### Slice 99 — Marketplace visible-model count boundary
+
+- Outcome: The Marketplace Models search toolbar now reports the same filtered
+  result count as the visible model list. Hidden optional-runtime cards are not
+  allowed to leak into the headline count while AirLLM is unavailable.
+- Success check: `node --check scripts/smoke-electron-ui-matrix.cjs`,
+  `npm run desktop:typecheck`, and the focused clean Marketplace matrix passed
+  on 2026-12-03. The matrix now compares the search-toolbar count with the
+  visible-results count while also asserting the clean AirLLM boundary.
+- Failure check: a disagreement between the headline count and the visible
+  filtered list, or any hidden AirLLM card/filter while the optional runtime is
+  unavailable, is a regression.
+- Unverified platforms, integrations, or hardware: installed-runtime model
+  refresh, cross-platform renderer behavior, and live AirLLM inference.
