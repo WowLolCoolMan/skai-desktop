@@ -1529,3 +1529,18 @@ an OS-level disk-full condition by filling a developer or CI volume.
   card/details review, fails this slice.
 - Unverified platforms, integrations, or hardware: upstream license accuracy
   remains dependent on publisher metadata and still requires human review.
+
+### Slice 78 — AirLLM stays out of the built-in host catalog
+
+- Outcome: the Agent Host smoke now checks the Marketplace catalog contract and
+  rejects any AirLLM tool entry, especially one marked built in. The optional
+  runtime remains discoverable only through the explicit renderer Marketplace →
+  Tools install row, and installed inventory still depends on runtime readiness.
+- Success check: `npm run smoke:agent-host` passed on 2026-12-02, including the
+  new host-catalog assertion plus the existing unavailable AirLLM model-search
+  and model-inventory gates.
+- Failure check: an AirLLM tool entry appearing in the host catalog, or any
+  built-in AirLLM flag, fails this slice.
+- Unverified platforms, integrations, or hardware: installed AirLLM inference,
+  GPU scheduling, and platform-specific runtime behavior remain separate
+  acceptance work.

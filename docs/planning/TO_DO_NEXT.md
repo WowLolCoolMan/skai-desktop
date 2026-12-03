@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Optional AirLLM host-catalog regression guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Agent Host smoke now rejects any AirLLM entry in the built-in
+  Marketplace tool catalog. AirLLM remains a renderer-owned Marketplace
+  install option and is added to installed inventory only after runtime
+  readiness.
+- **Evidence:** `npm run smoke:agent-host` passed; see Acceptance Evidence
+  Slice 78.
+
 ### Marketplace model license decision signal — completed in this slice
 
 - **Status / owner:** Done · Codex

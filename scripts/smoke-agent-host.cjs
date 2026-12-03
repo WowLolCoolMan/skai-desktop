@@ -201,6 +201,11 @@ async function run() {
   const skills = await request("skills.list");
   if (!skills.ok || !["product-audit", "project-audit", "release-readiness"].every(id => skills.result?.some(skill => skill.id === id && skill.enabled === true)) || skills.result?.some(skill => skill.id === "reverse-engineer"))
     throw new Error(`skills.list did not expose the requested read-only audit catalog: ${JSON.stringify(skills)}`);
+  const marketplaceCatalog = await request("marketplace.catalog");
+  const airLlmCatalogTools = marketplaceCatalog.result?.tools?.filter(tool => /airllm/i.test(`${tool.id} ${tool.name} ${tool.description}`)) ?? [];
+  if (!marketplaceCatalog.ok || airLlmCatalogTools.length > 0 || marketplaceCatalog.result?.tools?.some(tool => tool.builtIn && /airllm/i.test(`${tool.id} ${tool.name}`)))
+    throw new Error(`AirLLM must stay out of the built-in host tool catalog: ${JSON.stringify({ ok: marketplaceCatalog.ok, airLlmCatalogTools })}`);
+  console.log("Optional AirLLM host catalog gate passed: no built-in or pushed AirLLM tool entry.");
   const skill = await request("skills.read", { id: "product-audit" });
   if (!skill.ok || !String(skill.result?.content ?? "").includes("Audit the selected product experience"))
     throw new Error(`skills.read did not lazily load the selected skill: ${JSON.stringify(skill)}`);
