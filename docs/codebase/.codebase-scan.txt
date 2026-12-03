@@ -320,6 +320,10 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+5e801a39 Link AirLLM clean boundary evidence
+526bc3d0 Document AirLLM marketplace-only boundary
+f2ba60c3 Fix mobile coding pane continuity
+7d851812 Reconcile Revision 4 visual audit status
 f0c5915c Document cross-workflow UI and AirLLM audit
 3526377a Refresh knowledge scan after UI matrix verification
 01704c36 Record full UI matrix after evidence repair
@@ -336,25 +340,21 @@ f0c5915c Document cross-workflow UI and AirLLM audit
 c1d49fdc Refresh packaged Coding acceptance evidence
 ccba2a8e Keep AirLLM developer setup out of user artifacts
 9609c8e0 Reconcile AirLLM Marketplace-only documentation
-285dcf99 Keep AirLLM setup guidance Marketplace-only
-e0562696 Refresh packaged accessibility evidence
-833621d1 Reconcile latest packaged acceptance dates
-23823b81 Record full Marketplace regression evidence
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
- 389 apps/desktop/src/styles.css
+ 390 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 229 docs/planning/TO_DO_NEXT.md
+ 231 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
  145 scripts/audit-native-ui.cjs
+ 143 scripts/smoke-electron-ui-matrix.cjs
  143 native/ServerRock.Native/MainPage.xaml.cs
- 142 scripts/smoke-electron-ui-matrix.cjs
  139 apps/desktop/src/app/useDesktopWorkspace.ts
  136 apps/desktop/src/app/AppRouteView.tsx
- 123 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 125 docs/operations/ACCEPTANCE_EVIDENCE.md
  111 package.json
  108 apps/desktop/src/App.tsx
  102 apps/desktop/src/features/chat/ChatPage.tsx
@@ -368,12 +368,12 @@ Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 4544
-Total lines of code: 268066
+Total files scanned: 4595
+Total lines of code: 268842
 
 Files by language:
-  Other: 3480
-  Python: 633
+  Other: 3528
+  Python: 636
   C#: 282
   TypeScript/React: 87
   TypeScript: 49
@@ -431,3 +431,11 @@ profile has no AirLLM provider/model/integrations/discover/chat/installed
 surface, while Marketplace -> Tools exposes the explicit optional-runtime
 install action. This verifies the existing optional-runtime boundary without
 downloading Python dependencies or model weights.
+
+=== RECENT ACCEPTANCE SLICE (2026-12-03) ===
+docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 108 records the clean-install
+AirLLM boundary. The packaged artifact smoke passed with dependenciesAvailable
+false, no AirLLM provider/model/integrations/discover/chat/installed leakage,
+and Marketplace -> Tools exposing the explicit optional-runtime install action.
+The installed Marketplace matrix also passed with the runtime marked Installed.
+The latest verified commits are 526bc3d0 and 5e801a39.
