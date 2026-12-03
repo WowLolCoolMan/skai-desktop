@@ -320,6 +320,7 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+699cc641 hide unavailable AirLLM model filter
 2fadacf7 harden stale AirLLM profile recovery
 8beb663f refresh codebase scan after evidence pass
 3bc74658 record AirLLM matrix regression evidence
@@ -339,13 +340,12 @@ bbd63c3f record clean chat capability boundary
 cd5308a4 refresh voice marketplace state after install
 32e15252 clarify voice marketplace setup states
 2ad2c5c5 add diagnostics report correlation id
-dea6dc07 add redacted diagnostics export
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 193 docs/planning/TO_DO_NEXT.md
+ 194 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
@@ -353,7 +353,7 @@ dea6dc07 add redacted diagnostics export
  143 native/ServerRock.Native/MainPage.xaml.cs
  138 apps/desktop/src/app/useDesktopWorkspace.ts
  133 apps/desktop/src/app/AppRouteView.tsx
- 129 scripts/smoke-electron-ui-matrix.cjs
+ 130 scripts/smoke-electron-ui-matrix.cjs
  111 package.json
  108 apps/desktop/src/App.tsx
   98 apps/desktop/src/features/chat/ChatPage.tsx
@@ -368,12 +368,12 @@ Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 3748
-Total lines of code: 251628
+Total files scanned: 3819
+Total lines of code: 253183
 
 Files by language:
-  Other: 2753
-  Python: 564
+  Other: 2818
+  Python: 570
   C#: 282
   TypeScript/React: 87
   TypeScript: 49
