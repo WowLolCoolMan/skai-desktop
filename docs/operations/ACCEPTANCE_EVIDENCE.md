@@ -1885,9 +1885,11 @@ an OS-level disk-full condition by filling a developer or CI volume.
   result count as the visible model list. Hidden optional-runtime cards are not
   allowed to leak into the headline count while AirLLM is unavailable.
 - Success check: `node --check scripts/smoke-electron-ui-matrix.cjs`,
-  `npm run desktop:typecheck`, and the focused clean Marketplace matrix passed
-  on 2026-12-03. The matrix now compares the search-toolbar count with the
-  visible-results count while also asserting the clean AirLLM boundary.
+  `npm run desktop:typecheck`, the focused clean Marketplace matrix, and the
+  full `UI_MATRIX_QUICK=1 npm run smoke:electron:ui-matrix` regression passed
+  on 2026-12-03. The focused matrix compares the search-toolbar count with the
+  visible-results count while also asserting the clean AirLLM boundary; the
+  full run covered 22 routes × five window sizes with no runtime errors.
 - Failure check: a disagreement between the headline count and the visible
   filtered list, or any hidden AirLLM card/filter while the optional runtime is
   unavailable, is a regression.
