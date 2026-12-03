@@ -45,6 +45,7 @@ const exerciseAccessibility = process.env.UI_MATRIX_EXERCISE_ACCESSIBILITY === "
 const exerciseCapacity = process.env.UI_MATRIX_EXERCISE_CAPACITY === "1";
 const exercisePersona = process.env.UI_MATRIX_EXERCISE_PERSONA === "1";
 const exerciseContextBudget = process.env.UI_MATRIX_EXERCISE_CONTEXT_BUDGET === "1";
+const forceAirLlmUnavailable = process.env.SKAI_ARTIFACT_AIRLLM_UNAVAILABLE === "1";
 let taskProgressRequests = 0;
 let taskProgressServerProblem = "";
 let sideChatRequests = 0;
@@ -173,7 +174,10 @@ Object.assign(env, {
   SRAI_UNDO_PATH: path.join(agentProfile, "workspace-undo.json"),
   SRAI_OPERATIONS_PATH: path.join(agentProfile, "operations.json"),
 });
-fs.writeFileSync(env.SRAI_SETTINGS_PATH, JSON.stringify({ themeMode: "dark" }));
+fs.writeFileSync(env.SRAI_SETTINGS_PATH, JSON.stringify({
+  themeMode: "dark",
+  ...(forceAirLlmUnavailable ? { provider: "airllm", airLlmPythonPath: "skai-airllm-python-does-not-exist" } : {}),
+}));
 const displayBackendArgs = ((decision) => decision.switchValue ? [`--ozone-platform=${decision.switchValue}`] : [])(resolveDisplayBackend({ argv: [] }));
 const voiceFixtureArgs = process.env.UI_MATRIX_EXERCISE_VOICE === "1" ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] : [];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -798,6 +802,8 @@ async function main() {
           if (!openedModels) throw new Error("Marketplace did not expose its Models hub for the AirLLM optional-runtime check.");
           const embeddedNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.marketplace-nav-panel')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
           if (!embeddedNavReady) throw new Error("Marketplace Models hub did not mount its embedded navigation.");
+          const cleanAirLlmFilterState = await cdp.evaluate(`(async () => { const status = await window.skaiAgent.request('airllm.status'); const ready = Boolean(status.ok && status.result?.dependenciesAvailable); const options = [...document.querySelectorAll('select option')].map((option) => option.textContent?.trim()).filter(Boolean); return { ready, installPathOption: options.includes('AirLLM') }; })()`);
+          if (!cleanAirLlmFilterState.ready && cleanAirLlmFilterState.installPathOption) throw new Error(`Marketplace Models advertised the AirLLM install-path filter before the optional runtime was installed: ${JSON.stringify(cleanAirLlmFilterState)}`);
           const openedTools = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.marketplace-nav-panel button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Tools'); if (!button) return false; button.click(); return true; })()`);
           if (!openedTools) throw new Error("Marketplace Models hub did not expose its embedded Tools section.");
           const airLlmRowReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if ([...document.querySelectorAll('button.marketplace-row')].some((row) => row.innerText.includes('AirLLM runtime'))) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
@@ -813,7 +819,7 @@ async function main() {
             const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
             fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-marketplace-airllm-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
-          console.log(`[marketplace-airllm] ${JSON.stringify({ embeddedTools: true, row: true, ...airLlmState })}`);
+          console.log(`[marketplace-airllm] ${JSON.stringify({ embeddedModelsFilter: cleanAirLlmFilterState, embeddedTools: true, row: true, ...airLlmState })}`);
         }
         if (route === "marketplace" && exerciseVoiceMarketplace && width === 1440 && height === 900) {
           const voiceNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if ([...document.querySelectorAll('.plugins-customize-nav > button')].some((item) => item.textContent?.trim() === 'Voices')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);

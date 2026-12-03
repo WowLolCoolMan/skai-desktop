@@ -19,6 +19,15 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Hide unavailable AirLLM install-path filter — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace Models now lists AirLLM as an install path only
+  after the optional runtime reports ready, and clears a stale persisted
+  AirLLM filter when readiness is false.
+- **Evidence:** Typecheck, build, packaging, syntax, and the forced-clean
+  Marketplace UI matrix passed; see Acceptance Evidence Slice 72.
+
 ### Stale AirLLM profile recovery — completed in this slice
 
 - **Status / owner:** Done · Codex

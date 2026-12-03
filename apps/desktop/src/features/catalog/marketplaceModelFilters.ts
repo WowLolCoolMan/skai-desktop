@@ -31,11 +31,11 @@ export type MarketplaceModelFilters = {
 
 const normalizeTag = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-export function marketplaceModelFilterOptions() {
+export function marketplaceModelFilterOptions(includeAirLlm = true) {
   return {
     tasks: ["All tasks", "Chat", "Code", "Embeddings", "Image", "Audio", "Video", "Vision", "Speech"],
     libraries: ["All libraries", "GGUF", "Transformers", "MLX", "PyTorch", "TensorFlow", "Safetensors"],
-    apps: ["All install paths", "Ollama", "LM Studio", "AirLLM"],
+    apps: ["All install paths", "Ollama", "LM Studio", ...(includeAirLlm ? ["AirLLM"] : [])],
   };
 }
 

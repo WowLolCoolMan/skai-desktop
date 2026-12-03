@@ -103,7 +103,8 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
     onSelectAirLlmModel({ model: model.repository, displayName: model.repository, vision: "unsupported", capabilities: ["Text generation"], provider: "AirLLM", endpoint: null, sizeBytes: model.sizeBytes });
   };
 
-  const { tasks: taskOptions, libraries: libraryOptions, apps: appOptions } = useMemo(() => marketplaceModelFilterOptions(), []);
+  const { tasks: taskOptions, libraries: libraryOptions } = useMemo(() => marketplaceModelFilterOptions(false), []);
+  const appOptions = useMemo(() => marketplaceModelFilterOptions(airLlmReady === true).apps, [airLlmReady]);
   const filteredModels = useMemo(() => filterMarketplaceModels(models, {
     provider, size, task: taskFilter, library: libraryFilter, app: appFilter, context: contextFilter, uncensored,
     availableRamBytes: localCapacity?.ramAvailableBytes,
@@ -115,7 +116,8 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
   useEffect(() => {
     if (activeRuntimeAvailable === null || airLlmReady === null) return;
     if (provider !== "All providers" && !providerOptions.includes(provider)) setProvider("All providers");
-  }, [activeRuntimeAvailable, airLlmReady, provider, providerOptions]);
+    if (airLlmReady !== true && appFilter === "AirLLM") setAppFilter("All install paths");
+  }, [activeRuntimeAvailable, airLlmReady, appFilter, provider, providerOptions]);
 
   const installRouteAvailable = (model: MarketplaceModel) => model.requiresAirLlm
     ? airLlmReady === true

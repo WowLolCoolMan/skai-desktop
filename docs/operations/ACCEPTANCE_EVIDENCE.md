@@ -1421,3 +1421,23 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: live installed AirLLM
   inference and platform-specific profile migration remain open acceptance
   work.
+
+### Slice 72 — Hide the unavailable AirLLM install-path filter
+
+- Outcome: Marketplace → Models no longer advertises `AirLLM` in its
+  Install path filter while the optional runtime is unavailable. The option is
+  derived from the readiness signal and a persisted AirLLM filter selection is
+  reset to the neutral filter when the runtime becomes unavailable.
+- Success check: `npm run desktop:typecheck`, `node --check
+  scripts/smoke-electron-ui-matrix.cjs`, `npm run desktop:build`,
+  `npm run package:electron`, and the forced-clean focused matrix
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=marketplace
+  UI_MATRIX_EXERCISE_AIRLLM=1 SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
+  smoke:electron:ui-matrix` passed on 2026-12-02. The matrix reported
+  `label: "Install optional runtime"` for Tools and no install-path leak in
+  the clean Models state before opening the setup row.
+- Failure check: a clean Models filter containing `AirLLM`, or a stale
+  persisted AirLLM filter that remains selected after readiness reports false,
+  fails this slice.
+- Unverified platforms, integrations, or hardware: installed-runtime model
+  catalog quality and live GPU inference remain separate acceptance work.
