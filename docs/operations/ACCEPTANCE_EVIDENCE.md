@@ -1319,3 +1319,22 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: Linux/macOS native window
   coordinate coercion and an actually installed AirLLM environment still need
   platform-specific acceptance.
+
+### Slice 67 — Clean Chat capability preflight with optional-runtime boundary
+
+- Outcome: the clean-profile Chat composer keeps its normal local media actions
+  (`Files and folders`, `Audio file`, `Documents only`, `Voice input`, and
+  `Voice Mode`) and renders the provider capability hint before media is
+  attached. The same surface keeps AirLLM out of the model picker and device
+  capacity disclosure while the optional runtime is unavailable.
+- Success check: the packaged focused run
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=chat UI_MATRIX_VIEWPORT=1440x900
+  UI_MATRIX_EXERCISE_OMNIMODAL=1 UI_MATRIX_CAPTURE=1 npm run
+  smoke:electron:ui-matrix` passed on 2026-12-02 with
+  `capabilityHint: true` and the five expected menu actions; the capture is
+  `.tmp/ui-matrix-review/chat.png`.
+- Failure check: missing vision guidance, a missing standard media action, or
+  AirLLM text in the clean Chat picker/capacity panel fails the slice.
+- Unverified platforms, integrations, or hardware: live screen-reader review,
+  native Linux compositor behavior, and a real installed AirLLM dependency
+  remain outside this rendered clean-profile check.
