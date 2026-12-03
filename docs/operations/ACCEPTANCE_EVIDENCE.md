@@ -2065,3 +2065,42 @@ an OS-level disk-full condition by filling a developer or CI volume.
   layout; live Git review and mobile Git review remain separate acceptance gaps.
 - Unverified platforms, integrations, or hardware: native Linux/macOS
   compositor/accessibility behavior and live GitHub/Git review flows.
+
+### Slice 106 — Revision 4 cross-workflow visual audit and AirLLM state parity
+
+- Outcome: A reference-by-reference continuity pass found no concrete layout
+  regression in the packaged Projects, Git review, Terminal, Marketplace,
+  Persona, or Pets workflows. Persona and Pets remain separate pages, while
+  the Coding shell keeps the main thread and optional work surfaces in the
+  same Codex-style hierarchy. AirLLM remains optional in both runtime states.
+- Success check: viewed the approved Revision 4 references beside their fresh
+  packaged captures for Projects, Git review, Terminal, Marketplace, Persona,
+  and Pets. `npm run smoke:agent-host` passed the clean catalog/inventory and
+  contradiction gates. The focused Marketplace matrix passed twice: installed
+  runtime reported `Installed` with the optional provider available; the
+  forced-clean run (`SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1`) reported no AirLLM
+  model filter/card and a Tools action labeled `Install optional runtime`.
+- Failure check: showing AirLLM in default Models/Chat/Coding surfaces before
+  dependency readiness, hiding the Marketplace setup row, merging Persona or
+  Pets into another page, or replacing the main Coding thread when a side
+  surface is opened is a regression.
+- Disposable profile / cleanup: all UI runs used the throwaway packaged
+  matrix profile; host smoke used disposable settings, cache, and loopback
+  data. Generated Marketplace capture rewrites were restored after the run.
+- Platform / OS: Windows packaged Electron; 1440×900 dark expanded layout for
+  the visual comparison, plus the Marketplace five-size quick route.
+- Network and privacy boundary: local fixtures only; no hosted inference,
+  credentials, model weights, or user project files were used.
+- Before screenshots: the approved Revision 4 references under
+  `docs/design-review/workflow-collection/revision-4/`.
+- After screenshots: the corresponding tracked evidence captures and current
+  packaged route output; no source change was required by this audit.
+- Comparison: the reviewed workflows preserve the approved structure and
+  spacing. Remaining differences are documented product boundaries rather
+  than accidental layout drift: Projects stays inside the shared desktop shell
+  and native mobile folder picking, live GitHub review, and native
+  Linux/macOS compositor/accessibility checks remain open.
+- Unverified platforms, integrations, or hardware: native Linux/macOS
+  compositor/accessibility behavior, live GitHub consent/refresh/conflict/
+  cancellation/retry flows, installed AirLLM model compatibility, and
+  GPU-backed inference.

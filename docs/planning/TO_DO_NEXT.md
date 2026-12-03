@@ -19,6 +19,20 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Revision 4 cross-workflow visual audit — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** Compared the approved Projects, Git review, Terminal, Marketplace,
+  Persona, and Pets references with current packaged captures. No concrete
+  layout regression was found; Persona and Pets remain distinct pages, and the
+  Coding shell preserves optional side surfaces without replacing the main
+  thread. AirLLM is hidden until installed and remains discoverable through the
+  Marketplace Tools setup row.
+- **Evidence:** Acceptance Evidence Slice 106; `smoke:agent-host`; installed
+  and forced-clean Marketplace UI matrix runs; the final repository is clean.
+- **Open follow-up:** manual cross-platform/accessibility review, live GitHub
+  review flows, and installed AirLLM compatibility/inference remain planned.
+
 ### Revision 4 Coding evidence link — completed in this slice
 
 - **Status / owner:** Done · Codex
