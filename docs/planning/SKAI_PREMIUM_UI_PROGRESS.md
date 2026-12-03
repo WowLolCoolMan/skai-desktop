@@ -10,10 +10,12 @@ what they cover.
 The optional AirLLM Marketplace boundary is now regression-checked after the
 latest renderer slice. Clean profiles hide AirLLM model cards, filters, and
 provider choices while Marketplace → Tools still exposes its explicit install
-row; the Models headline count now matches the filtered visible cards. The
-focused Marketplace run and the full packaged 22-route × five-window quick
-matrix passed on 2026-12-03. Installed-runtime inference and cross-platform
-hardware acceptance remain intentionally open.
+row; missing-runtime recovery guidance also points only to Marketplace → Tools
+and no longer exposes the repository's scripted installer path. The Models
+headline count now matches the filtered visible cards. The focused Marketplace
+run and the full packaged 22-route × five-window quick matrix passed on
+2026-12-03. Installed-runtime inference and cross-platform hardware acceptance
+remain intentionally open.
 
 Persona Workshop now restores the last selected library profile in device-local
 UI state and reconciles that choice with the current persona list. The packaged
