@@ -45,6 +45,9 @@ npm run smoke:agent-host
 - AirLLM removal tests use a temporary `Skai/AirLLM`-shaped directory and the
   internal managed-root guard; they never create or delete the user's real
   LocalAppData runtime.
+- The Coding project model profile follows the same optional-runtime boundary
+  as Chat and specialist delegation: renderer checks keep AirLLM out of the
+  Project default picker and ignore stored profiles until `airLlmReady` is true.
 - Common failure mode: stale build artifacts, missing platform runtime/speech packs, or concurrent .NET output contention; rebuild/stage the artifact and isolate profiles before diagnosing product behavior.
 
 ## 5) Coverage and Quality Signals

@@ -19,6 +19,14 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Coding project model optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Coding's Project default model picker and persisted project
+  profile restore/update path now hide AirLLM until its optional Marketplace
+  runtime is ready, matching Chat and specialist delegation behavior.
+- **Evidence:** Desktop typecheck passed; see Acceptance Evidence Slice 86.
+
 ### Disposable AirLLM removal exercise — completed in this slice
 
 - **Status / owner:** Done · Codex

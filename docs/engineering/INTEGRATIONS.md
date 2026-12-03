@@ -3,9 +3,11 @@
 ## Local model and media runtimes
 
 - Ollama, LM Studio/OpenAI-compatible loopback servers, LocalAI, llama.cpp, and vLLM are named local model targets in product documentation and provider code.
-- AirLLM is an optional local provider path. The packaged Agent Host exposes a
+- AirLLM is an optional local provider path, installed from Marketplace →
+  Tools rather than pushed as a built-in. The packaged Agent Host exposes a
   readiness check and can run the bundled JSON-lines worker when its user-local
-  Python environment is installed.
+  Python environment is installed; Chat and Coding model pickers stay hidden
+  until that readiness check succeeds.
 - ComfyUI is the current image workflow integration, using local queue/poll behavior and local output handling.
 - OS-native speech/TTS is available as a local capability; a complete local STT/TTS model marketplace path is not finished.
 

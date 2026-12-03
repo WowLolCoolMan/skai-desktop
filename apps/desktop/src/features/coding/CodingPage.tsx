@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DesktopGitDiff, DesktopGitStatus, DesktopHarnessAdapter, DesktopProject, DesktopProjectActivityEvent, DesktopProjectCheck, DesktopProjectFile, DesktopProjectPreflight, DesktopProjectPreview, DesktopTask, DesktopTaskWorkerDraft } from "../../../shared/contracts";
 import type { Route } from "../../app/types";
 import type { Message } from "../../app/types";
@@ -205,8 +205,14 @@ export function CodingPage({ conversation, conversationId = null, workspaceTabId
   const [projectTools, setProjectTools] = useState<string[]>(["Files", "Git", "Terminal"]);
   const projectNameRef = useRef<HTMLInputElement>(null);
 
+  // AirLLM is an optional marketplace runtime. Keep stale catalog entries out of
+  // project defaults until the managed runtime has actually reported ready.
+  const availableCodingModels = useMemo(
+    () => airLlmReady === true ? models : models.filter((model) => model.provider?.trim().toLowerCase() !== "airllm"),
+    [airLlmReady, models],
+  );
   const projectModelStorageKey = selectedProject ? `skai.project.model-profile.${selectedProject.id}` : null;
-  const projectModel = models.find((item) => `${item.provider ?? "Local API"}:${item.model}` === projectModelChoice);
+  const projectModel = availableCodingModels.find((item) => `${item.provider ?? "Local API"}:${item.model}` === projectModelChoice);
   const projectModelLabel = projectModel?.displayName || projectModel?.model || "Use current chat model";
 
   useEffect(() => {
@@ -233,17 +239,17 @@ export function CodingPage({ conversation, conversationId = null, workspaceTabId
     try {
       const profile = JSON.parse(raw) as { model?: string; provider?: string };
       const key = profile.model ? `${profile.provider ?? "Local API"}:${profile.model}` : "";
-      setProjectModelChoice(models.some((item) => `${item.provider ?? "Local API"}:${item.model}` === key) ? key : "");
-      const match = models.find((item) => `${item.provider ?? "Local API"}:${item.model}` === key);
+      setProjectModelChoice(availableCodingModels.some((item) => `${item.provider ?? "Local API"}:${item.model}` === key) ? key : "");
+      const match = availableCodingModels.find((item) => `${item.provider ?? "Local API"}:${item.model}` === key);
       if (match && onModelChange && match.model !== selectedModel) onModelChange(match);
     } catch { setProjectModelChoice(""); }
-  }, [models, selectedProject]);
+  }, [availableCodingModels, selectedProject]);
 
   const updateProjectModel = (value: string) => {
     setProjectModelChoice(value);
     if (!projectModelStorageKey) return;
     if (!value) { localStorage.removeItem(projectModelStorageKey); return; }
-    const match = models.find((item) => `${item.provider ?? "Local API"}:${item.model}` === value);
+    const match = availableCodingModels.find((item) => `${item.provider ?? "Local API"}:${item.model}` === value);
     if (!match) return;
     localStorage.setItem(projectModelStorageKey, JSON.stringify({ model: match.model, provider: match.provider ?? "Local API", endpoint: match.endpoint ?? null }));
     onModelChange?.(match);
@@ -347,7 +353,7 @@ export function CodingPage({ conversation, conversationId = null, workspaceTabId
   const projectTasks = selectedProject ? tasks.filter((task) => task.projectId === selectedProject.id) : [];
   const activeTask = projectTasks.find((task) => ["running", "verifying", "queued", "awaiting_approval"].includes(task.status));
   const harnessCatalog = <details className="coding-harness-adapters"><summary>Execution harnesses · {harnessAdapters.filter((adapter) => adapter.available).length} ready · {harnessAdapters.filter((adapter) => adapter.status === "detected-not-connected").length} detected · contract v{harnessAdapters[0]?.contractVersion ?? 2}</summary><div className="coding-harness-adapters-actions"><span>Refresh detects executables. The optional health probe runs only a bounded <code>--version</code> command; sign-in remains unknown.</span><Button variant="secondary" type="button" disabled={refreshingHarnesses} onClick={() => void refreshHarnessCatalog()}>{refreshingHarnesses ? "Checking…" : "Check harness health"}</Button></div>{harnessRefreshError && <p className="form-error" role="alert">{harnessRefreshError}</p>}<ul>{harnessAdapters.map((adapter) => <li key={adapter.id}><div><strong>{adapter.name}</strong><span className={adapter.available ? "is-ready" : "is-unavailable"}>{adapter.available ? "Ready" : adapter.status === "detected-not-connected" ? "Detected · not connected" : "Not installed"}</span></div><p>{adapter.description}</p><small>{adapter.healthNote} {adapter.authenticationStatus === "unknown" ? "Sign-in status is unknown." : ""}</small>{adapter.prerequisites.length > 0 && <small>Requirements: {adapter.prerequisites.join(" · ")}</small>}<div className="coding-harness-capability-groups"><div><span>Skai integration</span>{adapter.capabilities.length ? <div>{adapter.capabilities.map((capability) => <small className="coding-harness-capability" key={capability}>{capability}</small>)}</div> : <small>Not integrated yet</small>}</div><div><span>Harness-reported features · not verified by Skai</span><div>{adapter.nativeCapabilities.map((capability) => <small className="coding-harness-capability is-native" key={capability}>{capability}</small>)}</div></div></div>{adapter.healthStatus === "not-checked" && adapter.status === "detected-not-connected" && <small>Health not checked yet. Use Check harness health to run a read-only version probe.</small>}{adapter.healthStatus !== "not-checked" && adapter.healthStatus !== "missing" && <small>Health probe: {adapter.healthStatus}{adapter.healthVersion ? ` · ${adapter.healthVersion}` : ""}</small>}{adapter.ownsSessionFormat && <small>Session format belongs to this harness. Skai keeps its task journal authoritative; import and resume are not connected.</small>}</li>)}</ul></details>;
-  const projectModelControl = <label className="coding-model-profile"><small>Project default</small><select value={projectModelChoice} onChange={(event) => updateProjectModel(event.target.value)} aria-label="Project default model"><option value="">Use current chat model</option>{models.map((item) => <option key={`${item.provider ?? "Local API"}:${item.model}`} value={`${item.provider ?? "Local API"}:${item.model}`}>{item.displayName || item.model} · {item.provider ?? "Local API"}</option>)}</select><em>{projectModelChoice && selectedModel !== projectModel?.model ? "Chat override active" : projectModelLabel}</em></label>;
+  const projectModelControl = <label className="coding-model-profile"><small>Project default</small><select value={projectModelChoice} onChange={(event) => updateProjectModel(event.target.value)} aria-label="Project default model"><option value="">Use current chat model</option>{availableCodingModels.map((item) => <option key={`${item.provider ?? "Local API"}:${item.model}`} value={`${item.provider ?? "Local API"}:${item.model}`}>{item.displayName || item.model} · {item.provider ?? "Local API"}</option>)}</select><em>{projectModelChoice && selectedModel !== projectModel?.model ? "Chat override active" : projectModelLabel}</em></label>;
   return <div className={`feature-page coding-page ${selectedProject && !projectDirectory ? "coding-page-active" : ""} ${projectDirectory ? "project-directory-page" : ""}`}>
     {projectDirectory ? <>
       <PageHeader eyebrow="WORKSPACES" title="Projects" description="Open a project to work with its files, tasks, terminal, and changes." actions={<><Button variant="secondary" onClick={() => void loadGitHubRepositories()} disabled={githubBrowserBusy}><NavIcon name="project" />{githubBrowserBusy ? "Loading GitHub…" : "GitHub repositories"}</Button><Button variant="secondary" onClick={() => void openFolderAsProject()}><NavIcon name="project" />Open folder</Button><Button variant="primary" onClick={() => setDialogOpen(true)}><NavIcon name="plus" />New project</Button></>} />

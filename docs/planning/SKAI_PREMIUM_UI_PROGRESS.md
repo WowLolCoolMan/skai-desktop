@@ -52,6 +52,13 @@ deletion logic exposed by the Installed & updates action, and verify the tree is
 removed without touching the user's profile. Real installed-runtime removal and
 cross-platform locked-file/reparse-point acceptance remain open.
 
+The Coding project model surface now follows the same optional-runtime rule.
+Its Project default picker and stored profile reconciliation filter stale
+AirLLM entries until `airLlmReady` is true, so an unavailable marketplace
+runtime cannot be selected indirectly from a project. Desktop typecheck passed
+for this focused renderer slice; the broader installed-runtime and live
+inference gates remain open.
+
 The Extras/More-tools popover was then hardened for short desktop windows. It
 now uses a viewport-bounded fixed surface with an internal feature-list
 scroller, so optional destinations remain reachable instead of falling below

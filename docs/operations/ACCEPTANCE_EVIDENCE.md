@@ -1662,3 +1662,22 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: a real installed runtime,
   locked files, reparse points, and cross-platform installer behavior still
   need manual/disposable acceptance on each target OS.
+
+### Slice 86 — Coding project model optional-runtime boundary
+
+- Outcome: the Coding workspace's Project default model picker now uses the
+  same readiness boundary as Chat and Coding task delegation. Stale AirLLM
+  catalog entries remain hidden until the managed optional runtime reports
+  ready; stored AirLLM project profiles are ignored while it is unavailable.
+- Success check: `npm run desktop:typecheck` passed on 2026-12-02. The
+  implementation filters the project picker and its profile restore/update
+  path with `airLlmReady === true`, matching the existing Coding task and Chat
+  picker contract.
+- Failure check: an unavailable AirLLM model appearing in the
+  `select[aria-label="Project default model"]`, or a stored unavailable
+  AirLLM profile being reapplied, is a regression. The existing packaged
+  optional-runtime boundary smokes remain the failure-path evidence for the
+  clean profile and host catalog.
+- Unverified platforms, integrations, or hardware: a real installed AirLLM
+  project profile, cross-platform renderer acceptance, and live model
+  inference remain open.
