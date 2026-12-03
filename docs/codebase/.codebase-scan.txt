@@ -320,6 +320,9 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
+993f793e Document Coding continuity and optional AirLLM boundary
+3b3e6e14 Stabilize Coding file hydration smoke
+54426341 Hide legacy AirLLM model IDs until runtime ready
 05bf9783 Hide stale AirLLM IDs from Coding history
 56f7cfa7 Keep AirLLM recovery guidance Marketplace-only
 67462978 Record optional AirLLM verification evidence
@@ -337,43 +340,40 @@ f90aab3e Fail closed for unavailable AirLLM inventories
 d68c30e9 Hide optional AirLLM model cards until installed
 27160f82 Refresh AirLLM acceptance date
 70ca5467 Keep AirLLM optional through chat restore
-b8f496d8 Hide stale AirLLM preferred models
-d38d785a Hide stale AirLLM task history labels
-c08fbf51 Close stale AirLLM model picker boundary
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
  389 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
  269 docs/CAPABILITY_MATRIX.md
- 224 docs/planning/TO_DO_NEXT.md
+ 227 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
  150 apps/desktop/electron/main.cjs
  145 services/agent-host/Protocol/AgentHostLoop.cs
  145 scripts/audit-native-ui.cjs
  143 native/ServerRock.Native/MainPage.xaml.cs
- 140 scripts/smoke-electron-ui-matrix.cjs
+ 142 scripts/smoke-electron-ui-matrix.cjs
  139 apps/desktop/src/app/useDesktopWorkspace.ts
  136 apps/desktop/src/app/AppRouteView.tsx
- 117 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 120 docs/operations/ACCEPTANCE_EVIDENCE.md
  111 package.json
  108 apps/desktop/src/App.tsx
  102 apps/desktop/src/features/chat/ChatPage.tsx
   94 scripts/smoke-agent-host.cjs
-  90 docs/codebase/TESTING.md
+  92 docs/codebase/TESTING.md
   90 apps/desktop/shared/contracts.ts
-  87 apps/desktop/src/features/settings/SettingsPage.tsx
+  88 apps/desktop/src/features/settings/SettingsPage.tsx
 
 === MONOREPO SIGNALS ===
 Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 4434
-Total lines of code: 266137
+Total files scanned: 4510
+Total lines of code: 267449
 
 Files by language:
-  Other: 3379
-  Python: 624
+  Other: 3449
+  Python: 630
   C#: 282
   TypeScript/React: 87
   TypeScript: 49
@@ -404,8 +404,10 @@ Security: SECURITY.md
 No performance testing configs detected.
 
 === RECENT ACCEPTANCE SLICE (2026-12-03) ===
-scripts/smoke-electron-ui-matrix.cjs: bounded wait for async Coding project-file hydration before README/Markdown preview checks.
-apps/desktop/src/features/coding/CodingSessionView.tsx: Files & Changes, Monaco, and safe Markdown preview workflow under test.
-docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 103 recorded.
+scripts/smoke-electron-ui-matrix.cjs: packaged Coding captures cover Monaco,
+Markdown preview, Files & Changes, and Side chat split states; the same
+Marketplace exercise verifies AirLLM stays hidden until installed while the
+Tools row remains installable on demand.
+docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 104 recorded.
 
 === SCAN COMPLETE ===
