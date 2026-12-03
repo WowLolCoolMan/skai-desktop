@@ -1593,3 +1593,19 @@ an OS-level disk-full condition by filling a developer or CI volume.
   exposing the optional model before readiness fails this slice.
 - Unverified platforms, integrations, or hardware: installed AirLLM inference,
   model-family compatibility, and GPU-backed performance remain open.
+
+### Slice 82 — Marketplace-only AirLLM setup surface
+
+- Outcome: the optional AirLLM detail page keeps installation and readiness in
+  Marketplace → Tools and no longer offers a redundant `Open runtime settings`
+  shortcut. Settings remains a post-install configuration surface, while the
+  clean profile continues to hide the provider and model route.
+- Success check: the rebuilt packaged artifact passed the forced-clean
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` run on
+  2026-12-02. The smoke asserted the Tools row, state-matched install action,
+  optional-runtime disclosure, and absence of the Settings handoff.
+- Failure check: a clean Marketplace Tools detail that routes installation to
+  Settings, or a missing stateful install action, fails this slice.
+- Unverified platforms, integrations, or hardware: installed-runtime removal,
+  GPU-backed inference, and model compatibility remain separate acceptance
+  work.

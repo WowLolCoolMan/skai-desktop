@@ -59,6 +59,10 @@ now use the explicit `AirLLM runtime` label; `PyTorch sidecar` remains only for
 generic PyTorch artifacts. Native and packaged Models checks pass; the cache
 fixture is disposable and does not touch a user's real model store.
 
+Marketplace → Tools is also the only setup entry point for AirLLM. The detail
+panel no longer sends users to Settings before installation; the packaged clean
+profile asserts the install action and the absence of that redundant handoff.
+
 The Persona UI capture loop was also tightened: duplicate/create/chat actions
 run once per disposable profile instead of once per viewport. The fixture now
 opens a saved Release Engineer conversation, verifies both rendered turns and

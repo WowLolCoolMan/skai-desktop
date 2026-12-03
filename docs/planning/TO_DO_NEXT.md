@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Marketplace-only AirLLM setup surface — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace → Tools is now the single AirLLM install/readiness
+  handoff. The optional-runtime detail no longer offers a redundant Settings
+  shortcut; Settings remains available only after installation for runtime
+  configuration and readiness review.
+- **Evidence:** Clean packaged artifact smoke asserted the stateful Tools row
+  and absence of `Open runtime settings`; see Acceptance Evidence Slice 82.
+
 ### AirLLM model runtime identity cleanup — completed in this slice
 
 - **Status / owner:** Done · Codex
