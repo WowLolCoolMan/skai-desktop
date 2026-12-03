@@ -413,4 +413,15 @@ AirLLM installed and forced-clean Marketplace states both passed.
 Revision 4 README wording now separates verified desktop references from
 remaining mobile, GitHub, and native-platform acceptance gaps.
 
+=== RECENT ACCEPTANCE SLICE (2026-12-03) ===
+apps/desktop/src/styles.css:
+mobile Coding splits now stack vertically, keep a fixed secondary tab host,
+and clip horizontal app scrolling so file focus helpers cannot move the tab
+strip off-canvas.
+scripts/smoke-electron-ui-matrix.cjs:
+Coding fixture lookup accepts both the Revision 4 and packaged starter-project
+seed names, keeping Monaco acceptance deterministic across capture modes.
+docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 107 recorded.
+Packaged Coding smoke passed at 390x844 and 1440x900 after the fix.
+
 === SCAN COMPLETE ===

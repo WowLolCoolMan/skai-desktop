@@ -64,7 +64,9 @@ browser acceptance smokes. A model-backed Side chat task now passes after
 reload: the project selection and Coding Agent conversation are restored, the
 isolated Local API fixture completes the two-request read-then-summary flow,
 and the result remains beside the main thread in the secondary project-tools
-strip. The targeted continuity review now also covers the packaged Projects,
+strip. The mobile Coding split now stacks vertically at 390×844, keeps its
+secondary tab host in a stable 44px row, and remains reachable after file
+reveal/focus actions. The targeted continuity review now also covers the packaged Projects,
 Terminal, Marketplace, Persona, and Pets states; Persona Workshop and Pet
 Workshop remain separate routes. The remaining open work is reference-specific
 mobile/platform review and live GitHub acceptance, not a blanket layout gap.

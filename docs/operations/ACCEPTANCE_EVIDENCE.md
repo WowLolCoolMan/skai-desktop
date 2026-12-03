@@ -2104,3 +2104,41 @@ an OS-level disk-full condition by filling a developer or CI volume.
   compositor/accessibility behavior, live GitHub consent/refresh/conflict/
   cancellation/retry flows, installed AirLLM model compatibility, and
   GPU-backed inference.
+
+### Slice 107 — Mobile Coding split/tab continuity
+
+- Outcome: Narrow Coding workspaces keep the Codex-style secondary tool strip
+  reachable while the main thread and optional work pane stack vertically. File
+  focus helpers no longer shift the entire app horizontally or hide pane
+  controls after Monaco/Git interactions.
+- Reference / workflow: Revision 4 Coding split references and the packaged
+  Main chat + Editor/Files/Side chat continuity workflow.
+- Success check: packaged Electron `npm run smoke:electron:ui-matrix` with
+  `UI_MATRIX_QUICK=1`, `UI_MATRIX_ROUTE=coding`,
+  `UI_MATRIX_VIEWPORT=390x844`, `UI_MATRIX_EXERCISE_CODING=1`,
+  `UI_MATRIX_EXERCISE_CODING_PANELS=1`, and `UI_MATRIX_CAPTURE=1` passed with
+  Monaco first-use, Markdown language load, edit persistence/undo, Files &
+  Changes, split close/reopen, and zero layout findings. The matching packaged
+  `1440x900` Coding run passed as well.
+- Failure check: before the fix, selecting a right-pane control left
+  `app-main.scrollLeft=270` and reported all secondary tabs unreachable; after
+  the fix, the mobile matrix reported no problem groups and the tab host stayed
+  318px wide with all three pages and both controls inside the viewport.
+- Disposable profile / cleanup: all matrix runs used the throwaway packaged
+  profile and seeded project fixture; no user profile or project files were
+  touched.
+- Platform / OS: Windows packaged Electron; 390×844 and 1440×900, dark,
+  expanded sidebar state.
+- Runtime / app revision: packaged `dist/electron/win-x64` rebuilt from the
+  current worktree; local-only fixture endpoints.
+- Network and privacy boundary: no external network requests, credentials,
+  model weights, or user project content.
+- Before screenshot: `.tmp/ui-matrix-review/coding-panel-editor-with-files-390.png`
+  showed the secondary pane clipped at the right edge after mobile stacking.
+- After screenshot: `.tmp/ui-matrix-review/coding-panel-editor-with-files-390.png`
+  from the passing packaged run; capture metadata is adjacent in the same
+  disposable review directory.
+- Comparison: mobile split now stacks vertically, the sticky secondary tab row
+  has a stable 44px hit area, and tab labels/actions remain visible after file
+  reveal and panel switching. Remaining gaps are live GitHub review and native
+  Linux/macOS compositor/accessibility coverage.

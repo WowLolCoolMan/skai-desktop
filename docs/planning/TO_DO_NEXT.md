@@ -19,6 +19,19 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Mobile Coding split/tab continuity — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** Narrow Coding workspaces now stack the main thread and optional
+  pane vertically. The secondary Editor / Side chat / Files & Changes strip
+  keeps a fixed mobile hit area, and right-pane focus actions cannot scroll the
+  whole app sideways.
+- **Evidence:** Acceptance Evidence Slice 107; packaged Coding matrix passes at
+  390×844 and 1440×900, including Monaco persistence, Markdown preview, Files &
+  Changes, split close/reopen, and no layout findings.
+- **Open follow-up:** repeat the same continuity review on native Linux/macOS
+  builds and with live GitHub consent/refresh/conflict/retry flows.
+
 ### Revision 4 cross-workflow visual audit — verified in this slice
 
 - **Status / owner:** Verified · Codex

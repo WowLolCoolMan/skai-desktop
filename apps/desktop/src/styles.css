@@ -4922,7 +4922,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .app-shell:has(.app-sidebar.is-coding-agent) > .app-sidebar { display: none; }
   .app-shell:has(.app-sidebar.is-coding-agent) > .global-rail { grid-column: 1; grid-row: 2 / 4; }
   .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys { grid-column: 2; grid-row: 2; }
-  .app-shell:has(.app-sidebar.is-coding-agent) > .app-main { grid-column: 2; grid-row: 3; overflow-x: hidden; overflow-y: auto; }
+  /* Keep mobile Coding vertically scrollable without allowing focus/anchor
+     helpers to shift the whole app horizontally when a right-pane control is
+     selected. `clip` intentionally disables programmatic horizontal scroll. */
+  .app-shell:has(.app-sidebar.is-coding-agent) > .app-main { grid-column: 2; grid-row: 3; overflow-x: clip; overflow-y: auto; }
   .app-shell:has(.app-sidebar.is-coding-agent) .app-content-coding { height: auto; min-height: 100%; overflow: visible; }
   .app-shell:has(.app-sidebar.is-coding-agent) .coding-page-active { height: auto; min-height: 100%; overflow: visible; }
   .app-shell:has(.app-sidebar.is-coding-agent) .coding-session-grid.is-chat.is-split-open { grid-template-rows: minmax(440px, auto) minmax(560px, auto); height: auto; min-height: 0; flex: 0 0 auto; overflow: visible; }
@@ -5867,11 +5870,50 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 @media (max-width: 900px) {
   .chat-layout.has-split-context-pane { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(240px, 42vh); }
   .chat-context-pane { min-height: 240px; }
-  #coding-secondary-tab-group { position: sticky; top: 0; width: 100%; }
+  #coding-secondary-tab-group { position: sticky; top: 0; width: 100%; height: 44px; min-height: 44px; flex: 0 0 44px; align-self: stretch; }
   .app-content-coding:has(#coding-secondary-tab-group) { padding-top: 0; }
+}
+@media (max-width: 640px) {
+  /* The compact Coding pane has three pinned pages plus two controls. Let the
+     tabs share the narrow strip instead of keeping the desktop 132px basis,
+     which pushed the last tab and split actions outside the viewport. */
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab {
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 0;
+  }
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab-select {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab-select > .nav-icon,
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab-close {
+    display: none;
+  }
 }
 .composer-capability-hint { margin-top: 8px; }
 .composer-capability-hint.is-ready { color: var(--skai-color-success); }
 .composer-capability-hint.is-warning { color: var(--skai-color-warning); }
+
+/* On narrow Coding windows the split is a vertical stack, matching the
+   mobile workflow rather than a clipped desktop two-column canvas. Keep this
+   late in the cascade so the compact layout wins over desktop pane sizing. */
+@media (max-width: 900px) {
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(440px, auto) minmax(560px, auto) !important;
+    overflow: visible;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open > .project-thread-panel,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open > .coding-project-browser {
+    grid-column: 1 !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .project-thread-panel { grid-row: 1 !important; }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .coding-project-browser { grid-row: 2 !important; }
+}
 
 \n

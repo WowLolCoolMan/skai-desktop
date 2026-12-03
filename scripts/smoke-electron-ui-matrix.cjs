@@ -516,7 +516,13 @@ async function main() {
     return results;
   }, captureMode, longTitle, longWord, seedProject, includeCodingFixture, exerciseChatSchedule, exerciseDocuments, exerciseChatSearch, exerciseChatActions, exerciseChatBase, exerciseWorkspaceSearch);
   if (!Array.isArray(seeded) || seeded.some((result) => result?.ok !== true)) throw new Error(`Seeding the throwaway profile failed: ${JSON.stringify(seeded)}`);
-  const codingProjectId = seeded.find((result) => result?.result?.name === "Revision 4 coding fixture")?.result?.id;
+  const codingProject = seeded.find((result) => {
+    const project = result?.result;
+    if (!project?.id) return false;
+    if (project.name === "Revision 4 coding fixture") return true;
+    return project.name === "Skai Starter Project";
+  });
+  const codingProjectId = codingProject?.result?.id;
   let codingPaneMigrationVerified = false;
   let airLlmBoundaryVerified = false;
 
