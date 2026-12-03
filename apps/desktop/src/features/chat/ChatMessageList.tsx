@@ -47,34 +47,51 @@ export function ChatMessageList({ conversationId, messages, busy, model, models,
   messagesCountRef.current = messages.length;
   const previousMessageCountRef = useRef(messages.length);
   const previousLatestContentRef = useRef(messages.at(-1)?.content ?? "");
-  const restoreScrollPendingRef = useRef(false);
+  const restoreScrollPendingRef = useRef(true);
   const stickToLatestRef = useRef(true);
   const latestContent = messages.at(-1)?.content ?? "";
 
   useEffect(() => {
     const key = chatScrollKey(conversationId);
     return () => {
+      // A newly mounted conversation may not have loaded its messages yet. Do not
+      // overwrite that conversation's saved position with the empty list's zero.
+      if (restoreScrollPendingRef.current) return;
       const node = messageListRef.current;
-      const distanceFromLatest = node ? node.scrollHeight - node.scrollTop - node.clientHeight : 0;
-      localStorage.setItem(key, JSON.stringify({ top: Math.max(0, Math.round(node?.scrollTop ?? 0)), messageCount: lastReadMessageCountRef.current, wasAtLatest: distanceFromLatest < 56 }));
+      // React clears refs before effect cleanup on unmount; that is not a real
+      // scroll position and must not be persisted as zero.
+      if (!node) return;
+      const distanceFromLatest = node.scrollHeight - node.scrollTop - node.clientHeight;
+      if (node.scrollTop === 0) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(key) ?? "null") as { top?: number; wasAtLatest?: boolean } | null;
+          // A route can reset the outgoing list before this cleanup runs. Keep
+          // the last user-scrolled offset instead of replacing it with that reset.
+          if (saved && Number(saved.top) > 0 && saved.wasAtLatest === false) return;
+        } catch { /* Continue with the current DOM position for older values. */ }
+      }
+      localStorage.setItem(key, JSON.stringify({ top: Math.max(0, Math.round(node.scrollTop)), messageCount: lastReadMessageCountRef.current, wasAtLatest: distanceFromLatest < 56 }));
     };
   }, [conversationId, messages.length]);
 
   useEffect(() => {
     const node = messageListRef.current;
     if (!node) return;
-    const updateScrollState = () => {
+    const updateScrollState = (event?: Event) => {
       const distanceFromLatest = node.scrollHeight - node.scrollTop - node.clientHeight;
       const atLatest = distanceFromLatest < 56;
       stickToLatestRef.current = atLatest;
       if (atLatest) lastReadMessageCountRef.current = messagesCountRef.current;
       setShowJumpToLatest(!atLatest && node.scrollHeight > node.clientHeight + 12);
       if (atLatest) { setNewOutputCount(0); setNewActivityStartIndex(null); }
+      if (event && !restoreScrollPendingRef.current) {
+        try { localStorage.setItem(chatScrollKey(conversationId), JSON.stringify({ top: Math.max(0, Math.round(node.scrollTop)), messageCount: lastReadMessageCountRef.current, wasAtLatest: atLatest })); } catch { /* Scroll restoration is best-effort when local storage is full. */ }
+      }
     };
     node.addEventListener("scroll", updateScrollState, { passive: true });
     updateScrollState();
     return () => node.removeEventListener("scroll", updateScrollState);
-  }, [messages.length > 0]);
+  }, [conversationId, messages.length > 0]);
 
   useEffect(() => {
     const conversationChanged = previousConversationIdRef.current !== conversationId;
@@ -100,10 +117,17 @@ export function ChatMessageList({ conversationId, messages, busy, model, models,
       previousLatestContentRef.current = latestContent;
     }
     if (conversationChanged || restoreScrollPendingRef.current) {
+      // Wait for persisted messages before consuming the restore request. On an
+      // initial mount, the first render can be empty while the conversation loads.
+      if (conversationId && messages.length === 0) return;
       restoreScrollPendingRef.current = false;
       const raw = localStorage.getItem(chatScrollKey(conversationId)) ?? "0";
       let savedTop: number;
-      try { const value = JSON.parse(raw) as { top?: number } | number; savedTop = typeof value === "number" ? value : Number(value.top ?? 0); } catch { savedTop = Number(raw); }
+      try {
+        const value = JSON.parse(raw) as { top?: number; wasAtLatest?: boolean } | number;
+        savedTop = typeof value === "number" ? value : Number(value.top ?? 0);
+        if (typeof value === "object" && value !== null) stickToLatestRef.current = value.wasAtLatest !== false;
+      } catch { savedTop = Number(raw); }
       const top = Number.isFinite(savedTop) ? Math.max(0, savedTop) : 0;
       window.requestAnimationFrame(() => { if (messageListRef.current) messageListRef.current.scrollTop = top; });
       return;

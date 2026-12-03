@@ -44,7 +44,7 @@ function readSplitPanePercent(projectId: string) {
   const stored = Number(localStorage.getItem(splitPaneRatioStorageKey(projectId)));
   // Give the active thread the larger share, while keeping the tool pane wide
   // enough for an editor or a readable diff.
-  return Number.isFinite(stored) && stored >= 30 && stored <= 70 ? stored : 58;
+  return Number.isFinite(stored) && stored >= 30 && stored <= 70 ? stored : 54;
 }
 
 function languageForPath(path: string | null) {
@@ -495,6 +495,12 @@ export function CodingSessionView({ workspaceTabId = "workspace-home", conversat
   </aside>;
 
   const paneTabHost = document.getElementById("coding-secondary-tab-group");
+
+  useEffect(() => {
+    if (!paneTabHost) return;
+    paneTabHost.style.setProperty("--coding-thread-pane-size", `${threadPanePercent}%`);
+    return () => { paneTabHost.style.removeProperty("--coding-thread-pane-size"); };
+  }, [codingSplitOpen, paneTabHost, threadPanePercent]);
 
   return <>
     {paneTabHost ? createPortal(<CodingPaneTabs pages={codingPanePages} activePageId={activeCodingPanePageId} changeCount={gitStatus?.changes.length ?? 0} contextLabel={`Project tools for ${selectedProject.name} · current thread`} isSplitOpen={codingSplitOpen} onSelect={(page) => { codingPane.selectPage(page); if (page.filePath) openFile(page.filePath); }} onClose={codingPane.closePage} onReorder={codingPane.reorderPage} onOpenPanel={openCodingPanePanel} onApplyPreset={applyCodingPanePreset} onCloseSplit={codingPane.closeSplitView} />, paneTabHost) : <CodingPaneTabs pages={codingPanePages} activePageId={activeCodingPanePageId} changeCount={gitStatus?.changes.length ?? 0} contextLabel={`Project tools for ${selectedProject.name} · current thread`} isSplitOpen={codingSplitOpen} onSelect={(page) => { codingPane.selectPage(page); if (page.filePath) openFile(page.filePath); }} onClose={codingPane.closePage} onReorder={codingPane.reorderPage} onOpenPanel={openCodingPanePanel} onApplyPreset={applyCodingPanePreset} onCloseSplit={codingPane.closeSplitView} />}

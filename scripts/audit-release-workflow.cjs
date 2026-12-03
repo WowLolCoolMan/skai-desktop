@@ -6,6 +6,11 @@ const workflowPath = path.join(root, ".github", "workflows", "release.yml");
 const electronWorkflowPath = path.join(root, ".github", "workflows", "electron-ci.yml");
 const installerSmokePath = path.join(root, "scripts", "smoke-windows-installer.cjs");
 const errors = [];
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, "apps", "desktop", "package.json"), "utf8"));
+const [releaseMajor, releaseMinor, releasePatch] = packageJson.version.split(".").map(Number);
+const currentVersion = packageJson.version;
+const previousVersion = `${releaseMajor}.${releaseMinor}.${releasePatch - 1}`;
 
 let workflow = "";
 try {
@@ -42,7 +47,8 @@ requireContract("Windows executable and Agent Host are signed", /targets\s*=\s*@
 requireContract("Windows manifest hashes refresh after signing", /artifact-manifest\.json[\s\S]*manifest\.files\.executable[\s\S]*manifest\.files\.agentHost[\s\S]*Get-FileHash/);
 requireContract("Signed per-user NSIS installer is built", /package:windows:installer/);
 requireContract("Installer and uninstaller signatures are verified", /SKAI_REQUIRE_SIGNED_INSTALLER:\s*'true'[\s\S]*Get-AuthenticodeSignature/);
-requireContract("Previous release installer is used for upgrade smoke", /ref:\s+v0\.1\.4[\s\S]*smoke-windows-installer\.cjs/);
+requireContract("Root and desktop package versions match", { test: () => desktopPackage.version === currentVersion });
+requireContract("Previous release installer is used for upgrade smoke", new RegExp(`ref:\\s+v${previousVersion.replaceAll(".", "\\.")}[\\s\\S]*smoke-windows-installer\\.cjs`));
 requireContract("Clean install, upgrade, uninstall evidence is published", /windows-install-lifecycle-evidence\.json/);
 requireContract("Updater-enabled previous-version fixture exercises the local feed and installer", /smoke-windows-update-feed\.cjs/);
 requireContract("Linux signing material", /RELEASE_GPG_PRIVATE_KEY/);
@@ -54,7 +60,8 @@ requireContract("Electron Windows signature evidence", /SIGNATURES-electron-win-
 requireContract("Electron Linux signature evidence", /SIGNATURES-electron-linux-x64\.txt/);
 requireContract("Linux updater-compatible AppImage build", /package:linux:appimage/);
 requireContract("Windows updater metadata is attached", /dist\/installer\/win-x64\/latest\.yml/);
-requireContract("Linux updater metadata and AppImage are attached", /latest-linux\.yml[\s\S]*Skai-Desktop-0\.1\.5-x64\.AppImage/);
+requireContract("Windows installer and Linux AppImage use the package version", { test: (text) => text.includes(`Skai-Desktop-${currentVersion}-Setup-x64.exe`) && text.includes(`Skai-Desktop-${currentVersion}-x64.AppImage`) });
+requireContract("Linux updater metadata and AppImage are attached", new RegExp(`latest-linux\\.yml[\\s\\S]*Skai-Desktop-${currentVersion.replaceAll(".", "\\.")}-x64\\.AppImage`));
 requireContract("AppImage metadata validator checks artifact integrity", /validate-update-metadata\.cjs/);
 requireContract("Electron release readiness gate", /ELECTRON_PACKAGED_READY/);
 requireContract("Release waits for Electron packaging", /needs:\s*\[electron\]/);

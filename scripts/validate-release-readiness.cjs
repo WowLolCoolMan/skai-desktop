@@ -12,6 +12,11 @@ const required = [
 ];
 for (const [label, marker] of required) if (!workflow.includes(marker)) throw new Error(`Release workflow is missing the ${label} gate.`);
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-if (packageJson.version !== "0.1.5") throw new Error(`Release version must remain 0.1.5; found ${packageJson.version}.`);
+const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, "apps", "desktop", "package.json"), "utf8"));
+if (!/^\d+\.\d+\.\d+$/.test(packageJson.version)) throw new Error(`Release version must be a stable semantic version; found ${packageJson.version}.`);
+if (desktopPackage.version !== packageJson.version) throw new Error(`Root and desktop package versions differ (${packageJson.version} vs ${desktopPackage.version}).`);
+for (const artifact of [`Skai-Desktop-${packageJson.version}-Setup-x64.exe`, `Skai-Desktop-${packageJson.version}-x64.AppImage`]) {
+  if (!workflow.includes(artifact)) throw new Error(`Release workflow does not publish the versioned artifact ${artifact}.`);
+}
 console.log("Release workflow contains signing, Windows lifecycle, Linux AppImage, exact-artifact, and updater-metadata gates.");
 console.log("Cryptographic signing and clean-machine upgrade/rollback evidence still require the configured CI secrets and Windows/Ubuntu runners.");

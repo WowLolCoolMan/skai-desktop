@@ -13,7 +13,7 @@
 
 Skai Desktop is built for people who want AI to fit their work, instead of reshaping their work around a single chat box. Start with a question, a codebase, a document, or a creative idea. Choose a model, bring in context, work through the task, and stay in control of the result.
 
-> **Try the 0.1.5 testing release:** [Download from GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases/latest). The Windows release is unsigned; production code signing is deferred while the app is in active development. See [release readiness](docs/operations/RELEASE_READINESS.md) for verified status and remaining limits.
+> **Try the 0.1.6 testing release:** [Download from GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases/latest). The Windows release is unsigned; production code signing is deferred while the app is in active development. See [release readiness](docs/operations/RELEASE_READINESS.md) for verified status and remaining limits.
 
 ## Why switch to Skai?
 

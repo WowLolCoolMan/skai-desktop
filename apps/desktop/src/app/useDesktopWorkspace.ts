@@ -189,7 +189,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     localStorage.setItem("skai.agentMode", mode);
     const matchingConversation = chat.conversations.find((conversation) => (conversation.mode ?? "ChatBot") === mode);
     if (matchingConversation) chat.selectConversation(matchingConversation.id);
-    else { chat.startNewChat(); chat.setResponseMode(mode === "Coding Agent" ? "coding" : "think"); }
+    else { chat.startNewChat(); chat.setResponseMode(mode === "Coding Agent" ? "coding" : "think", ""); }
     onNavigate("chat");
   }, [agentMode, chat, onNavigate]);
 

@@ -75,7 +75,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     setWorkspaceTabs((current) => [...current, tab].slice(-16));
     setActiveWorkspaceTabId(tab.id);
     chat.startNewChat();
-    chat.setResponseMode(codingRoute ? "coding" : "think");
+    chat.setResponseMode(codingRoute ? "coding" : "think", "");
     onNavigate(codingRoute ? "coding" : "chat");
   }, [agentMode, chat, onNavigate]);
   const openNewProjectThread = useCallback((project: import("../../shared/contracts").DesktopProject) => {
@@ -91,7 +91,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     setAgentModeState("Coding Agent");
     localStorage.setItem("skai.agentMode", "Coding Agent");
     chat.startNewChat();
-    chat.setResponseMode("coding");
+    chat.setResponseMode("coding", "");
     const existing = workspaceTabs.find((tab) => tab.projectId === project.id);
     const tabId = existing?.id ?? createWorkspaceTabId();
     const tab: WorkspaceSessionTab = { id: tabId, title: "New coding thread", route: "coding", conversationId: null, projectId: project.id };
@@ -123,11 +123,18 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
         setAgentModeState(conversation.mode === "Coding Agent" ? "Coding Agent" : "ChatBot");
         localStorage.setItem("skai.agentMode", conversation.mode === "Coding Agent" ? "Coding Agent" : "ChatBot");
         chat.selectConversation(tab.conversationId);
-        if (conversation.mode === "Coding Agent") chat.setResponseMode("coding", conversation.id);
+        chat.setResponseMode(
+          conversation.mode === "Coding Agent" ? "coding" : conversation.responseMode ?? "think",
+          conversation.id,
+        );
       }
     } else {
       chat.startNewChat();
-      if (tab.route === "coding" || tab.title === "New coding thread") chat.setResponseMode("coding");
+      const codingTab = tab.route === "coding" || tab.title === "New coding thread";
+      const mode = codingTab ? "Coding Agent" : "ChatBot";
+      setAgentModeState(mode);
+      localStorage.setItem("skai.agentMode", mode);
+      chat.setResponseMode(codingTab ? "coding" : "think", "");
     }
     const project = tab.projectId ? coding.projects.find((item) => item.id === tab.projectId) : null;
     if (project) {
@@ -137,7 +144,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
       if (!tab.conversationId && tab.route === "coding") ensureProjectThread(project, tab.id);
     }
     onNavigate(tab.route);
-  }, [chat, coding, ensureProjectThread, onNavigate]);
+  }, [chat, coding, ensureProjectThread, onNavigate, setAgentModeState]);
   const closeWorkspaceTabs = useCallback((tabIds: string[]) => {
     const closing = workspaceTabs.filter((item) => tabIds.includes(item.id));
     if (!closing.length) return;
@@ -197,7 +204,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
       chat.setResponseMode("coding", projectThread.id);
     } else {
       chat.startNewChat();
-      chat.setResponseMode("coding");
+      chat.setResponseMode("coding", "");
     }
     const tab: WorkspaceSessionTab = { id: createWorkspaceTabId(), title: projectThread?.title ?? "New coding thread", route: "coding", conversationId: projectThread?.id ?? null, projectId: project.id };
     setWorkspaceTabs((current) => [...current, tab].slice(-16));
@@ -241,7 +248,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
       const mode = codingThread ? "Coding Agent" : "ChatBot";
       setAgentModeState(mode);
       localStorage.setItem("skai.agentMode", mode);
-      chat.setResponseMode(codingThread ? "coding" : "think");
+      chat.setResponseMode(codingThread ? "coding" : "think", "");
     }
     const project = restoredTab.projectId ? coding.projects.find((item) => item.id === restoredTab.projectId) : undefined;
     const shouldNavigateToWorkspace = route === "chat" || route === "coding";
@@ -261,7 +268,22 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
   }, [activeWorkspaceTabId, workspaceTabs]);
   useEffect(() => { saveClosedWorkspaceTabs(closedWorkspaceTabs); }, [closedWorkspaceTabs]);
   useEffect(() => {
+    if (!workspaceSessionRestored || route !== "chat") return;
+    const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTabId);
+    if (!activeTab?.projectId) return;
+    const chatTab = [...workspaceTabs].reverse().find((tab) => !tab.projectId && tab.route === "chat");
+    if (chatTab) {
+      if (chatTab.id !== activeWorkspaceTabId) selectWorkspaceTab(chatTab);
+      return;
+    }
+    const replacement: WorkspaceSessionTab = { id: createWorkspaceTabId(), title: "New chat", route: "chat", conversationId: null, projectId: null };
+    setWorkspaceTabs((current) => [...current, replacement].slice(-16));
+    selectWorkspaceTab(replacement);
+  }, [activeWorkspaceTabId, route, selectWorkspaceTab, workspaceSessionRestored, workspaceTabs]);
+  useEffect(() => {
     if (!workspaceSessionRestored || (route !== "chat" && route !== "coding")) return;
+    const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTabId);
+    if (route === "chat" && activeTab?.projectId) return;
     const codingRoute = route === "coding";
     const codingConversation = coding.selectedProject && chat.conversationId && chat.activeConversation?.id === chat.conversationId
       && chat.activeConversation.projectId === coding.selectedProject.id

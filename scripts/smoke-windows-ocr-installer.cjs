@@ -4,7 +4,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 if (process.platform !== "win32") throw new Error("The installed OCR smoke must run on Windows.");
-const installer = path.resolve(process.argv[2] || path.join(__dirname, "..", "dist", "installer", "win-x64", "Skai-Desktop-0.1.5-Setup-x64.exe"));
+const installer = path.resolve(process.argv[2] || path.join(__dirname, "..", "dist", "installer", "win-x64", "Skai-Desktop-0.1.6-Setup-x64.exe"));
 if (!fs.existsSync(installer)) throw new Error(`Windows installer not found: ${installer}`);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "skai-windows-ocr-installer-"));
 const installDir = path.join(scratch, "installed-app");

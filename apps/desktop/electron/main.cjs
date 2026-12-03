@@ -1141,7 +1141,7 @@ const allowedMethods = new Set([
     "voice.speak", "voice.credentials.save", "voice.credentials.status", "voice.credentials.remove", "voice.stop", "voice.status", "marketplace.catalog",
     "marketplace.image-assets.search", "marketplace.image-assets.list", "marketplace.image-assets.install", "marketplace.image-assets.remove", "marketplace.models.search",
     "marketplace.models.install.start", "marketplace.models.install.status", "marketplace.models.install.cancel", "marketplace.models.remove", "system.capacity", "airllm.status",
-    "airllm.install.start", "airllm.install.status", "airllm.install.cancel", "corpus.list", "corpus.search", "corpus.upsert", "corpus.remove", "voice.kokoro.install.start",
+    "airllm.install.start", "airllm.install.status", "airllm.install.cancel", "airllm.remove", "corpus.list", "corpus.search", "corpus.upsert", "corpus.remove", "voice.kokoro.install.start",
     "voice.kokoro.install.status", "voice.chatterbox.install.start", "voice.chatterbox.install.status", "voice.chatterbox.remove", "voice.piper.install.start", "voice.piper.install.status",
     "voice.pocket.install.start", "voice.pocket.install.status", "voice.qwen3.install.start", "voice.qwen3.install.status", "voice.qwen3.remove", "voice.whisper.install.start",
     "voice.whisper.install.status", "voice.whisper.transcribe", "voice.whisper.transcribe.cancel", "workspace.pickFolder", "model.transformers.list", "model.transformers.plan", "model.transformers.start", "model.transformers.status", "model.transformers.cancel", "marketplace.internet.search",

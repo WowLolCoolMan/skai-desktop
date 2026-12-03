@@ -1,8 +1,8 @@
-# Skai Desktop first-release readiness
+# Skai Desktop 0.1.6 release readiness
 
 Last audited: 2026-12-03
 
-Target release: **0.1.5**. Status: **release candidate; unsigned testing release pending CI and artifact publication**.
+Target release: **0.1.6**. Status: **candidate preparation; CI and exact Windows/Linux 0.1.6 artifact acceptance are still required**.
 
 ## Ready now
 
@@ -41,12 +41,12 @@ documentation link after commit `21cb70f8` was pushed to `main`. See
 
 ## Release blockers
 
-1. Code signing is intentionally deferred by the owner until the app is more complete. The published 0.1.4 installers are unsigned testing artifacts; trusted Authenticode and Linux signing keys plus signed-artifact lifecycle validation remain future production work.
+1. Code signing is intentionally deferred by the owner until the app is more complete. The published 0.1.5 installers are unsigned testing artifacts; trusted Authenticode and Linux signing keys plus signed-artifact lifecycle validation remain future production work. The configured 0.1.6 testing lane is also unsigned.
 2. Add a fail-closed cryptographic signature for update metadata; currently the binary digest is checked against metadata delivered over GitHub HTTPS, while GPG signatures are not checked by the app's updater.
 3. Exercise Linux updates on a supported desktop and validate rollback on the current-source build. The isolated loopback-feed smoke has verified update/install/reopen/rollback against a synthetic 0.1.3 baseline using current updater-enabled code. Separately, the published-feed smoke downloaded, verified, installed, and reopened the public 0.1.4 AppImage from an isolated synthetic baseline while preserving its profile marker. Published v0.1.4 predates in-app rollback; native Linux desktop/compositor behavior remains unverified.
 4. Complete exact-artifact keyboard, accessibility, contrast, Linux compositor, and platform acceptance. Cloud model routing is deliberately outside the product boundary and is not a release blocker.
 
-The Windows smoke suite (22 staged checks), pet-focused checks, packaged UI matrix, focused Coding/Monaco acceptance, five-run fresh-launch release loop, unsigned installer lifecycle, local-feed Windows and Linux update/install/rollback smokes, published Linux feed update/install/reopen smoke, and headless Linux AppImage smoke pass. Release 0.1.4 is published as an unsigned testing build. Native Linux desktop/updater acceptance and remaining live platform/accessibility review are open. Production signing and signed updater metadata are deferred hardening work. The packaged Linux voice smoke also found no installed on-device `en-US` speech pack; recognition correctly stayed local and reported unavailable.
+The published v0.1.5 release is an unsigned testing build. The 0.1.6 candidate is not published; its Windows package, clean-machine lifecycle, Ubuntu AppImage, and Linux exact-artifact gates remain to be run on the final versioned source. Historical 0.1.4 feed and installer evidence does not count as 0.1.6 acceptance. Native Linux desktop/updater acceptance and remaining live platform/accessibility review are open. Production signing and signed updater metadata are deferred hardening work. The packaged Linux voice smoke also found no installed on-device `en-US` speech pack; recognition correctly stayed local and reported unavailable.
 
 ## Unverified platforms and integrations
 

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+- Refined everyday Chat layout and composer hierarchy, including clearer endpoint-locality status and more usable controls at compact window sizes.
+- Kept Coding threads, project context, split panes, editor access, and thread navigation aligned to the active workspace.
+
+### Fixed
+- Preserved Chat drafts and scroll position across workspace navigation and retained prompts after failed sends.
+- Added the missing Electron bridge permission for removing a managed AirLLM runtime.
+- Made agent-host protocol smoke capacity-aware while retaining FIFO dispatch assertions.
+
 ## [0.1.5] - 2026-11-30
 
 ### Added
@@ -132,3 +141,4 @@
 [0.1.3]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.2...v0.1.3
 [0.1.4]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.3...v0.1.4
 [0.1.5]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.4...v0.1.5
+[Unreleased]: https://github.com/WowLolCoolMan/skai-desktop/compare/v0.1.5...HEAD

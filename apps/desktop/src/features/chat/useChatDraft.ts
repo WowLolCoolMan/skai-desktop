@@ -61,8 +61,8 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
   }, [tabId]);
 
   useEffect(() => {
-    localStorage.setItem(chatDraftKey(tabId), draft);
     if (hydrationRef.current !== tabId) return;
+    localStorage.setItem(chatDraftKey(tabId), draft);
     const timer = window.setTimeout(() => {
       void saveChatDraft({ tabId, draft: latestDraftRef.current, attachments: latestAttachmentsRef.current, updatedAt: Date.now() }).then((saved) => {
         if (tabRef.current === tabId) setPersistenceWarning(saved ? null : "This draft could not be saved locally. It may be too large or local storage may be unavailable.");

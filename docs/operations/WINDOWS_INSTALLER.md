@@ -1,9 +1,9 @@
 # Windows installer release evidence
 
-See the [release guide](RELEASING.md) for the complete 0.1.5 release flow and
+See the [release guide](RELEASING.md) for the complete 0.1.6 release flow and
 the [in-app update contract](ROLLING_UPDATES.md).
 
-Target installer: `Skai-Desktop-0.1.5-Setup-x64.exe` (per-user NSIS). The installer creates Start menu and desktop shortcuts, permits install-location selection, and retains user data on uninstall.
+Target installer: `Skai-Desktop-0.1.6-Setup-x64.exe` (per-user NSIS). The installer creates Start menu and desktop shortcuts, permits install-location selection, and retains user data on uninstall.
 
 ## Local lifecycle smoke
 
@@ -28,11 +28,11 @@ Under the same page's **Variables** tab, add:
 - `PACKAGED_SMOKE_READY`: `true` after exact artifact smoke is accepted.
 - `ELECTRON_PACKAGED_READY`: `true` after the supported platform/package checks are accepted.
 
-After the fixes and acceptance gates are complete, the `v0.1.5` tag triggers the release workflow. It signs the Windows app, Agent Host, installer, and uninstaller, then verifies signatures and lifecycle behavior. Review the published `windows-install-lifecycle-evidence.json`, signature manifest, and checksums. Do not create the tag while the release gates are failing.
+After the fixes and acceptance gates are complete, the `v0.1.6` tag triggers the release workflow. The configured `RELEASE_UNSIGNED_TEST=true` lane is for unsigned testing artifacts; it must not claim trusted signatures. If signing is enabled later, the workflow signs the Windows app, Agent Host, installer, and uninstaller, then verifies signatures and lifecycle behavior. Review the published `windows-install-lifecycle-evidence.json`, signature manifest, and checksums. Do not create the tag while the release gates are failing.
 
 ## Remaining acceptance
 
-- A trusted signed 0.1.5 installer and signed install/upgrade/uninstall evidence.
+- A clean 0.1.5 → 0.1.6 install/upgrade/uninstall run with exact-artifact evidence. The published testing lane is unsigned; do not label it trusted or signed.
 - Visual review of 14 Axe contrast checks across eight gradient patterns. Axe cannot resolve the gradient backgrounds, and the current packaged audit reports zero WCAG violations; this remains open for manual review. Skip-link and main-landmark checks pass.
 - Manual keyboard and Narrator/assistive-technology acceptance.
 - Live Windows version coverage and Linux compositor/distro acceptance described in [Production readiness gaps](PRODUCTION_READINESS_GAPS.md).
