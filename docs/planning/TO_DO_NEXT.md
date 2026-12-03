@@ -19,6 +19,17 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Stale AirLLM startup-frame suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A saved optional-provider preference now normalizes to the
+  ordinary local provider for the initial renderer frame. Settings hydration
+  retains the requested AirLLM value for recovery guidance and restores it only
+  after the runtime reports ready.
+- **Evidence:** Typecheck, production build, renderer-bundle check, Electron
+  packaging, and the forced-clean packaged artifact smoke passed; see
+  Acceptance Evidence Slice 74.
+
 ### Separate built-in and optional local-provider contracts — completed in this slice
 
 - **Status / owner:** Done · Codex

@@ -1459,3 +1459,22 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: this is a renderer
   contract hardening slice; installed AirLLM inference and platform-specific
   runtime behavior remain open.
+
+### Slice 74 — Stale AirLLM startup-frame suppression
+
+- Outcome: the initial renderer provider is normalized to an ordinary local
+  route when a saved AirLLM preference is present. Agent Host settings hydration
+  still retains the requested optional provider for the Settings recovery
+  warning and restores it only after a ready status response, so a stale
+  profile cannot briefly advertise an unavailable AirLLM route on first paint.
+- Success check: `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run check:renderer-bundle`, `npm run package:electron`, and the forced-
+  clean `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact`
+  passed on 2026-12-02. The artifact reported `providerLabelBeforeOpen:
+  "MODEL · OLLAMA"`, no AirLLM Chat/Discover/Integrations leakage, and the
+  Marketplace `Install optional runtime` action.
+- Failure check: a stale optional-provider profile producing an AirLLM label
+  before readiness hydration, or losing the Settings recovery path, fails this
+  slice.
+- Unverified platforms, integrations, or hardware: installed AirLLM inference
+  and platform-specific runtime behavior remain open.
