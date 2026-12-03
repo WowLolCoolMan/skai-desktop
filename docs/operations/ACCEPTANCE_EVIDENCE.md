@@ -1970,3 +1970,24 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: installed AirLLM model
   discovery and inference, live external providers, and native compositor or
   accessibility acceptance remain open.
+
+### Slice 103 — Coding file-index and Markdown preview acceptance race
+
+- Outcome: The packaged Coding/Monaco acceptance path now waits for the
+  asynchronous project file index before reading the seeded README.md entry.
+  This removes a transient false failure in Files & Changes while keeping the
+  real workflow intact: select the project, open README.md, edit in Monaco,
+  switch to the safe Markdown preview, return to Editor, save, and undo.
+- Success check: `node --check scripts/smoke-electron-ui-matrix.cjs` and the
+  focused packaged run passed on 2026-12-03 with
+  `UI_MATRIX_QUICK=1 UI_MATRIX_VIEWPORT=1440x900 UI_MATRIX_ROUTE=coding
+  UI_MATRIX_EXERCISE_CODING=1 UI_MATRIX_EXERCISE_CODING_PANELS=1 npm run
+  smoke:electron:ui-matrix`. The run recorded Monaco first-use and Markdown
+  language-load timings, completed the Markdown preview assertion, and passed
+  the edit/save/undo persistence checks with no renderer runtime errors.
+- Failure check: a missing README entry after the bounded hydration wait, an
+  empty or unsafe Markdown preview, or a failed Monaco persistence/undo check
+  is a regression. The smoke reports only bounded DOM state on failure.
+- Unverified platforms, integrations, or hardware: native non-Windows
+  compositor/accessibility behavior, live external project folders, and the
+  separate loopback Side chat model fixture remain open.

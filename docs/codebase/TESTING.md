@@ -81,6 +81,12 @@ npm run smoke:agent-host
   IDs. The focused packaged Coding smoke advertises
   `legacy/airllm-fixture` from its loopback `/models` response and emits
   `[coding-airllm-legacy-id-boundary]` when the ID stays hidden.
+- The Coding panel smoke waits for delayed `project.files` hydration before
+  selecting `README.md`; this avoids asserting against a transient empty
+  Files & Changes DOM. It then verifies the safe Markdown preview contains
+  readable content, returns to Monaco, and completes the existing save/undo
+  persistence path. The wait is bounded (60 × 100 ms) and failure diagnostics
+  report only visible panel state.
 - Coding task history applies the same fail-closed display rule: task model
   context, delegated child-agent labels, and the active project-agent roster
   replace stale unavailable AirLLM metadata with `Optional runtime unavailable`.

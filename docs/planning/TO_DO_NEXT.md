@@ -19,6 +19,18 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Coding file-index and Markdown preview acceptance race — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged Coding/Monaco smoke now waits for the asynchronous
+  project file index before selecting README.md. This keeps the acceptance
+  path deterministic while preserving the real user workflow: Files & Changes
+  → README.md → Monaco → Preview. The failure diagnostic remains bounded to
+  visible project state and does not expose file contents or machine paths.
+- **Evidence:** Focused packaged Coding panel smoke passed on 2026-12-03 with
+  the delayed file-index fixture, Markdown preview, Monaco edit persistence,
+  save, and undo checks; see Acceptance Evidence Slice 103.
+
 ### Provider-less AirLLM model-ID boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

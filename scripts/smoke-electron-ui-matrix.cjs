@@ -1504,8 +1504,18 @@ async function main() {
             await selectPanel("Files & Changes");
             const filesViewButton = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .coding-files-changes-switch button')].find((item) => { const rect = item.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && item.textContent?.trim() === 'Files'; }); button?.click(); return Boolean(button); })()`);
             if (!filesViewButton) throw new Error("Files & Changes did not expose a visible Files view before the Monaco acceptance path.");
-            const readmeButton = await cdp.evaluate(`([...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .project-file-item')].find((button) => button.innerText.includes('README.md'))?.getAttribute('title') ?? null)`);
-            if (!readmeButton) throw new Error("Files & Changes did not show the seeded README.md.");
+            let readmeButton = null;
+            for (let attempt = 0; attempt < 60 && !readmeButton; attempt += 1) {
+              readmeButton = await cdp.evaluate(`([...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .project-file-item')].find((button) => button.innerText.includes('README.md'))?.getAttribute('title') ?? null)`);
+              if (!readmeButton) await sleep(100);
+            }
+            if (!readmeButton) throw new Error(`Files & Changes did not show the seeded README.md: ${JSON.stringify(await cdp.evaluate(`(() => ({
+              panel: document.querySelector('.coding-project-browser.is-files-changes-panel')?.innerText?.slice(0, 1200) ?? null,
+              project: document.querySelector('.coding-project-heading strong')?.textContent?.trim() ?? null,
+              projectId: document.querySelector('.coding-session-grid')?.getAttribute('data-project-id') ?? null,
+              fileCount: document.querySelector('.coding-explorer-section-heading span')?.textContent?.trim() ?? null,
+              buttons: [...document.querySelectorAll('.coding-files-changes-switch button')].map((button) => ({ text: button.textContent?.trim(), pressed: button.getAttribute('aria-pressed') })),
+            }))()`))}`);
             await cdp.evaluateWith(function (fileName) { [...document.querySelectorAll('.coding-project-browser.is-files-changes-panel .project-file-item')].find((item) => item.title === fileName)?.click(); return 1; }, readmeButton);
             await selectPanel("Editor");
             const monacoReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const editor = document.querySelector('.coding-project-browser.is-editor-panel'); const tree = editor?.querySelector('.project-file-explorer'); const width = editor?.getBoundingClientRect().width ?? 0; if (editor?.querySelector('.monaco-editor') && editor.querySelector('.file-editor-heading')?.innerText.includes('README.md') && tree && (width <= 620 ? getComputedStyle(tree).display === 'none' : getComputedStyle(tree).display !== 'none')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);

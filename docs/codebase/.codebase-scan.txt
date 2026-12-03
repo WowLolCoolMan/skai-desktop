@@ -403,4 +403,9 @@ Security: SECURITY.md
 === PERFORMANCE & TESTING ===
 No performance testing configs detected.
 
+=== RECENT ACCEPTANCE SLICE (2026-12-03) ===
+scripts/smoke-electron-ui-matrix.cjs: bounded wait for async Coding project-file hydration before README/Markdown preview checks.
+apps/desktop/src/features/coding/CodingSessionView.tsx: Files & Changes, Monaco, and safe Markdown preview workflow under test.
+docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 103 recorded.
+
 === SCAN COMPLETE ===
