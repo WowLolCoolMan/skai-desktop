@@ -26,6 +26,10 @@ let appLog = "";
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "skai-ui-matrix-"));
 const exerciseTaskProgress = process.env.UI_MATRIX_EXERCISE_TASK_PROGRESS === "1";
 const exerciseGitReview = process.env.UI_MATRIX_EXERCISE_GIT_REVIEW === "1";
+const exerciseLiveLocalChat = process.env.UI_MATRIX_EXERCISE_LIVE_LOCAL_CHAT === "1";
+const liveLocalModel = process.env.UI_MATRIX_LIVE_LOCAL_MODEL || "qwen3:14b";
+const liveLocalEndpoint = "http://127.0.0.1:11434/v1";
+const liveLocalReplyToken = `SKAI-LOCAL-ONLY-${Date.now().toString(36)}`;
 const exerciseChatSchedule = process.env.UI_MATRIX_EXERCISE_CHAT_SCHEDULE === "1";
 const exerciseScheduledPage = process.env.UI_MATRIX_EXERCISE_SCHEDULED_PAGE === "1";
 const exerciseProjectCreate = process.env.UI_MATRIX_EXERCISE_PROJECT_CREATE === "1";
@@ -226,7 +230,7 @@ function connect(url) {
           returnByValue: true,
           awaitPromise: true,
         });
-        if (result.exceptionDetails) throw new Error(`evaluateWith: ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`);
+        if (result.exceptionDetails) throw new Error(`evaluateWith ${functionDeclaration.name || "anonymous"}(${functionDeclaration.toString().slice(0, 180)}): ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`);
         return result.result?.value;
       } finally {
         try { await send("Runtime.releaseObject", { objectId }); } catch { /* Releasing a test-only remote handle is best effort. */ }
@@ -339,7 +343,7 @@ const settingsSource = fs.readFileSync(path.join(__dirname, "..", "apps", "deskt
 const settingsCategorySource = settingsSource.match(/const categories = \[([^\]]+)\] as const;/)?.[1] ?? "";
 const settingsCategories = [...settingsCategorySource.matchAll(/"([^\"]+)"/g)].map((match) => match[1]);
 if (settingsCategories.length < 5) throw new Error("Could not read the settings categories from SettingsPage.tsx.");
-const captureDirectory = path.join(__dirname, "..", ".tmp", "ui-matrix-review");
+const captureDirectory = path.resolve(process.env.UI_MATRIX_CAPTURE_DIR || path.join(__dirname, "..", ".tmp", "ui-matrix-review"));
 let uiEvidenceContext = null;
 const originalWriteFileSync = fs.writeFileSync.bind(fs);
 fs.writeFileSync = (target, data, options) => {
@@ -398,6 +402,14 @@ function workspaceAgentHostPids(rootPid) {
 }
 
 async function main() {
+  if (exerciseLiveLocalChat) {
+    const tagsResponse = await fetch("http://127.0.0.1:11434/api/tags");
+    if (!tagsResponse.ok) throw new Error(`Live local Chat requires the already-running Ollama service; /api/tags returned HTTP ${tagsResponse.status}. No model was downloaded.`);
+    const tags = await tagsResponse.json();
+    const installedModel = tags.models?.find((item) => item.name === liveLocalModel || item.model === liveLocalModel);
+    if (!installedModel) throw new Error(`Live local Chat requires installed model ${liveLocalModel}; it is not present in Ollama /api/tags. No model was downloaded.`);
+    console.log(`[live-local-model-installed] ${JSON.stringify({ model: liveLocalModel, endpoint: liveLocalEndpoint, installedId: installedModel.digest })}`);
+  }
   port = await findAvailablePort();
   child = spawn(executable, [`--remote-debugging-port=${port}`, `--user-data-dir=${path.join(temp, "electron")}`, `--skai-isolated-smoke-app-data=${path.join(temp, "appdata")}`, "--disable-gpu", ...voiceFixtureArgs, ...displayBackendArgs], { cwd: path.dirname(executable), env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", (chunk) => { appLog = (appLog + chunk).slice(-20000); });
@@ -430,9 +442,10 @@ async function main() {
 
   // Long, awkward content: long titles, unbroken tokens, wide code, tables, many chats, long project names.
   phase = "seed";
-  const captureMode = process.env.UI_MATRIX_CAPTURE === "1" || process.env.UI_MATRIX_EXERCISE_CHAT_COLLABORATION === "1" || exercisePersona || exerciseContextBudget;
+  const captureMode = process.env.UI_MATRIX_CAPTURE === "1" || exerciseLiveLocalChat || process.env.UI_MATRIX_EXERCISE_CHAT_COLLABORATION === "1" || exercisePersona || exerciseContextBudget;
   const exerciseChatActions = process.env.UI_MATRIX_EXERCISE_CHAT_ACTIONS === "1";
   const exerciseChatBase = process.env.UI_MATRIX_EXERCISE_CHAT_BASE === "1";
+  const exerciseComposerLayout = process.env.UI_MATRIX_EXERCISE_COMPOSER_LAYOUT === "1";
   const exerciseDocuments = process.env.UI_MATRIX_EXERCISE_DOCUMENTS === "1";
   const exerciseChatSearch = process.env.UI_MATRIX_EXERCISE_CHAT_SEARCH === "1";
   const exerciseTaskPlan = process.env.UI_MATRIX_EXERCISE_TASK_PLAN === "1";
@@ -470,7 +483,7 @@ async function main() {
       fs.writeFileSync(path.join(seedProject, "src", "plan.ts"), "export const gardenPlan = { columns: 2, spacing: 12 };\n");
     }
   }
-  const seeded = await cdp.evaluateWith(async function(captureMode, longTitle, longWord, seedProject, includeCodingFixture, exerciseChatSchedule, exerciseDocuments, exerciseChatSearch, exerciseChatActions, exerciseChatBase, exerciseWorkspaceSearch) {
+  const seeded = await cdp.evaluateWith(async function(captureMode, longTitle, longWord, seedProject, includeCodingFixture, exerciseChatSchedule, exerciseDocuments, exerciseChatSearch, exerciseChatActions, exerciseChatBase, exerciseWorkspaceSearch, exerciseLiveLocalChat, liveLocalModel, liveLocalEndpoint) {
     const r = (m, p) => window.skaiAgent.request(m, p);
     const results = [];
     results.push(await r("conversation.save", { title: longTitle, messages: [{ role: "user", content: captureMode ? "Help me plan a low-maintenance herb garden for a sunny patio." : `Unbroken token: ${longWord}` }, { role: "assistant", content: captureMode ? "Start with basil, thyme, and parsley in containers with good drainage. Check the soil before watering and group pots by sunlight needs." : "Code:\n\n```bash\necho " + "x".repeat(260) + "\n```\n\n| one | two | three | four | five |\n|---|---|---|---|---|\n| " + "data ".repeat(12) + "| b | c | d | e |\n\nURL https://example.invalid/" + "path/".repeat(40) }] }));
@@ -482,6 +495,22 @@ async function main() {
     results.push(await r("scheduled.create", { prompt: captureMode ? "Review the herb garden plan" : `${longTitle} ${longWord}`, dueAt: new Date(Date.now() + 3600000).toISOString(), repeatEveryMinutes: 60, dryRunCompleted: true, triggerType: "schedule", overlapPolicy: "skip" }));
     const project = await r("project.save", { name: captureMode ? "Skai Starter Project" : "Revision 4 coding fixture", folderPaths: [seedProject] });
     results.push(project);
+    if (exerciseLiveLocalChat) results.push(await r("conversation.save", { title: "Draft preservation fixture B", mode: "ChatBot", responseMode: "think", messages: [{ role: "user", content: "Keep this second chat independent while I visit a project." }, { role: "assistant", content: "Second chat scroll checkpoint.\n\n".repeat(70) }] }));
+    if (exerciseLiveLocalChat) {
+      const inventory = await r("models.list", { provider: "Ollama", endpoint: liveLocalEndpoint });
+      if (!inventory.ok) results.push(inventory);
+      else {
+        const models = Array.isArray(inventory.result) ? inventory.result : [];
+        // Model availability is established by its ID. Provider is nullable in
+        // local inventory responses and must not be used as the missing-model signal.
+        const installed = models.find((item) => item?.model === liveLocalModel);
+        if (!installed) results.push({ ok: false, error: { message: `Ollama reports ${liveLocalModel} installed, but models.list did not return that model ID.` } });
+        else {
+          results.push(await r("settings.save", { provider: "Ollama", endpoint: liveLocalEndpoint, model: liveLocalModel }));
+          results.push({ ok: true, result: { liveLocalModel: installed.model, inventoryProvider: installed.provider ?? null, inventoryProviderWasNull: installed.provider == null } });
+        }
+      }
+    }
     if (project.ok && includeCodingFixture) results.push(await r("conversation.save", { title: "Review the starter project", mode: "Coding Agent", responseMode: "coding", projectId: project.result?.id, messages: [{ role: "user", content: "Review this project structure and suggest the next small improvement." }, { role: "assistant", content: "I’ll inspect the existing files, then outline a focused change and how to verify it." }] }));
     if (captureMode && results[0]?.result?.id) results.push(await r("conversation.save", { id: results[0].result.id, title: longTitle, mode: "ChatBot", responseMode: "think", messages: [{ role: "user", content: "Help me plan a low-maintenance herb garden for a sunny patio." }, { role: "assistant", content: "Start with basil, thyme, and parsley in containers with good drainage. Check the soil before watering and group pots by sunlight needs." }] }));
     if (captureMode && exerciseChatSchedule && results[0]?.result?.id) results.push(await r("scheduled.create", { prompt: "Give me a weekly summary of key updates, progress, and next steps.", conversationId: results[0].result.id, dueAt: new Date(Date.now() + 86400000).toISOString(), repeatEveryMinutes: 10080, workspaceMode: "ChatBot", dryRunCompleted: true, triggerType: "schedule", overlapPolicy: "skip" }));
@@ -514,7 +543,7 @@ async function main() {
       if (archived.ok && archived.result?.id) results.push(await r("conversation.metadata.save", { id: archived.result.id, archived: true }));
     }
     return results;
-  }, captureMode, longTitle, longWord, seedProject, includeCodingFixture, exerciseChatSchedule, exerciseDocuments, exerciseChatSearch, exerciseChatActions, exerciseChatBase, exerciseWorkspaceSearch);
+  }, captureMode, longTitle, longWord, seedProject, includeCodingFixture, exerciseChatSchedule, exerciseDocuments, exerciseChatSearch, exerciseChatActions, exerciseChatBase, exerciseWorkspaceSearch, exerciseLiveLocalChat, liveLocalModel, liveLocalEndpoint);
   if (!Array.isArray(seeded) || seeded.some((result) => result?.ok !== true)) throw new Error(`Seeding the throwaway profile failed: ${JSON.stringify(seeded)}`);
   const codingProject = seeded.find((result) => {
     const project = result?.result;
@@ -774,7 +803,7 @@ async function main() {
           }, captureMode ? "Skai Starter Project" : "Revision 4 coding fixture");
           if (!selectedProject) throw new Error("Terminal could not select the seeded project.");
           const workspaceReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const files = document.querySelector('.terminal-files-card'); if (files?.innerText.includes('README.md') && document.querySelector('.terminal-workspace-main input[aria-label="Terminal command"]')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
-          if (!workspaceReady) throw new Error(`Terminal did not load the selected project's files and command field: ${JSON.stringify(await cdp.evaluate(`(() => ({ files: document.querySelector('.terminal-files-card')?.innerText, main: document.querySelector('.terminal-workspace-main')?.innerText?.slice(0, 400) }))()`))}`);
+          if (!workspaceReady) throw new Error(`Terminal did not load the selected project's files and command field: ${JSON.stringify(await cdp.evaluate(`(() => ({ filesVisible: Boolean(document.querySelector('.terminal-files-card')), mainVisible: Boolean(document.querySelector('.terminal-workspace-main')) }))()`))}`);
           const workspaceGeometry = await cdp.evaluate(`(() => { const main = document.querySelector('.terminal-workspace-main')?.getBoundingClientRect(); const inspector = document.querySelector('.terminal-workspace-inspector')?.getBoundingClientRect(); const rect = (r) => r && ({ x: r.x, y: r.y, width: r.width, height: r.height, right: r.right }); return { main: rect(main), inspector: rect(inspector), columns: getComputedStyle(document.querySelector('.terminal-workspace-grid')).gridTemplateColumns }; })()`);
           if (!workspaceGeometry.main || !workspaceGeometry.inspector || workspaceGeometry.main.width < 650 || workspaceGeometry.inspector.width < 260 || Math.abs(workspaceGeometry.main.y - workspaceGeometry.inspector.y) > 3) throw new Error(`Terminal, setup, and Files & Diffs did not share the intended workspace: ${JSON.stringify(workspaceGeometry)}`);
           const preflightButton = [...await cdp.evaluate(`([...document.querySelectorAll('.terminal-inspector-card button')].map((button) => button.textContent?.trim()))`)];
@@ -792,7 +821,7 @@ async function main() {
             const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
             fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-project-terminal-workspace-1440.png"), Buffer.from(screenshot.data, "base64"));
           }
-          console.log(`[terminal-workspace] ${JSON.stringify({ layout: workspaceGeometry, preflight: "read-only", command, result: result.trim() })}`);
+          console.log(`[terminal-workspace] ${JSON.stringify({ layout: workspaceGeometry, preflight: "read-only", commandAccepted: Boolean(command), resultExitZero: result.includes("exit 0"), resultLength: result.length })}`);
         }
         if (route === "models" && process.env.UI_MATRIX_EXERCISE_MODEL_REVIEW === "1" && width === 1440 && height === 900) {
           const modelName = "qwen3:8b";
@@ -938,7 +967,7 @@ async function main() {
           const result = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const text = document.querySelector('.plugins-tool-call-result')?.innerText ?? ''; if (text.includes('north bed')) return text; await new Promise((r) => setTimeout(r, 75)); } return null; })()`);
           if (!result?.includes("inspect soil moisture before watering")) throw new Error(`The approved MCP read did not return its fixture result: ${JSON.stringify(result)}`);
           await cdp.evaluate(`(() => { window.scrollTo(0, 0); document.querySelectorAll('.app-content, .plugins-main').forEach((element) => { element.scrollTop = 0; }); return true; })()`);
-          console.log(`[mcp-review] ${JSON.stringify({ connected: true, tool: "read_garden_plan", approval: "explicit read approval", result: result.trim() })}`);
+          console.log(`[mcp-review] ${JSON.stringify({ connected: true, tool: "read_garden_plan", approval: "explicit read approval", resultAvailable: Boolean(result.trim()), resultLength: result.length })}`);
         }
         if (route === "marketplace" && process.env.UI_MATRIX_EXERCISE_INSTALLED_VOICE === "1" && width === 1440 && height === 900) {
           const opened = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Installed & updates'); if (!button) return false; button.click(); return true; })()`);
@@ -1122,17 +1151,28 @@ async function main() {
           }
           const projectReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if (document.querySelector('.coding-project-heading') && (document.querySelector('.coding-project-browser') || document.querySelector('.project-thread-panel'))) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!projectReady) throw new Error(`Coding workflow could not open the seeded project: ${JSON.stringify(await cdp.evaluate(`(() => ({ title: document.title, url: location.href, body: document.body.innerText.slice(0, 900), projectHeading: document.querySelector('.coding-project-heading')?.innerText ?? null, noProject: document.querySelector('.coding-no-project')?.innerText ?? null, addToSplit: Boolean(document.querySelector('.coding-split-launcher button')), projects: [...document.querySelectorAll('.project-directory-row')].map((row) => row.innerText) }))()`))}`);
+          const codingTabAction = await cdp.evaluate(`(() => ({ label: document.querySelector('.workspace-tab-new')?.getAttribute('aria-label') ?? null, title: document.querySelector('.workspace-tab-new')?.title ?? null }))()`);
+          if (codingTabAction.label !== "New side chat" || !codingTabAction.title?.startsWith("New side chat")) throw new Error(`A project Coding workspace must label its tab action as a side chat: ${JSON.stringify(codingTabAction)}`);
           const projectOverviewDisclosure = await cdp.evaluate(`(() => { const details = document.querySelector('.coding-project-overview-disclosure'); const summary = details?.querySelector(':scope > summary'); const box = details?.getBoundingClientRect(); const summaryBox = summary?.getBoundingClientRect(); return { exists: Boolean(details), open: details?.open ?? null, summary: summary?.innerText?.trim() ?? '', summaryVisible: Boolean(summaryBox && summaryBox.height > 0 && getComputedStyle(details).display !== 'none'), box: box && { y: box.y, height: box.height }, splitOpen: document.querySelector('.coding-session-grid')?.classList.contains('is-split-open') ?? false }; })()`);
-          if (!projectOverviewDisclosure.exists) throw new Error("The project metrics and actions must remain available in a project overview disclosure.");
+          if (!projectOverviewDisclosure.exists) throw new Error("The project metrics and actions must remain available in the Project details overview disclosure.");
           if (!projectOverviewDisclosure.splitOpen) {
-            if (projectOverviewDisclosure.open || !projectOverviewDisclosure.summaryVisible || !/(Project overview|Project details)/.test(projectOverviewDisclosure.summary)) throw new Error(`Project overview should begin as a compact, accessible disclosure before the workspace: ${JSON.stringify(projectOverviewDisclosure)}`);
+            if (projectOverviewDisclosure.open || !projectOverviewDisclosure.summaryVisible || !projectOverviewDisclosure.summary.startsWith("Project details")) throw new Error(`Project details should begin as a compact, accessible disclosure before the workspace: ${JSON.stringify(projectOverviewDisclosure)}`);
             await clickInRenderer(cdp, ".coding-project-overview-disclosure > summary");
             const overviewExpanded = await cdp.evaluate(`(async () => { for (let i = 0; i < 20; i++) { const details = document.querySelector('.coding-project-overview-disclosure'); if (details?.open && details.querySelector('.coding-project-metrics')) return true; await new Promise((r) => setTimeout(r, 25)); } return false; })()`);
-            if (!overviewExpanded) throw new Error("Opening Project overview did not reveal its metrics and quick actions.");
+            if (!overviewExpanded) throw new Error("Opening Project details did not reveal its metrics and quick actions.");
             await clickInRenderer(cdp, ".coding-project-overview-disclosure > summary");
             const overviewCollapsed = await cdp.evaluate(`document.querySelector('.coding-project-overview-disclosure')?.open === false`);
-            if (!overviewCollapsed) throw new Error("Closing Project overview did not restore its compact state.");
+            if (!overviewCollapsed) throw new Error("Closing Project details did not restore its compact state.");
           }
+          const sidebarShown = await cdp.evaluate(`(async () => { const sidebar = document.querySelector('#workspace-sidebar'); if (!sidebar?.querySelector('.sidebar-project-item-wrap')) { document.querySelector('.toolbar-sidebar-toggle[aria-label="Show sidebar"]')?.click(); } for (let index = 0; index < 40; index++) { if (document.querySelector('#workspace-sidebar .sidebar-project-item-wrap')) return true; await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
+          if (!sidebarShown) throw new Error("The Coding project sidebar did not render after opening it from the toolbar.");
+          const projectMenuEscape = await cdp.evaluate(`(async () => { const projectName = document.querySelector('.coding-project-heading strong')?.textContent?.trim() ?? ''; const rows = [...document.querySelectorAll('#workspace-sidebar .sidebar-project-item-wrap')]; const row = rows.find((item) => item.querySelector('.sidebar-project-item strong')?.textContent?.trim() === projectName); const trigger = row?.querySelector('.sidebar-project-menu-trigger'); trigger?.click(); for (let index = 0; index < 20; index++) { if (trigger?.getAttribute('aria-expanded') === 'true') break; await new Promise((resolve) => setTimeout(resolve, 10)); } return { projectName, rowNames: rows.map((item) => item.querySelector('.sidebar-project-item strong')?.textContent?.trim() ?? ''), opened: trigger?.getAttribute('aria-expanded') ?? null, menuLabel: document.querySelector('.sidebar-project-menu[role="menu"]')?.getAttribute('aria-label') ?? null }; })()`);
+          if (!projectMenuEscape || projectMenuEscape.opened !== "true") throw new Error(`Could not open the active project's sidebar actions menu: ${JSON.stringify(projectMenuEscape)}`);
+          const projectMenuFirstActionFocused = await cdp.evaluate(`(() => { const menu = document.querySelector('.sidebar-project-menu[role="menu"]'); return Boolean(menu && document.activeElement === menu.querySelector('button')); })()`);
+          await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+          await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+          const projectMenuEscapeResult = await cdp.evaluate(`(async () => { const trigger = [...document.querySelectorAll('.sidebar-project-menu-trigger')].find((item) => item.getAttribute('aria-expanded') === 'true') ?? [...document.querySelectorAll('.sidebar-project-menu-trigger')].find((item) => item.getAttribute('aria-expanded') === 'false' && document.activeElement === item); for (let index = 0; index < 40; index++) { if (!document.querySelector('.sidebar-project-menu[role="menu"]')) break; await new Promise((resolve) => setTimeout(resolve, 10)); } return { menuClosed: !document.querySelector('.sidebar-project-menu[role="menu"]'), triggerRestored: Boolean(trigger && document.activeElement === trigger), expanded: trigger?.getAttribute('aria-expanded') ?? null }; })()`);
+          if (!projectMenuFirstActionFocused || !projectMenuEscapeResult.menuClosed || !projectMenuEscapeResult.triggerRestored || projectMenuEscapeResult.expanded !== "false") throw new Error(`Escape must close the project menu and restore focus to its trigger: ${JSON.stringify({ focusedFirstAction: projectMenuFirstActionFocused, ...projectMenuEscapeResult })}`);
           const codingStack = await cdp.evaluate(`(() => { const page = document.querySelector('.coding-page-active'); return [...(page?.children ?? [])].map((element) => { const rect = element.getBoundingClientRect(); const style = getComputedStyle(element); return { className: element.className?.toString?.() ?? element.tagName, x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height), display: style.display, overflowY: style.overflowY, scrollHeight: element.scrollHeight, children: element.classList.contains('coding-health-banner') ? [...element.children].map((child) => { const r = child.getBoundingClientRect(), s = getComputedStyle(child); return { tag: child.tagName, className: child.className?.toString?.() ?? '', x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height), flex: s.flex, minWidth: s.minWidth, overflowWrap: s.overflowWrap, whiteSpace: s.whiteSpace }; }) : undefined }; }); })()`);
           console.log(`[coding-stack] ${JSON.stringify(codingStack)}`);
           await clickButtonContainingText(cdp, "Activity", ".coding-project-heading-actions");
@@ -1140,22 +1180,8 @@ async function main() {
           if (!projectActivityReady) throw new Error("Coding project did not open its local project activity timeline.");
           await clickInRenderer(cdp, 'dialog [aria-label="Close activity"]');
           const seededProjectName = await cdp.evaluate(`document.querySelector('.coding-project-heading strong')?.textContent?.trim() ?? ''`);
-          const seededCodingThreadVisible = await cdp.evaluate(`Boolean([...document.querySelectorAll('.sidebar-project-thread')].find((button) => button.innerText.trim() === 'Review the starter project'))`);
-          if (!seededCodingThreadVisible) {
-            // The fixture uses a different project label in long-content runs;
-            // expand the active project by its rendered name instead of relying
-            // on the capture-only "Skai Starter Project" label.
-            await cdp.evaluateWith(function (projectName) {
-              const button = [...document.querySelectorAll('button[aria-label^="Expand "]')].find((item) => item.getAttribute('aria-label')?.slice('Expand '.length).trim() === projectName);
-              button?.click();
-              return Boolean(button);
-            }, seededProjectName);
-          }
-          const seededCodingThreadReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if ([...document.querySelectorAll('.sidebar-project-thread')].some((button) => button.innerText.trim() === 'Review the starter project')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
-          if (!seededCodingThreadReady) throw new Error(`Coding workflow could not find the seeded project conversation: ${JSON.stringify({ project: seededProjectName, projects: [...document.querySelectorAll('.sidebar-project')].map((item) => item.innerText), threads: [...document.querySelectorAll('.sidebar-project-thread')].map((item) => item.innerText) })}`);
-          await clickButtonText(cdp, "Review the starter project", ".sidebar-project-thread-list");
-          const seededCodingThreadActive = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const panel = document.querySelector('.project-thread-panel .chat-page.is-coding-agent'); if (panel && getComputedStyle(panel.closest('.project-thread-panel')).display !== 'none') return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
-          if (!seededCodingThreadActive) throw new Error(`Coding workflow opened the project without restoring its linked Coding Agent conversation: ${JSON.stringify(await cdp.evaluate(`(() => ({ project: document.querySelector('.coding-project-heading strong')?.textContent?.trim(), threadButtons: [...document.querySelectorAll('.sidebar-project-thread')].map((item) => item.innerText), panel: document.querySelector('.project-thread-panel')?.innerText?.slice(0, 240), classes: document.querySelector('.project-thread-panel')?.className }))()`))}`);
+          const seededCodingThreadActive = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const panel = document.querySelector('.project-thread-panel .chat-page.is-coding-agent'); const title = panel?.querySelector('.chat-heading-copy > strong')?.textContent?.trim(); if (panel && getComputedStyle(panel.closest('.project-thread-panel')).display !== 'none' && title === 'Review the starter project') return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+          if (!seededCodingThreadActive) throw new Error(`Coding workspace did not restore the seeded project conversation in its main thread panel: ${JSON.stringify(await cdp.evaluate(`(() => ({ project: document.querySelector('.coding-project-heading strong')?.textContent?.trim(), panel: document.querySelector('.project-thread-panel')?.innerText?.slice(0, 260), title: document.querySelector('.project-thread-panel .chat-heading-copy > strong')?.textContent?.trim() ?? '', isCodingAgent: Boolean(document.querySelector('.project-thread-panel .chat-page.is-coding-agent')) }))()`))}`);
           if (exerciseAirLlmBoundary && !airLlmBoundaryVerified && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
             await sideChatServerReady;
             const configured = await cdp.evaluateWith(async function (endpoint) {
@@ -1220,7 +1246,7 @@ async function main() {
             codingPaneMigrationVerified = true;
             console.log(`[coding-pane-migration] ${JSON.stringify({ pages: migration.pages.map((page) => page.panel), activePageId: migration.activePageId, version: migration.version })}`);
           }
-          const projectThreadButtons = await cdp.evaluate(`(() => ({ header: [...document.querySelectorAll('.coding-project-heading-actions button')].some((button) => button.textContent?.trim() === 'New thread'), sidebar: Boolean(document.querySelector('.sidebar-project-new-thread')) }))()`);
+          const projectThreadButtons = await cdp.evaluate(`(async () => { const projectName = document.querySelector('.coding-project-heading strong')?.textContent?.trim(); const row = [...document.querySelectorAll('#workspace-sidebar .sidebar-project-item-wrap')].find((item) => item.querySelector('.sidebar-project-item strong')?.textContent?.trim() === projectName); const trigger = row?.querySelector('.sidebar-project-menu-trigger'); trigger?.click(); let sidebar = false; for (let index = 0; index < 20; index++) { const menu = row?.querySelector('.sidebar-project-menu[role="menu"]'); if ([...(menu?.querySelectorAll('[role="menuitem"]') ?? [])].some((item) => item.textContent?.trim() === 'New coding thread')) { sidebar = true; break; } await new Promise((resolve) => setTimeout(resolve, 10)); } document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return { header: [...document.querySelectorAll('.coding-project-heading-actions button')].some((button) => button.textContent?.trim() === 'New thread'), sidebar }; })()`);
           if (!projectThreadButtons.header || !projectThreadButtons.sidebar) throw new Error(`The active project did not expose project-scoped New thread actions in the header and sidebar: ${JSON.stringify(projectThreadButtons)}`);
           if (exerciseCodingPanels && width === 1440 && height === 900) {
             const activityChoice = await cdp.evaluate(`(async () => { const trigger = document.querySelector('button[aria-label="Project options"]'); trigger?.click(); for (let i = 0; i < 30; i++) { const item = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((entry) => entry.textContent?.trim() === 'Open activity'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
@@ -1271,10 +1297,36 @@ async function main() {
               const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
               fs.writeFileSync(path.join(captureDirectory, "coding-terminal-1440.png"), Buffer.from(screenshot.data, "base64"));
             }
-            console.log(`[coding-project-terminal] ${JSON.stringify({ preflight: "read-only", command, result: terminalResult.trim() })}`);
+            console.log(`[coding-project-terminal] ${JSON.stringify({ preflight: "read-only", commandAccepted: Boolean(command), resultExitZero: terminalResult.includes("exit 0"), resultLength: terminalResult.length })}`);
             await clickInRenderer(cdp, 'button[aria-label="Close project panel"]');
             await cdp.evaluate(`document.querySelector('.project-preflight button')?.click(); 1`);
             await cdp.evaluate(`(() => { for (const selector of ['.app-main', '.app-content-coding']) { const element = document.querySelector(selector); if (element) element.scrollTop = 0; } window.scrollTo(0, 0); return 1; })()`);
+          }
+          if (route === "coding" && exerciseCodingPanels && width === 1024 && height === 768) {
+            const compactGridState = await cdp.evaluate(`document.querySelector('.coding-session-grid')?.classList.contains('is-split-open') ?? false`);
+            if (!compactGridState) {
+              await clickInRenderer(cdp, '.coding-split-launcher button[aria-label="Add to split"]');
+              const editorChoice = await cdp.evaluate(`(async () => { for (let i = 0; i < 30; i++) { const item = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((entry) => entry.textContent?.trim() === 'Editor'); if (item) { item.click(); return true; } await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
+              if (!editorChoice) throw new Error('The real Chat → project path did not offer Editor as a Coding split pane.');
+            }
+            const compactCodingComposer = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { const grid = document.querySelector('.coding-session-grid.is-chat.is-split-open'); const thread = grid?.querySelector(':scope > .project-thread-panel:not([hidden])'); const files = grid?.querySelector(':scope > .coding-project-browser'); const card = thread?.querySelector('.composer-card'); const bounds = card?.getBoundingClientRect(); const controls = ['.composer-add-button', '.composer-access-button', '.composer-mode-chip', '.model-picker-trigger', '.composer-send-button'].map((selector) => { const element = card?.querySelector(selector); const rect = element?.getBoundingClientRect(); return { selector, visible: Boolean(element && rect && rect.width > 0 && getComputedStyle(element).display !== 'none'), clipped: Boolean(rect && bounds && (rect.left < bounds.left - 1 || rect.right > bounds.right + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1)) }; }); if (grid && thread && files && card) return { splitOpen: true, threadWidth: thread.getBoundingClientRect().width, editorWidth: files.getBoundingClientRect().width, composerWidth: bounds.width, composerScrollWidth: card.scrollWidth, composerClientWidth: card.clientWidth, composerBottom: bounds.bottom, controls, textareaVisible: Boolean(card.querySelector('textarea')?.getBoundingClientRect().width), pageOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1, panel: [...document.querySelectorAll('#coding-secondary-tab-group .workspace-tab-select')].find((item) => item.textContent?.trim() === 'Editor')?.textContent?.trim() ?? null }; await new Promise((resolve) => setTimeout(resolve, 50)); } return null; })()`);
+            const requiredCompactControls = ['.composer-add-button', '.composer-access-button', '.composer-mode-chip', '.model-picker-trigger', '.composer-send-button'];
+            if (!compactCodingComposer || !compactCodingComposer.splitOpen || compactCodingComposer.panel !== 'Editor' || compactCodingComposer.threadWidth < 260 || compactCodingComposer.editorWidth < 260 || compactCodingComposer.composerScrollWidth > compactCodingComposer.composerClientWidth + 1 || !compactCodingComposer.textareaVisible || compactCodingComposer.composerBottom > height + 2 || compactCodingComposer.pageOverflow || compactCodingComposer.controls.some((item) => !item.visible || item.clipped) || requiredCompactControls.some((selector) => !compactCodingComposer.controls.some((item) => item.selector === selector && item.visible))) throw new Error(`The real 1024×768 Chat → project Editor split must keep its Coding composer controls visible and unclipped: ${JSON.stringify(compactCodingComposer)}`);
+            if (process.env.UI_MATRIX_CAPTURE === "1") {
+              fs.mkdirSync(captureDirectory, { recursive: true });
+              const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
+              fs.writeFileSync(path.join(captureDirectory, "coding-chat-editor-split-1024x768.png"), Buffer.from(screenshot.data, "base64"));
+            }
+            console.log(`[coding-chat-editor-split-1024] ${JSON.stringify(compactCodingComposer)}`);
+            await clickButtonText(cdp, "Files & Changes", "#coding-secondary-tab-group");
+            const compactFilesReachable = await cdp.evaluate(`(() => { const panel = document.querySelector('#coding-secondary-tab-group'); const tab = [...(panel?.querySelectorAll('.workspace-tab-select') ?? [])].find((item) => item.textContent?.trim().startsWith('Files & Changes')); const rect = tab?.getBoundingClientRect(); const bodyWidth = document.documentElement.scrollWidth; return { reachable: Boolean(tab && rect && rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth && bodyWidth <= innerWidth), label: tab?.textContent?.trim() ?? '', rect: rect && { left: rect.left, right: rect.right, width: rect.width }, viewport: innerWidth, pageWidth: bodyWidth, panel: document.querySelector('.coding-project-browser.is-files-changes-panel')?.className ?? '' }; })()`);
+            if (!compactFilesReachable.reachable || !compactFilesReachable.panel.includes('is-files-changes-panel')) throw new Error(`Files & Changes must remain reachable at 1024×768 without page-wide horizontal scrolling: ${JSON.stringify(compactFilesReachable)}`);
+            if (process.env.UI_MATRIX_CAPTURE === "1") {
+              fs.mkdirSync(captureDirectory, { recursive: true });
+              const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
+              fs.writeFileSync(path.join(captureDirectory, "coding-files-changes-1024.png"), Buffer.from(screenshot.data, "base64"));
+            }
+            console.log(`[coding-files-reachable-1024] ${JSON.stringify(compactFilesReachable)}`);
           }
           if (exerciseCodingPanels && ((width === 1440 && height === 900) || (width === 390 && height === 844))) {
             const compactCodingPanels = width < 640;
@@ -1331,6 +1383,10 @@ async function main() {
               return { ok: Boolean(projectName && threadTitle && tabs.length === 1 && active === threadTitle && labels[0] === threadTitle), projectName, threadTitle, active, labels };
             })()`);
             if (!tabActions.ok) throw new Error(`The Coding taskbar should contain only the active project's thread tab: ${JSON.stringify(tabActions)}`);
+          if (width === 1440 && height === 900) {
+            const projectTabFit = await cdp.evaluate(`(() => { const strip = document.querySelector('.workspace-tabs-hotkeys > .workspace-tab-strip'); const tab = strip?.querySelector('.workspace-tab.is-active'); const label = tab?.querySelector('.workspace-tab-select'); const rect = label?.getBoundingClientRect(); const side = document.querySelector('#coding-secondary-tab-group'); const sideRect = side?.getBoundingClientRect(); const sideTabs = [...(side?.querySelectorAll('.workspace-tab-select') ?? [])].map((item) => { const text = item.querySelector('span'); const r = item.getBoundingClientRect(); return { label: item.textContent?.trim() ?? '', visible: r.left >= (sideRect?.left ?? 0) && r.right <= (sideRect?.right ?? 0), clipped: Boolean(text && text.scrollWidth > text.clientWidth + 1) }; }); const visible = Boolean(rect && rect.left >= 0 && rect.right <= innerWidth); return { visible, label: label?.textContent?.trim() ?? '', rect: rect && { left: rect.left, right: rect.right, width: rect.width }, sideTabs, viewport: innerWidth, pageWidth: document.documentElement.scrollWidth }; })()`);
+            if (!projectTabFit.visible || projectTabFit.sideTabs.some((item) => !item.visible || item.clipped) || projectTabFit.pageWidth > projectTabFit.viewport) throw new Error(`Coding project tabs must remain fully visible and untruncated with the sidebar expanded: ${JSON.stringify(projectTabFit)}`);
+          }
             const assertMainChat = async (mode) => {
               const state = await cdp.evaluate(`(() => ({ visible: Boolean(document.querySelector('.project-thread-panel:not([hidden]) .chat-page.is-coding-agent')), thread: document.querySelector('.project-thread-panel:not([hidden])')?.innerText?.slice(0, 180) ?? '' }))()`);
               if (!state.visible) throw new Error(`Main coding chat was hidden after switching to ${mode}: ${JSON.stringify(state)}`);
@@ -1403,6 +1459,16 @@ async function main() {
               if (firstViewport.thread.width <= 700 && (firstViewport.composerActionsDisplay !== 'grid' || firstViewport.composerControlOverlaps.length || firstViewport.editorHeadingOverflows)) throw new Error(`Narrow coding panes must stack composer controls and keep editor actions inside their card: ${JSON.stringify(firstViewport)}`);
               if (firstViewport.editorContainer.width <= 620 && firstViewport.editorTreeDisplay !== 'none') throw new Error(`A compact Editor pane should leave file browsing to the unified Files & Changes page: ${JSON.stringify(firstViewport)}`);
               console.log(`[coding-first-viewport] ${JSON.stringify(firstViewport)}`);
+              if (width === 1440 && height === 900) {
+                const tabFit = await cdp.evaluate(`(() => { const group = document.querySelector('#coding-secondary-tab-group'); const tabs = [...(group?.querySelectorAll('.workspace-tab-select') ?? [])]; const rect = group?.getBoundingClientRect(); const labels = tabs.map((tab) => { const label = tab.querySelector('span'); const bounds = tab.getBoundingClientRect(); return { text: label?.textContent?.trim() ?? '', visibleWidth: label?.clientWidth ?? 0, textWidth: label?.scrollWidth ?? 0, clipped: Boolean(label && label.scrollWidth > label.clientWidth + 1), inside: bounds.left >= 0 && bounds.right <= innerWidth }; }); const bar = group?.closest('.workspace-tabs-hotkeys'); const barRect = bar?.getBoundingClientRect(); const barStyle = bar && getComputedStyle(bar); return { labels, group: rect && { left: rect.left, right: rect.right, width: rect.width }, tabBar: barRect && { left: barRect.left, right: barRect.right, width: barRect.width, columns: barStyle?.gridTemplateColumns, paneSize: barStyle?.getPropertyValue('--coding-thread-pane-size') }, viewport: innerWidth }; })()`);
+                console.log(`[coding-project-tabs-1440] ${JSON.stringify(tabFit)}`);
+                if (!['Editor', 'Side chat', 'Files & Changes'].every((label) => tabFit.labels.some((tab) => tab.text === label)) || tabFit.labels.some((tab) => tab.clipped || !tab.inside)) throw new Error(`Project pane tabs must show their full labels without clipping in the expanded 1440×900 layout: ${JSON.stringify(tabFit)}`);
+                if (process.env.UI_MATRIX_CAPTURE === '1') {
+                  fs.mkdirSync(captureDirectory, { recursive: true });
+                  const screenshot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+                  fs.writeFileSync(path.join(captureDirectory, 'coding-project-tabs-1440.png'), Buffer.from(screenshot.data, 'base64'));
+                }
+              }
             }
             if (exerciseFocusLayout && width === 1440 && height === 900) {
               await addPanel("Scratchpad");
@@ -1495,7 +1561,7 @@ async function main() {
               if (width >= 761 && (sideTaskState.mainX >= sideTaskState.sideX || sideTaskState.mainWidth < 300 || sideTaskState.sideWidth < 300)) throw new Error(`The main Coding Agent thread and subagent must occupy usable left and right panes: ${JSON.stringify(sideTaskState)}`);
               if (sideTaskState.projectHeading !== "none" || sideTaskState.projectContext !== "none" || sideTaskState.contextStrip !== "none" || sideTaskState.harness !== "none") throw new Error(`Side chat split retained secondary project chrome: ${JSON.stringify(sideTaskState)}`);
               await capturePanel("side-chat");
-              console.log(`[coding-side-chat] ${JSON.stringify({ status: completedSideTask.status, requests: sideChatRequests, changedFiles: completedSideTask.changedFiles, summary: completedSideTask.resultSummary })}`);
+              console.log(`[coding-side-chat] ${JSON.stringify({ status: completedSideTask.status, requests: sideChatRequests, changedFileCount: completedSideTask.changedFiles?.length ?? 0, hasSummary: Boolean(completedSideTask.resultSummary) })}`);
               // Side chat is intentionally a chrome-minimal split. Close it
               // before advancing to the next viewport so the next matrix case
               // starts from the same project-heading state as the first case.
@@ -1769,7 +1835,7 @@ async function main() {
           }
           const draftReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 30; i++) { if (document.querySelector('#coding-file-editor button:last-child')?.disabled === false) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!draftReady) throw new Error(`Monaco did not accept the isolated edit: ${JSON.stringify(await cdp.evaluate(`(() => { const selectors = ['.app-main','.app-content','.coding-session-grid','.coding-project-browser','.project-file-layout','.file-editor-panel','.monaco-editor-shell','.monaco-editor','.monaco-editor .view-lines']; return { viewport: [innerWidth, innerHeight], widths: Object.fromEntries(selectors.map((selector) => { const element = document.querySelector(selector); const rect = element?.getBoundingClientRect(); return [selector, rect && { x: rect.x, y: rect.y, w: rect.width, h: rect.height, client: [element.clientWidth, element.clientHeight], scroll: [element.scrollWidth, element.scrollHeight] }]; })), file: document.querySelector('#coding-file-editor')?.innerText, editor: document.querySelector('.monaco-editor')?.innerText?.slice(0, 140), active: document.activeElement?.outerHTML?.slice(0, 120), buttons: [...document.querySelectorAll('#coding-file-editor button')].map((button) => ({ text: button.innerText, disabled: button.disabled })) }; })()`))}`);
-          const draftContent = await cdp.evaluate(`(document.querySelector('.monaco-editor .view-lines')?.innerText ?? '').replace(/\\u00a0/g, ' ')`);
+          const draftContent = await cdp.evaluate(`(async () => { for (let attempt = 0; attempt < 100; attempt++) { const text = (document.querySelector('.monaco-editor .view-lines')?.innerText ?? '').replace(/\\u00a0/g, ' '); if (text.includes('Temporary smoke edit for the isolated workspace.')) return text; await new Promise((resolve) => setTimeout(resolve, 50)); } return (document.querySelector('.monaco-editor .view-lines')?.innerText ?? '').replace(/\\u00a0/g, ' '); })()`);
           if (!draftContent.includes("Temporary smoke edit for the isolated workspace.")) throw new Error(`Monaco enabled editing without rendering the expected working-copy content: ${JSON.stringify({ draftContent: draftContent.slice(-220), baselineLength: editorBaseline.content.length })}`);
           const reviewButtonState = await cdp.evaluate(`(() => { const root = document.querySelector('#coding-file-editor'); return { heading: root?.innerText ?? null, buttons: [...(root?.querySelectorAll('button') ?? [])].map((button) => ({ text: button.innerText.trim(), disabled: button.disabled })), editor: document.querySelector('.monaco-editor .view-lines')?.innerText?.slice(0, 160) ?? null, selectedFile: document.querySelector('.file-editor-heading span')?.textContent ?? null, workspace: document.querySelector('.coding-session-grid')?.className ?? null }; })()`);
           if (!reviewButtonState.buttons.some((button) => button.text === "Review diff" && !button.disabled)) throw new Error(`The isolated Monaco edit did not enable Review diff: ${JSON.stringify(reviewButtonState)}`);
@@ -1960,7 +2026,7 @@ async function main() {
           await cdp.evaluate(`document.querySelector('.corpus-list .memory-entry button')?.click()`);
           const corpusRemoved = await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { if (document.querySelector('.corpus-panel')?.innerText.includes('No local documents')) return true; await new Promise((r) => setTimeout(r, 100)); } return false; })()`);
           if (!corpusRemoved) throw new Error("Removing the explicit local document did not clear it from the corpus.");
-          console.log(`[memory-workflow] ${JSON.stringify({ notesSaved: 3, selectedForEdit: true, documentSaved: true, documentSearch: true, documentRemoved: true, noteText })}`);
+          console.log(`[memory-workflow] ${JSON.stringify({ notesSaved: 3, noteLength: noteText.length, selectedForEdit: true, documentSaved: true, documentSearch: true, documentRemoved: true })}`);
         }
         if (process.env.UI_MATRIX_CAPTURE === "1" && route === "images") {
           await cdp.evaluate(`(async () => { const panel = document.querySelector('.visuals-runtime-settings'); if (!panel) return true; for (let i = 0; i < 50; i++) { const status = panel.querySelector('.status-badge')?.textContent?.trim().toLowerCase(); if (!status || status !== 'checking') return true; await new Promise((r) => setTimeout(r, 50)); } return true; })()`);
@@ -2134,10 +2200,56 @@ async function main() {
           }
         }
         if (route === "chat" && process.env.UI_MATRIX_EXERCISE_CHAT === "1") {
+          const chatPageReady = await cdp.evaluate(`(async () => { for (let index = 0; index < 100; index++) { if (document.querySelector('.chat-page')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; })()`);
+          if (!chatPageReady) throw new Error(`The Chat route never rendered its composer and header: ${JSON.stringify(await cdp.evaluate(`({ title: document.title, page: document.querySelector('.feature-page')?.className ?? null, main: document.querySelector('#main-content')?.innerText?.slice(0, 400) ?? null })()`))}`);
+          if (exerciseLiveLocalChat) {
+            phase = `${phase} live Ollama Chat`;
+            const localConfig = await cdp.evaluateWith(async function(model, endpoint) {
+              const settings = await window.skaiAgent.request("settings.get", {});
+              const value = settings.ok ? settings.result : null;
+              return { ok: settings.ok, provider: value?.provider ?? null, endpoint: value?.endpoint ?? null, model: value?.model ?? null, expectedProvider: "Ollama", expectedEndpoint: endpoint, expectedModel: model };
+            }, liveLocalModel, liveLocalEndpoint);
+            if (!localConfig.ok || localConfig.provider !== "Ollama" || localConfig.endpoint?.replace(/\/$/, "") !== liveLocalEndpoint || localConfig.model !== liveLocalModel) throw new Error(`The isolated profile did not hydrate the installed local model independently of nullable model inventory metadata: ${JSON.stringify(localConfig)}`);
+            const composerLocalOnly = await cdp.evaluate(`(() => ({ mode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '', access: document.querySelector('.composer-access-button')?.textContent?.trim() ?? '', providerModel: document.querySelector('.model-picker-trigger')?.innerText?.trim() ?? '' }))()`);
+            if (composerLocalOnly.mode !== "Chat" || !composerLocalOnly.access.includes("Local access")) throw new Error(`The live reply must use the ordinary Local access Chat composer: ${JSON.stringify(composerLocalOnly)}`);
+            const livePrompt = `Reply with exactly ${liveLocalReplyToken}.`;
+            const promptEntered = await cdp.evaluateWith(function(text) { const input = document.querySelector('.composer-card textarea'); if (!input) return false; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })); return input.value === text; }, livePrompt);
+            if (!promptEntered) throw new Error("The actual Chat composer did not accept the local inference prompt.");
+            await clickInRenderer(cdp, '.composer-send-button[aria-label="Send message"]');
+            const liveReply = await cdp.evaluateWith(async function(expected) { for (let index = 0; index < 720; index++) { const replies = [...document.querySelectorAll('.chat-message.assistant')]; const last = replies.at(-1); const text = last?.innerText?.trim() ?? ''; if (text.includes(expected)) return { matched: true, assistantMessages: replies.length }; if (document.querySelector('.chat-error, [role="alert"]')?.innerText) return { matched: false, errorVisible: true, assistantMessages: replies.length }; await new Promise((resolve) => setTimeout(resolve, 250)); } return { matched: false, timeout: true, assistantMessages: document.querySelectorAll('.chat-message.assistant').length }; }, liveLocalReplyToken);
+            if (!liveReply.matched) throw new Error(`The packaged Chat did not return the expected content from the installed local model: ${JSON.stringify(liveReply)}`);
+            const localConfigAfterReply = await cdp.evaluate(`(async () => { const response = await window.skaiAgent.request('settings.get', {}); const value = response.ok ? response.result : null; return { ok: response.ok, provider: value?.provider ?? null, endpoint: value?.endpoint ?? null, model: value?.model ?? null }; })()`);
+            if (!localConfigAfterReply.ok || localConfigAfterReply.provider !== "Ollama" || localConfigAfterReply.endpoint?.replace(/\/$/, "") !== liveLocalEndpoint || localConfigAfterReply.model !== liveLocalModel) throw new Error(`The live conversation did not remain routed to the isolated loopback Ollama endpoint: ${JSON.stringify(localConfigAfterReply)}`);
+            console.log(`[live-local-chat] ${JSON.stringify({ model: liveLocalModel, endpoint: liveLocalEndpoint, replyMatched: liveReply.matched, assistantMessages: liveReply.assistantMessages, isolatedProvider: localConfigAfterReply.provider })}`);
+            phase = `${phase} UI checks`;
+          }
           const activeChatClass = await cdp.evaluate(`document.querySelector('.chat-page')?.className ?? ''`);
           if (!activeChatClass.includes("is-coding-agent") && process.env.UI_MATRIX_EXERCISE_CHAT_SEARCH !== "1") {
-            const targetControl = await cdp.evaluate(`(() => { const select = document.querySelector('[aria-label="Response target"]'); return select ? { options: [...select.options].map((option) => option.value), value: select.value } : null; })()`);
-            if (!targetControl || !targetControl.options.includes("answer") || !targetControl.options.includes("edit") || !targetControl.options.includes("review") || !targetControl.options.includes("research") || !targetControl.options.includes("media")) throw new Error(`Chat composer did not expose the complete target selector: ${JSON.stringify(targetControl)}`);
+            const chatOptionsEntry = await cdp.evaluate(`(() => ({ title: document.title, className: document.querySelector('.chat-page')?.className ?? '', page: document.querySelector('.feature-page')?.className ?? null, main: document.querySelector('#main-content')?.innerText?.slice(0, 500) ?? null, heading: document.querySelector('.chat-header-actions')?.innerText ?? null, buttons: [...document.querySelectorAll('.chat-header-actions button')].map((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.innerText.trim() })) }))()`);
+            if (!chatOptionsEntry.buttons.some((button) => button.label === "Chat options")) throw new Error(`Regular Chat did not render its Chat options menu: ${JSON.stringify(chatOptionsEntry)}`);
+            await clickInRenderer(cdp, ".chat-header-actions .overflow-menu-trigger[aria-label='Chat options']");
+            const responseModeItems = await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].map((item) => ({ label: item.textContent?.trim(), checked: item.getAttribute('aria-checked') })))`);
+            if (!responseModeItems.some((item) => item.label === "Chat · balanced" && item.checked === "true") || !responseModeItems.some((item) => item.label === "Coding · implementation" && item.checked === "false") || !responseModeItems.some((item) => item.label === "Security · review" && item.checked === "false")) throw new Error(`Chat options did not expose the selected response mode semantically: ${JSON.stringify(responseModeItems)}`);
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+            const chatOptionsEscape = await cdp.evaluate(`(async () => { for (let index = 0; index < 40; index++) { const state = { closed: !document.querySelector('.overflow-menu-panel[aria-label="Chat options"]'), triggerFocused: document.activeElement?.matches('.overflow-menu-trigger[aria-label="Chat options"]') ?? false }; if (state.closed && state.triggerFocused) return state; await new Promise((resolve) => setTimeout(resolve, 10)); } return { closed: !document.querySelector('.overflow-menu-panel[aria-label="Chat options"]'), triggerFocused: document.activeElement?.matches('.overflow-menu-trigger[aria-label="Chat options"]') ?? false }; })()`);
+            if (!chatOptionsEscape.closed || !chatOptionsEscape.triggerFocused) throw new Error(`Escape from Chat options must close the menu and restore focus to its trigger: ${JSON.stringify(chatOptionsEscape)}`);
+            await cdp.evaluate(`document.activeElement?.blur(); document.body.focus(); true`);
+            let primaryReachedByTab = false;
+            let chatOptionsReachedByTab = false;
+            for (let index = 0; index < 100 && !chatOptionsReachedByTab; index++) {
+              await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+              await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+              const focus = await cdp.evaluate(`(() => ({ primary: Boolean(document.activeElement?.closest('.global-rail')), chatOptions: Boolean(document.activeElement?.matches('.overflow-menu-trigger[aria-label="Chat options"]')) }))()`);
+              primaryReachedByTab ||= focus.primary;
+              chatOptionsReachedByTab ||= focus.chatOptions;
+            }
+            if (!primaryReachedByTab || !chatOptionsReachedByTab) throw new Error(`Tab navigation must reach primary navigation and Chat options: ${JSON.stringify({ primaryReachedByTab, chatOptionsReachedByTab })}`);
+            await clickInRenderer(cdp, ".chat-header-actions .overflow-menu-trigger[aria-label='Chat options']");
+            await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].find((item) => item.textContent?.trim() === 'Coding · implementation')?.click(), 1)`);
+            await sleep(80);
+            const codingComposer = await cdp.evaluate(`(() => ({ codingSession: document.querySelector('.chat-page.is-coding-agent') !== null, mode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '', focusRestored: document.activeElement?.matches('.overflow-menu-trigger[aria-label="Chat options"]') ?? false }))()`);
+            if (!codingComposer.codingSession || codingComposer.mode !== "Coding" || !codingComposer.focusRestored) throw new Error(`Selecting Coding from Chat options did not activate the coding composer and restore trigger focus: ${JSON.stringify(codingComposer)}`);
             await cdp.evaluate(`(() => { const input = document.querySelector('.composer-card textarea'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(input, 'Review the project files and make a plan for the fix.'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             const recommendations = await cdp.evaluate(`([...document.querySelectorAll('.composer-tool-recommendations button')].map((button) => button.textContent?.trim()))`);
             if (!recommendations.includes("Add files") || !recommendations.includes("Plan a task")) throw new Error(`Draft-aware tool recommendations were incomplete: ${JSON.stringify(recommendations)}`);
@@ -2147,17 +2259,119 @@ async function main() {
             const toolPicker = await cdp.evaluate(`(() => ({ picker: Boolean(document.querySelector('.composer-tool-picker')), search: Boolean(document.querySelector('.composer-tool-search')), scope: document.querySelector('.composer-tool-scope select')?.value ?? null, back: Boolean(document.querySelector('.composer-tool-picker-back')) }))()`);
             if (!toolPicker.picker || !toolPicker.search || toolPicker.scope !== "turn" || !toolPicker.back) throw new Error(`Composer tool picker did not expose scoped local skill controls: ${JSON.stringify(toolPicker)}`);
             await cdp.evaluate(`document.querySelector('.composer-tool-picker-actions button:last-child')?.click(); 1`);
-            await cdp.evaluate(`(() => { const select = document.querySelector('[aria-label="Response target"]'); if (!select) return false; const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(select, 'edit'); select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            await sleep(80);
-            if (!(await cdp.evaluate(`document.querySelector('.chat-page.is-coding-agent') !== null`))) throw new Error("Selecting the Edit composer target did not switch the thread into Coding Agent context.");
-             const planFirstVisible = await cdp.evaluate(`(() => { const input = document.querySelector('.composer-card textarea'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(input, 'Refactor the parser'); input.dispatchEvent(new Event('input', { bubbles: true })); return Boolean(document.querySelector('.composer-plan-first')); })()`);
-             if (!planFirstVisible) throw new Error("Edit target did not expose the approval-gated Plan before changing action.");
-            await cdp.evaluate(`(() => { const select = document.querySelector('[aria-label="Response target"]'); if (!select) return false; const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; setter.call(select, 'answer'); select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-            await sleep(80);
-            const responseControls = await cdp.evaluate(`(() => { const buttons = [...document.querySelectorAll('.chat-response-mode-options button')].map((button) => button.textContent?.trim()); const select = document.querySelector('#chat-response-mode-select'); return { buttons, options: select ? [...select.options].map((option) => option.textContent?.trim()) : [] }; })()`);
-            if (!responseControls.buttons.includes("Coding") && !responseControls.options.some((option) => option.startsWith("Coding"))) throw new Error(`A regular Chat thread did not render its response-mode controls: ${JSON.stringify(responseControls)}`);
+            const planFirstVisible = await cdp.evaluate(`(() => { const input = document.querySelector('.composer-card textarea'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(input, 'Refactor the parser'); input.dispatchEvent(new Event('input', { bubbles: true })); return Boolean(document.querySelector('.composer-plan-first')); })()`);
+            if (!planFirstVisible) throw new Error("Coding mode did not expose the approval-gated Plan before changing action.");
+            await clickInRenderer(cdp, ".overflow-menu-trigger[aria-label='Chat options']");
+            const pinnedCodingMode = await cdp.evaluate(`(() => ({ codingSession: document.querySelector('.chat-page.is-coding-agent') !== null, mode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '', modeActions: [...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].map((item) => item.textContent?.trim()), chatModeAvailable: [...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].some((item) => item.textContent?.trim() === 'Chat · balanced') }))()`);
+            if (!pinnedCodingMode.codingSession || pinnedCodingMode.mode !== "Coding" || !pinnedCodingMode.chatModeAvailable) throw new Error(`Coding Agent mode did not expose a reversible Chat option: ${JSON.stringify(pinnedCodingMode)}`);
+            await cdp.evaluate(`document.querySelector('.overflow-menu-trigger[aria-label="Chat options"]')?.click(); 1`);
+            const chatSelection = await cdp.evaluateWith(function () { const row = [...document.querySelectorAll('.sidebar-history-row')].find((item) => item.innerText.includes('Plan a simple herb garden')); const button = row?.querySelector('.sidebar-history-item'); if (!button) return null; button.scrollIntoView({ block: 'center' }); const rect = button.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; });
+            if (!chatSelection) throw new Error('The seeded ordinary Chat was not available to verify a return from Coding Agent mode.');
+            await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: chatSelection.x, y: chatSelection.y });
+            await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: chatSelection.x, y: chatSelection.y, button: "left", clickCount: 1 });
+            await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: chatSelection.x, y: chatSelection.y, button: "left", clickCount: 1 });
+            const restoredChat = await cdp.evaluate(`(async () => { for (let index = 0; index < 60; index++) { const page = document.querySelector('.chat-page'); const historyButton = document.activeElement?.closest('.sidebar-history-item'); if (page && !page.classList.contains('is-coding-agent') && document.querySelector('.composer-mode-chip')?.textContent?.trim() === 'Chat') return { ordinaryChat: true, mode: 'Chat', historyFocus: Boolean(historyButton && historyButton.closest('.sidebar-history-row')?.innerText.includes('Plan a simple herb garden')) }; await new Promise((resolve) => setTimeout(resolve, 50)); } return { ordinaryChat: false, mode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '', historyFocus: false }; })()`);
+            if (!restoredChat.ordinaryChat || restoredChat.mode !== "Chat" || !restoredChat.historyFocus) throw new Error(`A real sidebar click did not restore ordinary Chat or retain focus on its selected history item: ${JSON.stringify(restoredChat)}`);
+            const responseControls = await cdp.evaluate(`(() => ({ menu: Boolean(document.querySelector('.overflow-menu-trigger[aria-label="Chat options"]')), composerMode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '' }))()`);
+            if (!responseControls.menu || responseControls.composerMode !== "Chat") throw new Error(`The ordinary Chat did not render its menu and composer after returning from Coding: ${JSON.stringify(responseControls)}`);
             const chatHistoryReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if ((document.querySelector('.sidebar-history-list')?.innerText ?? '').includes('Plan a simple herb garden')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
-            if (!chatHistoryReady) throw new Error('Returning to Answer target did not restore the regular Chat history before search.');
+            if (!chatHistoryReady) throw new Error('Returning to Chat mode did not restore the regular Chat history before search.');
+          }
+          if (exerciseLiveLocalChat) {
+            const firstChatDraft = `SKAI-DRAFT-A-${Date.now().toString(36)}: keep me distinct`;
+            const draftSentinel = `SKAI-UNSENT-DRAFT-${Date.now().toString(36)}: preserve exactly; punctuation [] {} / \\`;
+            const selectChat = async (title, expectedDraft = "") => {
+              const point = await cdp.evaluateWith(function (expectedTitle) { const row = [...document.querySelectorAll('.sidebar-history-row')].find((item) => item.innerText.includes(expectedTitle)); const button = row?.querySelector('.sidebar-history-item'); if (!button) return null; button.scrollIntoView({ block: 'center' }); const rect = button.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; }, title);
+              if (!point) throw new Error(`The sidebar could not select chat ${title}.`);
+              await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
+              await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: point.x, y: point.y, button: "left", clickCount: 1 });
+              await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: point.x, y: point.y, button: "left", clickCount: 1 });
+              const selected = await cdp.evaluateWith(async function (expectedTitle, expectedText) { for (let index = 0; index < 120; index++) { const active = [...document.querySelectorAll('.sidebar-history-row.is-active')].some((row) => row.innerText.includes(expectedTitle)); const input = document.querySelector('.chat-page:not(.is-coding-agent) .composer-card textarea'); if (active && input && input.value === expectedText) return true; await new Promise((resolve) => setTimeout(resolve, 25)); } return false; }, title, expectedDraft);
+              if (!selected) throw new Error(`Selecting ${title} did not restore its exact ordinary Chat draft: ${JSON.stringify(await cdp.evaluate(`(() => ({ title: document.title, activeRows: [...document.querySelectorAll('.sidebar-history-row.is-active')].map((row) => row.innerText.trim()), mode: document.querySelector('.composer-mode-chip')?.textContent?.trim(), draft: document.querySelector('.chat-page:not(.is-coding-agent) .composer-card textarea')?.value ?? null, tabId: document.querySelector('.chat-page')?.getAttribute('data-workspace-tab-id') ?? null, tabs: JSON.parse(localStorage.getItem('skai.workspace.tabs.v1') || '[]').map((tab) => ({ id: tab.id, conversationId: tab.conversationId, title: tab.title })), savedDrafts: Object.keys(localStorage).filter((key) => key.startsWith('skai.chat.draft.tab.')).map((key) => ({ key, value: localStorage.getItem(key) })) }))()`))}`);
+            };
+            const writeDraft = async (value) => cdp.evaluateWith(function (text) { const input = document.querySelector('.chat-page:not(.is-coding-agent) .composer-card textarea'); if (!input) return false; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, text); input.dispatchEvent(new Event('input', { bubbles: true })); return input.value === text; }, value);
+            const persistedDraft = async (value) => cdp.evaluateWith(async function (expected) { for (let index = 0; index < 40; index++) { const entry = Object.keys(localStorage).map((key) => ({ key, value: localStorage.getItem(key) })).find((item) => item.key.startsWith('skai.chat.draft.tab.') && item.value === expected); if (entry) return entry; await new Promise((resolve) => setTimeout(resolve, 25)); } return null; }, value);
+            await writeDraft("");
+            await selectChat("Plan a simple herb garden", "");
+            if (!(await writeDraft(firstChatDraft))) throw new Error("Chat A did not accept its unsent draft.");
+            const firstDraftEntry = await persistedDraft(firstChatDraft);
+            if (!firstDraftEntry) throw new Error("Chat A's unsent draft was not persisted.");
+            await selectChat("Draft preservation fixture B", "");
+            if (!(await writeDraft(draftSentinel))) throw new Error("Chat B did not accept its unsent draft.");
+            const secondDraftEntry = await persistedDraft(draftSentinel);
+            if (!secondDraftEntry || secondDraftEntry.key === firstDraftEntry.key) throw new Error(`Two chats did not persist distinct draft records: ${JSON.stringify({ firstDraftEntry, secondDraftEntry })}`);
+            await selectChat("Plan a simple herb garden", firstChatDraft);
+            await selectChat("Draft preservation fixture B", draftSentinel);
+            const scrollCheckpoint = await cdp.evaluate(`(() => { const list = document.querySelector('.chat-page:not(.is-coding-agent) .message-list'); if (!list) return null; list.scrollTop = Math.min(180, Math.max(0, list.scrollHeight - list.clientHeight)); list.dispatchEvent(new Event('scroll')); return { top: list.scrollTop, scrollHeight: list.scrollHeight, clientHeight: list.clientHeight }; })()`);
+            if (!scrollCheckpoint || scrollCheckpoint.top < 1) throw new Error(`The second chat fixture did not provide a scrollable conversation checkpoint: ${JSON.stringify(scrollCheckpoint)}`);
+            console.log(`[chat-scroll-checkpoint] ${JSON.stringify({ checkpoint: scrollCheckpoint, records: await cdp.evaluate(`Object.keys(localStorage).filter((key) => key.startsWith('skai.chat.scroll.')).map((key) => [key, localStorage.getItem(key)])`) })}`);
+            await clickInRenderer(cdp, '.chat-header-actions .overflow-menu-trigger[aria-label="Chat options"]');
+            const showDetails = await cdp.evaluate(`(() => { const item = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((node) => node.textContent?.trim() === 'Show conversation details'); item?.click(); return Boolean(item); })()`);
+            if (!showDetails) throw new Error("Chat options did not expose the conversation details panel.");
+            const openedDetails = await cdp.evaluate(`(async () => { for (let index = 0; index < 40; index++) { const page = document.querySelector('.chat-page:not(.is-coding-agent)'); const list = page?.querySelector('.message-list'); const input = page?.querySelector('.composer-card textarea'); const panel = page?.querySelector('.chat-context-pane'); if (panel) return { open: true, draft: input?.value ?? '', scrollTop: list?.scrollTop ?? null }; await new Promise((resolve) => setTimeout(resolve, 25)); } return { open: false }; })()`);
+            if (!openedDetails.open || openedDetails.draft !== draftSentinel || openedDetails.scrollTop !== scrollCheckpoint.top) throw new Error(`Opening Chat details must preserve the exact draft and conversation position: ${JSON.stringify({ openedDetails, scrollCheckpoint })}`);
+            await clickInRenderer(cdp, '.chat-header-actions .overflow-menu-trigger[aria-label="Chat options"]');
+            const hideDetails = await cdp.evaluate(`(() => { const item = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((node) => node.textContent?.trim() === 'Hide conversation details'); item?.click(); return Boolean(item); })()`);
+            if (!hideDetails) throw new Error("Chat options did not expose the conversation details close action.");
+            const closedDetails = await cdp.evaluate(`(async () => { for (let index = 0; index < 40; index++) { const page = document.querySelector('.chat-page:not(.is-coding-agent)'); const list = page?.querySelector('.message-list'); const input = page?.querySelector('.composer-card textarea'); if (!page?.querySelector('.chat-context-pane')) return { closed: true, draft: input?.value ?? '', scrollTop: list?.scrollTop ?? null }; await new Promise((resolve) => setTimeout(resolve, 25)); } return { closed: false }; })()`);
+            if (!closedDetails.closed || closedDetails.draft !== draftSentinel || closedDetails.scrollTop !== scrollCheckpoint.top) throw new Error(`Closing Chat details must preserve the exact draft and conversation position: ${JSON.stringify({ closedDetails, scrollCheckpoint })}`);
+            console.log(`[chat-panel-continuity] ${JSON.stringify({ draftPreserved: true, scrollTop: closedDetails.scrollTop, opened: true, closed: true })}`);
+            const liveProjectName = captureMode ? "Skai Starter Project" : "Revision 4 coding fixture";
+            const projectSidebarAction = await cdp.evaluateWith(function(projectName, draft) {
+              const row = [...document.querySelectorAll('#workspace-sidebar .sidebar-project-item-wrap')].find((item) => item.querySelector('.sidebar-project-item strong')?.textContent?.trim() === projectName);
+              const button = row?.querySelector('.sidebar-project-item');
+              const input = document.querySelector('.composer-card textarea');
+              if (!button || !input) return { available: false, projects: [...document.querySelectorAll('#workspace-sidebar .sidebar-project-item strong')].map((item) => item.textContent?.trim()), composer: Boolean(input) };
+              Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, draft);
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              const box = button.getBoundingClientRect();
+              return { available: true, draftValue: input.value, point: { x: box.left + box.width / 2, y: box.top + box.height / 2 } };
+            }, liveProjectName, draftSentinel);
+            if (!projectSidebarAction.available || projectSidebarAction.draftValue !== draftSentinel) throw new Error(`Chat did not expose the seeded project in the sidebar or accept the exact unsent draft: ${JSON.stringify({ available: projectSidebarAction.available, projectCount: projectSidebarAction.projects?.length ?? null, draftLength: projectSidebarAction.draftValue?.length ?? 0 })}`);
+            await sleep(500);
+            const draftPersisted = await cdp.evaluateWith(function(keyPrefix) { return [...Object.keys(localStorage)].filter((key) => key.startsWith(keyPrefix)).map((key) => ({ key, value: localStorage.getItem(key) })); }, 'skai.chat.draft.tab.');
+            if (!draftPersisted.some((entry) => entry.value === draftSentinel)) throw new Error(`The unsent Chat draft was not persisted before opening the project: ${JSON.stringify({ keys: draftPersisted.map((entry) => entry.key), matchCount: draftPersisted.filter((entry) => entry.value === draftSentinel).length })}`);
+            await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: projectSidebarAction.point.x, y: projectSidebarAction.point.y });
+            await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: projectSidebarAction.point.x, y: projectSidebarAction.point.y, button: "left", clickCount: 1 });
+            await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: projectSidebarAction.point.x, y: projectSidebarAction.point.y, button: "left", clickCount: 1 });
+            const projectOpened = await cdp.evaluateWith(async function(expectedName) { for (let index = 0; index < 200; index++) { const heading = document.querySelector('.coding-project-heading strong')?.textContent?.trim(); if (heading === expectedName && document.querySelector('.coding-project-details')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; }, liveProjectName);
+            if (!projectOpened) throw new Error(`Opening the project from the accessible sidebar did not open its Coding workspace: ${JSON.stringify(await cdp.evaluate(`({ title: document.title, heading: document.querySelector('.coding-project-heading')?.innerText ?? null, projects: [...document.querySelectorAll('#workspace-sidebar .sidebar-project-item strong')].map((item) => item.textContent?.trim()) })()`))}`);
+            const splitMenu = await cdp.evaluate(`(() => ({ open: document.querySelector('.coding-session-grid')?.classList.contains('is-split-open') ?? false, launcher: Boolean(document.querySelector('.coding-split-launcher')) }))()`);
+            const addToSplit = splitMenu.open ? '.coding-pane-tab-strip .overflow-menu-trigger[aria-label="Add to split"]' : '.coding-split-launcher .overflow-menu-trigger[aria-label="Add to split"]';
+            if (!splitMenu.open && !splitMenu.launcher) throw new Error(`The Coding workspace did not expose its workspace actions: ${JSON.stringify(splitMenu)}`);
+            await clickInRenderer(cdp, addToSplit);
+            const filesChangesAction = await cdp.evaluate(`(() => { const item = [...document.querySelectorAll('.overflow-menu-panel [role="menuitem"]')].find((node) => node.textContent?.trim() === 'Files & Changes'); item?.click(); return Boolean(item); })()`);
+            if (!filesChangesAction) throw new Error("The workspace action menu did not expose Files & Changes.");
+            const changesPanel = await cdp.evaluate(`(async () => { for (let index = 0; index < 80; index++) { if (document.querySelector('.coding-project-browser.is-files-changes-panel')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; })()`);
+            if (!changesPanel) throw new Error("Opening Files & Changes did not render the project Git view.");
+            const changesView = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.coding-files-changes-switch button')].find((item) => item.textContent?.trim().startsWith('Changes')); button?.click(); return Boolean(button); })()`);
+            if (!changesView) throw new Error("Files & Changes did not expose its Changes view.");
+            const actualGitChange = await cdp.evaluate(`(async () => { for (let index = 0; index < 100; index++) { const summary = document.querySelector('.git-change-summary'); const rows = [...document.querySelectorAll('.git-change-list li')].map((item) => item.innerText.trim()); if (summary && rows.some((item) => item.includes('README.md'))) return { count: rows.length, hasReadme: true }; await new Promise((resolve) => setTimeout(resolve, 50)); } return null; })()`);
+            if (!actualGitChange) throw new Error("The disposable project's real Git status did not show the seeded README change.");
+            await cdp.evaluate(`([...document.querySelectorAll('.git-review-actions button')].find((button) => button.textContent?.trim() === 'Select all')?.click(), 1)`);
+            await cdp.evaluate(`([...document.querySelectorAll('.git-review-actions button')].find((button) => button.textContent?.trim() === 'Review diff')?.click(), 1)`);
+            const actualGitDiff = await cdp.evaluate(`(async () => { for (let index = 0; index < 120; index++) { const review = document.querySelector('.git-review-workbench'); if (review?.innerText.includes('Reviewed starter project')) return { ready: true }; await new Promise((resolve) => setTimeout(resolve, 50)); } return null; })()`);
+            if (!actualGitDiff) throw new Error(`The project Changes view did not load the real Git diff for the seeded working-tree edit: ${JSON.stringify(actualGitChange)}`);
+            const scrollBeforeReturn = await cdp.evaluate(`(() => ({ stored: Object.keys(localStorage).filter((key) => key.startsWith('skai.chat.scroll.')).map((key) => [key, localStorage.getItem(key)]), list: document.querySelector('.chat-page .message-list')?.scrollTop ?? null, chatTitle: document.querySelector('.chat-page .chat-heading-copy strong')?.textContent?.trim() ?? null }))()`);
+            console.log(`[chat-scroll-before-return] ${JSON.stringify(scrollBeforeReturn)}`);
+            await clickInRenderer(cdp, '.toolbar-history button[aria-label="Go back"]');
+            const restoredDraft = await cdp.evaluateWith(async function(expected, expectedScrollTop) { for (let index = 0; index < 120; index++) { const page = document.querySelector('.chat-page'); const input = page?.querySelector('.composer-card textarea'); const list = page?.querySelector('.message-list'); const scrollRestored = Boolean(list && Math.abs(list.scrollTop - expectedScrollTop) <= 4); if (page && !page.classList.contains('is-coding-agent') && input?.value === expected && scrollRestored) return { restored: true, mode: document.querySelector('.composer-mode-chip')?.textContent?.trim(), tabs: document.querySelectorAll('.workspace-tabs-hotkeys .workspace-tab-strip').length, sidebar: Boolean(document.querySelector('#workspace-sidebar')), draft: input.value, scrollTop: list.scrollTop }; await new Promise((resolve) => setTimeout(resolve, 50)); } const list = document.querySelector('.chat-page .message-list'); return { restored: false, title: document.title, mode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '', draft: document.querySelector('.composer-card textarea')?.value ?? '', scrollTop: list?.scrollTop ?? null, expectedScrollTop, scrollStorage: Object.keys(localStorage).filter((key) => key.startsWith('skai.chat.scroll.')).map((key) => [key, localStorage.getItem(key)]) }; }, draftSentinel, scrollCheckpoint.top);
+            if (!restoredDraft.restored || restoredDraft.mode !== 'Chat' || restoredDraft.tabs !== 0 || !restoredDraft.sidebar) throw new Error(`Returning from the real project diff did not restore the exact second-chat draft, conversation scroll, ordinary Chat, and sidebar: ${JSON.stringify(restoredDraft)}`);
+            console.log(`[chat-project-draft-git-diff] ${JSON.stringify({ draftExact: true, distinctChats: true, scrollTop: restoredDraft.scrollTop, diffFiles: actualGitChange.count, diffReady: actualGitDiff.ready, ordinaryChatNoTabs: restoredDraft.tabs === 0, sidebar: restoredDraft.sidebar })}`);
+            const failedPrompt = `SKAI-FAILED-LOCAL-SEND-${Date.now().toString(36)}: keep this prompt recoverable`;
+            const failureConfig = await cdp.evaluate(`(async () => { const saved = await window.skaiAgent.request('settings.save', { provider: 'Local API', endpoint: 'http://127.0.0.1:1/v1', model: ${JSON.stringify(liveLocalModel)} }); return { ok: saved.ok, error: saved.error?.message ?? null }; })()`);
+            if (!failureConfig.ok) throw new Error(`Could not configure the isolated refusal endpoint for the failed-send recovery check: ${JSON.stringify(failureConfig)}`);
+            await cdp.send("Page.reload", { ignoreCache: true });
+            const failureRouteReady = await cdp.evaluate(`(async () => { for (let index = 0; index < 160; index++) { const label = document.querySelector('.model-picker-label')?.textContent?.trim() ?? ''; const input = document.querySelector('.chat-page:not(.is-coding-agent) .composer-card textarea'); if (document.title.endsWith(' · chat') && label === 'MODEL · LOCAL API' && input) return { ready: true, label, title: document.title }; await new Promise((resolve) => setTimeout(resolve, 50)); } return { ready: false, title: document.title, label: document.querySelector('.model-picker-label')?.textContent?.trim() ?? '' }; })()`);
+            if (!failureRouteReady.ready) throw new Error(`The isolated Local API failure route did not hydrate into the active composer after reload: ${JSON.stringify(failureRouteReady)}`);
+            if (!(await writeDraft(failedPrompt))) throw new Error("The recoverability prompt was not accepted by Chat.");
+            await clickInRenderer(cdp, '.composer-send-button[aria-label="Send message"]');
+            const failedSend = await cdp.evaluateWith(async function(expected) { for (let index = 0; index < 160; index++) { const input = document.querySelector('.chat-page:not(.is-coding-agent) .composer-card textarea'); const error = document.querySelector('.chat-error, [role="alert"]')?.innerText?.trim() ?? ''; if (error && input?.value === expected) return { recovered: true, error, prompt: input.value, falseSuccess: ![...document.querySelectorAll('.chat-message.assistant')].some((message) => message.innerText.includes(expected)) }; await new Promise((resolve) => setTimeout(resolve, 100)); } return { recovered: false, prompt: document.querySelector('.composer-card textarea')?.value ?? '', error: document.querySelector('.chat-error, [role="alert"]')?.innerText ?? '' }; }, failedPrompt);
+            if (!failedSend.recovered || !failedSend.falseSuccess) throw new Error(`A refused local send must retain its prompt and show failure without claiming a reply: ${JSON.stringify(failedSend)}`);
+            const restoreLocalConfig = await cdp.evaluate(`(async () => { const saved = await window.skaiAgent.request('settings.save', { provider: 'Ollama', endpoint: ${JSON.stringify(liveLocalEndpoint)}, model: ${JSON.stringify(liveLocalModel)} }); return { ok: saved.ok, error: saved.error?.message ?? null }; })()`);
+            if (!restoreLocalConfig.ok) throw new Error(`The isolated local model settings could not be restored after the refusal check: ${JSON.stringify(restoreLocalConfig)}`);
+            await writeDraft("");
+            console.log(`[failed-local-send-recovery] ${JSON.stringify({ promptRetained: failedSend.recovered, errorVisible: Boolean(failedSend.error), falseSuccess: failedSend.falseSuccess, settingsRestored: restoreLocalConfig.ok })}`);
           }
           await cdp.evaluate(`(() => { const input = document.querySelector('.sidebar-search'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, 'garden'); input.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
           const filteredHistory = await cdp.evaluate(`document.querySelector('.sidebar-history-list')?.innerText ?? ''`);
@@ -2258,6 +2472,59 @@ async function main() {
             console.log(`[documents-composer] ${JSON.stringify(prepared)}`);
           }
         }
+          if (exerciseComposerLayout) {
+            const captureComposer = async (name) => {
+              fs.mkdirSync(captureDirectory, { recursive: true });
+              const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+              fs.writeFileSync(path.join(captureDirectory, name), Buffer.from(shot.data, "base64"));
+            };
+            await clickInRenderer(cdp, ".new-chat-button");
+            const checkComposer = async (state) => {
+              const result = await cdp.evaluateWith(function (state) {
+                const page = document.querySelector('.app-content-chat .chat-page:not(.is-coding-agent)');
+                const card = page?.querySelector('.composer-card');
+                const rect = (selector) => { const element = page?.querySelector(selector); const box = element?.getBoundingClientRect(); const style = element && getComputedStyle(element); return box && style?.display !== 'none' ? { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height } : null; };
+                const box = card?.getBoundingClientRect();
+                const controls = ['.composer-add-button', '.composer-access-button', '.composer-locality-indicator', '.model-picker-trigger', '.composer-send-button'].map((selector) => ({ selector, box: rect(selector) }));
+                const clipped = controls.filter(({ box: item }) => item && (item.left < box.left - 1 || item.right > box.right + 1 || item.top < box.top - 1 || item.bottom > box.bottom + 1)).map(({ selector }) => selector);
+                const dimensions = (element) => { const bounds = element?.getBoundingClientRect(); return bounds && { left: bounds.left, right: bounds.right, width: bounds.width }; };
+                const layout = page?.querySelector('.chat-layout');
+                return { viewport: [innerWidth, innerHeight], state, layoutClass: layout?.className ?? '', gridColumns: layout && getComputedStyle(layout).gridTemplateColumns, layout: dimensions(layout), column: dimensions(page?.querySelector('.chat-column')), surface: dimensions(page?.querySelector('.conversation-surface')), emptySurface: dimensions(page?.querySelector('.chat-empty-surface')), card: box && { left: box.left, right: box.right, width: box.width, scrollWidth: card.scrollWidth, clientWidth: card.clientWidth }, composerWidth: rect('.composer-card textarea')?.width ?? 0, controls, clipped, accessLabel: page?.querySelector('.composer-access-button')?.textContent?.trim() ?? '', locality: page?.querySelector('.composer-locality-indicator')?.textContent?.trim() ?? '', modeChipDisplay: page?.querySelector('.composer-mode-chip') ? getComputedStyle(page.querySelector('.composer-mode-chip')).display : null, projectPickerDisplay: page?.querySelector('.composer-project-switcher') ? getComputedStyle(page.querySelector('.composer-project-switcher')).display : null, tabs: Boolean(document.querySelector('.workspace-tabs-hotkeys .workspace-tabs, .workspace-tabs-hotkeys .workspace-tab-strip, .workspace-tabs-hotkeys .workspace-tab')), contextPane: Boolean(page?.querySelector('.chat-context-pane')), sendLabel: page?.querySelector('.composer-send-button')?.getAttribute('aria-label') ?? '' };
+              }, state);
+              const minimumWidth = width <= 1100 ? 550 : 800;
+              if (!result.card || result.card.width < minimumWidth || result.card.scrollWidth > result.card.clientWidth + 1 || result.clipped.length || !result.accessLabel.includes('Local access') || result.locality !== 'Local-only' || !result.controls.find((item) => item.selector === '.composer-add-button')?.box || !result.controls.find((item) => item.selector === '.composer-locality-indicator')?.box || !result.controls.find((item) => item.selector === '.model-picker-trigger')?.box || !result.controls.find((item) => item.selector === '.composer-send-button')?.box || result.tabs || result.contextPane || result.modeChipDisplay !== 'none' || result.projectPickerDisplay !== 'none') throw new Error(`Ordinary Chat composer layout failed at ${width}x${height}: ${JSON.stringify(result)}`);
+              await captureComposer(`chat-composer-${state}-${width}x${height}.png`);
+              return result;
+            };
+            const newChatLayout = await checkComposer("new");
+            await clickInRenderer(cdp, '.composer-add-button');
+            const addMenuOpened = await cdp.evaluate(`Boolean(document.querySelector('[role="menu"][aria-label="Add to message"]'))`);
+            if (!addMenuOpened) throw new Error("The Add menu did not open in ordinary Chat.");
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+            const addMenuFocusRestored = await cdp.evaluate(`!document.querySelector('[role="menu"][aria-label="Add to message"]') && document.activeElement?.matches('.composer-add-button')`);
+            if (!addMenuFocusRestored) throw new Error("Dismissing the Add menu with Escape did not return keyboard focus to its trigger.");
+            await clickInRenderer(cdp, '.chat-page:not(.is-coding-agent) .composer-card textarea');
+            await cdp.send("Input.insertText", { text: "Composer typing check" });
+            const typedComposer = await cdp.evaluate(`(() => { const input = document.querySelector('.chat-page:not(.is-coding-agent) .composer-card textarea'); return { value: input?.value ?? '', focused: document.activeElement === input, send: document.querySelector('.chat-page:not(.is-coding-agent) .composer-send-button')?.getAttribute('aria-label') ?? '' }; })()`);
+            if (typedComposer.value !== "Composer typing check" || !typedComposer.focused || typedComposer.send !== "Send message") throw new Error(`Typing or Send did not work in the ordinary Chat composer: ${JSON.stringify(typedComposer)}`);
+            const historyItem = await cdp.evaluateWith(function () { const item = document.querySelector('.sidebar-history-item'); if (!item) return null; item.scrollIntoView({ block: 'center' }); const box = item.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; });
+            if (!historyItem) throw new Error("The sidebar did not expose an existing Chat to verify the active-chat composer.");
+            await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: historyItem.x, y: historyItem.y });
+            await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x: historyItem.x, y: historyItem.y, button: "left", clickCount: 1 });
+            await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: historyItem.x, y: historyItem.y, button: "left", clickCount: 1 });
+            await cdp.evaluate(`(async () => { for (let index = 0; index < 80; index++) { if (document.querySelector('.chat-page:not(.is-coding-agent) .message-list')) return true; await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
+            const activeChatLayout = await checkComposer("active");
+            await clickInRenderer(cdp, ".chat-header-actions .overflow-menu-trigger[aria-label='Chat options']");
+            const modeMenu = await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].map((item) => item.textContent?.trim()))`);
+            if (!modeMenu.includes("Chat · balanced") || !modeMenu.includes("Coding · implementation") || !modeMenu.includes("Security · review")) throw new Error(`The hidden mode indicator's actions were not reachable from Chat options: ${JSON.stringify(modeMenu)}`);
+            await cdp.evaluate(`new Promise((resolve) => setTimeout(resolve, 40))`);
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+            await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+            const modeMenuFocusRestored = await cdp.evaluate(`(async () => { for (let index = 0; index < 40; index++) { if (!document.querySelector('.overflow-menu-panel[aria-label="Chat options"]') && document.activeElement?.matches('.chat-header-actions .overflow-menu-trigger[aria-label="Chat options"]')) return true; await new Promise((resolve) => setTimeout(resolve, 10)); } return false; })()`);
+            if (!modeMenuFocusRestored) throw new Error("Dismissing Chat options with Escape did not restore focus to its trigger.");
+            console.log(`[chat-composer-layout] ${JSON.stringify({ newChatLayout, activeChatLayout, addMenuFocusRestored, modeMenuFocusRestored, typed: typedComposer.focused, reachableResponseModes: modeMenu })}`);
+          }
         if (route === "chat" && exerciseContextBudget && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
           const selectedThread = await cdp.evaluate(`(() => { const row = [...document.querySelectorAll('.sidebar-history-row')].find((item) => item.innerText.includes('Plan a simple herb garden')); row?.querySelector('.sidebar-history-item')?.click(); return Boolean(row); })()`);
           if (!selectedThread) throw new Error("The context-budget smoke could not find its seeded everyday conversation.");
@@ -2458,7 +2725,7 @@ async function main() {
               return { ok: promptSaved && customBehavior && conflictRejected && capturedShortcut, savedPrompt: promptSaved, sendAndToolbar: customBehavior, conflictRejected, capturedShortcut };
             })()`);
             if (!workflow?.ok) throw new Error(`Saved prompt aliases and composer preferences did not persist: ${JSON.stringify(workflow)}`);
-            console.log(`[command-workflow-settings] ${JSON.stringify(workflow)}`);
+            console.log(`[command-workflow-settings] ${JSON.stringify({ ok: workflow?.ok === true, savedPrompt: workflow?.savedPrompt === true, sendAndToolbar: workflow?.sendAndToolbar === true, conflictRejected: workflow?.conflictRejected === true, capturedShortcut: workflow?.capturedShortcut === true })}`);
           }
           if (route === "settings" && category === "Storage" && exerciseRetention && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
             await cdp.evaluate(`(async () => { for (let i = 0; i < 60; i++) { const root = document.querySelector('.workspace-retention-card'); if (root?.querySelector('select[aria-label="Unpinned chats retention"]') && root.querySelector('select[aria-label="Generated media preview retention"]')) return true; await new Promise((resolve) => setTimeout(resolve, 50)); } return false; })()`);
@@ -2600,7 +2867,7 @@ async function main() {
             console.log(`[layout] ${phase}: ${JSON.stringify(layout)}`);
             if (route === "chat") console.log(`[header] ${JSON.stringify(await cdp.evaluate(`(() => {const h=document.querySelector('.chat-context-bar'),hs=getComputedStyle(h); return {direction:hs.flexDirection,align:hs.alignItems,children:[...h.children].map((el) => { const r=el.getBoundingClientRect(),s=getComputedStyle(el); return {el:el.className?.toString?.()||el.tagName,box:[Math.round(r.left),Math.round(r.width)],display:s.display,minWidth:s.minWidth,flex:s.flex,margin:s.margin,position:s.position,left:s.left,right:s.right,transform:s.transform,alignSelf:s.alignSelf,gridColumn:s.gridColumn}; })}; })()`))}`);
           }
-          const captureDesktop = width === 1440 && height === 900 && theme === "dark" && collapsed === "false";
+          const captureDesktop = (width === 1440 && height === 900 && theme === "dark" && collapsed === "false") || process.env.UI_MATRIX_CAPTURE_ALL_VIEWPORTS === "1";
           const captureMobile = width === 390 && height === 844 && process.env.UI_MATRIX_CAPTURE_MOBILE === "1";
           if (process.env.UI_MATRIX_CAPTURE === "1" && (captureDesktop || captureMobile)) {
             fs.mkdirSync(captureDirectory, { recursive: true });
@@ -2664,7 +2931,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`${error.message}\nElectron output:\n${appLog.slice(-4000) || "(no stdout or stderr captured)"}`);
+  console.error(`${error.stack ?? error.message}\nElectron output:\n${appLog.slice(-4000) || "(no stdout or stderr captured)"}`);
   process.exitCode = 1;
 }).finally(async () => {
   if (taskProgressServer) {

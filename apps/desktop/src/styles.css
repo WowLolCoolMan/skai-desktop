@@ -29,6 +29,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-projects .sidebar-label-row > .sidebar-section-link { width: auto; min-width: 0; flex: 0 1 auto; text-align: left; }
 .sidebar-projects .sidebar-label-row button:hover, .sidebar-projects .sidebar-label-row button:focus-visible { color: var(--skai-color-sidebar-strong); background: var(--skai-color-sidebar-hover); }
 .sidebar-project-item, .sidebar-project-empty, .sidebar-project-more { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--skai-radius-md); color: var(--skai-color-sidebar-text); background: transparent; text-align: left; }
+.sidebar-project-item-wrap { position: relative; display: flex; align-items: center; min-width: 0; }
+.sidebar-project-item-wrap .sidebar-project-item { flex: 1 1 auto; width: auto; }
+.sidebar-project-item-wrap .sidebar-project-menu-trigger { flex: 0 0 auto; opacity: 0; }
+.sidebar-project-item-wrap:hover .sidebar-project-menu-trigger,
+.sidebar-project-item-wrap:focus-within .sidebar-project-menu-trigger,
+.sidebar-project-item-wrap .sidebar-project-menu-trigger[aria-expanded="true"] { opacity: 1; }
 .sidebar-project-item:hover, .sidebar-project-item:focus-visible, .sidebar-project-empty:hover, .sidebar-project-empty:focus-visible, .sidebar-project-more:hover, .sidebar-project-more:focus-visible { border-color: var(--skai-color-sidebar-active-border); color: var(--skai-color-sidebar-strong); background: var(--skai-color-sidebar-hover); }
 .sidebar-project-icon { display: grid; flex: 0 0 18px; place-items: center; width: 18px; height: 18px; border: 1px solid var(--skai-color-sidebar-border); border-radius: var(--skai-radius-sm); color: var(--skai-color-accent-text); font-size: var(--skai-text-sm); }.sidebar-project-icon .nav-icon { width: 13px; height: 13px; }
 .sidebar-project-item > span:last-child, .sidebar-project-empty { min-width: 0; }
@@ -652,7 +658,9 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
 .chat-latest-action { position: relative; z-index: 2; flex: 0 0 auto; align-self: flex-start; margin: 0 0 8px 18px; }
 .chat-latest-action .ui-button { padding: 7px 10px; border-radius: var(--skai-radius-pill); font-size: var(--skai-text-xs); box-shadow: 0 8px 20px color-mix(in srgb, var(--skai-color-shadow) 18%, transparent); }
 .app-content-chat .chat-rail { min-height: 0; overflow-y: auto; }
-@media (min-width: 901px) and (max-width: 1100px) { .app-content-chat .chat-layout { grid-template-columns: minmax(0,1fr) 240px; }.app-content-chat .chat-rail { display: grid; } }
+/* An empty start screen has no activity rail. Reserving the old 240px rail
+   column here squeezed its composer at tiled-window sizes. Threads with real
+   activity get their rail from the explicit has-thread-activity layout below. */
 @media (max-width: 900px) { .app-content-chat .chat-rail { display: none; }.app-content-chat .chat-layout { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 640px) { .app-content-chat { min-height: calc(100vh - 64px); padding-inline: 14px; }.app-content-chat .chat-layout { display: flex; flex-direction: column; }.app-content-chat .chat-column { min-height: 0; }.app-content-chat .conversation-surface { height: clamp(280px, calc(100vh - 360px), 420px); min-height: 0; }.app-content-chat .message-list { min-height: 200px; } }
 .chat-page { position: relative; }
@@ -827,6 +835,7 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
   .chat-page .composer-card .composer-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .chat-page .composer-card .composer-actions > div { grid-column: 1 / -1; justify-content: space-between; padding-top: 4px; }
 }
+
 @media (max-width: 1100px) {
   /* The app rail reduces usable width before the viewport itself is narrow. */
   .chat-page .composer-card .composer-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -4695,6 +4704,17 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .app-content-chat .chat-page:not(.project-task-chat) .chat-heading-copy .section-kicker,
 .app-content-chat .chat-page:not(.project-task-chat) .chat-heading-copy > span { display: none; }
 .app-content-chat .chat-page:not(.project-task-chat) .chat-heading-copy strong { max-width: min(42vw, 400px); font-size: var(--skai-text-md); font-weight: 600; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-project-switcher,
+.app-content-chat .chat-page:not(.project-task-chat) .composer-mode-chip { display: none; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card { border-color: color-mix(in srgb, var(--skai-color-border-strong) 76%, var(--skai-color-border)); background: color-mix(in srgb, var(--skai-color-surface-raised) 96%, var(--skai-color-accent) 4%); }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card > textarea { min-height: 96px; height: 96px; padding: 18px 20px 12px; font-size: var(--skai-text-md); line-height: 1.55; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card .composer-actions { min-height: 60px; gap: 12px; padding-inline: 14px; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card .composer-add-button { width: auto; min-width: 40px; flex-basis: auto; padding-inline: 9px; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card .composer-add-button .composer-toolbar-label { display: inline; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card .composer-locality-indicator { display: inline-flex; flex: 0 0 auto; min-height: 28px; align-items: center; gap: 7px; padding: 0 9px; border: 1px solid color-mix(in srgb, var(--skai-color-success) 32%, var(--skai-color-border)); border-radius: var(--skai-radius-pill); color: var(--skai-color-success); background: color-mix(in srgb, var(--skai-color-success) 8%, var(--skai-color-surface-raised)); font-size: var(--skai-text-xs); white-space: nowrap; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card .composer-locality-indicator > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card .composer-locality-indicator.is-remote { border-color: color-mix(in srgb, var(--skai-color-warning) 38%, var(--skai-color-border)); color: var(--skai-color-warning-text, var(--skai-color-warning)); background: color-mix(in srgb, var(--skai-color-warning) 8%, var(--skai-color-surface-raised)); }
+.app-content-chat .chat-page:not(.project-task-chat) .composer-card .composer-send-button { width: 40px; height: 40px; flex-basis: 40px; }
 .app-content-chat .chat-page:not(.project-task-chat) .chat-temporary-indicator { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 7px; border: 1px solid var(--skai-color-border-subtle); border-radius: var(--skai-radius-pill); color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); vertical-align: middle; }
 .app-content-chat .chat-page:not(.project-task-chat) .chat-header-actions { width: auto; flex: 0 1 auto; gap: 6px; justify-content: flex-end; }
 @media (min-width: 641px) {
@@ -5002,6 +5022,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 /* Chat reading rail: task context belongs beside the transcript, not above it. */
 .app-content-chat .chat-layout.has-thread-activity:not(.has-chat-details):not(.has-chat-tools) { grid-template-columns: minmax(0, 1fr) minmax(244px, 292px); }
 .app-content-chat .chat-layout.has-thread-activity .chat-rail { display: grid; }
+.app-content-chat .chat-layout.is-start-screen.has-thread-activity:not(.has-chat-details):not(.has-chat-tools) { grid-template-columns: minmax(0, 1fr); }
+.app-content-chat .chat-layout.is-start-screen.has-thread-activity:not(.has-chat-details):not(.has-chat-tools) .chat-rail { display: none; }
 @media (max-width: 900px) {
   .app-content-chat .chat-layout.has-thread-activity { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .app-content-chat .chat-layout.has-thread-activity .chat-rail { display: grid; order: 2; max-height: 34vh; overflow: auto; }
@@ -5811,7 +5833,7 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 /* Stable Codex-style tool pane: pane navigation is anchored to the coding
    workspace, while thread navigation remains in the app tab strip above. */
 .app-content-coding:has(#coding-secondary-tab-group) { position: relative; padding-top: 48px; }
-#coding-secondary-tab-group { position: absolute; z-index: 8; top: 0; right: 0; display: flex; width: 42%; height: 44px; min-width: 0; align-items: stretch; overflow: hidden; border-bottom: 1px solid var(--skai-color-border); background: var(--skai-color-canvas); }
+#coding-secondary-tab-group { position: absolute; z-index: 8; top: 0; right: 0; display: flex; width: calc(100% - var(--coding-thread-pane-size, 54%)); height: 44px; min-width: 0; align-items: stretch; overflow: hidden; border-bottom: 1px solid var(--skai-color-border); background: var(--skai-color-canvas); }
 #coding-secondary-tab-group .coding-pane-tab-strip { width: 100%; min-width: 0; padding-inline: 8px; }
 #coding-secondary-tab-group .coding-pane-tab-strip .workspace-tab-list { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; }
 #coding-secondary-tab-group .coding-pane-tab-strip .workspace-tab { min-width: 124px; max-width: 176px; flex: 0 0 132px; }
@@ -5865,7 +5887,7 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 }
 @media (max-width: 1100px) {
   .chat-layout.has-split-context-pane { grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr); gap: 10px; }
-  #coding-secondary-tab-group { width: 48%; }
+  #coding-secondary-tab-group { width: calc(100% - var(--coding-thread-pane-size, 54%)); }
 }
 @media (max-width: 900px) {
   .chat-layout.has-split-context-pane { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(240px, 42vh); }

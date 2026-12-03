@@ -138,7 +138,7 @@ async function main() {
   const metadataPath = path.join(path.dirname(currentInstaller), "latest.yml");
   if (!fs.existsSync(metadataPath)) throw new Error(`Current update metadata is missing: ${metadataPath}`);
   const metadata = yaml.load(fs.readFileSync(metadataPath, "utf8"));
-  if (metadata.version !== "0.1.5") throw new Error(`Expected the feed target to be 0.1.5, found ${metadata.version}.`);
+  if (metadata.version !== "0.1.6") throw new Error(`Expected the feed target to be 0.1.6, found ${metadata.version}.`);
   const currentName = path.basename(currentInstaller);
   const metadataEntry = metadata.files.find(item => item.url === currentName);
   if (!metadataEntry) throw new Error(`latest.yml does not describe ${currentName}.`);
@@ -198,7 +198,7 @@ async function main() {
     if (state?.status === "error") throw new Error(`The real updater failed: ${state.error || state.message}. ${processOutput.slice(-2_000)}`);
     await sleep(1500);
   }
-  if (state?.status !== "downloaded") throw new Error(`The updater did not stage 0.1.5 before timeout; last state: ${JSON.stringify(state)}. ${processOutput.slice(-2_000)}`);
+  if (state?.status !== "downloaded") throw new Error(`The updater did not stage 0.1.6 before timeout; last state: ${JSON.stringify(state)}. ${processOutput.slice(-2_000)}`);
   if (serverRequests < 2) throw new Error(`The app did not contact the isolated update feed; requests=${serverRequests}.`);
   if (!state.message?.includes("verified")) throw new Error(`The downloaded update is not reported as verified: ${JSON.stringify(state)}`);
 
@@ -229,10 +229,10 @@ async function main() {
   let upgradedVersion;
   while (Date.now() < upgradeDeadline) {
     try { upgradedVersion = installDirectoryVersion(); } catch (error) { if (error.code !== "ENOENT") throw error; }
-    if (upgradedVersion === "0.1.5") break;
+    if (upgradedVersion === "0.1.6") break;
     await sleep(1000);
   }
-  if (upgradedVersion !== "0.1.5") throw new Error(`The in-app update installer did not upgrade the disposable directory; found ${upgradedVersion}. ${processOutput.slice(-2_000)}`);
+  if (upgradedVersion !== "0.1.6") throw new Error(`The in-app update installer did not upgrade the disposable directory; found ${upgradedVersion}. ${processOutput.slice(-2_000)}`);
   if (!fs.existsSync(marker)) throw new Error("The in-app update removed the user's disposable profile marker.");
 
   stage = "uninstall disposable updated app";

@@ -252,7 +252,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     // migration. Recreate it without the stale id instead of surfacing a
     // confusing save error and dropping the turn.
     if (!response.ok && id) response = await request("conversation.save", { ...payload, id: undefined });
-    if (!response.ok) { onError(response.error?.message ?? "Conversation could not be saved."); return id; }
+    if (!response.ok) { onError(response.error?.message ?? "Conversation could not be saved."); return null; }
     const savedId = (response.result as { id: string }).id;
     setConversationId(savedId);
     localStorage.setItem("skai.conversation.active", savedId);
@@ -284,11 +284,15 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   const createConversation = async (options: ConversationSaveOverrides = {}) => saveConversation([], null, undefined, options);
 
   const sendMessage = async (text: string, messageAttachments: ChatAttachment[], documentsOnly = false, speakReply = false, temporary = false, selectedToolIds: string[] = []) => {
-    if (!isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return; }
+    if (!isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return false; }
     stopNativeSpeech();
     const next = [...messages, { role: "user" as const, content: text || "Attached files", createdAtUtc: new Date().toISOString(), attachments: messageAttachments.length ? messageAttachments : undefined }];
     setMessages(next); setAttachments([]); setBusy(true); onError(null);
     const savedId = temporary ? null : await saveConversation(next);
+    if (!temporary && !savedId) {
+      setBusy(false);
+      return false;
+    }
     if (mode === "Coding Agent") {
       const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
       try {
@@ -312,11 +316,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         const started = await request("tasks.execute", { id: taskId });
         if (!started.ok) throw new Error(started.error?.message ?? "The coding task could not start.");
         setBusy(false);
-        return;
+        return true;
       } catch (error) {
         setBusy(false);
         onError(formatModelConnectionError(error, "The coding task could not start.", { provider: modelMetadata?.provider ?? provider, model: taskModel }));
-        return;
+        return false;
       }
     }
     const hasImageAttachment = messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/"));
@@ -364,20 +368,26 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       setBusy(false);
       onError(formatModelConnectionError(error, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment }));
       if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
-      return;
+      return false;
     } finally {
       unsubscribe?.();
       if (activeChatOperationId.current === operationId) activeChatOperationId.current = null;
     }
-    if (!response.ok) { setBusy(false); onError(formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment })); if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); } return; }
+    if (!response.ok) { setBusy(false); onError(formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment })); if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); } return false; }
     if ((response.result as { cancelled?: boolean } | undefined)?.cancelled) {
       setMessages(next);
-      if (!temporary) await saveConversation(next, savedId);
+      if (!temporary && !await saveConversation(next, savedId)) {
+        setBusy(false);
+        return false;
+      }
       setBusy(false);
-      return;
+      return false;
     }
     const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: assistantCreatedAtUtc }];
-    setMessages(completed); if (!temporary) await saveConversation(completed, savedId);
+    setMessages(completed); if (!temporary && !await saveConversation(completed, savedId)) {
+      setBusy(false);
+      return false;
+    }
     if (speakReply) {
       const drained = takeSpeakableText(speechBuffer, true);
       drained.chunks.forEach(enqueueSpeech);
@@ -386,6 +396,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped);
     } else await speakNativeResponse(completed.at(-1)?.content ?? "", false);
     setBusy(false);
+    return true;
   };
 
   const cancelMessage = async () => {
@@ -570,8 +581,10 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
 
   const queueMessage = async (text: string, messageAttachments: ChatAttachment[]) => {
     const response = await request("chat.queue.enqueue", { text: text || "Attached files", attachments: messageAttachments });
-    if (!response.ok) { onError(response.error?.message ?? "Message could not be queued."); return; }
+    if (!response.ok) { onError(response.error?.message ?? "Message could not be queued."); return false; }
     setQueuedMessages((response.result as DesktopQueuedMessage[]) ?? []);
+    onError(null);
+    return true;
   };
 
   const removeQueuedMessage = async (index: number) => {

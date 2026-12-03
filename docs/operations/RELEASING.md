@@ -4,14 +4,14 @@ This is the operational source of truth for preparing a public Skai Desktop
 release. A green local build does not establish that an installed app can update
 through the published feed or that every desktop platform is accepted.
 
-## 0.1.5 targets
+## 0.1.6 targets
 
 - Windows 11 x64: unsigned per-user NSIS installer for testing.
 - Ubuntu 24.04 x64: unsigned AppImage for testing, with SHA-256 checksum.
-- macOS and other Linux distributions are not release targets for 0.1.5.
+- macOS and other Linux distributions are not release targets for 0.1.6.
 
 The owner has deferred code signing until the app is more complete. Do not
-describe the 0.1.5 test artifacts as signed or as a trusted production release.
+describe the 0.1.6 test artifacts as signed or as a trusted production release.
 
 The Windows installer and Linux AppImage are the auto-update packages. Their
 electron-builder metadata (`latest.yml` and `latest-linux.yml`) must be
@@ -21,7 +21,7 @@ update path.
 
 ## Before tagging a future version
 
-1. Set the matching `0.1.5` version in the root and desktop package metadata.
+1. Set the matching `0.1.6` version in the root and desktop package metadata.
 2. Run `npm ci`, `npm ci --prefix apps/desktop`, `npm run check:syntax`,
    `npm run check:hygiene`, `npm run check:release-config`,
    `npm run audit:release-workflow`, `npm test`,
@@ -58,11 +58,8 @@ restart. Release tags and update files must remain immutable after publication.
 
 ## Current status
 
-Version 0.1.4 was published on 2026-11-22 as an unsigned testing release. The
-published Windows and Linux feeds and their referenced installer/AppImage sizes
-pass `npm run smoke:published-update-feed`. In an isolated WSL2/Xvfb profile,
-the published Linux feed also downloaded, verified, installed, and reopened the
-actual 0.1.4 AppImage from a synthetic 0.1.3 baseline. The public 0.1.4 updater
-predates in-app rollback; current-source Linux rollback is separately covered
-by the loopback smoke. See [release readiness](RELEASE_READINESS.md) for exact-
-artifact evidence and remaining platform and updater gaps.
+Version 0.1.5 was published on 2026-11-30 as an unsigned testing release for
+Windows and Ubuntu Linux. The published-feed and install evidence from 0.1.4 is
+historical and does not validate the 0.1.6 candidate. See
+[release readiness](RELEASE_READINESS.md) for current exact-artifact evidence
+and remaining platform and updater gates.

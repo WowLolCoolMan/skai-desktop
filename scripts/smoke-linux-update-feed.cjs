@@ -16,7 +16,7 @@ const [packagedArg, currentArg] = process.argv.slice(2);
 const usePublishedFeed = process.argv.includes("--published-feed");
 const keepScratch = process.argv.includes("--keep-temp");
 const packagedApp = path.resolve(packagedArg || path.join(__dirname, "..", "dist", "electron", "linux-x64"));
-const currentAppImage = path.resolve(currentArg || path.join(__dirname, "..", "dist", "installer", "linux-x64", "Skai-Desktop-0.1.5-x64.AppImage"));
+const currentAppImage = path.resolve(currentArg || path.join(__dirname, "..", "dist", "installer", "linux-x64", "Skai-Desktop-0.1.6-x64.AppImage"));
 if (!fs.existsSync(path.join(packagedApp, "Skai Desktop")) || !fs.existsSync(path.join(packagedApp, "resources", "app", "package.json"))) throw new Error(`Packaged app directory is incomplete: ${packagedApp}`);
 if (!usePublishedFeed && !fs.existsSync(currentAppImage)) throw new Error(`Current AppImage not found: ${currentAppImage}`);
 
@@ -28,7 +28,7 @@ const homeDir = path.join(scratch, "profile", "home");
 const marker = path.join(configHome, "skai-desktop", "update-feed-marker.json");
 const userDataDir = path.join(scratch, "profile", "chromium");
 let devtoolsPort;
-const currentVersion = "0.1.5";
+const currentVersion = "0.1.6";
 const previousVersion = "0.1.4";
 let server;
 let feedUrl;
@@ -203,7 +203,7 @@ async function main() {
   fs.writeFileSync(marker, JSON.stringify({ purpose: "isolated AppImage update data-retention smoke", version: previousVersion }));
 
   if (usePublishedFeed) {
-    feedUrl = "https://github.com/WowLolCoolMan/skai-desktop/releases/download/v0.1.5/";
+    feedUrl = "https://github.com/WowLolCoolMan/skai-desktop/releases/download/v0.1.6/";
   } else {
     server = http.createServer((request, response) => {
       serverRequests++;
