@@ -19,6 +19,21 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Exact-artifact release UI gates — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Windows release workflow now runs the staged packaged
+  artifact through the quick UI matrix, overflow gate, and theme gate after
+  accessibility. Release CI therefore exercises the same renderer/layout
+  surfaces already used for local acceptance instead of stopping at startup
+  smoke.
+- **Evidence:** `npm run check:syntax`, `npm run audit:release-workflow`,
+  `UI_MATRIX_QUICK=1 npm run smoke:electron:ui-matrix`,
+  `npm run smoke:electron:overflow`, `npm run smoke:electron:themes`, and
+  `npm run check:acceptance-evidence` passed on 2026-12-02. See Acceptance
+  Evidence Slice 68. A completed signed workflow run is still required before
+  public release.
+
 ### Optional-runtime probe and packaged viewport stability — completed in this slice
 
 - **Status / owner:** Done · Codex
