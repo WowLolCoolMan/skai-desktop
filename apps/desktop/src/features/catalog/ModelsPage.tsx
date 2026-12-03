@@ -3,6 +3,7 @@ import type { Model } from "../../app/types";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
 import { NavIcon } from "../../components/ui/NavIcon";
 import type { LocalCapacitySnapshot } from "../../../shared/contracts";
+import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 import "./ModelMetadataSelection.css";
 
 function modelProvider(model: Model) {
@@ -19,7 +20,7 @@ function modelCapabilityLabels(model: Model) {
 }
 
 const modelKey = (model: Model) => `${model.provider ?? ""}|${model.endpoint ?? ""}|${model.model}`;
-const isAirLlmModel = (model: Model) => model.provider?.trim().toLowerCase() === "airllm";
+const isAirLlmModel = (model: Model) => isAirLlmProvider(model.provider) || isAirLlmModelId(model.model);
 
 function recommendation(model: Model, capacity: LocalCapacitySnapshot | null) {
   if (model.isLoaded) return "Recommended · loaded";

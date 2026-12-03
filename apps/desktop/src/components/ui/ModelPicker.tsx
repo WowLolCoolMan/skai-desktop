@@ -32,10 +32,11 @@ export function ModelPicker({ model, provider, endpoint, models, airLlmReady = n
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listId = useId();
   const selectedModelEntry = models.find((item) => item.model === model);
-  const optionalModelUnavailable = ((isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true)
-    || (provider === "Ollama" && airLlmReady !== true && isAirLlmModelId(model));
+  const optionalModelUnavailable = (isAirLlmProvider(provider)
+    || isAirLlmProvider(selectedModelEntry?.provider)
+    || isAirLlmModelId(model)) && airLlmReady !== true;
   const options = useMemo(() => {
-    const visibleModels = airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider));
+    const visibleModels = airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && !isAirLlmModelId(item.model));
     const current: Model[] = !optionalModelUnavailable && !isAirLlmProvider(provider) && !visibleModels.some((item) => item.model === model && (item.endpoint === endpoint || item.provider === provider))
       ? [{ model, displayName: model, vision: "unknown", capabilities: [], provider, endpoint }]
       : [];

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import type { Model, Route, ThemeMode } from "../../app/types";
 import type { AgentResponse, CloseBehavior, DesktopProject, UpdateCheckResult } from "../../../shared/contracts";
 import { cloudVoiceProviders, installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech, voiceProfiles } from "../../services/nativeTts";
-import { isAirLlmProvider, isLocalProvider, localProviderOrFallback } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider, isLocalProvider, localProviderOrFallback } from "../../services/localOnly";
 import { listPetSpriteProfiles, savePetSpriteProfile, validatePetStrip, type PetSpriteProfile } from "./petSprites";
 import { Button, PageHeader, StatusBadge } from "../../components/ui/Primitives";
 import { NavIcon, type NavIconName } from "../../components/ui/NavIcon";
@@ -244,8 +244,9 @@ export function SettingsPage(props: SettingsProps) {
   const contextSupport = selectedOllamaModel?.contextLength == null ? "unknown" : selectedOllamaModel.contextLength >= 1_048_576 ? "supported" : "unsupported";
   const contextMismatch = props.provider === "Ollama" && props.ollamaContextWindowTokens > 0 && selectedOllamaModel?.contextLength != null && props.ollamaContextWindowTokens > selectedOllamaModel.contextLength;
   const airLlmInstalled = Boolean(airLlmStatus?.dependenciesAvailable);
-  const visibleSubagentModels = useMemo(() => airLlmInstalled ? props.models : props.models.filter((entry) => !isAirLlmProvider(entry.provider)), [airLlmInstalled, props.models]);
-  const subagentChoiceAvailable = airLlmInstalled || !isAirLlmProvider(subagentChoice.split("::", 1)[0]);
+  const visibleSubagentModels = useMemo(() => airLlmInstalled ? props.models : props.models.filter((entry) => !isAirLlmProvider(entry.provider) && !isAirLlmModelId(entry.model)), [airLlmInstalled, props.models]);
+  const [subagentProvider, subagentModel] = subagentChoice.split("::", 2);
+  const subagentChoiceAvailable = airLlmInstalled || (!isAirLlmProvider(subagentProvider) && !isAirLlmModelId(subagentModel));
   const save = async () => { if (saveState === "saving") return; setSaveState("saving"); try { if (!await props.onSave()) { setSaveState("idle"); return; } const safeChoice = subagentChoiceAvailable ? subagentChoice : ""; const selected = visibleSubagentModels.find((entry) => `${entry.provider ?? "Local API"}::${entry.model}` === safeChoice); const separator = safeChoice.indexOf("::"); const response = await window.skaiAgent?.request("settings.save", { provider: props.provider, endpoint: props.endpoint, model: props.model, comfyEndpoint: props.imageEndpoint, imageWorkflow: props.imageWorkflow, threeDWorkflow: props.threeDWorkflow, subagentModel: selected?.model ?? (separator >= 0 ? safeChoice.slice(separator + 2) : ""), subagentModelProvider: selected?.provider ?? (separator >= 0 ? safeChoice.slice(0, separator) : ""), subagentModelSizeBytes: selected?.sizeBytes ?? subagentSizeBytes, subagentModelContextLength: selected?.contextLength ?? subagentContextLength }); if (!response?.ok) throw new Error(response?.error?.message ?? "The subagent model preference could not be saved."); setSaveState("saved"); } catch { setSaveState("idle"); } };
   const discoverModels = async () => { if (discoveringModels) return; setDiscoveringModels(true); await props.onDiscoverModels(); setDiscoveringModels(false); };
   const importThreeDWorkflow = async () => { if (!props.onImportWorkflow || importingThreeDWorkflow) return; setImportingThreeDWorkflow(true); setThreeDWorkflowImportMessage(""); try { const workflow = await props.onImportWorkflow(); if (workflow) { props.onImageChange("threeDWorkflow", workflow.workflow); setThreeDWorkflowImportMessage(`Loaded ${workflow.name}. Save settings to enable 3D generation.`); } } catch (error) { setThreeDWorkflowImportMessage(error instanceof Error ? error.message : "The 3D workflow could not be imported."); } finally { setImportingThreeDWorkflow(false); } };
@@ -359,8 +360,8 @@ function PreferredModelsSetting({ props, airLlmReady = null, change }: { props: 
   const [codingModelStatus, setCodingModelStatus] = useState("");
   const [voiceSettings, setVoiceSettings] = useState(selectedVoiceSettings);
   const modelOptions = useMemo(() => {
-    const options = props.models.filter((model) => airLlmReady === true || !isAirLlmProvider(model.provider));
-    if (props.model && (airLlmReady === true || !isAirLlmProvider(props.provider)) && !options.some((model) => model.model === props.model && (model.provider ?? "") === props.provider)) options.unshift({ model: props.model, displayName: props.model, provider: props.provider, endpoint: props.endpoint, vision: "unknown", capabilities: [] });
+    const options = props.models.filter((model) => airLlmReady === true || (!isAirLlmProvider(model.provider) && !isAirLlmModelId(model.model)));
+    if (props.model && (airLlmReady === true || (!isAirLlmProvider(props.provider) && !isAirLlmModelId(props.model))) && !options.some((model) => model.model === props.model && (model.provider ?? "") === props.provider)) options.unshift({ model: props.model, displayName: props.model, provider: props.provider, endpoint: props.endpoint, vision: "unknown", capabilities: [] });
     return options;
   }, [airLlmReady, props.endpoint, props.model, props.models, props.provider]);
   useEffect(() => {

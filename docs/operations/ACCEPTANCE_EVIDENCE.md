@@ -1945,3 +1945,28 @@ an OS-level disk-full condition by filling a developer or CI volume.
 - Unverified platforms, integrations, or hardware: installed-runtime model
   compatibility, real AirLLM inference, and cross-platform packaging remain
   open.
+
+### Slice 102 — Provider-less AirLLM model-ID boundary
+
+- Outcome: All renderer model selectors now classify legacy provider-less
+  Hugging Face repository IDs with the shared AirLLM model-ID rule. Models,
+  Chat compare/retry, Coding project defaults, Settings subagents and
+  preferred models, and the shared model picker keep those IDs out of the
+  user-facing options until the optional runtime is ready; explicit `hf.co/`
+  Ollama proxy IDs remain ordinary local models.
+- Success check: `node --check scripts/smoke-electron-ui-matrix.cjs`,
+  `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the focused packaged Coding matrix passed
+  on 2026-12-03 with `UI_MATRIX_VIEWPORT=1440x900`,
+  `UI_MATRIX_ROUTE=coding`, `UI_MATRIX_EXERCISE_CODING=1`, and
+  `UI_MATRIX_EXERCISE_AIRLLM_BOUNDARY=1`. The fixture advertised
+  `legacy/airllm-fixture`; the smoke reported `legacyVisible: false` and no
+  unavailable legacy ID in the picker. The same run retained the Monaco edit
+  persistence checks and completed across all four theme/sidebar variants.
+- Failure check: a provider-less slash model appearing in any clean selector,
+  or becoming the active unavailable picker value instead of being hidden,
+  is a regression. A provider-less non-AirLLM model without a Hugging Face
+  repository shape must continue through the normal local-provider path.
+- Unverified platforms, integrations, or hardware: installed AirLLM model
+  discovery and inference, live external providers, and native compositor or
+  accessibility acceptance remain open.

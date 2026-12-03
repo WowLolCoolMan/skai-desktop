@@ -19,6 +19,16 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Provider-less AirLLM model-ID boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Model selectors now treat legacy provider-less Hugging Face IDs
+  as optional AirLLM entries too. Models, Chat compare/retry, Coding, Settings,
+  and the shared picker stay fail-closed until the optional runtime is ready,
+  while explicit `hf.co/` Ollama proxy IDs remain available.
+- **Evidence:** Packaged Coding boundary smoke with a provider-less fixture ID,
+  plus typecheck/build/packaging; see Acceptance Evidence Slice 102.
+
 ### Marketplace-only AirLLM user guidance — completed in this slice
 
 - **Status / owner:** Done · Codex

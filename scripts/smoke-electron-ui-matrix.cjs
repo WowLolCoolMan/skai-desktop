@@ -32,6 +32,7 @@ const exerciseProjectCreate = process.env.UI_MATRIX_EXERCISE_PROJECT_CREATE === 
 const exerciseFocusLayout = process.env.UI_MATRIX_EXERCISE_FOCUS_LAYOUT === "1";
 const exerciseCodingPanels = process.env.UI_MATRIX_EXERCISE_CODING_PANELS === "1" || exerciseFocusLayout;
 const exerciseSideChat = process.env.UI_MATRIX_EXERCISE_SIDE_CHAT === "1";
+const exerciseAirLlmBoundary = process.env.UI_MATRIX_EXERCISE_AIRLLM_BOUNDARY === "1";
 const exerciseProjectTerminal = process.env.UI_MATRIX_EXERCISE_PROJECT_TERMINAL === "1";
 const exerciseMcpReview = process.env.UI_MATRIX_EXERCISE_MCP_REVIEW === "1";
 const exerciseAirLlm = process.env.UI_MATRIX_EXERCISE_AIRLLM === "1";
@@ -94,13 +95,18 @@ const taskProgressServerReady = taskProgressServer ? new Promise((resolve, rejec
     resolve();
   });
 }) : Promise.resolve();
-const sideChatServer = exerciseSideChat ? http.createServer((request, response) => {
+const sideChatServer = (exerciseSideChat || exerciseAirLlmBoundary) ? http.createServer((request, response) => {
   let body = "";
   request.setEncoding("utf8");
   request.on("data", (chunk) => { body += chunk; });
   request.on("end", () => {
     if (request.url?.endsWith("/models")) {
-      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: [{ id: "revision4-sidechat-fixture", object: "model" }] }));
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: [
+        { id: "revision4-sidechat-fixture", object: "model" },
+        // A legacy Hugging Face ID without provider metadata must stay hidden
+        // until the optional AirLLM runtime is explicitly installed.
+        { id: "legacy/airllm-fixture", object: "model" },
+      ] }));
       return;
     }
     if (!request.url?.endsWith("/chat/completions")) { sideChatServerProblem = `Unexpected local model route ${request.url}`; response.writeHead(404).end(); return; }
@@ -512,6 +518,7 @@ async function main() {
   if (!Array.isArray(seeded) || seeded.some((result) => result?.ok !== true)) throw new Error(`Seeding the throwaway profile failed: ${JSON.stringify(seeded)}`);
   const codingProjectId = seeded.find((result) => result?.result?.name === "Revision 4 coding fixture")?.result?.id;
   let codingPaneMigrationVerified = false;
+  let airLlmBoundaryVerified = false;
 
   const findings = [];
   for (const [theme, collapsed] of variants) {
@@ -1143,6 +1150,21 @@ async function main() {
           await clickButtonText(cdp, "Review the starter project", ".sidebar-project-thread-list");
           const seededCodingThreadActive = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const panel = document.querySelector('.project-thread-panel .chat-page.is-coding-agent'); if (panel && getComputedStyle(panel.closest('.project-thread-panel')).display !== 'none') return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!seededCodingThreadActive) throw new Error(`Coding workflow opened the project without restoring its linked Coding Agent conversation: ${JSON.stringify(await cdp.evaluate(`(() => ({ project: document.querySelector('.coding-project-heading strong')?.textContent?.trim(), threadButtons: [...document.querySelectorAll('.sidebar-project-thread')].map((item) => item.innerText), panel: document.querySelector('.project-thread-panel')?.innerText?.slice(0, 240), classes: document.querySelector('.project-thread-panel')?.className }))()`))}`);
+          if (exerciseAirLlmBoundary && !airLlmBoundaryVerified && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
+            await sideChatServerReady;
+            const configured = await cdp.evaluateWith(async function (endpoint) {
+              const settings = await window.skaiAgent.request("settings.save", { provider: "Local API", endpoint, model: "revision4-sidechat-fixture" });
+              return settings.ok ? { ok: true } : { ok: false, error: settings.error?.message ?? "Could not configure the optional-runtime boundary fixture." };
+            }, sideChatEndpoint);
+            if (!configured.ok) throw new Error(`Could not configure the optional-runtime boundary fixture: ${configured.error}`);
+            await cdp.send("Page.reload", { ignoreCache: true });
+            const reloaded = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if (window.skaiAgent && document.querySelector('.project-thread-panel .chat-page.is-coding-agent')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()`);
+            if (!reloaded) throw new Error("Coding did not restore the main thread after loading the optional-runtime boundary fixture.");
+            const staleModelBoundary = await cdp.evaluate(`(async () => { const trigger = document.querySelector('.project-thread-panel .model-picker-trigger'); trigger?.click(); for (let i = 0; i < 40; i++) { if (document.querySelector('.project-thread-panel .model-picker-popover')) break; await new Promise((resolve) => setTimeout(resolve, 25)); } const options = [...document.querySelectorAll('.project-thread-panel .model-picker-option')].map((item) => item.textContent?.trim() ?? ''); const unavailable = document.querySelector('.project-thread-panel .model-picker-trigger strong')?.textContent?.trim() ?? ''; return { options, legacyVisible: options.some((item) => item.includes('legacy/airllm-fixture')), unavailable }; })()`);
+            if (staleModelBoundary.legacyVisible || staleModelBoundary.unavailable.includes("legacy/airllm-fixture")) throw new Error(`A provider-less legacy Hugging Face model bypassed the optional-runtime boundary: ${JSON.stringify(staleModelBoundary)}`);
+            airLlmBoundaryVerified = true;
+            console.log(`[coding-airllm-legacy-id-boundary] ${JSON.stringify(staleModelBoundary)}`);
+          }
           if (exerciseCodingPanels && !codingPaneMigrationVerified) {
             const paneScopeId = await cdp.evaluateWith(async function (projectId) {
               for (let attempt = 0; attempt < 80; attempt += 1) {
@@ -1250,10 +1272,10 @@ async function main() {
           }
           if (exerciseCodingPanels && ((width === 1440 && height === 900) || (width === 390 && height === 844))) {
             const compactCodingPanels = width < 640;
-            const singlePane = await cdp.evaluate(`(() => { const grid = document.querySelector('.coding-session-grid.is-chat'); const main = document.querySelector('.project-thread-panel'); const side = document.querySelector('.coding-project-browser'); const addSplit = document.querySelector('.coding-split-launcher button[aria-label="Add to split"]'); return { splitOpen: grid?.classList.contains('is-split-open') ?? true, columns: grid && getComputedStyle(grid).gridTemplateColumns, mainWidth: main?.getBoundingClientRect().width ?? 0, mainX: main?.getBoundingClientRect().left ?? 0, sideX: side?.getBoundingClientRect().left ?? 0, sideDisplay: side && getComputedStyle(side).display, sideTabs: document.querySelectorAll('.coding-secondary-tab-group .workspace-tab').length, resizer: Boolean(grid?.querySelector('.coding-split-resizer')), addSplit: Boolean(addSplit), launcherWidth: addSplit?.getBoundingClientRect().width ?? 0, launcherText: addSplit?.textContent?.trim() ?? '' }; })()`);
+            const singlePane = await cdp.evaluate(`(() => { const grid = document.querySelector('.coding-session-grid.is-chat'); const main = document.querySelector('.project-thread-panel'); const side = document.querySelector('.coding-project-browser'); const addSplit = document.querySelector('.coding-split-launcher button[aria-label="Add to split"]'); return { splitOpen: grid?.classList.contains('is-split-open') ?? true, columns: grid && getComputedStyle(grid).gridTemplateColumns, mainWidth: main?.getBoundingClientRect().width ?? 0, mainX: main?.getBoundingClientRect().left ?? 0, sideX: side?.getBoundingClientRect().left ?? 0, sideDisplay: side && getComputedStyle(side).display, sideTabs: document.querySelectorAll('.coding-secondary-tab-group .workspace-tab').length, resizer: Boolean(grid?.querySelector('.coding-split-resizer')), addSplit: Boolean(addSplit), launcherWidth: addSplit?.getBoundingClientRect().width ?? 0, launcherLabel: addSplit?.getAttribute('aria-label') ?? '', launcherText: addSplit?.textContent?.trim() ?? '' }; })()`);
             if (singlePane.splitOpen) {
               if (singlePane.mainWidth < 250 || singlePane.sideDisplay !== "flex" || singlePane.sideTabs < 1 || !singlePane.resizer || (width > 900 && singlePane.mainX >= singlePane.sideX)) throw new Error(`The existing Coding split should keep the main conversation and a resizable work pane visible: ${JSON.stringify(singlePane)}`);
-            } else if (!singlePane.addSplit || singlePane.launcherWidth < (compactCodingPanels ? 60 : 90) || singlePane.launcherText !== "Add to split" || singlePane.sideDisplay !== "none" || singlePane.mainWidth < (compactCodingPanels ? 250 : 800)) {
+            } else if (!singlePane.addSplit || singlePane.launcherLabel !== "Add to split" || singlePane.launcherWidth < (compactCodingPanels ? 60 : 90) || singlePane.sideDisplay !== "none" || singlePane.mainWidth < (compactCodingPanels ? 250 : 800)) {
               throw new Error(`A single-pane Coding Agent project should retain its optional split control: ${JSON.stringify(singlePane)}`);
             }
             await cdp.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true, bubbles: true })); true`);
@@ -1297,8 +1319,9 @@ async function main() {
               const tabs = [...document.querySelectorAll('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab')];
               const projectName = document.querySelector('.coding-project-heading strong')?.textContent?.trim();
               const threadTitle = document.querySelector('.project-thread-panel .chat-heading-copy > strong')?.textContent?.trim();
-              const active = document.querySelector('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab.is-active .workspace-tab-select')?.textContent?.trim();
-              const labels = tabs.map((tab) => tab.querySelector('.workspace-tab-select')?.textContent?.trim() ?? '');
+              const label = (tab) => tab.querySelector('.workspace-tab-select > span')?.textContent?.trim() ?? '';
+              const active = label(document.querySelector('.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab.is-active'));
+              const labels = tabs.map(label);
               return { ok: Boolean(projectName && threadTitle && tabs.length === 1 && active === threadTitle && labels[0] === threadTitle), projectName, threadTitle, active, labels };
             })()`);
             if (!tabActions.ok) throw new Error(`The Coding taskbar should contain only the active project's thread tab: ${JSON.stringify(tabActions)}`);
@@ -1422,6 +1445,9 @@ async function main() {
               await cdp.send("Page.reload", { ignoreCache: true });
               const codingReadyAfterReload = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if (window.skaiAgent && document.querySelector('.coding-side-chat textarea') && document.querySelector('.project-thread-panel .chat-page.is-coding-agent')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()`);
               if (!codingReadyAfterReload) throw new Error(`Coding workspace did not restore the Side chat and main thread after loading the isolated fixture model settings: ${JSON.stringify(await cdp.evaluate(`(() => ({ title: document.title, hash: location.hash, heading: document.querySelector('.coding-project-heading')?.innerText ?? null, noProject: document.querySelector('.coding-no-project')?.innerText ?? null, sideChat: document.querySelector('.coding-side-chat')?.innerText?.slice(0, 240) ?? null, mainThread: Boolean(document.querySelector('.project-thread-panel .chat-page.is-coding-agent')), projectId: document.querySelector('.coding-session-grid')?.getAttribute('data-project-id') ?? null, selectedProject: localStorage.getItem('skai.selectedProject'), panes: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].map((item) => item.textContent?.trim()) }))()`))}`);
+              const staleModelBoundary = await cdp.evaluate(`(async () => { const trigger = document.querySelector('.project-thread-panel .model-picker-trigger'); trigger?.click(); for (let i = 0; i < 40; i++) { if (document.querySelector('.project-thread-panel .model-picker-popover')) break; await new Promise((resolve) => setTimeout(resolve, 25)); } const options = [...document.querySelectorAll('.project-thread-panel .model-picker-option')].map((item) => item.textContent?.trim() ?? ''); const unavailable = document.querySelector('.project-thread-panel .model-picker-trigger strong')?.textContent?.trim() ?? ''; return { options, legacyVisible: options.some((item) => item.includes('legacy/airllm-fixture')), unavailable }; })()`);
+              if (staleModelBoundary.legacyVisible || staleModelBoundary.unavailable.includes('legacy/airllm-fixture')) throw new Error(`A provider-less legacy Hugging Face model bypassed the optional-runtime boundary: ${JSON.stringify(staleModelBoundary)}`);
+              console.log(`[coding-airllm-legacy-id-boundary] ${JSON.stringify(staleModelBoundary)}`);
               await cdp.evaluate(`(() => { const sideChatTab = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((button) => button.textContent?.trim().startsWith('Side chat')); sideChatTab?.click(); const field = document.querySelector('.coding-side-chat textarea'); const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(field, 'Inspect README.md and report what the starter project is for.'); field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true })); return Boolean(field); })()`);
               const actualSideChatDraft = await cdp.evaluate(`document.querySelector('.coding-side-chat textarea')?.value === 'Inspect README.md and report what the starter project is for.' && !document.querySelector('.coding-side-chat button[type="submit"]')?.disabled`);
               if (!actualSideChatDraft) throw new Error("Side chat could not prepare the model-backed workflow after loading the isolated fixture settings.");

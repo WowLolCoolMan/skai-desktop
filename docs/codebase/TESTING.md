@@ -74,6 +74,13 @@ npm run smoke:agent-host
   stale AirLLM model from returning through the picker trigger or persisted
   vision preference after startup fallback; the Chat matrix guard checks those
   controls alongside retry options.
+- The shared provider boundary also classifies legacy provider-less Hugging
+  Face repository IDs (for example `Qwen/Qwen3-32B`) as optional AirLLM model
+  IDs. Models, Compare, historical retry, Coding, Settings, and the shared
+  picker all use that rule while preserving explicit `hf.co/` Ollama proxy
+  IDs. The focused packaged Coding smoke advertises
+  `legacy/airllm-fixture` from its loopback `/models` response and emits
+  `[coding-airllm-legacy-id-boundary]` when the ID stays hidden.
 - Coding task history applies the same fail-closed display rule: task model
   context, delegated child-agent labels, and the active project-agent roster
   replace stale unavailable AirLLM metadata with `Optional runtime unavailable`.

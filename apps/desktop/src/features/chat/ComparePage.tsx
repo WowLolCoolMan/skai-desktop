@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import type { Model, Route } from "../../app/types";
-import { isAirLlmProvider } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 import { MessageContent } from "./MessageContent";
 import { NavIcon } from "../../components/ui/NavIcon";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
@@ -39,7 +39,7 @@ export function ComparePage({ models, airLlmReady = null, onNavigate, onCompareM
   const [mode, setMode] = useState<CompareMode>("named");
   const [ratings, setRatings] = useState<Record<CompareSide, number>>({ a: 0, b: 0 });
   const [weights, setWeights] = useState<Record<CompareSide, number>>({ a: 50, b: 50 });
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider)), [airLlmReady, models]);
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider) && !isAirLlmModelId(model.model)), [airLlmReady, models]);
   const modelA = visibleModels.find((model) => modelKey(model) === modelAKey) ?? null;
   const modelB = visibleModels.find((model) => modelKey(model) === modelBKey) ?? null;
   const canCompare = Boolean(modelA && modelB && modelAKey !== modelBKey && prompt.trim() && !running);

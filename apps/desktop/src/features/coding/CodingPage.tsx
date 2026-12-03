@@ -10,10 +10,10 @@ import { OverflowMenu } from "../../components/ui/OverflowMenu";
 import { CodingSessionView } from "./CodingSessionView";
 import "./CodingProjectOverview.css";
 import "./CodingFirstViewport.css";
-import { isAirLlmProvider } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 
 function projectTaskModelLabel(model: string | null | undefined, provider: string | null | undefined, airLlmReady: boolean | null | undefined) {
-  if (model && isAirLlmProvider(provider) && airLlmReady !== true) return "Optional runtime unavailable";
+  if (model && (isAirLlmProvider(provider) || isAirLlmModelId(model)) && airLlmReady !== true) return "Optional runtime unavailable";
   return model || "project model";
 }
 
@@ -215,11 +215,11 @@ export function CodingPage({ conversation, conversationId = null, workspaceTabId
   // AirLLM is an optional marketplace runtime. Keep stale catalog entries out of
   // project defaults until the managed runtime has actually reported ready.
   const availableCodingModels = useMemo(
-    () => airLlmReady === true ? models : models.filter((model) => model.provider?.trim().toLowerCase() !== "airllm"),
+    () => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider) && !isAirLlmModelId(model.model)),
     [airLlmReady, models],
   );
   const selectedModelEntry = models.find((item) => item.model === selectedModel);
-  const selectedModelUnavailable = Boolean(selectedModelEntry && isAirLlmProvider(selectedModelEntry.provider) && airLlmReady !== true);
+  const selectedModelUnavailable = Boolean(selectedModelEntry && (isAirLlmProvider(selectedModelEntry.provider) || isAirLlmModelId(selectedModelEntry.model)) && airLlmReady !== true);
   const selectedModelLabel = selectedModelUnavailable ? "Optional runtime unavailable" : selectedModelEntry?.displayName ?? selectedModel ?? "Not selected";
   const projectModelStorageKey = selectedProject ? `skai.project.model-profile.${selectedProject.id}` : null;
   const projectModel = availableCodingModels.find((item) => `${item.provider ?? "Local API"}:${item.model}` === projectModelChoice);

@@ -5,7 +5,7 @@ import { Button } from "../../components/ui/Primitives";
 import { AttachmentList } from "./AttachmentList";
 import { MessageContent } from "./MessageContent";
 import { speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
-import { isAirLlmProvider } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 
 type ChatMessageProps = {
   message: Message;
@@ -33,7 +33,7 @@ export function ChatMessage({ message, index, model, models, airLlmReady = null,
   const messageId = `chat-message-${encodeURIComponent(conversationId ?? "new")}-${index}`;
   const hasLongContent = message.content.length > 6000;
   const messageTimestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? new Date(message.createdAtUtc) : null;
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider)), [airLlmReady, models]);
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && !isAirLlmModelId(item.model)), [airLlmReady, models]);
 
   useEffect(() => {
     if (!editing) { setDraft(message.content); setEditAttachments(message.attachments ?? []); }
