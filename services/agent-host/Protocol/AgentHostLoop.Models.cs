@@ -173,8 +173,15 @@ public static partial class AgentHostLoop
         // caller explicitly selected AirLLM and its optional dependencies are
         // actually ready. This keeps stale cache folders from masquerading as
         // selectable models while preserving the explicit AirLLM workflow.
-        var includeHuggingFaceCache = AirLlmProvider.IsAirLlmProvider(providerId)
-            && new AirLlmProvider().GetRuntimeStatus(settings).DependenciesAvailable;
+        var airLlmRequested = AirLlmProvider.IsAirLlmProvider(providerId);
+        var airLlmReady = new AirLlmProvider().GetRuntimeStatus(settings).DependenciesAvailable;
+        // An explicit AirLLM inventory request must not fall back to the
+        // ordinary endpoint while the optional runtime is unavailable. That
+        // would make an unavailable provider look populated and could let a
+        // stale caller mistake normal local models for AirLLM models.
+        if (airLlmRequested && !airLlmReady)
+            return new(ProtocolVersion, request.Id, true, Array.Empty<object>());
+        var includeHuggingFaceCache = airLlmRequested && airLlmReady;
         var inventory = new ModelLibraryService()
             .DiscoverLocalModelsAsync(endpoint, includeHuggingFaceCache: includeHuggingFaceCache)
             .GetAwaiter().GetResult();

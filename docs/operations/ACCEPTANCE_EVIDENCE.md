@@ -1862,3 +1862,19 @@ an OS-level disk-full condition by filling a developer or CI volume.
   regression; installed-runtime Models may show the compatible catalog.
 - Unverified platforms, integrations, or hardware: installed-runtime model
   card refresh, cross-platform renderer behavior, and live AirLLM inference.
+
+### Slice 98 — Explicit AirLLM inventory fail-closed boundary
+
+- Outcome: Agent Host `models.list` now returns an empty inventory when an
+  explicit AirLLM provider is unavailable, instead of falling back to ordinary
+  endpoint models. This keeps direct protocol callers aligned with the
+  renderer and prevents a stale optional provider from appearing populated.
+- Success check: `npm run smoke:agent-host` passed on 2026-12-03. The smoke now
+  asserts the unavailable explicit AirLLM inventory has zero rows while normal
+  local inventory remains available; the optional Marketplace catalog gate
+  still reports zero AirLLM model results before installation.
+- Failure check: an unavailable explicit AirLLM `models.list` request returning
+  any ordinary or cache-backed model is a regression. Ready AirLLM requests and
+  ordinary Ollama/LM Studio inventories remain separate paths.
+- Unverified platforms, integrations, or hardware: installed-runtime AirLLM
+  inventory and inference, cross-platform host behavior, and GPU scheduling.

@@ -29,6 +29,15 @@ Ordered around open acceptance blockers and the user's explicit priorities.
 - **Evidence:** Focused clean Marketplace matrix plus typecheck/build/
   packaging passed; see Acceptance Evidence Slice 97.
 
+### Explicit AirLLM inventory fail-closed boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** An unavailable explicit AirLLM `models.list` request now returns
+  no inventory instead of ordinary local endpoint models. Normal provider
+  discovery remains unchanged, and Marketplace remains the install path.
+- **Evidence:** Agent Host contract smoke plus renderer/build checks passed;
+  see Acceptance Evidence Slice 98.
+
 ### Settings preferred-model optional-runtime boundary — completed in this slice
 
 - **Status / owner:** Done · Codex

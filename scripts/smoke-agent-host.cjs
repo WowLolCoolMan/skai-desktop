@@ -223,8 +223,8 @@ async function run() {
   if (!defaultModelInventory.ok || defaultModelInventory.result?.some(model => model.provider === "AirLLM"))
     throw new Error(`Default model inventory exposed a cached AirLLM snapshot before installation: ${JSON.stringify(defaultModelInventory)}`);
   const unavailableAirLlmInventory = await request("models.list", { provider: "airllm", endpoint: "http://127.0.0.1:1/v1" });
-  if (!unavailableAirLlmInventory.ok || unavailableAirLlmInventory.result?.some(model => model.provider === "AirLLM"))
-    throw new Error(`Unavailable AirLLM inventory exposed a cached snapshot: ${JSON.stringify(unavailableAirLlmInventory)}`);
+  if (!unavailableAirLlmInventory.ok || (unavailableAirLlmInventory.result?.length ?? 0) !== 0)
+    throw new Error(`Unavailable AirLLM inventory fell back to ordinary local models: ${JSON.stringify(unavailableAirLlmInventory)}`);
   console.log(`Optional AirLLM inventory gate passed: ${JSON.stringify({ defaultModels: defaultModelInventory.result?.length ?? 0, unavailableAirLlmModels: unavailableAirLlmInventory.result?.length ?? 0 })}`);
   const pullStart = await request("models.pull.start", { endpoint: "http://127.0.0.1:1/v1", model: "smoke-model" });
   if (!pullStart.ok || typeof pullStart.result?.id !== "string") throw new Error("models.pull.start did not create a disposable local operation.");
