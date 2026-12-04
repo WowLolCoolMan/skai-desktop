@@ -9,9 +9,10 @@ type CodingWorkspaceOptions = {
   connection: "checking" | "ready" | "error";
   onError: (message: string | null) => void;
   onNavigate: (route: Route) => void;
+  route: Route;
 };
 
-export function useCodingWorkspace({ request, connection, onError, onNavigate }: CodingWorkspaceOptions) {
+export function useCodingWorkspace({ request, connection, onError, onNavigate, route }: CodingWorkspaceOptions) {
   const [projects, setProjects] = useState<DesktopProject[]>([]);
   const [harnessAdapters, setHarnessAdapters] = useState<DesktopHarnessAdapter[]>([]);
   const [projectsLoaded, setProjectsLoaded] = useState(false);
@@ -44,6 +45,8 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
   const [projectActivity, setProjectActivity] = useState<DesktopProjectActivityEvent[]>([]);
   const [projectActivityBusy, setProjectActivityBusy] = useState(false);
   const projectActivityRequestId = useRef(0);
+  const projectSelectionRequestId = useRef(0);
+  const restoredProjectSelection = useRef(false);
   const fileReadRequestId = useRef(0);
   const localFileDrafts = useRef(new Map<string, string>());
   const fileDraftSaveTimer = useRef<number | null>(null);
@@ -130,6 +133,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
   };
 
   const selectProject = async (project: DesktopProject, navigateToProject = true) => {
+    const selectionRequestId = ++projectSelectionRequestId.current;
     persistCurrentProjectDraft();
     projectActivityRequestId.current += 1;
     setProjectActivity([]);
@@ -137,17 +141,36 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
     fileReadRequestId.current += 1;
     localStorage.setItem("skai.selectedProject", project.id);
     setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); setGitStatus(null); setGitDiff(null);
+    // Keep the workspace anchored to the user's selection while the file index loads.
+    // A project row should open the Coding surface immediately; a later failed request
+    // still clears this optimistic selection and returns the user to Projects.
+    setSelectedProject(project);
     const response = await request("project.files", { id: project.id });
+    if (selectionRequestId !== projectSelectionRequestId.current) return;
     if (!response.ok) { setSelectedProject(null); setProjectFiles([]); localStorage.removeItem("skai.selectedProject"); onError(`${response.error?.message ?? "Project folder is unavailable."} Reconnect its folder in Projects.`); if (navigateToProject) onNavigate("projects"); return; }
     const result = response.result as { files: DesktopProjectFile[]; protectedFilesSkipped: number; hitEntryLimit: boolean };
+    if (selectionRequestId !== projectSelectionRequestId.current) return;
     setProjectFiles(result.files ?? []);
-    setSelectedProject(project);
     void loadProjectChecks(project.id);
     void loadProjectActivity(project.id);
     setFileSummary(`${result.files.length} readable files · ${result.protectedFilesSkipped} protected names hidden${result.hitEntryLimit ? " · entry limit reached" : ""}`);
     await refreshGitStatus(project.id);
     if (navigateToProject) onNavigate("coding");
   };
+
+  useEffect(() => {
+    if (route !== "coding" || connection !== "ready" || !projectsLoaded || restoredProjectSelection.current) return;
+    restoredProjectSelection.current = true;
+    if (selectedProject) return;
+    const storedProjectId = localStorage.getItem("skai.selectedProject");
+    if (!storedProjectId) return;
+    const storedProject = projects.find((project) => project.id === storedProjectId);
+    if (!storedProject) {
+      localStorage.removeItem("skai.selectedProject");
+      return;
+    }
+    void selectProject(storedProject, false);
+  }, [connection, projects, projectsLoaded, route, selectedProject]);
 
   const loadProjectChecks = async (projectId = selectedProject?.id) => {
     if (!projectId || projectChecksBusy) return;
@@ -281,7 +304,8 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate }:
   const closeProjectFile = () => { persistCurrentProjectDraft(); fileReadRequestId.current += 1; setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); };
 
   const saveProjectFile = async () => {
-    if (!selectedProject || !selectedFile || !fileHash || fileBusy) return false;
+    if (!selectedProject || !selectedFile || fileBusy) return false;
+    if (!fileHash) { onError("The selected file is still loading. Wait for the editor to finish loading, then save again."); return false; }
     setFileBusy(true);
     const response = await request("project.file.write", { id: selectedProject.id, relativePath: selectedFile, content: fileDraft, expectedHash: fileHash });
     setFileBusy(false);

@@ -25,8 +25,21 @@ const env = {
   SRAI_CORPUS_PATH: path.join(profileRoot, "document-corpus.json"),
   SRAI_CHAT_QUEUE_PATH: path.join(profileRoot, "queued-messages.json"),
   SRAI_MCP_CONNECTIONS_PATH: path.join(profileRoot, "mcp-connections.json"),
+  SRAI_GITHUB_CREDENTIAL_PATH: path.join(profileRoot, "github-user-token.bin"),
   SKAI_SKIP_LEGACY_DATA_MIGRATION: "true",
 };
+// Seed one disposable, chat-shaped Hugging Face snapshot so the model-list
+// boundary proves that a cache folder alone does not make AirLLM selectable.
+const smokeHfHome = path.join(profileRoot, "huggingface");
+const smokeSnapshot = path.join(smokeHfHome, "hub", "models--Qwen--Qwen3-32B", "snapshots", "smoke");
+fs.mkdirSync(smokeSnapshot, { recursive: true });
+fs.writeFileSync(path.join(smokeSnapshot, "config.json"), '{"architectures":["Qwen2ForCausalLM"]}');
+fs.writeFileSync(path.join(smokeSnapshot, "model.safetensors"), "smoke weights\n");
+env.HF_HOME = smokeHfHome;
+// Keep the optional-runtime boundary deterministic: the packaged worker is
+// present for the installer seam, but this disposable profile has no AirLLM
+// Python environment installed.
+fs.writeFileSync(env.SRAI_SETTINGS_PATH, JSON.stringify({ airLlmPythonPath: "skai-airllm-python-does-not-exist" }));
 spawnSync("git", ["init", "--quiet", tempRoot], { cwd: tempRoot, windowsHide: true });
 spawnSync("git", ["config", "user.email", "smoke@example.invalid"], { cwd: tempRoot, windowsHide: true });
 spawnSync("git", ["config", "user.name", "Skai smoke"], { cwd: tempRoot, windowsHide: true });
@@ -137,8 +150,23 @@ async function run() {
   if (chatDeltas.join("") !== "mode smoke reply") throw new Error(`chat.complete did not stream model deltas in order: ${JSON.stringify(chatDeltas)}`);
   if (!visibleDeltaBeforeModelEnd) throw new Error("chat.complete withheld visible text until after model generation ended.");
   const health = await request("runtime.health");
-  if (!health.ok || !health.result?.capabilities?.includes("airllm.status") || !health.result?.capabilities?.includes("conversation.save") || !health.result?.capabilities?.includes("settings.save") || !health.result?.capabilities?.includes("voice.speak") || !health.result?.capabilities?.includes("tasks.execute") || !health.result?.capabilities?.includes("corpus.search") || !health.result?.capabilities?.includes("models.pull.start") || !health.result?.capabilities?.includes("models.pull.status") || !health.result?.capabilities?.includes("models.pull.cancel") || !health.result?.capabilities?.includes("skills.list") || !health.result?.capabilities?.includes("skills.read") || !health.result?.capabilities?.includes("mcp.connections.list") || !health.result?.capabilities?.includes("mcp.connection.connect") || !health.result?.capabilities?.includes("mcp.connection.revoke") || !health.result?.capabilities?.includes("mcp.tool.call") || !health.result?.capabilities?.includes("persona.discover"))
+  if (!health.ok || !health.result?.capabilities?.includes("airllm.status") || !health.result?.capabilities?.includes("airllm.remove") || !health.result?.capabilities?.includes("github.status") || !health.result?.capabilities?.includes("github.repositories.list") || !health.result?.capabilities?.includes("github.auth.begin") || !health.result?.capabilities?.includes("github.auth.poll") || !health.result?.capabilities?.includes("github.auth.cancel") || !health.result?.capabilities?.includes("github.repositories.clone.start") || !health.result?.capabilities?.includes("github.repositories.clone.status") || !health.result?.capabilities?.includes("github.repositories.clone.cancel") || !health.result?.capabilities?.includes("conversation.save") || !health.result?.capabilities?.includes("settings.save") || !health.result?.capabilities?.includes("voice.speak") || !health.result?.capabilities?.includes("tasks.execute") || !health.result?.capabilities?.includes("corpus.search") || !health.result?.capabilities?.includes("models.pull.start") || !health.result?.capabilities?.includes("models.pull.status") || !health.result?.capabilities?.includes("models.pull.cancel") || !health.result?.capabilities?.includes("skills.list") || !health.result?.capabilities?.includes("skills.read") || !health.result?.capabilities?.includes("mcp.connections.list") || !health.result?.capabilities?.includes("mcp.connection.connect") || !health.result?.capabilities?.includes("mcp.connection.revoke") || !health.result?.capabilities?.includes("mcp.tool.call") || !health.result?.capabilities?.includes("persona.discover"))
     throw new Error("runtime.health did not advertise the replacement persistence capabilities.");
+  const githubStatus = await request("github.status");
+  if (!githubStatus.ok || typeof githubStatus.result?.storageAvailable !== "boolean" || typeof githubStatus.result?.credentialConfigured !== "boolean" || githubStatus.result?.connected !== githubStatus.result?.credentialConfigured)
+    throw new Error(`github.status did not return a bounded connection snapshot: ${JSON.stringify(githubStatus)}`);
+  const githubAuthGuard = await request("github.auth.begin");
+  if (githubAuthGuard.ok || !String(githubAuthGuard.error?.message ?? "").includes("client ID"))
+    throw new Error(`github.auth.begin did not require an explicit GitHub App client ID: ${JSON.stringify(githubAuthGuard)}`);
+  const githubCloneGuard = await request("github.repositories.clone.start", { repositoryId: 42, destinationParent: tempRoot });
+  if (githubCloneGuard.ok || !String(githubCloneGuard.error?.message ?? "").includes("Connect GitHub"))
+    throw new Error(`github.repositories.clone.start did not require an explicit GitHub connection: ${JSON.stringify(githubCloneGuard)}`);
+  const githubRepositories = await request("github.repositories.list");
+  if (githubStatus.result.credentialConfigured && !githubRepositories.ok)
+    throw new Error(`github.repositories.list failed while a credential was available: ${JSON.stringify(githubRepositories)}`);
+  if (!githubStatus.result.credentialConfigured && (githubRepositories.ok || !String(githubRepositories.error?.message ?? "").includes("Connect GitHub")))
+    throw new Error(`github.repositories.list did not require an explicit GitHub connection: ${JSON.stringify(githubRepositories)}`);
+  console.log(`GitHub contract smoke passed: secure storage ${githubStatus.result.storageAvailable ? "available" : "unavailable"}; repository browsing and clone are ${githubStatus.result.credentialConfigured ? "connected" : "explicitly gated"}.`);
   const harnesses = await request("harness.adapters.list");
   const harnessEntries = harnesses.result?.adapters;
   const nativeHarness = harnessEntries?.find(adapter => adapter.id === "skai-local");
@@ -173,12 +201,31 @@ async function run() {
   const skills = await request("skills.list");
   if (!skills.ok || !["product-audit", "project-audit", "release-readiness"].every(id => skills.result?.some(skill => skill.id === id && skill.enabled === true)) || skills.result?.some(skill => skill.id === "reverse-engineer"))
     throw new Error(`skills.list did not expose the requested read-only audit catalog: ${JSON.stringify(skills)}`);
+  const marketplaceCatalog = await request("marketplace.catalog");
+  const airLlmCatalogTools = marketplaceCatalog.result?.tools?.filter(tool => /airllm/i.test(`${tool.id} ${tool.name} ${tool.description}`)) ?? [];
+  if (!marketplaceCatalog.ok || airLlmCatalogTools.length > 0 || marketplaceCatalog.result?.tools?.some(tool => tool.builtIn && /airllm/i.test(`${tool.id} ${tool.name}`)))
+    throw new Error(`AirLLM must stay out of the built-in host tool catalog: ${JSON.stringify({ ok: marketplaceCatalog.ok, airLlmCatalogTools })}`);
+  console.log("Optional AirLLM host catalog gate passed: no built-in or pushed AirLLM tool entry.");
   const skill = await request("skills.read", { id: "product-audit" });
   if (!skill.ok || !String(skill.result?.content ?? "").includes("Audit the selected product experience"))
     throw new Error(`skills.read did not lazily load the selected skill: ${JSON.stringify(skill)}`);
   const airLlm = await request("airllm.status");
   if (!airLlm.ok || airLlm.result?.workerAvailable !== true || typeof airLlm.result?.message !== "string")
     throw new Error(`airllm.status did not report the packaged worker: ${JSON.stringify(airLlm)}`);
+  // Exercise the same case-insensitive provider boundary used by persisted
+  // client state. Lowercase AirLLM must remain a valid filter but expose no
+  // catalog before the optional runtime is installed.
+  const unavailableAirLlmModels = await request("marketplace.models.search", { query: "qwen", provider: "airllm" });
+  if (!unavailableAirLlmModels.ok || (unavailableAirLlmModels.result?.models?.length ?? 0) !== 0 || unavailableAirLlmModels.result?.models?.some(model => model.requiresAirLlm))
+    throw new Error(`Marketplace exposed AirLLM models before the optional runtime was installed: ${JSON.stringify(unavailableAirLlmModels)}`);
+  console.log(`Optional AirLLM model catalog gate passed: ${JSON.stringify({ dependenciesAvailable: airLlm.result?.dependenciesAvailable, models: unavailableAirLlmModels.result?.models?.length ?? 0 })}`);
+  const defaultModelInventory = await request("models.list", { provider: "Ollama", endpoint: "http://127.0.0.1:1/v1" });
+  if (!defaultModelInventory.ok || defaultModelInventory.result?.some(model => model.provider === "AirLLM"))
+    throw new Error(`Default model inventory exposed a cached AirLLM snapshot before installation: ${JSON.stringify(defaultModelInventory)}`);
+  const unavailableAirLlmInventory = await request("models.list", { provider: "airllm", endpoint: "http://127.0.0.1:1/v1" });
+  if (!unavailableAirLlmInventory.ok || (unavailableAirLlmInventory.result?.length ?? 0) !== 0)
+    throw new Error(`Unavailable AirLLM inventory fell back to ordinary local models: ${JSON.stringify(unavailableAirLlmInventory)}`);
+  console.log(`Optional AirLLM inventory gate passed: ${JSON.stringify({ defaultModels: defaultModelInventory.result?.length ?? 0, unavailableAirLlmModels: unavailableAirLlmInventory.result?.length ?? 0 })}`);
   const pullStart = await request("models.pull.start", { endpoint: "http://127.0.0.1:1/v1", model: "smoke-model" });
   if (!pullStart.ok || typeof pullStart.result?.id !== "string") throw new Error("models.pull.start did not create a disposable local operation.");
   let pullStatus;
@@ -338,7 +385,7 @@ async function run() {
     request.on("end", () => {
       groupModelRequests.push(JSON.parse(body));
       response.writeHead(200, { "content-type": "text/event-stream" });
-      response.end('data: {"choices":[{"delta":{"content":"persona group smoke reply"}}]}\n\ndata: [DONE]\n\n');
+      response.end('data: {"choices":[{"delta":{"content":"Persona group smoke reply — let us make a small, useful plan together."}}]}\n\ndata: [DONE]\n\n');
     });
   });
   pendingSmokeServers.add(groupModelServer);
@@ -347,7 +394,7 @@ async function run() {
   const groupReply = await request("persona.group.complete", { personaIds: [personaId, secondPersona.result.persona.id], messages: [{ role: "user", content: "What should we make together?" }], provider: "Local API", endpoint: `http://127.0.0.1:${groupPort}/v1`, model: "persona-group-smoke-model" });
   await new Promise(resolve => groupModelServer.close(resolve));
   pendingSmokeServers.delete(groupModelServer);
-  if (!groupReply.ok || groupReply.result?.turns?.length !== 2 || groupReply.result.turns.some(turn => turn.content !== "persona group smoke reply") || groupReply.result.memoryScope !== "group-only" || groupModelRequests.length !== 2 || groupModelRequests.some(modelRequest => !modelRequest.messages.some(message => message.role === "system" && message.content.includes("AI simulation of"))))
+  if (!groupReply.ok || groupReply.result?.turns?.length !== 2 || groupReply.result.turns.some(turn => turn.content !== "Persona group smoke reply — let us make a small, useful plan together.") || groupReply.result.memoryScope !== "group-only" || groupModelRequests.length !== 2 || groupModelRequests.some(modelRequest => !modelRequest.messages.some(message => message.role === "system" && message.content.includes("AI simulation of"))))
     throw new Error(`persona.group.complete did not produce isolated, labeled replies for each selected persona: ${JSON.stringify(groupReply)}`);
   const standardChats = await request("conversations.list");
   const personaChats = await request("conversations.list", { scope: "persona" });

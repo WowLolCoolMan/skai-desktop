@@ -27,6 +27,7 @@
 |---|---|---|
 | TypeScript compiler | Strict renderer typecheck | `apps/desktop/tsconfig.json`, `apps/desktop/package.json` |
 | Vite | Renderer production build | `apps/desktop/vite.config.ts` |
+| Renderer bundle guard | Startup/lazy Monaco and per-language import boundaries | `scripts/check-renderer-bundle.cjs`, `package.json` |
 | Electron Builder | Portable/installer packaging | `apps/desktop/package.json`, `scripts/package-electron.cjs` |
 | Node syntax/audit scripts | Boundary, hygiene, release, and smoke checks | `package.json`, `scripts/` |
 | .NET test project | Core behavior and safety tests | `native/SkaiDesktop.Core.Tests` |
@@ -42,6 +43,7 @@ npm run desktop:build
 npm run package:electron
 npm test
 npm run smoke:electron:ui-matrix
+npm run smoke:electron:ui-matrix # with UI_MATRIX_EXERCISE_CODING=1 and UI_MATRIX_EXERCISE_SIDE_CHAT=1 for the model-backed split
 npm run smoke:agent-host
 ```
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { AppRouteView } from "./app/AppRouteView";
 import { useDesktopWorkspace } from "./app/useDesktopWorkspace";
 import { Sidebar } from "./components/layout/Sidebar";
@@ -35,6 +35,8 @@ export default function App() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => localStorage.getItem("skai.sidebar.collapsed") !== "true");
   const [compactViewport, setCompactViewport] = useState(false);
+  const settingsCloseRef = useRef<HTMLButtonElement>(null);
+  const settingsReturnFocusRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const media = window.matchMedia("(max-width: 640px)");
     const update = () => setCompactViewport(media.matches);
@@ -97,6 +99,33 @@ export default function App() {
     window.addEventListener("keydown", applyWithShortcut);
     return () => window.removeEventListener("keydown", applyWithShortcut);
   }, [applyLayoutPreset]);
+  useEffect(() => {
+    if (workspace.route !== "settings") {
+      settingsReturnFocusRef.current?.focus({ preventScroll: true });
+      settingsReturnFocusRef.current = null;
+      return;
+    }
+    settingsReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusFrame = window.requestAnimationFrame(() => settingsCloseRef.current?.focus({ preventScroll: true }));
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        workspace.onNavigate(workspace.settingsReturnRoute);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const panel = document.querySelector<HTMLElement>(".settings-overlay-panel");
+      if (!panel) return;
+      const focusable = [...panel.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex=\"-1\"])")].filter((element) => element.offsetParent !== null);
+      if (!focusable.length) { event.preventDefault(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => { window.cancelAnimationFrame(focusFrame); document.removeEventListener("keydown", onKeyDown); };
+  }, [workspace.route, workspace.onNavigate, workspace.settingsReturnRoute]);
   const isSidebarOpen = compactViewport ? mobileSidebarOpen : desktopSidebarOpen;
   return <ErrorBoundary><div className={`app-shell ${workspaceTabsVisible && workspace.workspaceTabs.length ? "has-workspace-tabs" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""} ${desktopSidebarOpen ? "" : "workspace-sidebar-collapsed"}`} style={shellStyle}>
     <TaskNotificationMonitor tasks={workspace.routeState.tasks} scheduledTasks={workspace.routeState.scheduledTasks} loading={workspace.routeState.tasksLoading} onOpenTask={openTaskFromNotification} />
@@ -108,10 +137,10 @@ export default function App() {
     {workspaceTabsVisible && <div className="workspace-tabs-hotkeys"><WorkspaceTabs tabs={workspaceTabItems} tasks={workspace.routeState.tasks} activeId={workspace.activeWorkspaceTabId} onSelect={workspace.selectWorkspaceTab} onClose={workspace.closeWorkspaceTab} onCloseMany={workspace.closeWorkspaceTabs} onReorder={workspace.reorderWorkspaceTab} onNew={contextualTabAction} newActionLabel={contextualTabLabel} canRestore={workspace.canRestoreWorkspaceTab} onRestore={workspace.restoreWorkspaceTab} /></div>}
     <main className="app-main">
       <div className="backdrop-effects" aria-hidden="true" />
-      <div id="main-content" tabIndex={0} className={`app-content ${workspace.route === "settings" ? "is-settings-underlay" : ""} ${mainContentRoute === "chat" ? "app-content-chat" : ""} ${mainContentRoute === "compare" ? "app-content-compare" : ""} ${["coding", "projects"].includes(mainContentRoute) ? "app-content-coding" : ""} ${mainContentRoute === "images" ? "app-content-images" : ""} ${mainContentRoute === "marketplace" ? "app-content-marketplace" : ""} ${mainContentRoute === "plugins" ? "app-content-plugins" : ""} ${mainContentRoute === "terminal" ? "app-content-terminal" : ""} ${mainContentRoute === "scheduled" ? "app-content-scheduled" : ""}`}>
+      <div id="main-content" tabIndex={0} aria-hidden={workspace.route === "settings" ? true : undefined} inert={workspace.route === "settings" ? true : undefined} className={`app-content ${workspace.route === "settings" ? "is-settings-underlay" : ""} ${mainContentRoute === "chat" ? "app-content-chat" : ""} ${mainContentRoute === "compare" ? "app-content-compare" : ""} ${["coding", "projects"].includes(mainContentRoute) ? "app-content-coding" : ""} ${["persona-workshop", "personas", "persona-groups"].includes(mainContentRoute) ? "app-content-persona" : ""} ${mainContentRoute === "images" ? "app-content-images" : ""} ${mainContentRoute === "marketplace" ? "app-content-marketplace" : ""} ${mainContentRoute === "plugins" ? "app-content-plugins" : ""} ${mainContentRoute === "terminal" ? "app-content-terminal" : ""} ${mainContentRoute === "scheduled" ? "app-content-scheduled" : ""}`}>
         {codingSplitOpen && <div id="coding-secondary-tab-group" className="coding-secondary-tab-group" />}
         <AppRouteView state={{ ...workspace.routeState, connection: workspace.connection, health: workspace.health, route: mainContentRoute }} actions={workspace.routeActions} />{workspace.error && <div className="global-error" role="alert"><span>{workspace.error}</span><button type="button" onClick={workspace.dismissError} aria-label="Dismiss notification">Dismiss</button></div>}{workspace.health && <span className="sr-only">{workspace.health.service} protocol {workspace.health.protocolVersion}</span>}</div>
-      {workspace.route === "settings" && <div className="settings-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) workspace.onNavigate(workspace.settingsReturnRoute); }}><section className="settings-overlay-panel" role="dialog" aria-modal="true" aria-label="Settings"><header className="settings-overlay-header"><div className="settings-overlay-title"><span className="settings-overlay-icon"><NavIcon name="settings" /></span><span><strong>Settings</strong><small>Personalize your Skai workspace</small></span></div><button type="button" aria-label="Close settings" onClick={() => workspace.onNavigate(workspace.settingsReturnRoute)}><NavIcon name="close" /></button></header><AppRouteView state={{ ...workspace.routeState, connection: workspace.connection, health: workspace.health, route: "settings" }} actions={workspace.routeActions} /></section></div>}
+      {workspace.route === "settings" && <div className="settings-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) workspace.onNavigate(workspace.settingsReturnRoute); }}><section className="settings-overlay-panel" role="dialog" aria-modal="true" aria-labelledby="settings-overlay-title"><header className="settings-overlay-header"><div className="settings-overlay-title"><span className="settings-overlay-icon"><NavIcon name="settings" /></span><span><strong id="settings-overlay-title">Settings</strong><small>Personalize your Skai workspace</small></span></div><button ref={settingsCloseRef} type="button" aria-label="Close settings" onClick={() => workspace.onNavigate(workspace.settingsReturnRoute)}><NavIcon name="close" /></button></header><AppRouteView state={{ ...workspace.routeState, connection: workspace.connection, health: workspace.health, route: "settings" }} actions={workspace.routeActions} /></section></div>}
     </main>
     <CommandPalette open={workspace.commandOpen} onClose={workspace.closeCommandPalette} onNavigate={workspace.onNavigate} route={workspace.route} projects={workspace.routeState.projects} tasks={workspace.routeState.tasks} onOpenProject={workspace.routeActions.onOpenProject} onOpenTask={openTaskFromNotification} onNewChat={workspace.startNewChat} onApplyLayoutPreset={applyLayoutPreset} />
     <CloseChoiceDialog />

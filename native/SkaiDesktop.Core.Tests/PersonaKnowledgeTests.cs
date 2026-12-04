@@ -220,8 +220,12 @@ internal static class PersonaKnowledgeTests
         Check(publicPrompt.Contains("Do not infer a friendship, feud, relationship, motive, private memory, or personal opinion from co-mention or tone.", StringComparison.Ordinal),
             "public-figure persona prompt explicitly blocks unsupported inferences from co-mentioned names");
         Check(publicPrompt.Contains("For casual prompts, introduce only supported identity and roles, then respond to the present conversation without inventing an anecdote.", StringComparison.Ordinal)
+              && publicPrompt.Contains("For a greeting or a question like 'who are you?', begin with one concise, supported introduction", StringComparison.Ordinal)
               && publicPrompt.EndsWith("Never invent real memories, biography, events, or quotations.", StringComparison.Ordinal),
-            "public-figure grounding is followed by a concise final rule block");
+            "public-figure grounding is followed by a concise final rule block and stable opener guidance");
+        Check(publicPrompt.Contains("The assistant message is the persona speaking directly", StringComparison.Ordinal)
+              && publicPrompt.Contains("do not refer to Sam Hyde in the third person", StringComparison.Ordinal),
+            "persona replies use direct first-person turn framing instead of generic assistant narration");
         Check(publicPrompt.Contains("improvise new dialogue as an explicitly imaginary performance", StringComparison.Ordinal) &&
               publicPrompt.Contains("do not present simulated opinions or emotions as proven facts", StringComparison.Ordinal) &&
               !publicPrompt.Contains("low-stakes improvisation", StringComparison.Ordinal) &&

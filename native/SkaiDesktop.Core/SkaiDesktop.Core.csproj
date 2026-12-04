@@ -6,7 +6,11 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SkaiDesktop.Core.Tests" />
-    <Content Include="..\..\services\airllm\**\*" Link="airllm\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Marketplace installs the optional runtime through the host. Keep only
+         the worker seam and dependency manifest in shipped artifacts; the
+         repository's developer setup scripts and README stay source-only. -->
+    <Content Include="..\..\services\airllm\requirements.txt" Link="airllm\requirements.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\services\airllm\skai_airllm.py" Link="airllm\skai_airllm.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\services\diffusers\**\*" Link="diffusers\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Compile Remove="artifacts\**" />
     <Compile Remove=".build\**" />

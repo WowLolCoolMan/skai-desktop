@@ -11,7 +11,7 @@
 | `services/agent-host/` | Persistent stdio protocol host and request handlers | `services/agent-host/Protocol` |
 | `native/SkaiDesktop.Core/` | Headless domain services, persistence, providers, policy | `native/SkaiDesktop.Core` |
 | `native/SkaiDesktop.Core.Tests/` | .NET Core behavior and safety tests | `native/SkaiDesktop.Core.Tests` |
-| `scripts/` | Packaging, audits, smoke tests, and acceptance probes | `scripts/package-electron.cjs`, `scripts/smoke-*.cjs` |
+| `scripts/` | Packaging, audits, smoke tests, bundle checks, and acceptance probes | `scripts/package-electron.cjs`, `scripts/check-renderer-bundle.cjs`, `scripts/smoke-*.cjs` |
 | `docs/` | Product intent, implementation plans, evidence, operations, and guides | `docs/README.md` |
 
 Generated output (`dist/`, `.tmp/`, `node_modules/`, build artifacts) is not a source boundary and must not be used to infer conventions.
@@ -35,6 +35,14 @@ Generated output (`dist/`, `.tmp/`, `node_modules/`, build artifacts) is not a s
 | Agent Host | Protocol parsing, dispatch, orchestration, persistence and local integrations | React rendering or direct browser DOM concerns |
 | Core | Deterministic domain services, policy, stores, provider adapters | Desktop window/UI lifecycle |
 | Smoke scripts | Black-box acceptance and disposable fixtures | Production behavior or user-profile mutation |
+
+Coding restart/session ownership is split deliberately: project selection and
+file hydration live in `features/coding/useCodingWorkspace.ts`, while active
+thread/tab restoration lives in `app/useWorkspaceSessionTabs.ts`. Pane pages
+remain scoped by project/thread in `features/coding/useCodingPaneWorkspace.ts`.
+The Monaco shell and worker setup live in `features/coding/monacoSetup.ts`; its
+language registries are loaded on demand by `monacoEditors.ts` after the active
+file language is known, keeping language payloads out of the first editor chunk.
 
 ## 4) Naming and Organization Rules
 

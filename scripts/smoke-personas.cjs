@@ -16,7 +16,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const readline = require("node:readline");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { ensureSmokeAgentHostBuild } = require("./smoke-agent-host-build.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -94,6 +94,14 @@ const request = (method, params, timeoutMs) => new Promise((resolve) => {
   child.stdin.write(`${JSON.stringify({ v: 1, id, method, params })}\n`);
 });
 const timed = async (action) => { const started = Date.now(); const result = await action(); return [result, Math.round((Date.now() - started) / 1000)]; };
+const stopChildTree = () => {
+  if (!child.pid) return;
+  if (process.platform === "win32") {
+    // apphost can outlive the Node parent when the stdio pipe closes; terminate
+    // the complete tree so subsequent builds cannot inherit a locked Agent Host.
+    spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore", windowsHide: true });
+  } else if (!child.killed) child.kill("SIGTERM");
+};
 
 async function runSubject(subject) {
   const row = { input: subject.input, checks: {} };
@@ -172,9 +180,9 @@ async function runSubject(subject) {
     console.log(`${row.passed ? "PASS" : "FAIL"} ${row.input} -> ${row.discover.picked?.name ?? "(no match)"} | ${row.research.sources} sources, ${row.research.attributedTurns} attributed lines | draft ${row.draft?.filled?.length ?? 0} fields${row.chat ? ` | chat ${row.chat.secs}s` : ""}${row.cutoffChat ? ` | cutoff ${row.checks.cutoff ? "held" : "unverified"} (${row.cutoffChat.cutoff})` : ""}${failed.length ? ` | failed: ${failed.join(", ")}` : ""}`);
   }
   if (reportPath) fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
-  child.kill();
+  stopChildTree();
   fs.rmSync(profile, { recursive: true, force: true });
   const failures = report.filter((row) => !row.passed).length;
   console.log(failures ? `Persona smoke: ${failures} of ${report.length} subjects below the pass bar.` : `Persona smoke passed: ${report.length} subjects.`);
   process.exitCode = failures ? 1 : 0;
-})().catch((error) => { console.error(error); child.kill(); process.exitCode = 1; });
+})().catch((error) => { console.error(error); stopChildTree(); process.exitCode = 1; });

@@ -19,30 +19,968 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### AirLLM Marketplace-only boundary — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** AirLLM is hidden from default provider/model surfaces and clean
+  installed inventory. Marketplace → Tools remains the explicit optional
+  runtime install path, matching the REA-style discover/review/install flow.
+- **Evidence:** Acceptance Evidence Slice 108; forced-clean packaged artifact
+  smoke passed with no Settings, Integrations, Discover, Models, Chat, or
+  Installed leakage and a working `Install optional runtime` action.
+- **Open follow-up:** validate installed AirLLM compatibility/inference on
+  supported hardware; do not promote it into default provider choices.
+
+### Mobile Coding split/tab continuity — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** Narrow Coding workspaces now stack the main thread and optional
+  pane vertically. The secondary Editor / Side chat / Files & Changes strip
+  keeps a fixed mobile hit area, and right-pane focus actions cannot scroll the
+  whole app sideways.
+- **Evidence:** Acceptance Evidence Slice 107; packaged Coding matrix passes at
+  390×844 and 1440×900, including Monaco persistence, Markdown preview, Files &
+  Changes, split close/reopen, and no layout findings.
+- **Open follow-up:** repeat the same continuity review on native Linux/macOS
+  builds and with live GitHub consent/refresh/conflict/retry flows.
+
+### Revision 4 cross-workflow visual audit — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** Compared the approved Projects, Git review, Terminal, Marketplace,
+  Persona, and Pets references with current packaged captures. No concrete
+  layout regression was found; Persona and Pets remain distinct pages, and the
+  Coding shell preserves optional side surfaces without replacing the main
+  thread. AirLLM is hidden until installed and remains discoverable through the
+  Marketplace Tools setup row.
+- **Evidence:** Acceptance Evidence Slice 106; `smoke:agent-host`; installed
+  and forced-clean Marketplace UI matrix runs; the final repository is clean.
+- **Open follow-up:** manual cross-platform/accessibility review, live GitHub
+  review flows, and installed AirLLM compatibility/inference remain planned.
+
+### Revision 4 Coding evidence link — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Restored the missing `evidence-coding-panel-files-1440.png`
+  artifact referenced by the Revision 4 README. It is a fresh packaged
+  1440×900 Files & Changes capture with an adjacent evidence metadata sidecar.
+- **Evidence:** README image-link audit, `check:acceptance-evidence`, and
+  repository hygiene pass; see Acceptance Evidence Slice 105.
+
+### Coding visual continuity and optional AirLLM Marketplace boundary — verified in this slice
+
+- **Status / owner:** Verified · Codex
+- **Result:** Fresh packaged Coding captures cover the Revision 4 workflow
+  states without a layout change: main thread + Monaco editor, Markdown
+  preview, Files & Changes, and the separate Side chat split. AirLLM remains
+  opt-in: clean Models/Chat/Coding surfaces hide it, while Marketplace → Tools
+  keeps an explicit install-on-demand row and disclosure.
+- **Evidence:** Focused packaged Coding and Marketplace UI-matrix runs passed on
+  2026-12-03. Host and worker smoke also passed the clean AirLLM catalog,
+  fail-closed inventory, and preflight checks; see Acceptance Evidence Slice
+  104. Captures are in `.tmp/ui-matrix-review/`.
+
+### Coding file-index and Markdown preview acceptance race — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged Coding/Monaco smoke now waits for the asynchronous
+  project file index before selecting README.md. This keeps the acceptance
+  path deterministic while preserving the real user workflow: Files & Changes
+  → README.md → Monaco → Preview. The failure diagnostic remains bounded to
+  visible project state and does not expose file contents or machine paths.
+- **Evidence:** Focused packaged Coding panel smoke passed on 2026-12-03 with
+  the delayed file-index fixture, Markdown preview, Monaco edit persistence,
+  save, and undo checks; see Acceptance Evidence Slice 103.
+
+### Provider-less AirLLM model-ID boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Model selectors now treat legacy provider-less Hugging Face IDs
+  as optional AirLLM entries too. Models, Chat compare/retry, Coding, Settings,
+  and the shared picker stay fail-closed until the optional runtime is ready,
+  while explicit `hf.co/` Ollama proxy IDs remain available.
+- **Evidence:** Packaged Coding boundary smoke with a provider-less fixture ID,
+  plus typecheck/build/packaging; see Acceptance Evidence Slice 102.
+
+### Marketplace-only AirLLM user guidance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Missing-runtime readiness guidance now points users only to
+  Marketplace → Tools. The shipped message no longer exposes the repository's
+  scripted installer path, so AirLLM remains an optional user-installed tool.
+- **Evidence:** Native Core test assertion plus AirLLM and Agent Host smoke;
+  see Acceptance Evidence Slice 100.
+
+### Marketplace-only AirLLM artifact seam — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged Agent Host output now carries only the AirLLM worker and
+  dependency manifest needed by the Marketplace installer. The repository
+  README and direct install scripts remain available for developers but are no
+  longer pushed in the default user artifact.
+- **Evidence:** Explicit Core content entries, allowlisted packaging, and the
+  forced-clean packaged AirLLM boundary; see Acceptance Evidence Slice 101.
+
+### Marketplace visible-model count boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Models search toolbar now reports the filtered visible-model
+  count rather than the raw catalog payload count. Optional AirLLM rows hidden
+  before runtime readiness can no longer make the Marketplace headline appear
+  to contain results that the user cannot see.
+- **Evidence:** Focused clean Marketplace matrix compares the search-toolbar
+  count with the visible model-list count; see Acceptance Evidence Slice 99.
+
+### Marketplace model-card optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace Models now hides AirLLM-compatible model cards until
+  the optional runtime is ready. AirLLM remains available through the explicit
+  Marketplace → Tools install row, rather than appearing as a built-in model
+  route during catalog loading or stale payloads.
+- **Evidence:** Focused clean Marketplace matrix plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 97.
+
+### Explicit AirLLM inventory fail-closed boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** An unavailable explicit AirLLM `models.list` request now returns
+  no inventory instead of ordinary local endpoint models. Normal provider
+  discovery remains unchanged, and Marketplace remains the install path.
+- **Evidence:** Agent Host contract smoke plus renderer/build checks passed;
+  see Acceptance Evidence Slice 98.
+
+### Settings preferred-model optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The General settings preferred-model matrix now hides stale
+  AirLLM inventory entries while the optional runtime is unavailable, including
+  the live-runtime-removal case.
+- **Evidence:** Forced-clean packaged artifact smoke plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 95.
+
+### Stale AirLLM active-model startup boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persisted AirLLM provider/model selections now stay pending until
+  the optional runtime is ready; startup, conversation restore, provider
+  changes, and model selection clear stale optional state instead of routing an
+  AirLLM model through a normal local provider.
+- **Evidence:** Forced-clean packaged artifact smoke plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 96.
+
+### Coding task-history optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Coding task details, delegated child-agent history, and the
+  project active-agent roster now neutralize stale AirLLM labels until the
+  optional Marketplace runtime is ready, including legacy Hugging Face model
+  IDs whose persisted provider field is missing.
+- **Evidence:** Forced-clean packaged Coding matrix plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 94.
+
+### Primary model-picker optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The primary Chat model picker and vision preflight now detect
+  stale AirLLM metadata even after provider normalization, keeping unavailable
+  model names out of the picker trigger and vision fallback path.
+- **Evidence:** Forced-clean packaged Chat matrix plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 93.
+
+### Optional-runtime display-label boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Onboarding, Chat context/capacity summaries, and Coding project
+  context now neutralize stale AirLLM labels while the optional Marketplace
+  runtime is unavailable. Actual request routing remains governed by the host
+  readiness check.
+- **Evidence:** Forced-clean packaged Chat/Search/Compare/Onboarding/Coding
+  matrix plus typecheck/build/packaging passed; see Acceptance Evidence Slice
+  92.
+
+### Chat capability-preference optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persisted Chat vision preferences now ignore unavailable AirLLM
+  models, including image capability preflight and computer-use planning.
+- **Evidence:** Forced-clean packaged Chat route plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 91.
+
+### Workspace search optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Workspace Search now hides unavailable AirLLM models from local
+  results and its model filter, completing the stale-inventory boundary across
+  the remaining global model-discovery surface.
+- **Evidence:** Forced-clean packaged Search route plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 90.
+
+### Chat retry optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Historical assistant replies now filter their “Retry with
+  model” control through the AirLLM readiness boundary, so an unavailable
+  optional runtime cannot reappear after startup or runtime failure.
+- **Evidence:** Forced-clean packaged Chat fixture plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 89.
+
+### A/B Compare optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A/B Compare now follows the same readiness-gated AirLLM model
+  visibility as Chat, Coding, and Settings Agents.
+- **Evidence:** Forced-clean packaged Compare route plus typecheck/build/
+  packaging passed; see Acceptance Evidence Slice 88.
+
+### Settings subagent optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Settings → Agents now hides AirLLM subagent entries until the
+  optional runtime is ready and clears stale unavailable choices on save.
+- **Evidence:** Forced-clean Settings matrix plus typecheck/build/packaging
+  passed; see Acceptance Evidence Slice 87.
+
+### Coding project model optional-runtime boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Coding's Project default model picker and persisted project
+  profile restore/update path now hide AirLLM until its optional Marketplace
+  runtime is ready, matching Chat and specialist delegation behavior.
+- **Evidence:** Desktop typecheck passed; see Acceptance Evidence Slice 86.
+
+### Disposable AirLLM removal exercise — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Native Core tests now invoke the managed AirLLM removal logic
+  against a temporary `Skai/AirLLM` fixture and verify the runtime tree is
+  actually deleted. The user profile is never used by the test.
+- **Evidence:** `npm test` passed with the production path-scope and fixture
+  deletion checks; see Acceptance Evidence Slice 85.
+
+### Host-backed Monaco persistence acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged Coding smoke now compares the seeded README through
+  the real Agent Host before editing, after Save edit, and after Undo. Monaco's
+  visible working copy is also checked, closing the gap where a renderer could
+  repaint or disable controls without persisting the model content.
+- **Evidence:** `node --check scripts/smoke-electron-ui-matrix.cjs` and the
+  quick packaged UI matrix passed across five window sizes; see Acceptance
+  Evidence Slice 84. Manual/live project and native platform acceptance remain
+  open.
+
+### AirLLM optional-runtime removal lifecycle — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Installed & updates now exposes a guarded Remove action for the
+  optional AirLLM runtime. Agent Host refuses removal while setup is running,
+  while any chat/coding/subagent provider still selects AirLLM, or while
+  automatic fallback is enabled. Removal deletes only Skai's managed Python
+  environment; model weights, cache files, and settings remain separate.
+- **Evidence:** Native path-scope coverage, protocol contract, Agent Host smoke,
+  packaged build, and clean artifact smoke passed; see Acceptance Evidence
+  Slice 83.
+
+### Marketplace-only AirLLM setup surface — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace → Tools is now the single AirLLM install/readiness
+  handoff. The optional-runtime detail no longer offers a redundant Settings
+  shortcut; Settings remains available only after installation for runtime
+  configuration and readiness review.
+- **Evidence:** Clean packaged artifact smoke asserted the stateful Tools row
+  and absence of `Open runtime settings`; see Acceptance Evidence Slice 82.
+
+### AirLLM model runtime identity cleanup — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Installed AirLLM models now show `AirLLM runtime` instead of the
+  worker implementation label `PyTorch sidecar`. Generic PyTorch artifacts
+  retain their implementation label, keeping the optional route clear without
+  turning it into another built-in provider.
+- **Evidence:** `npm test` passed with explicit AirLLM and generic PyTorch
+  routing assertions; see Acceptance Evidence Slice 81.
+
+### AirLLM default-artifact payload guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged artifact smoke now rejects AirLLM virtual environments,
+  Python package trees, and model-weight extensions. The default artifact keeps
+  only the small Marketplace installer/worker seam.
+- **Evidence:** Forced-clean packaged artifact smoke passed; see Acceptance
+  Evidence Slice 80.
+
+### Marketplace-only AirLLM model setup handoff — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** AirLLM model review no longer sends users to Settings. Both the
+  review dialog and model cards now open Marketplace → Tools, where the
+  optional runtime install action lives.
+- **Evidence:** Renderer typecheck/build, Electron packaging, and the focused
+  clean Marketplace matrix passed; see Acceptance Evidence Slice 79.
+
+### Optional AirLLM host-catalog regression guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Agent Host smoke now rejects any AirLLM entry in the built-in
+  Marketplace tool catalog. AirLLM remains a renderer-owned Marketplace
+  install option and is added to installed inventory only after runtime
+  readiness.
+- **Evidence:** `npm run smoke:agent-host` passed; see Acceptance Evidence
+  Slice 78.
+
+### Marketplace model license decision signal — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Model cards now show published license terms up front and mark
+  missing metadata as `License review`, while retaining detailed source-review
+  copy before installation.
+- **Evidence:** Renderer typecheck/build, bundle budget, and focused Marketplace
+  discovery matrix passed; see Acceptance Evidence Slice 77.
+
+### Renderer Marketplace provider-filter recovery — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace Models now canonicalizes persisted provider labels
+  before local filtering and active-filter counting, keeping stale lowercase
+  `airllm` state aligned with the host's optional-runtime boundary.
+- **Evidence:** Renderer typecheck/build, bundle budget, and focused clean
+  Marketplace matrix passed; see Acceptance Evidence Slice 76.
+
+### Case-insensitive optional AirLLM Marketplace boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Agent Host Marketplace filters now canonicalize provider labels,
+  so stale lowercase `airllm` values remain valid while respecting the hidden-
+  until-installed catalog gate.
+- **Evidence:** `npm run smoke:agent-host` passed with lowercase AirLLM search
+  and inventory requests; see Acceptance Evidence Slice 75.
+
+### Stale AirLLM startup-frame suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A saved optional-provider preference now normalizes to the
+  ordinary local provider for the initial renderer frame. Settings hydration
+  retains the requested AirLLM value for recovery guidance and restores it only
+  after the runtime reports ready.
+- **Evidence:** Typecheck, production build, renderer-bundle check, Electron
+  packaging, and the forced-clean packaged artifact smoke passed; see
+  Acceptance Evidence Slice 74.
+
+### Separate built-in and optional local-provider contracts — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The clean-install local-provider collection no longer includes
+  AirLLM. Optional-provider normalization remains supported for persisted
+  profiles and explicit Marketplace selection, preventing future UI code from
+  accidentally advertising AirLLM as a built-in route.
+- **Evidence:** Typecheck, production build, renderer-bundle check, Electron
+  packaging, and the forced-clean Marketplace matrix passed; see Acceptance
+  Evidence Slice 73.
+
+### Hide unavailable AirLLM install-path filter — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace Models now lists AirLLM as an install path only
+  after the optional runtime reports ready, and clears a stale persisted
+  AirLLM filter when readiness is false.
+- **Evidence:** Typecheck, build, packaging, syntax, and the forced-clean
+  Marketplace UI matrix passed; see Acceptance Evidence Slice 72.
+
+### Stale AirLLM profile recovery — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persisted provider values are canonicalized case-insensitively,
+  including lowercase `airllm`, so an optional runtime that is no longer
+  installed reaches the Settings recovery path instead of being silently
+  replaced with the fallback provider.
+- **Evidence:** Typecheck, build, renderer-bundle, packaging, and the
+  forced-clean packaged artifact smoke passed; see Acceptance Evidence Slice
+  71.
+
+### Case-insensitive AirLLM visibility boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Models, Coding Activity, and Agent Host inventory checks now use
+  the same case-insensitive AirLLM provider identity. Clean installs cannot
+  leak a cached optional-runtime model through a lowercase provider label.
+- **Evidence:** Typecheck, Core tests, build, renderer bundle, packaging,
+  the 22-route × five-size packaged UI matrix, acceptance/hygiene checks, and
+  forced-clean packaged artifact smoke passed;
+  see Acceptance Evidence Slice 70.
+
+### AirLLM Marketplace discoverability guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged artifact smoke now proves AirLLM is absent from the
+  default Marketplace Discover surface but remains available through the
+  explicit Tools category with its state-matched install action.
+- **Evidence:** `node --check scripts/smoke-electron-artifact.cjs` and the
+  forced-clean `npm run smoke:electron:artifact` passed; see Acceptance
+  Evidence Slice 69.
+
+### AirLLM Discover-tab assertion hardening — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged boundary smoke now clicks the top-level Discover tab
+  and requires it to be active before asserting AirLLM is absent. A prior
+  Tools/Installed navigation state cannot satisfy the clean-install guard by
+  accident.
+- **Evidence:** Forced-clean `npm run smoke:electron:artifact` passed with
+  `discoverActive: true` and `airLlmVisible: false`; see Acceptance Evidence
+  Slice 69.
+
+The installed-worker adapter smoke also passed on 2026-12-02, returning a
+structured CUDA/NVIDIA preflight result without downloading model weights; full
+AirLLM model inference remains intentionally open in the capability matrix.
+
+### Exact-artifact release UI gates — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Windows release workflow now runs the staged packaged
+  artifact through the quick UI matrix, overflow gate, and theme gate after
+  accessibility. Release CI therefore exercises the same renderer/layout
+  surfaces already used for local acceptance instead of stopping at startup
+  smoke.
+- **Evidence:** `npm run check:syntax`, `npm run audit:release-workflow`,
+  `UI_MATRIX_QUICK=1 npm run smoke:electron:ui-matrix`,
+  `npm run smoke:electron:overflow`, `npm run smoke:electron:themes`, and
+  `npm run check:acceptance-evidence` passed on 2026-12-02. See Acceptance
+  Evidence Slice 68. A completed signed workflow run is still required before
+  public release.
+
+### Optional-runtime probe and packaged viewport stability — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace/Models read requests now share in-flight work across
+  rapid route mounts; AirLLM readiness probes cache and invalidate after setup;
+  pet wander normalizes negative-zero native coordinates. This removes the
+  multi-viewport harness-refresh flake without making AirLLM visible by
+  default.
+- **Evidence:** Native tests, desktop typecheck/build, Electron packaging,
+  direct pet-wander checks, and `UI_MATRIX_QUICK=1 npm run
+  smoke:electron:ui-matrix` passed (22 routes × five window sizes).
+
+### AirLLM Marketplace readiness propagation — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A successful optional-runtime install now refreshes already-open
+  Settings, Model Library, and Marketplace model-search surfaces through the
+  `skai:airllm-status-updated` renderer event. No route reload is required, and
+  listeners are removed when their surface unmounts.
+- **Evidence:** Desktop typecheck/build, renderer bundle check, Electron
+  packaging, and both normal and forced-clean `npm run smoke:electron:artifact`
+  branches pass.
+
+### Voice Marketplace availability and setup messaging — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Supported voice engines are visible in Marketplace → Voices even
+  before installation. Installable entries expose their verified local setup
+  action and explicit availability note; voice selectors and preview controls
+  are shown only for installed runtimes.
+- **Evidence:** Packaged 1440×900 matrix passed with
+  `UI_MATRIX_EXERCISE_VOICE_MARKETPLACE=1`; typecheck, build, renderer bundle,
+  packaging, syntax, and hygiene checks passed. See Acceptance Evidence Slice
+  64. Live speech quality and OS-specific recovery remain open.
+
+### Composer media capability preflight — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Add → Files and folders now explains whether image input is
+  confirmed for the local vision route before the user chooses media. Attached
+  images receive a ready/warning status naming the route or pointing to Models;
+  the guidance is advisory and does not block documents or local audio.
+- **Evidence:** Focused Chat UI matrix coverage now asserts the Vision hint in
+  the real packaged composer menu; typecheck, build, packaging, and the
+  acceptance-evidence contract remain required for the slice.
+
+### Provider failure recovery context — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Send, retry, and edit requests now redact credential-shaped
+  details, preserve provider/model context, and translate common connection,
+  image-input, and context-window failures into actionable local recovery
+  guidance. Edit failures restore the prior transcript and clear busy state.
+- **Evidence:** Desktop typecheck/build, Electron packaging, focused Chat UI
+  matrix, hygiene, and diff validation passed on the packaged artifact.
+
+### Redacted diagnostics export — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Advanced diagnostics can now download a `skai-diagnostics.v1`
+  report containing only local check metadata and redacted detail text. The
+  action is explicit about excluding prompts and credentials.
+- **Evidence:** Settings UI matrix now requires the Download report action
+  alongside refresh/copy and setup guidance; build, packaging, hygiene, and
+  acceptance-contract checks remain required.
+
+### Diagnostics report correlation ID — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Each local health snapshot now receives a local UUID that appears
+  in Copy summary and the redacted `skai-diagnostics.v1` download. The ID is a
+  support reference for one snapshot only; it does not add telemetry or expose
+  prompts, attachments, or credentials.
+- **Evidence:** The focused Settings diagnostics matrix now requires a valid
+  report ID in addition to the five settled checks, setup actions, and export
+  controls. Typecheck, build, packaging, hygiene, acceptance-contract, and
+  diff checks remain required for this slice.
+
+### AirLLM installed-inventory parity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace → Installed & updates now lists AirLLM only when the
+  optional dependency probe is ready. The entry is categorized as a Tool,
+  explains its isolated runtime boundary, and offers a status check without
+  inventing an unsupported uninstall action.
+- **Evidence:** The packaged artifact smoke now asserts installed/clean parity
+  in normal and `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1` runs.
+
+### Monaco first-use profiling — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The lazy Monaco import now records a browser performance measure,
+  and the packaged Coding smoke reports it after the first README editor load.
+  This gives the next optimization slice a real runtime baseline without
+  making acceptance depend on a particular machine's CPU or disk speed.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run check:renderer-bundle`, `npm run package:electron`, and the focused
+  Coding matrix with `UI_MATRIX_EXERCISE_CODING_PANELS=1` passed on 2026-12-02;
+  the packaged run reported `durationMs: 146` at 1440×900.
+
+### Monaco language-load splitting — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Monaco's language registries now load on demand for the selected
+  file. The editor shell no longer eagerly initializes every supported
+  tokenizer; the build guard requires at least one follow-on language chunk.
+- **Evidence:** Desktop typecheck/build, renderer bundle guard, Electron
+  packaging, and the focused five-window Coding matrix passed on 2026-12-02.
+  The packaged 1440×900 run reported markdown language loading in `78.9 ms`.
+
+### AirLLM Integrations visibility acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged artifact gate now checks Settings → Integrations in
+  addition to Models & Providers, Chat, Models, and Marketplace. A clean
+  profile cannot present AirLLM as an ordinary local service; an installed
+  runtime can disclose it alongside the other local services.
+- **Evidence:** Normal and
+  `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run smoke:electron:artifact` passed
+  on 2026-12-02. The clean run reported `airLlmMentioned: false`; the
+  installed run reported `airLlmMentioned: true`, with both boundaries valid.
+
+### Remove unused Monaco diff surface — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Coding route only uses the regular Monaco editor. The unused
+  DiffEditor wrapper and contribution are no longer bundled, reducing the lazy
+  editor chunk without changing the supported project edit/review workflow.
+- **Evidence:** Desktop typecheck/build, `npm run check:renderer-bundle`, and
+  the focused five-window Coding UI matrix passed on 2026-12-02. The lazy
+  Monaco chunk fell from 3,323,285 to 3,318,285 bytes; startup remained
+  573,756 bytes.
+
+### Monaco startup bundle boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Added a build-time renderer bundle guard. It requires the
+  hashed Monaco editor chunk to remain separate from the startup index,
+  rejects Monaco implementation imports in startup JavaScript, and records
+  explicit size budgets (750 KB startup, 4.5 MB Monaco lazy chunk).
+- **Evidence:** `npm run desktop:build` and `npm run check:renderer-bundle`
+  passed on 2026-12-02 with a 573,756-byte startup chunk and a 3,323,285-byte
+  Monaco chunk. First-use profiling and deeper language-level splitting remain
+  open rather than being hidden by the guard.
+
+### Short WebM duration boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Packaged artifact smoke now records and decodes a disposable
+  sub-100 ms WebM in addition to the normal clip. The probe requires valid EBML
+  bytes, metadata readiness, a non-negative bounded duration, and no malformed
+  timestamp path before the broader attachment/frame checks can pass.
+- **Evidence:** Normal and forced-clean `npm run smoke:electron:artifact`
+  passed on 2026-12-02; Chromium reported a valid 1 ms WebM boundary and the
+  existing 1.5 s WebM/MP4 frame extraction remained green. Syntax and diff
+  checks passed.
+
+### AirLLM stale-profile startup normalization — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** A persisted AirLLM choice no longer becomes the active Chat
+  provider while the optional runtime is absent. Startup uses an ordinary local
+  provider until `airllm.status` confirms readiness, while Settings retains the
+  original choice to show the recovery path back to Marketplace → Tools.
+- **Evidence:** Desktop typecheck, renderer build, Electron packaging, and the
+  forced-clean packaged artifact smoke passed on 2026-12-02. The smoke seeded a
+  stale `provider: AirLLM` profile and observed `MODEL · OLLAMA` with no AirLLM
+  picker/capacity disclosure; the Marketplace install option remained visible.
+
+### AirLLM server inventory boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Agent Host `models.list` now excludes Hugging Face cache snapshots
+  for ordinary providers and for an explicit AirLLM selection whose optional
+  dependencies are not ready. The cache is included only for an explicit,
+  dependency-ready AirLLM request, keeping Marketplace as the installation
+  surface instead of silently treating a stale cache folder as an installed
+  runtime.
+- **Evidence:** `npm run agent-host:build`, `npm run smoke:agent-host`,
+  `npm run check:protocol-contract`, and `git diff --check` passed on
+  2026-12-02. The host smoke seeded a disposable Qwen snapshot and verified
+  both default and unavailable-AirLLM inventories omitted it.
+
+### Permission Center matrix timing — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged Settings matrix now observes the Permission Center
+  response rendered by the component itself. It no longer issues a duplicate
+  `security.overview` request that can race the panel, and it allows one normal
+  bridge-request deadline when the preceding Advanced diagnostics checks are
+  still draining.
+- **Evidence:** Focused 1440×900 Settings matrix passed all 14 categories;
+  installed and forced-clean packaged artifact smokes both passed on
+  2026-12-02. Accessibility (16 routes, 0 WCAG violations) and overflow
+  (11 routes × five widths) gates also passed.
+
+### Settings modal focus boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged accessibility smoke now exercises the Settings
+  modal's real keyboard boundary: Tab wraps from the last control to the first,
+  Shift+Tab wraps in reverse, and Escape closes the modal. This turns the
+  previously unverified focus-trap implementation into an acceptance check.
+- **Evidence:** `node --check scripts/smoke-electron-accessibility.cjs` and
+  `npm run smoke:electron:accessibility` passed on 2026-12-02 with zero WCAG
+  violations, `forwardWrap: true`, `reverseWrap: true`, and
+  `escapeCloses: true`.
+
+### AirLLM Marketplace boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** AirLLM is now an optional Marketplace capability rather than a
+  default provider. The Settings provider list only exposes AirLLM after its
+  isolated runtime reports installed dependencies; Marketplace → Tools shows
+  the optional runtime with an explicit setup action and progress/status. Model
+  weights remain a separate choice, and existing AirLLM-compatible model cards
+  continue to require a ready runtime before selection.
+- **Evidence:** Desktop typecheck/build, Electron packaging, packaged artifact
+  smoke, syntax, hygiene, and `git diff --check` passed on 2026-12-02.
+
+### AirLLM Marketplace visibility acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged clean-profile smoke now proves the optional-runtime
+  boundary end to end: Settings only lists AirLLM when `airllm.status` reports
+  installed dependencies; absent dependencies also remove its Settings and
+  Integrations guidance, while Marketplace → Tools exposes the AirLLM runtime
+  option and its explicit install action. The worker payload remains staged as
+  an installer seam; Python dependencies and model weights are not pulled into
+  the artifact or smoke profile.
+- **Evidence:** `npm run smoke:airllm`, `node --check
+  scripts/smoke-electron-artifact.cjs`, desktop typecheck/build, Electron
+  packaging, and the packaged artifact smoke passed on 2026-12-02; the smoke
+  logs both boundary states for review.
+- **Follow-up hardening:** Settings now treats a persisted AirLLM choice as
+  unavailable when the optional environment is absent, selects the first
+  available local provider, and links the user back to Marketplace → Tools.
+  The Agent Host applies the same readiness check before explicit AirLLM chat
+  requests. This keeps stale profiles usable without reintroducing AirLLM into
+  the default provider list or invoking an unavailable worker.
+- **Clean-install evidence:** `SKAI_ARTIFACT_AIRLLM_UNAVAILABLE=1 npm run
+  smoke:electron:artifact` now proves the absent-runtime UI state without
+  relying on the host machine's Python installation.
+
+### AirLLM catalog suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Marketplace model search now checks optional AirLLM dependency
+  readiness server-side before querying its full-weight Hugging Face catalog.
+  `All providers` no longer fetches or surfaces AirLLM model entries on a clean
+  install; once the user installs the runtime from Marketplace → Tools, the
+  catalog includes the route and the explicit AirLLM filter becomes available.
+- **Evidence:** Agent Host build, desktop typecheck, and the deterministic
+  replacement-shell smoke passed on 2026-12-02; packaged artifact smoke remains
+  the end-to-end check for the Marketplace installer row and Settings provider
+  boundary.
+
+### AirLLM chat-surface suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Chat model picker filters cached AirLLM models unless the
+  optional dependency probe reports ready, and an unavailable persisted choice
+  no longer labels the picker as an active AirLLM route. The Chat capacity
+  popover likewise omits readiness text when the optional runtime is absent.
+- **Evidence:** The rebuilt packaged artifact passed both the installed and
+  deterministic clean-install smoke on 2026-12-02. The clean branch reported
+  `airLlmVisible: false` and `capacityAirLlmVisible: false`; Marketplace still
+  reported the explicit `Install optional runtime` action.
+
+### AirLLM Coding Activity suppression — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Delegated specialist-model selection in the Coding Activity panel
+  reuses the shared runtime readiness signal. Cached AirLLM entries are hidden
+  on clean installs while ordinary local models remain available; an installed
+  runtime makes the optional route selectable without an extra host status
+  request during page mount.
+- **Evidence:** Desktop typecheck, production build, packaged Electron artifact,
+  and the focused Coding UI matrix passed on 2026-12-02.
+
+### AirLLM automatic fallback opt-in — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** New profiles no longer retry ordinary local models through AirLLM
+  automatically. When the optional runtime is installed, Settings exposes an
+  explicit `Allow automatic AirLLM fallback` toggle; direct AirLLM model
+  selection remains separate and explicit. Existing persisted `true` values are
+  preserved so an installed user's prior preference is not silently reset.
+- **Evidence:** Native Core tests, desktop typecheck/build, Agent Host build,
+  protocol-contract check, Electron packaging, and installed plus deterministic
+  clean-install packaged artifact smokes passed on 2026-12-02. The clean smoke
+  reported no AirLLM provider/capacity entries and retained the Marketplace
+  `Install optional runtime` action.
+
 ### Documentation and acceptance baseline — completed in this slice
 
 - **Status / owner:** Done · Codex
 - **Result:** Reconciled the seven `docs/codebase/` knowledge documents with
   the current Electron/React/.NET source boundaries, integrations, testing
   strategy, and release concerns. The packaged Coding-panel fixture now
-  passes Monaco edit → Review diff → Editor → save → undo across the five
-  supported window sizes in the focused matrix.
+  passes project selection → delayed file-index hydration → README open →
+  Monaco edit → Review diff → Editor → save → undo across the five supported
+  window sizes in the focused matrix. The workspace now guards against stale
+  overlapping project selections and clears a failed latest selection safely.
 - **Evidence:** `docs/codebase/*.md`,
   `npm run desktop:typecheck`, `npm run desktop:build`,
-  `UI_MATRIX_QUICK=1 UI_MATRIX_EXERCISE_CODING_PANELS=1 npm run smoke:electron:ui-matrix`.
+  `npm run package:electron`,
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=coding UI_MATRIX_EXERCISE_CODING=1 npm run smoke:electron:ui-matrix` (passed 2026-12-02).
+
+- **Additional packaged evidence:** The staged artifact passed the full quick
+  UI matrix (22 routes × five window sizes, all 14 Settings categories),
+  `npm run smoke:electron:artifact`, and
+  `SKAI_RELEASE_LOOP_RUNS=5 npm run smoke:electron:release-loop` on 2026-12-02.
+  The five-run loop is complete; native platform/accessibility review and live
+  external integration checks remain open until their own evidence is recorded.
 
 Next slices should be selected from the remaining capability gaps below and
 must retain the same focused-evidence, contract-preserving, push-to-main loop.
+
+### Context meter overflow acceptance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The composer context meter now uses tabular numerals so its
+  compact numeric estimate has stable width. This removes the packaged
+  overflow gate's false non-tabular finding without changing the meter's
+  interaction or estimate semantics.
+- **Evidence:** Desktop typecheck/build, Electron packaging, packaged overflow
+  acceptance (11 routes × five widths), focused Chat context-budget matrix,
+  syntax, hygiene, acceptance-evidence, and `git diff --check` passed on
+  2026-12-02.
+
+### Settings modal accessibility boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Settings modal now marks the underlying workspace content
+  `aria-hidden` and inert while open. Screen readers and keyboard navigation no
+  longer reach the covered Chat surface, and axe no longer reports those
+  background controls as actionable overlap checks.
+- **Evidence:** Desktop typecheck/build, Electron packaging, Settings matrix
+  with diagnostics, and packaged accessibility acceptance passed on
+  2026-12-02. The scan reports zero WCAG violations, six decorative heuristic
+  patterns, and zero actionable review patterns; the full artifact smoke also
+  passed.
+
+### Accessibility smoke report classification — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The packaged accessibility report now labels incomplete contrast
+  heuristics as `decorative-heuristic` or `actionable-review`. The gate still
+  fails only on real WCAG violations; this change makes the remaining manual
+  review queue explicit without suppressing findings.
+- **Evidence:** `npm run check:syntax`, `npm run desktop:build`,
+  `npm run package:electron`, `npm run smoke:electron:accessibility`,
+  `npm run check:acceptance-evidence`, `npm run check:hygiene`, and
+  `git diff --check` passed on 2026-12-02. The packaged scan reported 0 WCAG
+  violations, 6 decorative heuristic patterns, and 5 actionable review
+  patterns.
+
+### Persona archive boundary — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persona Workshop now loads active conversations by default. A
+  thread removed from the Workshop stays out of the library, count, and
+  “All conversations” list after reload; archived records remain available to
+  backup/export surfaces.
+- **Evidence:** Desktop typecheck/build, Electron packaging, and the focused
+  packaged Persona matrix (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop
+  UI_MATRIX_EXERCISE_PERSONA=1 UI_MATRIX_CAPTURE=1 npm run
+  smoke:electron:ui-matrix`) passed across five window sizes on 2026-12-02.
+  The fixture now includes an archived persona thread and asserts it is not
+  rendered in the active Workshop list.
+
+### Persona library selection continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persona Workshop now keeps the selected library profile in
+  device-local presentation state and reconciles it against the latest persona
+  list. Returning from a persona thread or reopening the app no longer silently
+  switches to the first profile; Persona and Pet remain separate pages.
+- **Evidence:** `npm run desktop:typecheck` and the focused packaged Persona
+  matrix (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop
+  UI_MATRIX_EXERCISE_PERSONA=1 npm run smoke:electron:ui-matrix`) passed across
+  five window sizes, including the return-to-library selection assertion.
+
+### Coding workspace restore and Side chat link — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Reopening Coding now restores the persisted project and falls
+  back to that project's existing Coding Agent conversation when a saved tab
+  lacks a conversation ID. The model-backed Side chat task therefore remains
+  linked to the main thread after reload, with the Codex-style secondary pane
+  tabs intact.
+- **Evidence:** Desktop typecheck/build, Electron packaging, and the focused
+  1440×900 packaged run with
+  `UI_MATRIX_EXERCISE_CODING=1 UI_MATRIX_EXERCISE_CODING_PANELS=1
+  UI_MATRIX_EXERCISE_SIDE_CHAT=1` passed on 2026-12-02 (two loopback model
+  requests, completed status, split geometry, and tab-scope assertions).
+- **Remaining:** Full Revision 4 visual continuity, manual platform/accessibility
+  review, and live external-runtime acceptance remain open.
+
+### Monaco compact split containment — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The selected-file editor header is now a bounded two-row grid in
+  the Coding split. Its controls remain inside the workbench at compact and
+  wide desktop sizes, while the smoke probe excludes Monaco's non-visual input
+  textarea from visible-control overlap checks.
+- **Evidence:** `npm run desktop:build`, `npm run package:electron`, and the
+  packaged Coding matrix with project panels and Side chat passed at
+  `1280x720`, `1440x900`, and `1920x1080` on 2026-12-02. The broader release and
+  manual visual/accessibility gates remain open.
+
+### Composer context omission preview — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The composer context meter now opens an honest local estimate,
+  keeps newest turns first, and previews older turns likely to be omitted before
+  submission. The estimate explicitly calls out runtime/tool reserve uncertainty.
+- **Evidence:** desktop typecheck/build, Electron packaging, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=chat UI_MATRIX_EXERCISE_CONTEXT_BUDGET=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02. Exact provider tokenization and manual accessibility
+  review remain open.
+
+### Context meter accessibility semantics — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Named the nested context meter so screen readers receive its
+  visible budget label. This removes the new serious accessibility regression
+  without changing the preview workflow.
+- **Evidence:** Desktop typecheck/build, Electron packaging,
+  `npm run smoke:electron:accessibility` (zero WCAG violations across 16
+  routes), and the focused context-budget Chat matrix passed on 2026-12-02.
+
+### Diagnostics setup guidance — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Advanced diagnostics now performs one guarded local refresh at a
+  time and the packaged smoke proves that non-ready checks expose setup,
+  review, or retry guidance alongside the five-card health snapshot.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=settings UI_MATRIX_EXERCISE_DIAGNOSTICS=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02. The remaining work is manual accessibility and
+  platform-specific setup validation, not a missing renderer action.
+
+### Persona chat layout continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Bounded the Persona Workshop desktop composer so it no longer
+  expands into the transcript at wide sizes; retained keyboard entry, manual
+  resize, and the mobile fluid layout. Persona and Pet remain separate pages.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop UI_MATRIX_EXERCISE_PERSONA=1 UI_MATRIX_CAPTURE=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02. Manual screen-reader and native platform review remain
+  open.
+
+### Persona hydration race protection — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Persona and conversation refreshes now ignore stale
+  out-of-order responses and only the latest request controls loading/error
+  state. This keeps the selected library item and active thread stable during
+  rapid navigation or save/refresh cycles.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and
+  `UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop UI_MATRIX_EXERCISE_PERSONA=1 npm run smoke:electron:ui-matrix`
+  passed on 2026-12-02 across five window sizes. Manual platform and
+  accessibility review remain open.
+
+### Smart Prompt Rewrite shape guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Rewrites now request one direct, actionable prompt and keep
+  cybersecurity drafts in an authorized defensive-analysis scope. The renderer
+  rejects heading/essay/factual-malware outputs, Markdown wrappers, and
+  oversized candidates, preserving the original draft as the safe fallback.
+- **Evidence:** `npm run test:prompt-rewrite`, desktop typecheck/build,
+  Electron packaging, and the focused packaged Chat matrix passed on
+  2026-12-02. Subjective quality across local models, non-English prompts, and
+  manual accessibility review remain open.
+
+### Extras popover viewport continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Bounded the desktop Extras/More-tools surface to the viewport and
+  moved overflow to its feature list, preserving access to optional routes on
+  short windows. Added a packaged geometry assertion so the popover must remain
+  visible, bounded, and internally scrollable.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, the onboarding-focused packaged UI matrix at five
+  window sizes, the full 22-route quick matrix, `npm run smoke:electron:overflow`,
+  and `npm run smoke:electron:accessibility` (all passed 2026-12-02).
 
 ### Marketplace/model lifecycle acceptance — completed in this slice
 
 - **Status / owner:** Done · Codex
 - **Result:** Re-ran the current host-backed Marketplace contract against a
   disposable Agent Host profile. The smoke covered all six provider paths and
-  63 model results, including Streamable HTTP MCP session negotiation,
+  37 model results, including Streamable HTTP MCP session negotiation,
   read-only approval, denied write, revocation, and fresh-session recovery.
 - **Evidence:** `npm run smoke:marketplace-host` (0 warnings, 0 errors).
 Mark an item done only when the linked workflow has evidence.
+
+### Model cache identity cleanup — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Hugging Face snapshots discovered for the optional AirLLM route
+  now use a formatted repository/model ID as their display name, while clear
+  image/audio/diffusion snapshots stay out of the chat-model inventory. The
+  cache root is no longer presented as “Hugging Face cache,” so the Models page
+  and model picker distinguish the actual artifact from its PyTorch
+  sidecar/runtime and keep the optional AirLLM route explicit.
+- **Evidence:** Native regression creates and removes a disposable HF snapshot
+  and verifies `Qwen/Qwen3-32B` renders as `Qwen3 32B`; `npm test`, desktop
+  typecheck/build, Electron packaging, and the five-size packaged Models
+  selection smoke passed on 2026-12-02.
+
+### Voice inventory continuity — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** The Extras rail now observes installed-voice inventory changes,
+  so Voice Workbench no longer keeps a stale “Set up” marker after a local
+  voice install or removal. The installed Marketplace inspector also keeps its
+  footer actions inside the packaged 1440×900 viewport while retaining a
+  scrollable detail column.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the focused five-size Marketplace matrix
+  with `UI_MATRIX_EXERCISE_INSTALLED_VOICE=1` passed. The matrix verifies
+  list-left/detail-right geometry, enabled voice preview, reachable actions,
+  and local availability rows.
 
 ### Native core regression coverage — completed in this slice
 
@@ -113,16 +1051,20 @@ Mark an item done only when the linked workflow has evidence.
 ### Marketplace and Models presentation — completed in this pass
 
 - **Status / owner:** Done · Codex
-- **Result:** Marketplace model cards now keep their content column at the
-  available width, so repository names and source metadata wrap naturally
-  instead of collapsing into one-character columns. The dedicated Models
-  page now surfaces local readiness counts (available, loaded, vision-capable,
-  and runtime coverage), exposes loaded-now state in the inventory, and keeps
-  search clearing and model inspection actions close to the list.
-- **Evidence:** `npm run desktop:typecheck`, `npm run build`,
+- **Result:** Marketplace model cards keep their content column at the
+  available width, repository names and source metadata wrap naturally, and
+  the availability/status line stays readable instead of collapsing into
+  clipped fragments. The dedicated Models page surfaces local readiness counts
+  (available, loaded, vision-capable, and runtime coverage), exposes loaded-now
+  state in the inventory, and keeps search clearing and model inspection
+  actions close to the list.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
   `npm run package:electron`, `npm run audit:theme-tokens`, and the packaged
   UI matrix for `#/models` and `#/marketplace` at 1440×900 passed without
-  runtime or layout failures.
+  runtime or layout failures. A fresh packaged rerun on 2026-12-02 also passed
+  both focused workflows across all five window sizes, including model review,
+  metadata selection, model assignment, Marketplace search, license display,
+  readable wrapped availability metadata, and Installed navigation.
 
 ### Coding workspace hierarchy — completed in this pass
 
@@ -138,10 +1080,88 @@ Mark an item done only when the linked workflow has evidence.
   plus Markdown preview fixture remains timing-sensitive in the isolated
   smoke harness and should be rerun independently before release.
 
+### Renderer accessibility semantics — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Made the Visuals seed/variation controls a semantic group instead
+  of a labeled generic container. This removes the concrete
+  `aria-prohibited-attr` finding while preserving the existing compact control
+  layout and labels.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and `npm run smoke:electron:accessibility`.
+  The packaged audit covers 16 routes with zero WCAG violations; `#/images`
+  now has zero incomplete checks. Skip-link focus, main landmark, popup
+  relationships, reduced-motion, and 200% text-scale checks also pass.
+  Remaining incomplete axe results are decorative/overlap contrast heuristics;
+  spoken screen-reader output and broader manual assistive-technology review
+  remain open.
+
+### Agent Host protocol drift guard — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Added a focused contract check that compares the TypeScript and
+  C# protocol versions, rejects duplicate method names, and fails when
+  `runtime.health` advertises an operation without a dispatcher. The
+  capability list was then reconciled with all dispatcher methods, including
+  model transformation, SSH, delegated task, 3D asset, browser preview, and
+  internet marketplace operations.
+- **Evidence:** `npm run check:protocol-contract` (v1; 166 advertised methods
+  have dispatchers; no warnings). This closes the documented protocol-surface
+  drift for the current method set; future additions must keep the guard green.
+
+### Persona workflow smoke alignment — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Corrected the packaged persona matrix fixture to follow the
+  product’s actual create flow: it now selects `From my own material` before
+  asserting composition bindings. The UI intentionally withholds those
+  bindings during the public-research identity step until a profile exists.
+- **Evidence:** `npm run check:syntax` and the focused packaged matrix
+  (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=persona-workshop
+  UI_MATRIX_EXERCISE_PERSONA=1 npm run smoke:electron:ui-matrix`) pass across
+  five window sizes with no runtime or layout failures.
+
+### GitHub Agent Host contract — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Added the first bounded renderer-to-host seam for the existing
+  GitHub core: `github.status` reports secure-storage and connection readiness
+  without returning credentials, while `github.repositories.list` reads the
+  protected token only inside Agent Host and returns a bounded account/repository
+  projection. Repository browsing remains explicitly gated until the user
+  connects GitHub; clone-as-project is now a separate guarded operation.
+- **Evidence:** `npm run check:protocol-contract` (174 advertised methods),
+  `npm run desktop:typecheck`, and `npm run smoke:agent-host` (secure storage
+  status plus unauthenticated repository-list gating in an isolated profile).
+
+### GitHub readiness and repository browser — completed in this slice
+
+- **Status / owner:** Done · Codex
+- **Result:** Settings → Integrations now reads the safe `github.status`
+  snapshot through the renderer bridge and clearly distinguishes Connected,
+  Needs setup, and Unavailable. The row provides an explicit Open Coding action
+  for local Git review and a refresh action; it does not imply that device-flow
+  auth, repository browsing, or clone is complete.
+- **Evidence:** `npm run desktop:typecheck`, `npm run desktop:build`,
+  `npm run package:electron`, and the focused packaged matrix
+  (`UI_MATRIX_QUICK=1 UI_MATRIX_ROUTE=settings
+  UI_MATRIX_EXERCISE_GITHUB_STATUS=1 npm run smoke:electron:ui-matrix`).
+
+- **Follow-up:** Projects now has a read-only, connection-gated repository
+  browser backed by `github.repositories.list`. Device-flow setup is now wired
+  through Settings → Integrations: the public client ID is saved in settings,
+  the user code is opened on GitHub, polling stays in Agent Host, and only the
+  resulting access token is written to protected credential storage. Live
+  consent/denial, refresh-token lifecycle, conflict/cancellation, and retry
+  acceptance remain open and must not be implied by the browser. The bounded
+  partial-clone cleanup contract now has deterministic native regression
+  coverage; live-account cleanup still needs an isolated repository.
+
 1. **UI and accessibility acceptance — In progress · Codex.** The freshly
-   packaged audit passes all 16 routes with zero WCAG violations; axe reports
-   one incomplete contrast check for decorative symbol-only icons on Pet
-   Workshop. Skip-link/main-landmark and popup relationships pass. The 22-route
+   packaged audit passes all 16 routes with zero WCAG violations; remaining
+   incomplete checks are contrast heuristics for decorative or overlapped
+   elements, not reported WCAG violations. Skip-link/main-landmark and popup
+   relationships pass. The 22-route
    layout matrix passes five supported window sizes and four theme/sidebar variants with
    no runtime or layout failures. Packaged theme/contrast acceptance passes
    dark, light, system, custom-theme reload/recovery, and narrow-layout states;
@@ -183,8 +1203,7 @@ Mark an item done only when the linked workflow has evidence.
    narrow column. References #26–28 pass composer menu/Voice Mode, Voice
    Workbench clip lifecycle, and Memory save/search/disable/export/remove
    checks. See the Revision 4 README for captures and comparison notes. Open
-   open gaps include the unwired GitHub repo browse/clone workflow (#17) and
-   installed-voice inventory in the isolated packaged profile (#22). Reference
+   gaps include live GitHub consent/repository acceptance (#17). Reference
    #18 now passes installed Qwen3 14B inspection, Use in chat, and real local
    Documents-only inference; see the packaged evidence. Visual continuity review
    continues for the remaining references. Reference #29's Usage and all 13
@@ -199,8 +1218,15 @@ Mark an item done only when the linked workflow has evidence.
    persistence/removal, note selection/editing, and corpus add/remove. The
    corpus UI smoke found and fixed previously disconnected save/search/remove
    actions. See the Revision 4 README for evidence. #17 GitHub repo listing/
-   clone remains the next environment/feature gap; #22's installed local voice
-   inventory remains unresolved in the isolated package profile.
+   clone-as-project handoff are wired; live consent, denial, refresh, conflict,
+   cancellation, and retry acceptance remain the next environment gap. The
+   installed-voice inventory now has focused packaged evidence with seeded local
+   Piper/Kokoro profiles, list/detail geometry, availability rows, and reachable
+   preview actions. The matrix cleanup now captures detached local Agent Host
+   descendants before Electron exits, preventing repeated visual runs from
+   leaving workspace build processes behind. The full matrix rerun passed all
+   22 routes × five window sizes × four theme/sidebar variants with no runtime
+   or layout findings.
    References #1–3 now have paired 1440×900 shared-shell, selected-thread, and
    new-chat evidence; the fresh-chat Project and Model Library shortcuts pass
    navigation checks. Reference #6 now has a packaged active-listening screenshot and an isolated
@@ -251,9 +1277,10 @@ Mark an item done only when the linked workflow has evidence.
    supported Revision 4 workflow references and their distinct states; #13–16
    now have interaction evidence. #16's dedicated Terminal workspace now
    aligns the command runner with Setup and Files & Diffs; the packaged
-   preflight/command flow and 1440×900 composition check pass. #17 remains
-   unavailable in the desktop workflow because its browse/clone bridge is not
-   wired; see the required implementation in item 10. #18 now has an
+   preflight/command flow and 1440×900 composition check pass. #17's
+   connection-gated browse and clone-as-project handoff are wired; live
+   consent, denial, refresh, conflict, cancellation, and retry acceptance
+   remain open under item 10. #18 now has an
    installed Qwen3 14B selected-model/use-in-chat capture and successful local
    inference; the #19 pull-review flow was tested and cancelled before any
    download. A
@@ -360,24 +1387,24 @@ Mark an item done only when the linked workflow has evidence.
    Ubuntu 24.04 WSL acceptance pass filesystem, network, process, memory,
    timeout, and cancellation checks. Unsupported macOS execution remains
    fail-closed by design. See [architecture](../engineering/ARCHITECTURE.md).
-4. **Persona era acceptance — In progress · Codex.** Persona mode accepts any
-   available chat model; there is no minimum-tier gate. The prompt gives a
-   concise final rule to honor the persona era cutoff, avoid invented memories,
-   and state uncertainty naturally. Native core acceptance passes. Live David
-   Lynch 2010-era checks pass on Qwen3 14B and LFM3 Omni 2B. The 2B model builds
-   a complete persona, answers in character, and correctly says it lacks
-   information about 2011. Its original answer was incorrectly marked failed
-   because the acceptance matcher did not recognize “I don't have information”;
-    the matcher now accepts that clear equivalent. Broader acceptance across
-    additional personas and model families remains open. A 2026-11-24 rerun at
-    the stricter 2010-06-01 cutoff found 14 sources and 60 attributed lines but
-    produced no accepted draft fields; repeat at this cutoff and diagnose draft
-   reliability before closing persona acceptance. Two fresh Qwen3 14B retries
-   on 2026-11-24 varied: one drafted all nine fields but claimed awareness
-   through 2010 and speculated about 2011 despite a 2010-06-01 cutoff; another
-   had the local model server close its stream during drafting and returned no
-   fields. Neither passed the strict cutoff acceptance.
-   See the [Smart Personas plan](implementation-plans/smart-personas.md).
+ 4. **Persona era acceptance — In progress · Codex.** Persona mode accepts any
+   available chat model; there is no minimum-tier gate. The prompt now requires
+   a concise evidence-backed identity opener for greetings, and the host
+   replaces repeated-character provider output with a bounded evidence-labelled
+   response. Drafting catches provider stream failures per pass and preserves a
+   reviewable profile with deterministic evidence fallbacks; post-cutoff year
+   questions are answered by a deterministic knowledge-boundary response.
+   Native Core acceptance passes. Focused live checks for Joe Rogan, Boog from
+   Open Season, and David Lynch (including the 2025-01-16 cutoff) passed on
+   2026-12-02. The full seven-subject Qwen3 14B run now passes 7/7, including
+   the SpongeBob and Boog character openers and David Lynch's cutoff check.
+   The smoke harness now terminates the complete Windows Agent Host process
+   tree so repeated acceptance runs cannot leave build outputs locked.
+   Broader acceptance across additional personas, model families, and devices
+   remains open. See the [Smart Personas plan](implementation-plans/smart-personas.md).
+   The packaged Persona matrix now performs its stateful duplicate/create/chat
+   exercise once per throwaway profile, so the 1440px evidence stays free of
+   repeated fixture rows while all five viewport checks still run.
 5. **Image runtime coverage — In progress · Codex.** The packaged local
    Diffusers workflow passed on 2026-11-24 using the cached `stabilityai/sd-turbo`
    model: cancellation, real 512×512 generation, history selection, reopen in
@@ -423,13 +1450,15 @@ Mark an item done only when the linked workflow has evidence.
    adapters, and the other 48 expose no install action. The curated
    `qwen3-coder:30b-a3b-q4_K_M` Ollama route now has update and removal actions
    in Installed; its install/remove contract smoke passes against a disposable
-   loopback runtime and rejects hosted removal. Added the official
+   loopback runtime and rejects hosted removal. The real local lifecycle now
+   also passes on 2026-12-02: a temporary Ollama server installs the official
+   lightweight
    [`qwen2.5:0.5b` model](https://ollama.com/library/qwen2.5%3A0.5b)
-   (398 MB, Apache-2.0) as a low-footprint local option.
-   `npm run smoke:marketplace-real-ollama` passed a real install, `chat.complete`
-   inference, Marketplace removal, and post-removal inventory check against a
-   temporary Ollama server and model directory; the normal user Ollama model
-   inventory was unchanged afterward. `npm run smoke:rea-mcp` now installs
+   (398 MB, Apache-2.0), completes `chat.complete` inference, removes it, and
+   confirms the post-removal inventory is empty. The user's normal Ollama model
+   inventory was unchanged. `npm run smoke:marketplace-real-ollama` passed this
+   isolated flow. The existing deterministic REA/MCP contract continues below.
+   `npm run smoke:rea-mcp` now installs
    pinned `rea-agents@6.7.0` into a disposable npm cache, connects through the
    Skai Agent Host, validates its 207-tool manifest, invokes one explicitly
    read-only tool, revokes the process, and confirms the revoked connection is
@@ -439,15 +1468,19 @@ Mark an item done only when the linked workflow has evidence.
    output (102,956 and 118,924 bytes). Remaining: verify the other MCP and
    voice adapters against their documented license/runtime requirements.
    Saved ComfyUI workflows can be reviewed and activated inside Marketplace.
-10. **GitHub repository browse/clone flow — Not wired · Owner: Codex.** Core
-    device-flow, credential-store, API-client, and workspace service tests exist,
-    but the desktop protocol and renderer do not call them. The visible workflow
-    supports local Git review/push and pull-request creation through the CLI;
-    it has no account/repository picker or clone journey. Next action: wire the
-    native protocol and a compact repository picker into Projects, then verify
-    consent denial, access, repo selection/open, conflict, cancellation, and
-    retry using an isolated repository and scoped test authorization. Do not use
-    a production repository as a fixture.
+10. **GitHub device-flow and clone-as-project — Partially wired · Owner: Codex.**
+    Agent Host and Settings now expose a bounded device-flow setup: the public
+    GitHub App client ID is configured in-app, verification is opened in the
+    browser, polling remains host-side, and the access token is stored through
+    protected credential storage. Projects now offers a guarded **Clone as
+    project** operation: the host rechecks the authorized repository, clones
+    into a user-selected existing parent, saves a local project, and opens
+    Coding; status and cancellation are explicit protocol operations. The
+    remaining work is live consent/denial, refresh-token acceptance, conflict,
+    cancellation, and retry acceptance using an isolated repository and scoped
+    test authorization. Partial-clone cleanup is covered by a deterministic
+    native regression, but still needs live-account confirmation. Do not use a
+    production repository as a fixture.
 
 ## Next up
 
@@ -494,6 +1527,9 @@ Mark an item done only when the linked workflow has evidence.
     Its browser acceptance passes duplicate-name clip storage, local preview,
     IndexedDB reload, and individual removal. These synthetic fixtures do not
     exercise voice cloning or train a voice model.
+    The smoke now writes its screenshot to the disposable profile by default;
+    refreshing the tracked Revision 4 evidence requires the explicit
+    `SKAI_WRITE_EVIDENCE=1` opt-in, so ordinary acceptance runs leave Git clean.
     43 of 90 curated entries now have real adapters on Windows x64 (42 on
     other platforms); the catalog smoke checks the platform-specific install
     boundary. Qwen3-TTS 0.6B CustomVoice is now a verified Windows x64 local
@@ -502,9 +1538,14 @@ Mark an item done only when the linked workflow has evidence.
     files, loaded successfully, and produced valid WAV for Ryan and Aiden. The
     Agent Host acceptance stopped a long generation, verified the next request
     succeeded, removed the runtime, and confirmed the model was no longer
-    installed. The model offers nine preset speakers and style instructions;
+    installed. Pocket TTS now has the same isolated install/readiness,
+    cancellation, WAV, and cleanup evidence. Chatterbox Nano has a passing
+    local install/readiness and two non-silent 24 kHz speech samples. The
+    Chatterbox remove protocol and Marketplace/Installed actions now pass a
+    disposable removal smoke; the existing user runtime is never deleted by
+    acceptance. The Qwen3 model offers nine preset speakers and style instructions;
     it does not provide reference cloning, streaming audio frames, or cough and
-    laugh effects. This acceptance does not establish voice quality or
+    laugh effects. These acceptances do not establish voice quality or
     real-time performance. Keep checking remaining marketplace MCP and voice
     adapters against their licenses, runtime requirements, and real workflows.
     Keep credentialed hosted services clearly separated from local catalog
@@ -614,8 +1655,8 @@ feature backtest. The detailed 2026-11-22 queue snapshot preserves prior notes.
   Ollama models, with host requests pinned to the discovered local endpoint.
   `npm run smoke:marketplace-host` verified the exact curated Qwen3 Coder tag
   reaches Ollama pull/delete APIs on a disposable loopback server and that a
-  hosted delete is rejected. This accepts the UI-to-runtime contract; a real
-  model download/use/remove remains open under item 9.
+  hosted delete is rejected. The real model download/use/remove lifecycle is
+  now covered separately by the 2026-12-02 disposable Ollama smoke under item 9.
 
 - **2026-11-23:** Marketplace voice entries now disclose their local pipeline
   stages before install: isolated runtime, recognition or synthesis package,
@@ -716,8 +1757,8 @@ feature backtest. The detailed 2026-11-22 queue snapshot preserves prior notes.
   file-tab hydration, active-file restore, keyboard navigation, reorder, and
   close behavior are now encapsulated in `useCodingFileTabs`; focused editor and
   project-browser protocol smokes passed after extraction.
-  Remaining: exercise a model-backed Side chat task and finish Revision 4
-  reference continuity.
+  The model-backed Side chat task now passes end to end; finish Revision 4
+  reference continuity and the remaining environment-specific acceptance.
 
 - **2026-11-23:** Packaged accessibility audit inspected 14 routes and found
   zero automated WCAG violations, zero serious/critical findings, a working

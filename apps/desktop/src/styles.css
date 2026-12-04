@@ -380,7 +380,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 @media (max-width: 760px) { .persona-workshop-page { overflow: auto; }.persona-workshop-header { padding: 14px; }.persona-workshop-layout { grid-template-columns: minmax(0, 1fr); }.persona-workshop-nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--skai-color-border); overflow-x: auto; padding: 8px; }.persona-workshop-nav button { width: auto; min-width: max-content; }.persona-workshop-nav p { display: none; }.persona-workshop-content { padding: 16px; }.persona-library-detail-layout { grid-template-columns: minmax(0, 1fr); min-height: 0; }.persona-library-picker { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }.persona-library-detail-heading { grid-template-columns: 48px minmax(0, 1fr); }.persona-library-detail-heading .ui-button, .persona-library-profile-actions { grid-column: 1 / -1; justify-self: start; }.persona-library-detail { padding: 16px; }.persona-knowledge-grid { grid-template-columns: 1fr; }.persona-chat-content { height: auto; }.persona-chat-message { max-width: 94%; } }
 
-.settings-callout { display: grid; gap: 5px; margin-top: 18px; padding: 13px 14px; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 20%, transparent); border-radius: var(--skai-radius-lg); background: color-mix(in srgb, var(--skai-color-accent) 6%, transparent); }.settings-callout strong { color: var(--skai-color-text); font-size: var(--skai-text-base); }.settings-callout span, .settings-help, .settings-model-actions span { color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); line-height: 1.5; }.settings-help { margin: 16px 0 0; }.settings-model-actions { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--skai-color-border); }.settings-provider-list { display: grid; gap: 0; }.settings-provider-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--skai-color-border); }.settings-provider-row > span:first-child { display: grid; gap: 5px; }.settings-provider-row strong { color: var(--skai-color-text); font-size: var(--skai-text-md); }.settings-provider-row small { color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); line-height: 1.4; }.settings-inline-action { display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding-top: 18px; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.settings-callout { display: grid; gap: 5px; margin-top: 18px; padding: 13px 14px; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 20%, transparent); border-radius: var(--skai-radius-lg); background: color-mix(in srgb, var(--skai-color-accent) 6%, transparent); }.settings-callout strong { color: var(--skai-color-text); font-size: var(--skai-text-base); }.settings-callout span, .settings-help, .settings-model-actions span { color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); line-height: 1.5; }.settings-help { margin: 16px 0 0; }.settings-model-actions { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--skai-color-border); }.settings-provider-list { display: grid; gap: 0; }.settings-provider-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--skai-color-border); }.settings-provider-row > span:first-child { display: grid; gap: 5px; }.settings-provider-row strong { color: var(--skai-color-text); font-size: var(--skai-text-md); }.settings-provider-row small { color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); line-height: 1.4; }.settings-provider-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; flex: 0 0 auto; }.settings-inline-action { display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding-top: 18px; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.settings-github-integration { flex-wrap: wrap; }
+.settings-github-setup, .settings-github-auth { display: grid; gap: 10px; flex: 1 1 100%; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--skai-color-border); }
+.settings-github-setup label { display: grid; gap: 5px; max-width: 520px; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.settings-github-setup input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); color: var(--skai-color-text); background: var(--skai-color-surface-soft); font: inherit; }
+.settings-github-setup > div, .settings-github-auth > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-github-setup > small, .settings-github-auth > span { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.settings-github-auth strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
 .airllm-callout .settings-model-actions { flex-wrap: wrap; gap: 8px; padding: 4px 0; border-bottom: 0; }
 .airllm-install-log { display: grid; gap: 3px; max-height: 124px; overflow: auto; padding: 8px 10px; border-radius: var(--skai-radius-md); color: var(--skai-color-text-muted); background: color-mix(in srgb, var(--skai-color-surface) 80%, var(--skai-color-code-surface)); font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); line-height: 1.45; }
 .airllm-install-log strong { color: var(--skai-color-danger-text); font-family: inherit; font-size: var(--skai-text-xs); }
@@ -1511,11 +1518,32 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
 .project-directory-open-action { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--skai-radius-md); color: var(--skai-color-text-muted); background: transparent; }
 .project-directory-open-action:hover, .project-directory-open-action:focus-visible { color: var(--skai-color-text); background: var(--skai-color-surface-soft); }
 .project-directory-open-action .nav-icon { width: 15px; height: 15px; }
+.project-directory-github { display: grid; gap: 14px; margin: 8px 0 18px; padding: 16px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); background: color-mix(in srgb, var(--skai-color-surface-soft) 82%, transparent); }
+.project-directory-github-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.project-directory-github-heading h2 { margin: 2px 0 4px; font-size: var(--skai-text-lg); }
+.project-directory-github-heading p:last-child { max-width: 680px; margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.project-directory-github-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.project-directory-github-search { width: min(100%, 420px); }
+.project-directory-github-list { display: grid; gap: 0; border-top: 1px solid var(--skai-color-border); }
+.project-directory-github-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 62px; padding: 10px 0; border-bottom: 1px solid var(--skai-color-border); }
+.project-directory-github-row > div { display: grid; gap: 3px; min-width: 0; }
+.project-directory-github-row strong { overflow: hidden; color: var(--skai-color-text); text-overflow: ellipsis; white-space: nowrap; }
+.project-directory-github-row span, .project-directory-github-row small, .project-directory-github-empty { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.project-directory-github-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-directory-github-row-actions { display: flex !important; flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.project-directory-github-clone { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 36%, var(--skai-color-border)); border-radius: var(--skai-radius-md); background: color-mix(in srgb, var(--skai-color-accent) 7%, var(--skai-color-surface-soft)); }
+.project-directory-github-clone > div { display: grid; gap: 2px; min-width: 0; }
+.project-directory-github-clone strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
+.project-directory-github-clone span { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.project-directory-github-clone.is-failed { border-color: color-mix(in srgb, var(--skai-color-danger) 48%, var(--skai-color-border)); background: color-mix(in srgb, var(--skai-color-danger) 8%, var(--skai-color-surface-soft)); }
+.project-directory-github-empty { display: grid; gap: 8px; padding: 16px 0 2px; }
+.project-directory-github-empty strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
+.project-directory-github-empty > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .project-directory-empty, .coding-no-project { display: grid; flex: 1 1 auto; min-height: 300px; place-items: center; }
 .coding-project-breadcrumb { align-self: flex-start; width: fit-content; margin: 0 0 4px; padding: 2px 0; border: 0; color: var(--skai-color-text-muted); background: transparent; font-size: var(--skai-text-sm); }
 .coding-project-breadcrumb:hover, .coding-project-breadcrumb:focus-visible { color: var(--skai-color-text); text-decoration: underline; }
 .coding-project-breadcrumb span { margin-left: 5px; }
-@media (max-width: 720px) { .project-directory-row { grid-template-columns: minmax(140px, 1fr) 74px 32px; gap: 10px; }.project-directory-row > :nth-child(2), .project-directory-row > :nth-child(3) { display: none; }.project-directory-page > .page-header { padding-top: 8px; } }
+@media (max-width: 720px) { .project-directory-row { grid-template-columns: minmax(140px, 1fr) 74px 32px; gap: 10px; }.project-directory-row > :nth-child(2), .project-directory-row > :nth-child(3) { display: none; }.project-directory-page > .page-header { padding-top: 8px; }.project-directory-github-heading { flex-direction: column; }.project-directory-github-row { align-items: flex-start; flex-direction: column; }.project-directory-github-row-actions { width: 100%; justify-content: flex-start; }.project-directory-github-clone { align-items: flex-start; flex-direction: column; } }
 @media (max-width:1100px) { .workbench-page .page-header { align-items: flex-start; flex-wrap: wrap; }.workbench-page .page-actions { width: 100%; justify-content: flex-start; }.workbench-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }.workbench-layout.has-inspector { grid-template-columns: 1fr; }.workbench-layout.has-inspector .workbench-inspector { min-width: 0; resize: vertical; } }
 @media (max-width:1100px) and (min-width:641px) { .app-shell { grid-template-columns: 56px 220px minmax(0, 1fr); } }
 .workflow-save-row { display: flex; gap: 8px; align-items: center; }.workflow-save-row input { min-width: 0; flex: 1; }.image-gallery .image-result { display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); color: var(--skai-color-text-muted); background: var(--skai-color-surface-soft); text-align: left; cursor: zoom-in; }.image-gallery .image-result:hover, .image-gallery .image-result:focus-visible { border-color: var(--skai-color-accent); }.image-gallery .image-result img, .image-gallery .image-result video { display: block; width: 100%; aspect-ratio: 1; border: 0; object-fit: cover; background: var(--skai-color-canvas); }.image-gallery .image-result span { display: block; overflow: hidden; padding: 8px 9px 9px; font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); text-overflow: ellipsis; white-space: nowrap; }.image-gallery .image-result .image-audio-preview { display: grid; aspect-ratio: 1; place-items: center; color: var(--skai-color-accent-text); font-size: var(--skai-text-sm); }.image-preview-dialog { width: min(960px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }.image-preview-full { display: block; width: 100%; max-height: 68vh; object-fit: contain; border-radius: var(--skai-radius-lg); background: var(--skai-color-canvas); }.image-preview-audio { display: block; width: min(100%, 720px); margin: 24px auto; }
@@ -2529,7 +2557,7 @@ html[data-pet-surface="opaque"] .pet-window-root { background: radial-gradient(c
 .marketplace-installed-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); gap: 14px; align-items: stretch; min-width: 0; }
 .marketplace-installed-layout > * { min-width: 0; }
 .marketplace-installed-layout .marketplace-installed-pane { min-height: 0; }
-.marketplace-installed-inspector { position: sticky; top: 12px; align-self: start; display: flex; height: min(700px, calc(100vh - 300px)); flex-direction: column; overflow: hidden; }
+.marketplace-installed-inspector { position: sticky; top: 12px; align-self: start; display: flex; height: min(700px, calc(100vh - 324px)); flex-direction: column; overflow: hidden; }
 .marketplace-installed-inspector-content { min-height: 0; flex: 1 1 auto; overflow: auto; }
 .marketplace-installed-inspector > .marketplace-model-actions { flex: 0 0 auto; padding: 10px 0 0; border-top: 1px solid var(--skai-color-border); background: var(--skai-color-surface-raised); }
 .marketplace-installed-model { cursor: pointer; }
@@ -3169,7 +3197,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .coding-harness-adapters .coding-harness-capability-groups > div > div { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
 .coding-harness-adapters li .coding-harness-capability { padding: 3px 6px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); background: var(--skai-color-surface-soft); }
 .coding-harness-adapters li .coding-harness-capability.is-native { opacity: .75; }
-.coding-project-activity-modal { display: grid; gap: 14px; min-width: min(680px, calc(100vw - 48px)); max-width: 720px; }
+.coding-project-activity-modal { display: grid; width: 100%; min-width: 0; max-width: 720px; box-sizing: border-box; gap: 14px; }
 .coding-project-activity-modal > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .coding-project-activity-modal > header > div { display: grid; gap: 4px; min-width: 0; }
 .coding-project-activity-actions { display: flex; align-items: center; gap: 5px; }
@@ -3347,6 +3375,78 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-nav-link { min-height: 28px; padding-block: 4px; }
 .app-content-chat .chat-start-recent { display: none; }
 .app-content-chat .chat-start-actions { display: grid; }
+
+/* Persona Workshop owns its own navigation and scroll surface.  Keep it from
+   inheriting the padded document canvas used by catalog pages; that padding
+   made persona threads look like a detached, empty page and caused the
+   composer to jump when switching between workshop pages. */
+.app-content-persona {
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.app-content-persona > .persona-workshop-page {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  flex: 1 1 auto;
+}
+.app-content-persona .persona-workshop-header {
+  min-height: 76px;
+  padding: 16px clamp(20px, 3vw, 34px);
+}
+.app-content-persona .persona-workshop-main {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.app-content-persona .persona-workshop-content {
+  width: min(100%, 1180px);
+  box-sizing: border-box;
+  padding: 24px clamp(20px, 3vw, 34px) 36px;
+}
+.app-content-persona .persona-chat-content {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  overflow: hidden;
+}
+.app-content-persona .persona-chat-content > .persona-chat-transcript {
+  min-height: 0;
+  max-height: none;
+  height: auto;
+  justify-content: flex-start;
+  overscroll-behavior: contain;
+}
+.app-content-persona .persona-chat-composer {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  align-self: start;
+  min-height: 0;
+  max-height: 176px;
+}
+.app-content-persona .persona-chat-composer textarea {
+  height: 56px;
+  min-height: 56px;
+  max-height: 140px;
+}
+.app-content-persona .persona-chat-subnav {
+  padding-bottom: 2px;
+}
+@media (max-width: 760px) {
+  .app-content-persona { overflow: auto; }
+  .app-content-persona > .persona-workshop-page { min-height: 100%; }
+  .app-content-persona .persona-workshop-content { width: 100%; padding: 18px 16px 28px; }
+  .app-content-persona .persona-chat-content { height: auto; overflow: visible; }
+  .app-content-persona .persona-chat-content > .persona-chat-transcript { max-height: none; }
+  .app-content-persona .persona-chat-composer { max-height: none; }
+  .app-content-persona .persona-chat-composer textarea { height: auto; }
+}
 .app-content-chat .chat-layout.has-chat-tools { grid-template-columns: minmax(0, 1fr) 280px; }
 .app-content-chat .chat-layout.has-chat-tools .chat-rail { display: grid; }
 .app-content-chat .chat-layout.is-start-screen.has-chat-tools .chat-rail { display: grid; }
@@ -3596,9 +3696,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .app-content-marketplace .plugins-catalog-copy { align-content: start; gap: 5px; }
 .app-content-marketplace .plugins-catalog-copy strong { overflow: hidden; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .app-content-marketplace .plugins-catalog-copy small { display: -webkit-box; min-height: 2.7em; line-height: 1.35; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.app-content-marketplace .plugins-catalog-copy-meta { display: flex; min-width: 0; align-items: center; gap: 7px; overflow: hidden; }
-.app-content-marketplace .plugins-catalog-copy-meta .status-badge { flex: 0 0 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.app-content-marketplace .plugins-catalog-copy-meta em { min-width: 0; overflow: hidden; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.app-content-marketplace .plugins-catalog-copy-meta { display: flex; min-width: 0; align-items: flex-start; flex-wrap: wrap; gap: 5px 7px; }
+.app-content-marketplace .plugins-catalog-copy-meta .status-badge { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-content-marketplace .plugins-catalog-copy-meta em { min-width: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); font-style: normal; line-height: 1.35; overflow-wrap: anywhere; }
 .app-content-marketplace .plugins-inspector { top: 12px; max-height: calc(100vh - 150px); }
 .app-content-marketplace .plugins-detail { padding: 18px; }
 .app-content-marketplace .plugins-detail-heading { align-items: center; }
@@ -3828,10 +3928,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .visuals-composer-action .ui-button { min-height: 38px; padding-inline: 10px; }
   .visuals-output-caption { align-items: flex-start; flex-direction: column; }
 }
-@media (max-height: 760px) {
-  .app-content-images { overflow: auto; }
-  .app-content-images .visuals-workshop-page { height: auto; min-height: 100%; overflow: visible; }
-  .visuals-workshop-page.is-generate-empty .visuals-main { min-height: 360px; flex: 0 0 360px; }
+@media (max-height: 860px) {
+  /* Short desktop windows must be able to scroll the complete workshop. The
+     page-level canvas rule otherwise clips the gallery/control dock before
+     the app-content scroller can make it reachable. */
+  .app-content-images { overflow: auto !important; }
+  .app-content-images .visuals-workshop-page,
+  .app-content-images .visuals-workshop-page.is-generate-empty,
+  .app-content-images .feature-page.visuals-workshop-page.is-generate-empty { height: auto; min-height: 100%; overflow: visible !important; }
+  .visuals-workshop-page.is-generate-empty .visuals-main { min-height: min(34vh, 280px); flex: 0 0 min(34vh, 280px); }
   .visuals-workshop-page.is-generate-empty .visuals-controls { max-height: none; }
   .visuals-canvas { min-height: 280px; }
 }
@@ -4481,7 +4586,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .chat-page .composer-card .composer-actions { display: flex; grid-template-columns: none; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; margin: 0; padding: 8px 12px; border-top: 1px solid color-mix(in srgb, var(--skai-color-border) 55%, transparent); }
 .chat-page .composer-card .composer-action-left,
 .chat-page .composer-card .composer-action-right { display: flex; min-width: 0; align-items: center; gap: 8px; }
-.chat-page .composer-card .composer-action-left { justify-content: flex-start; flex: 1 1 auto; }
+.chat-page .composer-card .composer-action-left { position: relative; justify-content: flex-start; flex: 1 1 auto; }
 .chat-page .composer-card .composer-action-right { justify-content: flex-end; flex: 0 1 auto; }
 .chat-page .composer-card .composer-actions > .composer-action-left { justify-content: flex-start; grid-column: auto; padding-top: 0; }
 .chat-page .composer-card .composer-actions > .composer-action-right { justify-content: flex-end; grid-column: auto; padding-top: 0; }
@@ -4817,7 +4922,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .app-shell:has(.app-sidebar.is-coding-agent) > .app-sidebar { display: none; }
   .app-shell:has(.app-sidebar.is-coding-agent) > .global-rail { grid-column: 1; grid-row: 2 / 4; }
   .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys { grid-column: 2; grid-row: 2; }
-  .app-shell:has(.app-sidebar.is-coding-agent) > .app-main { grid-column: 2; grid-row: 3; overflow-x: hidden; overflow-y: auto; }
+  /* Keep mobile Coding vertically scrollable without allowing focus/anchor
+     helpers to shift the whole app horizontally when a right-pane control is
+     selected. `clip` intentionally disables programmatic horizontal scroll. */
+  .app-shell:has(.app-sidebar.is-coding-agent) > .app-main { grid-column: 2; grid-row: 3; overflow-x: clip; overflow-y: auto; }
   .app-shell:has(.app-sidebar.is-coding-agent) .app-content-coding { height: auto; min-height: 100%; overflow: visible; }
   .app-shell:has(.app-sidebar.is-coding-agent) .coding-page-active { height: auto; min-height: 100%; overflow: visible; }
   .app-shell:has(.app-sidebar.is-coding-agent) .coding-session-grid.is-chat.is-split-open { grid-template-rows: minmax(440px, auto) minmax(560px, auto); height: auto; min-height: 0; flex: 0 0 auto; overflow: visible; }
@@ -4877,6 +4985,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .marketplace-installed-voice-status > div:not(.marketplace-voice-actions) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface-soft); }
 .marketplace-installed-voice-status > div > strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
 .marketplace-installed-voice-status > div > span { color: var(--skai-color-success); font-size: var(--skai-text-sm); }
+.marketplace-installed-voice-status .marketplace-voice-actions { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--skai-color-border); background: var(--skai-color-surface); }
 .marketplace-installed-voice-status > p { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
 @media (max-width: 900px) {
   .voice-workbench-grid { grid-template-columns: minmax(0, 1fr); }
@@ -5529,12 +5638,17 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 .chat-working-context small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-mode-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 8px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); font-weight: 700; white-space: nowrap; }
 .composer-mode-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--skai-color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skai-color-accent) 12%, transparent); }
-.composer-context-meter { display: inline-flex; min-width: 0; flex-direction: column; gap: 3px; color: var(--skai-color-text-muted); font-size: var(--skai-text-3xs); white-space: nowrap; }
+.composer-context-meter { display: inline-flex; min-width: 0; flex-direction: column; gap: 3px; padding: 0; border: 0; color: var(--skai-color-text-muted); background: transparent; font: inherit; font-size: var(--skai-text-3xs); font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; cursor: pointer; }
+.composer-context-meter:hover, .composer-context-meter:focus-visible { color: var(--skai-color-text); }
 .composer-context-meter-label { overflow: hidden; text-overflow: ellipsis; }
 .composer-context-meter-track { display: block; flex: 0 0 3px; width: 60px; height: 3px; overflow: hidden; border-radius: var(--skai-radius-pill); background: var(--skai-color-border); }
 .composer-context-meter-track > span { display: block; height: 100%; border-radius: inherit; background: var(--skai-color-accent); transition: width 120ms ease; }
 .composer-context-meter.is-near-limit { color: var(--skai-color-warning); }
 .composer-context-meter.is-near-limit .composer-context-meter-track > span { background: var(--skai-color-warning); }
+.composer-context-preview { position: absolute; z-index: 12; right: 0; bottom: calc(100% + 8px); display: grid; width: min(360px, calc(100vw - 32px)); gap: 7px; padding: 12px; border: 1px solid var(--skai-color-border-strong); border-radius: var(--skai-radius-lg); color: var(--skai-color-text); background: var(--skai-color-surface-raised); box-shadow: var(--skai-shadow-lg); white-space: normal; }
+.composer-context-preview strong { font-size: var(--skai-text-xs); }
+.composer-context-preview p, .composer-context-preview span { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); line-height: 1.45; }
+.composer-context-preview ul { display: grid; gap: 4px; max-height: 120px; margin: 0; padding-left: 18px; overflow: auto; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); }
 @media (max-width: 1100px) {
   /* The compact footer has less room; shrink the decorative track before it bleeds past the card. */
   .composer-context-meter-track { width: 60px; max-width: 100%; }
@@ -5643,7 +5757,7 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .coding-project-browser { grid-column: 3; }
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) > .coding-project-browser { grid-column: 1; }
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) > .project-thread-panel { grid-column: 3; }
-@media (min-width: 1101px) {
+@media (min-width: 1001px) {
   /* Diff review is a file-first task: give the comparison enough width to
      show both columns without forcing horizontal scrolling. */
   .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-reviewing-diff.is-thread-first {
@@ -5678,6 +5792,21 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 .global-rail-extras-panel .global-rail-pin-toggle.is-pinned { color: var(--skai-color-accent-text); border-color: color-mix(in srgb, var(--skai-color-accent) 42%, var(--skai-color-border)); background: color-mix(in srgb, var(--skai-color-accent) 9%, var(--skai-color-surface)); }
 .global-rail-extras-panel .global-rail-extra-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .global-rail-extras-panel .global-rail-extra-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The Extras menu can contain every optional destination. Keep the popover
+   inside the desktop viewport and let its list scroll instead of allowing the
+   lower feature rows to disappear below the window on short layouts. */
+@media (min-width: 761px) {
+  .global-rail-extras-panel {
+    position: fixed;
+    z-index: 100;
+    top: 12px;
+    left: 68px;
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+  }
+  .global-rail-extras-panel .global-rail-extras-list { overflow-y: auto; }
+}
 
 /* Stable Codex-style tool pane: pane navigation is anchored to the coding
    workspace, while thread navigation remains in the app tab strip above. */
@@ -5741,8 +5870,50 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
 @media (max-width: 900px) {
   .chat-layout.has-split-context-pane { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(240px, 42vh); }
   .chat-context-pane { min-height: 240px; }
-  #coding-secondary-tab-group { position: sticky; top: 0; width: 100%; }
+  #coding-secondary-tab-group { position: sticky; top: 0; width: 100%; height: 44px; min-height: 44px; flex: 0 0 44px; align-self: stretch; }
   .app-content-coding:has(#coding-secondary-tab-group) { padding-top: 0; }
+}
+@media (max-width: 640px) {
+  /* The compact Coding pane has three pinned pages plus two controls. Let the
+     tabs share the narrow strip instead of keeping the desktop 132px basis,
+     which pushed the last tab and split actions outside the viewport. */
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab {
+    min-width: 0;
+    max-width: none;
+    flex: 1 1 0;
+  }
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab-select {
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab-select > .nav-icon,
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab-close {
+    display: none;
+  }
+}
+.composer-capability-hint { margin-top: 8px; }
+.composer-capability-hint.is-ready { color: var(--skai-color-success); }
+.composer-capability-hint.is-warning { color: var(--skai-color-warning); }
+
+/* On narrow Coding windows the split is a vertical stack, matching the
+   mobile workflow rather than a clipped desktop two-column canvas. Keep this
+   late in the cascade so the compact layout wins over desktop pane sizing. */
+@media (max-width: 900px) {
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open {
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(440px, auto) minmax(560px, auto) !important;
+    overflow: visible;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open > .project-thread-panel,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open > .coding-project-browser {
+    grid-column: 1 !important;
+    width: 100%;
+    min-width: 0;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .project-thread-panel { grid-row: 1 !important; }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .coding-project-browser { grid-row: 2 !important; }
 }
 
 \n

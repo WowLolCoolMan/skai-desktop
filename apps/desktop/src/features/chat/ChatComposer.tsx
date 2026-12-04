@@ -8,7 +8,7 @@ import { ComposerCommandMenu } from "../../components/ui/ComposerCommandMenu";
 import { AttachmentList } from "./AttachmentList";
 import { composerCommands, type ComposerCommand } from "./composerCommands";
 import { saveVoiceSetting, stopNativeSpeech } from "../../services/nativeTts";
-import { isLocalEndpoint } from "../../services/localOnly";
+import { isAirLlmModelId, isAirLlmProvider, isLocalEndpoint } from "../../services/localOnly";
 import { useChatComposerVoice } from "./useChatComposerVoice";
 import { commandPreferencesEvent, readCommandPreferences, type CommandPreferences } from "../commands/preferences";
 import "./VoiceTranscriptControls.css";
@@ -21,6 +21,7 @@ type RecommendedComposerTool = "files" | "audio" | "voice" | "computer" | "plan"
 
 type ComposerSkill = { id: string; name: string; description?: string; category?: string; permissions?: string[]; enabled?: boolean; source?: string };
 type ComposerContextItem = { id: string; label: string; detail: string; shortcut: string; prompt: string };
+type ComposerContextMessage = { role: "user" | "assistant" | "system"; content: string };
 
 const recommendedComposerTools: Record<RecommendedComposerTool, { label: string; detail: string }> = {
   files: { label: "Add files", detail: "Attach local source material" },
@@ -56,6 +57,7 @@ type ChatComposerProps = {
   endpoint: string;
   model: string;
   models: Model[];
+  airLlmReady?: boolean | null;
   placeholder?: string;
   modelControl?: ReactNode;
   onOpenTaskPlanner?: () => void;
@@ -67,6 +69,7 @@ type ChatComposerProps = {
   modeDescription?: string;
   target?: ComposerTarget;
   contextItems?: ComposerContextItem[];
+  contextMessages?: ComposerContextMessage[];
   taskMode?: boolean;
   taskStatus?: string;
 };
@@ -106,13 +109,14 @@ function parsePlannedComputerAction(value: Record<string, unknown>): PlannedComp
 
 
 
-export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
+export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, airLlmReady = null, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
   const [commandIndex, setCommandIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [editingQueueIndex, setEditingQueueIndex] = useState<number | null>(null);
   const [queueEditDraft, setQueueEditDraft] = useState("");
   const [queueUpdateBusy, setQueueUpdateBusy] = useState(false);
   const [workflowPreferences, setWorkflowPreferences] = useState<CommandPreferences>(readCommandPreferences);
+  const [contextPreviewOpen, setContextPreviewOpen] = useState(false);
 
   const [omniOpen, setOmniOpen] = useState(false);
   const [toolPickerOpen, setToolPickerOpen] = useState(false);
@@ -223,31 +227,46 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     const query = contextQuery.toLowerCase();
     return candidates.filter((candidate) => `${candidate.label} ${candidate.detail} ${candidate.shortcut}`.toLowerCase().includes(query)).slice(0, 12);
   }, [attachments, contextItems, contextQuery, projects]);
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider)), [airLlmReady, models]);
+  const selectedModelEntry = models.find((item) => item.model === model);
+  const optionalModelUnavailable = ((isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true)
+    || (provider === "Ollama" && airLlmReady !== true && isAirLlmModelId(model));
   const activeCommandId = commandMatches[commandIndex] ? `composer-command-${commandMatches[commandIndex].id}` : undefined;
   const activeContextId = contextMatches[commandIndex] ? `composer-command-${contextMatches[commandIndex].id}` : undefined;
   const computerVisionModel = useMemo(() => {
-    const fallback: Model = { model, provider, endpoint, vision: "unknown", capabilities: [] };
+    const fallback: Model = optionalModelUnavailable
+      ? visibleModels[0] ?? { model: "", provider: "", endpoint, vision: "unknown", capabilities: [] }
+      : { model, provider, endpoint, vision: "unknown", capabilities: [] };
     let preferred: { model?: unknown; provider?: unknown; endpoint?: unknown } = {};
     try {
       const stored = JSON.parse(localStorage.getItem("skai.preferredModels.v1") ?? "{}");
       if (stored && typeof stored === "object" && stored.vision && typeof stored.vision === "object") preferred = stored.vision;
     } catch { /* A missing or malformed preference falls back to discovered models. */ }
     const preferredInventory = typeof preferred.model === "string"
+      ? visibleModels.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
+      : undefined;
+    const preferredEntry = typeof preferred.model === "string"
       ? models.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
       : undefined;
-    const supported = models.filter((item) => item.vision.toLowerCase() === "supported");
+    const preferredModelUnavailable = (isAirLlmProvider(typeof preferred.provider === "string" ? preferred.provider : preferredEntry?.provider) || isAirLlmProvider(preferredEntry?.provider)) && airLlmReady !== true;
+    const supported = visibleModels.filter((item) => item.vision.toLowerCase() === "supported");
     const sameProviderVision = supported.find((item) => (item.provider ?? provider) === provider);
     if (preferredInventory?.vision.toLowerCase() === "supported") return preferredInventory;
     if (sameProviderVision) return sameProviderVision;
     if (supported[0]) return supported[0];
-    if (typeof preferred.model === "string") return {
+    if (typeof preferred.model === "string" && !preferredModelUnavailable) return {
       ...fallback,
       model: preferred.model,
       provider: typeof preferred.provider === "string" ? preferred.provider : provider,
       endpoint: typeof preferred.endpoint === "string" && preferred.endpoint ? preferred.endpoint : endpoint,
     };
     return preferredInventory ?? fallback;
-  }, [endpoint, model, models, provider]);
+  }, [airLlmReady, endpoint, model, models, optionalModelUnavailable, provider, visibleModels]);
+  const visionCapabilityConfirmed = computerVisionModel.vision.toLowerCase() === "supported";
+  const visionModelLabel = computerVisionModel.displayName || computerVisionModel.model;
+  const imageCapabilityHint = visionCapabilityConfirmed
+    ? `Vision ready · images use ${visionModelLabel}`
+    : "Vision not confirmed · choose a Vision-capable model before adding images";
 
   useEffect(() => { setCommandIndex(0); }, [commandQuery, contextQuery]);
   useEffect(() => { const refresh = () => setWorkflowPreferences(readCommandPreferences()); window.addEventListener(commandPreferencesEvent, refresh); return () => window.removeEventListener(commandPreferencesEvent, refresh); }, []);
@@ -479,11 +498,24 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   };
 
   const hasMessageContent = draft.trim().length > 0 || attachments.length > 0;
-  const selectedModel = models.find((item) => item.model === model && (item.provider ?? provider) === provider);
+  const selectedModel = visibleModels.find((item) => item.model === model && (item.provider ?? provider) === provider);
   const contextBudget = selectedModel?.contextLength && selectedModel.contextLength > 0 ? selectedModel.contextLength : 8_192;
   const estimatedContextTokens = Math.max(0, Math.ceil((draft.length + attachments.reduce((total, attachment) => total + attachment.content.length, 0)) / 4));
   const contextBudgetPercent = Math.min(100, Math.round((estimatedContextTokens / contextBudget) * 100));
   const contextBudgetLabel = estimatedContextTokens > 0 ? `Context · ~${estimatedContextTokens.toLocaleString()} / ${contextBudget.toLocaleString()}` : `Context · ${contextBudget.toLocaleString()} available`;
+  const historyBudgetTokens = Math.max(0, contextBudget - estimatedContextTokens);
+  let includedHistoryTokens = 0;
+  let includedHistoryCount = 0;
+  for (let index = contextMessages.length - 1; index >= 0; index -= 1) {
+    const messageTokens = Math.max(1, Math.ceil(contextMessages[index].content.length / 4));
+    if (includedHistoryCount > 0 && includedHistoryTokens + messageTokens > historyBudgetTokens) break;
+    if (includedHistoryCount === 0 && messageTokens > historyBudgetTokens) break;
+    includedHistoryTokens += messageTokens;
+    includedHistoryCount += 1;
+  }
+  const omittedHistoryCount = Math.max(0, contextMessages.length - includedHistoryCount);
+  const omittedHistoryPreview = contextMessages.slice(0, Math.min(3, omittedHistoryCount)).map((message) => `${message.role === "user" ? "You" : message.role === "assistant" ? "Assistant" : "System"}: ${message.content.trim().replace(/\s+/g, " ").slice(0, 120)}${message.content.trim().length > 120 ? "…" : ""}`);
+  const contextPreviewLabel = omittedHistoryCount > 0 ? `~${omittedHistoryCount} older message${omittedHistoryCount === 1 ? "" : "s"} may be omitted` : "Current history fits this estimate";
   const contextCoverageLabel = projectId ? `Project workspace${attachments.length ? ` + ${attachments.length} attachment${attachments.length === 1 ? "" : "s"}` : ""}` : attachments.length ? `${attachments.length} attached source${attachments.length === 1 ? "" : "s"}` : "Prompt only";
   const duplicateAttachmentCount = attachments.length - new Set(attachments.map((attachment) => `${attachment.fileName}\u0000${attachment.mediaType}`)).size;
   const recommendedTools = useMemo<RecommendedComposerTool[]>(() => {
@@ -626,6 +658,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     {commandQuery !== null ? <ComposerCommandMenu commands={commandMatches} activeIndex={commandIndex} onActiveIndexChange={setCommandIndex} onSelect={selectComposerCommand} /> : contextQuery !== null && <ComposerCommandMenu commands={contextMatches} activeIndex={commandIndex} onActiveIndexChange={setCommandIndex} onSelect={selectContextCommand} />}
     {queuedMessages.length > 0 && <div className="queued-messages" aria-label="Queued messages"><div className="queued-heading"><span className="section-kicker">UP NEXT</span><span>{queuedMessages.length}/8 queued</span></div>{queuedMessages.map((queued) => <div className="queued-message" key={queued.index}>{editingQueueIndex === queued.index ? <div className="queued-message-edit"><textarea autoFocus value={queueEditDraft} maxLength={50_000} aria-label={`Edit queued message ${queued.index + 1}`} onChange={(event) => setQueueEditDraft(event.target.value)} onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key === "Enter") { event.preventDefault(); void saveQueuedEdit(queued.index); } if (event.key === "Escape") { setEditingQueueIndex(null); setQueueEditDraft(""); } }} /><div><button type="button" disabled={queueUpdateBusy || !queueEditDraft.trim()} onClick={() => void saveQueuedEdit(queued.index)}>Save</button><button type="button" disabled={queueUpdateBusy} onClick={() => { setEditingQueueIndex(null); setQueueEditDraft(""); }}>Cancel</button></div><small>Ctrl+Enter saves · Esc cancels</small></div> : <span>{queued.text}</span>}{queued.attachments?.length ? <small>{queued.attachments.map((attachment) => attachment.fileName).join(", ")}</small> : null}<div className="queued-message-actions"><button type="button" disabled={queueUpdateBusy} title="Edit this queued prompt" onClick={() => { if (editingQueueIndex !== queued.index) { setEditingQueueIndex(queued.index); setQueueEditDraft(queued.text); } }} aria-label={`Edit queued message ${queued.index + 1}`}>Edit</button><button type="button" disabled={queued.index === 0} onClick={() => void onMoveQueued(queued.index, queued.index - 1)} aria-label={`Move queued message ${queued.index + 1} up`} title="Move up">↑</button><button type="button" disabled={queued.index === queuedMessages.length - 1} onClick={() => void onMoveQueued(queued.index, queued.index + 1)} aria-label={`Move queued message ${queued.index + 1} down`} title="Move down">↓</button><button type="button" onClick={() => onQueueRemove(queued.index)} aria-label={`Remove queued message ${queued.index + 1}`} title="Remove queued message">×</button></div></div>)}</div>}
     <AttachmentList attachments={attachments} onRemove={onRemoveAttachment} trustLabel="User content · local-only" />
+    {attachments.some((attachment) => attachment.mediaType?.toLowerCase().startsWith("image/")) && <p className={`composer-hint composer-capability-hint ${visionCapabilityConfirmed ? "is-ready" : "is-warning"}`} role="status">{visionCapabilityConfirmed ? `Image input ready · Skai will use ${visionModelLabel}.` : "Image input is not confirmed for the selected local models. Choose a model marked Vision capable in Models before sending."}</p>}
     <input ref={audioPickerRef} className="sr-only" type="file" accept=".mp3,.m4a,.ogg,.wav,.webm,audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm" tabIndex={-1} aria-hidden="true" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void transcribeAudioFile(file); }} />
     <textarea ref={draftTextareaRef} value={draft} disabled={rewriteBusy} onChange={(event) => { rememberDraftSelection(event.currentTarget); onDraftChange(event.target.value); }} onSelect={(event) => rememberDraftSelection(event.currentTarget)} onClick={(event) => rememberDraftSelection(event.currentTarget)} onKeyUp={(event) => rememberDraftSelection(event.currentTarget)} onKeyDown={handleKeyDown} placeholder={rewriteBusy ? "Rewriting with the selected local model…" : busy ? "Type a follow-up while the model responds…" : placeholder} aria-label={placeholder.replace(/…$/, "")} aria-controls={commandQuery !== null || contextQuery !== null ? "composer-command-menu" : undefined} aria-activedescendant={commandQuery !== null ? activeCommandId : contextQuery !== null ? activeContextId : undefined} aria-autocomplete={commandQuery !== null || contextQuery !== null ? "list" : undefined} aria-expanded={commandQuery !== null ? commandMatches.length > 0 : contextQuery !== null ? contextMatches.length > 0 : undefined} rows={3} />
     {recommendedTools.length > 0 && !busy && !rewriteBusy && <div className="composer-tool-recommendations" aria-label="Recommended local tools"><span>Suggested for this draft</span>{recommendedTools.map((tool) => <button type="button" key={tool} title={recommendedComposerTools[tool].detail} onClick={() => activateRecommendedTool(tool)}><NavIcon name={tool === "files" ? "document" : tool === "audio" || tool === "voice" ? "microphone" : tool === "computer" ? "image" : tool === "plan" ? "code" : "marketplace"} /><span>{recommendedComposerTools[tool].label}</span></button>)}</div>}
@@ -651,7 +684,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
               <div className="composer-tool-picker-actions"><button type="button" onClick={() => { closeToolPicker(); onNavigate("marketplace"); }}>Browse Marketplace</button><button type="button" onClick={closeToolPicker}>Done</button></div>
             </div> : <>
               <p className="composer-menu-label">Add to this message</p>
-              <button className="composer-menu-option" type="button" role="menuitem" onClick={openFilePickerFromOmni} disabled={attachments.length >= 5}><NavIcon name="document" /><span><strong>Files and folders</strong><small>Attach up to 5 images, documents, PDFs, or videos</small></span></button>
+              <button className="composer-menu-option" type="button" role="menuitem" onClick={openFilePickerFromOmni} disabled={attachments.length >= 5}><NavIcon name="document" /><span><strong>Files and folders</strong><small>Attach up to 5 images, documents, PDFs, or videos · {imageCapabilityHint}</small></span></button>
               <button className="composer-menu-option" type="button" role="menuitem" onClick={openAudioPickerFromOmni} disabled={busy || voiceListening || handsFreeActive}><NavIcon name="audio" /><span><strong>Audio file</strong><small>Transcribe audio on this device</small></span></button>
               <button className="composer-menu-option" type="button" role="menuitemcheckbox" aria-checked={documentsOnly} onClick={() => { onToggleDocumentsOnly(); setOmniOpen(false); }} disabled={busy || rewriteBusy}><NavIcon name="document" /><span><strong>Documents only</strong><small>Use attached documents as evidence</small></span>{documentsOnly && <b aria-hidden="true">✓</b>}</button>
               <button className="composer-menu-option" type="button" role="menuitem" onClick={startVoiceFromOmni} disabled={rewriteBusy || handsFreeActive || audioTranscribing}><NavIcon name="microphone" /><span><strong>Voice input</strong><small>Dictate one message on this device</small></span></button>
@@ -689,7 +722,8 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
           </section>}
         </div>
         {documentsOnly && <span className="composer-docs-chip"><NavIcon name="document" /> Docs only</span>}
-        <span className={`composer-context-meter${contextBudgetPercent >= 85 ? " is-near-limit" : ""}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={contextBudgetPercent} aria-valuetext={`${contextBudgetLabel}; approximate estimate based on this draft and attached content`} title="Approximate context estimate based on this draft and attached content"><span className="composer-context-meter-label">{contextBudgetLabel}</span><span className="composer-context-meter-track" aria-hidden="true"><span style={{ width: `${contextBudgetPercent}%` }} /></span></span>
+        <button type="button" className={`composer-context-meter${contextBudgetPercent >= 85 || omittedHistoryCount > 0 ? " is-near-limit" : ""}`} aria-expanded={contextPreviewOpen} aria-haspopup="dialog" onClick={() => setContextPreviewOpen((open) => !open)} title="Show the approximate context budget and likely omitted history"><span role="meter" aria-label={contextBudgetLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={contextBudgetPercent} aria-valuetext={`${contextBudgetLabel}; approximate estimate based on this draft and attached content`}><span className="composer-context-meter-label">{contextBudgetLabel}</span><span className="composer-context-meter-track" aria-hidden="true"><span style={{ width: `${contextBudgetPercent}%` }} /></span></span><span className="sr-only">{contextPreviewLabel}</span></button>
+        {contextPreviewOpen && <div className="composer-context-preview" role="dialog" aria-label="Context budget preview"><strong>{contextPreviewLabel}</strong><p>Skai keeps the newest turns first. This is an estimate based on message and attachment text; the runtime may reserve additional space for instructions and tools.</p>{omittedHistoryPreview.length > 0 && <ul>{omittedHistoryPreview.map((item) => <li key={item}>{item}</li>)}</ul>}{omittedHistoryCount === 0 && <span>Nothing is currently expected to be omitted from this conversation history.</span>}</div>}
         <span id="attachment-help" className="sr-only">{attachments.length} of 5 attachments. {workflowPreferences.sendBehavior === "enter-sends" ? "Enter" : "Shift+Enter"} to {busy ? "queue" : "send"}; {workflowPreferences.sendBehavior === "enter-sends" ? "Shift+Enter" : "Enter"} starts a new line.</span>
       </div>
       <div className="composer-action-right">

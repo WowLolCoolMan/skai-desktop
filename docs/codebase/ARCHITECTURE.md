@@ -32,6 +32,12 @@ user action -> React feature/hook -> typed preload -> Electron/Agent Host reques
 | Core services | persistence, provider adapters, policy, bounded operations | desktop window concerns | `native/SkaiDesktop.Core/Services` |
 | Smoke scripts | disposable black-box acceptance | production behavior | `scripts/smoke-electron-ui-matrix.cjs` |
 
+The renderer keeps the Coding editor behind a lazy `monacoEditors` chunk and
+loads each selected file's Monarch language definition as a follow-on chunk;
+`scripts/check-renderer-bundle.cjs` verifies both boundaries after each build so
+route startup does not accidentally import Monaco or eagerly initialize every
+language.
+
 ## 4) Reused Patterns
 
 | Pattern | Where found | Why it exists |
@@ -41,6 +47,37 @@ user action -> React feature/hook -> typed preload -> Electron/Agent Host reques
 | Durable journal/state store | tasks, conversations, workspace tabs | Enables restart reconciliation and local recovery |
 | Typed request/response protocol | shared contracts and Agent Host | Prevents renderer-to-host shape drift at the boundary |
 | Disposable profile smoke fixture | `scripts/smoke-*.cjs` | Avoids mutating user data during acceptance |
+
+The Coding workspace adds a restart-reconciliation step on top of these
+patterns: `useCodingWorkspace` restores the persisted project only on the
+Coding route, while `useWorkspaceSessionTabs` resolves a missing tab
+conversation ID from the selected project's existing Coding Agent thread before
+the pane-scoped Side chat can create work. This keeps project, thread, and pane
+state aligned without changing the host protocol.
+
+Persona Workshop applies the same conservative continuity rule to its library:
+the selected persona is kept in device-local UI state and reconciled against the
+latest `persona.list` response, so returning from a thread or reopening the app
+does not silently switch profiles. The preference is presentation-only and
+never enters persona prompts or host persistence.
+
+Optional runtime readiness is a renderer event boundary rather than a second
+source of truth. Marketplace refreshes `airllm.status` after an install and
+dispatches `skai:airllm-status-updated`; Settings, Model Library, and the
+Marketplace model-search hook re-read the host response and remove their
+listeners on unmount. The event only invalidates UI state—the Agent Host
+remains authoritative for dependency readiness and model visibility.
+
+Marketplace and Models also share identical in-flight read requests across
+rapid route mounts. This is deliberately a short-lived coordination layer,
+not a second cache of installed state: mutating flows still re-read the host.
+The native AirLLM probe has a bounded result cache with an explicit
+post-install invalidation, avoiding repeated Python startup during navigation.
+The packaged Agent Host carries only `airllm/requirements.txt` and
+`airllm/skai_airllm.py` for that Marketplace seam; developer setup scripts and
+README are source-only and are not copied into the user artifact.
+Electron window coordinates are normalized at the native `setPosition`
+boundary so JavaScript negative zero cannot escape into platform APIs.
 
 ## 5) Known Architectural Risks
 

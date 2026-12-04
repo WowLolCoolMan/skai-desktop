@@ -28,6 +28,7 @@ type ChatMessageListProps = {
   busy: boolean;
   model: string;
   models: Model[];
+  airLlmReady?: boolean | null;
   copiedMessage: number | null;
   onCopy: (content: string, index: number) => void;
   onRetry: (index: number, model?: Model) => void;
@@ -35,7 +36,7 @@ type ChatMessageListProps = {
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessageList({ conversationId, messages, busy, model, models, copiedMessage, onCopy, onRetry, onFork, onEdit }: ChatMessageListProps) {
+export function ChatMessageList({ conversationId, messages, busy, model, models, airLlmReady = null, copiedMessage, onCopy, onRetry, onFork, onEdit }: ChatMessageListProps) {
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [newOutputCount, setNewOutputCount] = useState(0);
   const [newActivityStartIndex, setNewActivityStartIndex] = useState<number | null>(null);
@@ -131,7 +132,7 @@ export function ChatMessageList({ conversationId, messages, busy, model, models,
       const timestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? message.createdAtUtc : null;
       const previousTimestamp = index > 0 ? messages[index - 1].createdAtUtc : null;
       const dayChanged = timestamp && (!previousTimestamp || !Number.isFinite(Date.parse(previousTimestamp)) || localDayKey(timestamp) !== localDayKey(previousTimestamp));
-      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage message={message} index={index} model={model} models={models} busy={busy} conversationId={conversationId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onFork={onFork} onEdit={onEdit} /></Fragment>;
+      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage message={message} index={index} model={model} models={models} airLlmReady={airLlmReady} busy={busy} conversationId={conversationId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onFork={onFork} onEdit={onEdit} /></Fragment>;
     })}{busy ? <article className="message-bubble chat-message assistant"><p className="typing">Thinking…</p></article> : null}</div>
     {showJumpToLatest && <div className="chat-latest-action"><Button variant="secondary" type="button" onClick={jumpToLatest}>{newOutputCount ? `${newOutputCount} new ${newOutputCount === 1 ? "message" : "messages"} · ` : ""}Jump to latest ↓</Button></div>}
   </>;

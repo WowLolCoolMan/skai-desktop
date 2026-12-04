@@ -5,10 +5,19 @@ Desktop can be described as a production-ready Electron desktop application
 and a signed public release. Stable local data and credential identifiers
 remain unchanged across the product rename.
 
+The 2026-12-02 Windows evidence pass is green: 22 staged smoke checks,
+packaged artifact startup, the 22-route UI matrix across five window sizes,
+accessibility (zero WCAG violations), overflow, themes, and five consecutive
+fresh-launch release-loop runs. A fresh packaged quick-matrix regression on
+2026-12-03 also passed all 22 routes × five window sizes after the Marketplace
+optional-runtime changes. These checks reduce renderer and packaged-workflow
+risk but do not replace the platform, signing, live-service, or manual acceptance
+listed below.
+
 ## P0 — release blockers
 
 - Maintain the capability matrix and close the remaining Electron release gates.
-- Run the final smoke, bug-check, accessibility, and UI checklist against the exact packaged artifacts, not only development builds.
+- Run the final smoke, bug-check, accessibility, overflow, theme, and UI checklist against the exact packaged artifacts, not only development builds. The Windows release workflow now invokes the packaged quick UI matrix plus overflow and theme gates after artifact accessibility; the published-run evidence is still required before release.
 - Configure and verify code signing for every published desktop target, including certificate provenance, timestamping, notarization where applicable, and published checksums.
 - Produce trusted Electron installers/uninstallers and verify clean install, upgrade, data retention, uninstall, and rollback behavior.
 - Validate packaged runtime behavior on Windows 11, supported Windows 10 editions, Ubuntu, Debian, Fedora, and Arch; record architecture and runtime versions separately.
@@ -26,7 +35,7 @@ remain unchanged across the product rename.
 - Verify Linux keyring setup and provide actionable installation guidance when Secret Service is unavailable.
 - Exercise GitHub empty-permission, permission-denied, network-failure, clone-conflict, cancellation, and retry states in isolated profiles with real credentials.
 - Verify the Claude Code bridge on supported OSes with the official CLI installed, including sign-in, reauthorization, cancellation, missing-CLI guidance, and no-key secret isolation.
-- Make provider failures preserve actionable context without exposing secrets, and ensure every retry path restores sensible keyboard focus.
+- Keep provider failures actionable without exposing secrets, and complete live keyboard-focus acceptance for every retry/edit recovery path. Send, retry, and edit now preserve provider/model context with redaction in the packaged Chat path.
 
 ## P1 — interaction and accessibility acceptance
 
@@ -41,9 +50,13 @@ remain unchanged across the product rename.
 
 - Improve model-library explanations for compatibility, task support, licensing, download size, import progress, and failure recovery.
 - Add clearer per-provider capability messaging before a user attaches unsupported media.
-- Improve voice availability messaging and recovery across OS speech-service differences.
+- Voice Marketplace availability and setup messaging is now explicit: supported
+  engines remain discoverable, installable entries provide a local setup action,
+  and voice controls stay hidden until a runtime is installed. Native speech
+  quality, OS speech-service differences, and recovery still need live
+  platform acceptance.
 - Keep the packaged UI matrix green across supported window sizes; live keyboard and assistive-technology behavior still needs acceptance on each supported platform.
-- Add user-facing diagnostics that are redacted, exportable, and easy to attach to a bug report without including credentials or private content.
+- Keep the redacted, exportable diagnostics report stable and easy to attach to a bug report. The current `skai-diagnostics.v1` export includes check metadata and a local report ID, but no prompts, attachments, or credentials; cross-process operation tracing remains optional future work.
 
 ## Exit criteria
 

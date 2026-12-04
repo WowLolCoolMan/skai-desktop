@@ -1,0 +1,17 @@
+{
+  "schema": "skai-ui-evidence/v1",
+  "file": "evidence-chat-omnimodal-menu-1440.png",
+  "platform": "win32",
+  "osRelease": "10.0.26200",
+  "architecture": "x64",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "theme": "dark",
+  "sidebar": "expanded",
+  "runtime": "packaged-electron",
+  "route": "chat",
+  "appRevision": "7280b47c-dirty",
+  "capturedAt": "2026-12-03T01:35:00.734Z"
+}

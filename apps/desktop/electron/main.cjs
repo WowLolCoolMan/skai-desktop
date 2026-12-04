@@ -782,8 +782,15 @@ function movePetTowardTarget() {
   const position = grid.clampPetPosition(petWanderWalk.positionAt(elapsed));
   const screenX = area.x + position.x;
   const screenY = area.y + position.y;
-  const targetX = Math.trunc(screenX);
-  const targetY = Math.trunc(screenY);
+  // Electron's native window bridge rejects JavaScript's negative zero even
+  // though it is a safe integer. Normalize both axes before crossing that
+  // boundary so a monitor/work-area edge at -0 cannot stop the wander loop.
+  const nativeCoordinate = (value) => {
+    const integer = Math.trunc(value);
+    return Object.is(integer, -0) ? 0 : integer;
+  };
+  const targetX = nativeCoordinate(screenX);
+  const targetY = nativeCoordinate(screenY);
   if (!Number.isSafeInteger(targetX) || !Number.isSafeInteger(targetY) || Math.abs(targetX) > 10_000_000 || Math.abs(targetY) > 10_000_000) {
     warnSafely("[pet] Skipping wander step with invalid screen coordinates.");
     petWanderWalk = null;
@@ -1119,7 +1126,7 @@ function refreshTrayMenu(popUp = false) { return trayController.refreshTrayMenu(
 function createTray() { return trayController.createTray(); }
 
 const allowedMethods = new Set([
-    "runtime.health", "harness.adapters.list", "security.overview", "security.project.revoke", "support.bundle.preview", "support.bundle.export", "workspace.backup.preview", "workspace.backup.export", "workspace.backup.restore.preview", "workspace.backup.restore.apply", "workspace.storage.overview", "models.list", "models.runtime.status", "models.pull.start", "models.pull.status", "models.pull.cancel", "projects.list", "project.save", "project.files",
+    "runtime.health", "github.status", "github.repositories.list", "github.auth.begin", "github.auth.poll", "github.auth.cancel", "github.repositories.clone.start", "github.repositories.clone.status", "github.repositories.clone.cancel", "harness.adapters.list", "security.overview", "security.project.revoke", "support.bundle.preview", "support.bundle.export", "workspace.backup.preview", "workspace.backup.export", "workspace.backup.restore.preview", "workspace.backup.restore.apply", "workspace.storage.overview", "models.list", "models.runtime.status", "models.pull.start", "models.pull.status", "models.pull.cancel", "projects.list", "project.save", "project.files",
     "project.file.read", "project.preview.read", "project.activity.list", "tasks.list", "scheduled.list", "scheduled.create", "scheduled.pause", "scheduled.resume", "scheduled.cancel", "scheduled.runNow",
     "tasks.plan", "tasks.delegate", "tasks.queue", "tasks.execute", "tasks.cancel", "tasks.retry", "tasks.steer", "tasks.worktree.release", "project.preflight", "project.checks.list", "project.check.run", "asset.generate3d", "image.generate.start",
     "image.generate.status", "image.generate.cancel", "project.terminal.start", "project.terminal.read", "project.terminal.write", "project.terminal.close", "project.git.status",
@@ -1135,7 +1142,7 @@ const allowedMethods = new Set([
     "marketplace.image-assets.search", "marketplace.image-assets.list", "marketplace.image-assets.install", "marketplace.image-assets.remove", "marketplace.models.search",
     "marketplace.models.install.start", "marketplace.models.install.status", "marketplace.models.install.cancel", "marketplace.models.remove", "system.capacity", "airllm.status",
     "airllm.install.start", "airllm.install.status", "airllm.install.cancel", "corpus.list", "corpus.search", "corpus.upsert", "corpus.remove", "voice.kokoro.install.start",
-    "voice.kokoro.install.status", "voice.chatterbox.install.start", "voice.chatterbox.install.status", "voice.piper.install.start", "voice.piper.install.status",
+    "voice.kokoro.install.status", "voice.chatterbox.install.start", "voice.chatterbox.install.status", "voice.chatterbox.remove", "voice.piper.install.start", "voice.piper.install.status",
     "voice.pocket.install.start", "voice.pocket.install.status", "voice.qwen3.install.start", "voice.qwen3.install.status", "voice.qwen3.remove", "voice.whisper.install.start",
     "voice.whisper.install.status", "voice.whisper.transcribe", "voice.whisper.transcribe.cancel", "workspace.pickFolder", "model.transformers.list", "model.transformers.plan", "model.transformers.start", "model.transformers.status", "model.transformers.cancel", "marketplace.internet.search",
     "workspace.pickFolder",

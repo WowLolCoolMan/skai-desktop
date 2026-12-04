@@ -1,10 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { Message, Model } from "../../app/types";
 import type { ChatAttachment } from "../../../shared/contracts";
 import { Button } from "../../components/ui/Primitives";
 import { AttachmentList } from "./AttachmentList";
 import { MessageContent } from "./MessageContent";
 import { speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
+import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 
 type ChatMessageProps = {
   message: Message;
@@ -15,12 +16,13 @@ type ChatMessageProps = {
   copied: boolean;
   onCopy: (content: string, index: number) => void;
   models: Model[];
+  airLlmReady?: boolean | null;
   onRetry: (index: number, model?: Model) => void;
   onFork: (index: number) => void;
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessage({ message, index, model, models, busy, conversationId, copied, onCopy, onRetry, onFork, onEdit }: ChatMessageProps) {
+export function ChatMessage({ message, index, model, models, airLlmReady = null, busy, conversationId, copied, onCopy, onRetry, onFork, onEdit }: ChatMessageProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
   const [editAttachments, setEditAttachments] = useState<ChatAttachment[]>(message.attachments ?? []);
@@ -31,6 +33,7 @@ export function ChatMessage({ message, index, model, models, busy, conversationI
   const messageId = `chat-message-${encodeURIComponent(conversationId ?? "new")}-${index}`;
   const hasLongContent = message.content.length > 6000;
   const messageTimestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? new Date(message.createdAtUtc) : null;
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && !isAirLlmModelId(item.model)), [airLlmReady, models]);
 
   useEffect(() => {
     if (!editing) { setDraft(message.content); setEditAttachments(message.attachments ?? []); }
@@ -52,7 +55,7 @@ export function ChatMessage({ message, index, model, models, busy, conversationI
       {message.role === "user" && <Button variant="ghost" disabled={busy || !conversationId || saving} onClick={() => { setDraft(message.content); setEditAttachments(message.attachments ?? []); setEditing(true); }}>Edit</Button>}
       {message.role === "assistant" && <><Button variant="ghost" type="button" onClick={() => void speakNativeResponse(message.content, true)} aria-label="Read this reply aloud">Read aloud</Button><Button variant="ghost" type="button" onClick={stopNativeSpeech} aria-label="Stop reading this reply">Stop audio</Button></>}
       {message.role === "assistant" && <Button variant="ghost" disabled={busy} onClick={() => onRetry(index)}>Retry</Button>}
-      {message.role === "assistant" && models.length > 0 && <select className="message-retry-model" aria-label="Retry this reply with another model" defaultValue="" disabled={busy} onChange={(event) => { const selected = models.find((item) => JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]) === event.target.value); event.currentTarget.value = ""; if (selected) onRetry(index, selected); }}><option value="">Retry with model…</option>{models.filter((item) => item.model !== model).slice(0, 24).map((item) => { const key = JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]); return <option value={key} key={key}>{item.displayName || item.model}</option>; })}</select>}
+      {message.role === "assistant" && visibleModels.length > 0 && <select className="message-retry-model" aria-label="Retry this reply with another model" defaultValue="" disabled={busy} onChange={(event) => { const selected = visibleModels.find((item) => JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]) === event.target.value); event.currentTarget.value = ""; if (selected) onRetry(index, selected); }}><option value="">Retry with model…</option>{visibleModels.filter((item) => item.model !== model).slice(0, 24).map((item) => { const key = JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]); return <option value={key} key={key}>{item.displayName || item.model}</option>; })}</select>}
       <Button variant="ghost" onClick={() => onFork(index)} disabled={!conversationId}>Fork from here</Button>
     </div></div>
     {editing ? <div className="message-edit-form"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={4} aria-label="Edit user message" autoFocus />{editAttachments.length > 0 && <><p className="message-edit-attachments-label">Included attachments</p><AttachmentList attachments={editAttachments} onRemove={(attachmentIndex) => setEditAttachments((current) => current.filter((_, itemIndex) => itemIndex !== attachmentIndex))} trustLabel="Included with edited message · retained locally" /></>}<p className="message-edit-hint">Existing attachments stay with this message unless you remove them above.</p><div className="message-edit-actions"><Button variant="ghost" type="button" disabled={saving} onClick={() => { setDraft(message.content); setEditAttachments(message.attachments ?? []); setEditing(false); }}>Cancel</Button><Button variant="primary" type="button" disabled={saving || !draft.trim()} onClick={() => void saveEdit()}>{saving ? "Regenerating…" : "Save & regenerate"}</Button></div></div> : <><div id={contentId} className={`message-content-region${hasLongContent && !expanded ? " is-collapsed" : ""}`}><MessageContent content={message.content} /></div>{hasLongContent && <Button className="message-content-toggle" variant="ghost" type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded((value) => !value)}>{expanded ? "Collapse response" : "Show full response"}</Button>}</>}

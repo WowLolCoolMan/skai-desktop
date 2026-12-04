@@ -34,7 +34,7 @@ export function ChatCapacityPopover({ capacity, model, modelName }: ChatCapacity
       <span>Capacity source: RAM and CPU are sampled locally from the operating system; GPU source: {capacity?.gpu?.measurementSource ?? "not detected"}.</span>
       <span>{estimate.gpuAvailabilityScope === "application-budget" ? `GPU app budget headroom: ${formatCapacityBytes(estimate.gpuAvailableBytes)} of ${formatCapacityBytes(estimate.gpuBudgetBytes)} · Agent host process use ${formatCapacityBytes(estimate.gpuProcessUsageBytes)}` : `GPU system free: ${formatCapacityBytes(estimate.gpuAvailableBytes)}`}</span>
       {capacity?.runtime && <span>Loaded models: {capacity.runtime.loadedModelsKnown ? `${capacity.runtime.loadedModels.length} reported · ${formatCapacityBytes(capacity.runtime.loadedRamBytes)} RAM` : "Not reported by this runtime"}</span>}
-      {capacity?.runtime?.airLlmReady !== null && capacity?.runtime?.airLlmReady !== undefined && <span>AirLLM readiness: {capacity.runtime.airLlmReady ? "Ready" : "Not ready"}</span>}
+      {capacity?.runtime?.airLlmReady === true && <span>AirLLM readiness: Ready</span>}
       {capacity?.scheduler && <span>Local runs: {capacity.scheduler.activeTaskCount} active · {capacity.scheduler.queuedTaskCount} queued · {capacity.scheduler.executionSlotLimit} slot</span>}
       {capacity?.scheduler?.queuedTaskCount ? <small>{capacity.scheduler.executionSlotLimit === 0 ? "Queued coding tasks start automatically when the local machine has enough measured capacity." : "Queued coding tasks start automatically when a FIFO execution slot becomes available."}</small> : null}
       <small>{estimate.note}</small>
