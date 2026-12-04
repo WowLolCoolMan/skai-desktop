@@ -82,6 +82,30 @@ internal static class ModelLibraryTests
         Check(discoveredLocalModels.Count(model => model.Model == "qwen3:8b") == 2 && discoveredLocalModels.Select(model => model.Endpoint).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2, "same model ID remains distinguishable when installed in separate runtimes");
         Check(discoveredLocalModels.Any(model => model.Provider == "LM Studio" && model.IsLoaded == false && model.DisplayName == "Qwen 3 8B") && discoveredLocalModels.Any(model => model.Provider == "Ollama" && model.SizeBytes == 123456789 && model.DisplayName == "Llama3.2"), "runtime-native inventories include installed state and readable model labels");
         Check(discoveredLocalModels.Where(model => model.Provider == "Ollama").All(model => model.ContextLength == 131072), "Ollama inventory enriches short model lists with bounded context metadata");
+        var cacheRoot = Path.Combine(Path.GetTempPath(), "skai-model-cache-test-" + Guid.NewGuid().ToString("N"));
+        var previousHfHome = Environment.GetEnvironmentVariable("HF_HOME");
+        try
+        {
+            var snapshot = Path.Combine(cacheRoot, "hub", "models--Qwen--Qwen3-32B", "snapshots", "test-snapshot");
+            Directory.CreateDirectory(snapshot);
+            await File.WriteAllTextAsync(Path.Combine(snapshot, "config.json"), "{}");
+            await File.WriteAllTextAsync(Path.Combine(snapshot, "model.safetensors"), "weights");
+            var imageSnapshot = Path.Combine(cacheRoot, "hub", "models--stabilityai--stable-diffusion-xl", "snapshots", "image-snapshot");
+            Directory.CreateDirectory(imageSnapshot);
+            await File.WriteAllTextAsync(Path.Combine(imageSnapshot, "config.json"), "{\"architectures\":[\"StableDiffusionPipeline\"]}");
+            await File.WriteAllTextAsync(Path.Combine(imageSnapshot, "model.safetensors"), "weights");
+            Environment.SetEnvironmentVariable("HF_HOME", cacheRoot);
+            var cachedModels = await localInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1", includeHuggingFaceCache: true);
+            var cachedModel = cachedModels.Single(model => model.Provider == "AirLLM" && model.Model == "Qwen/Qwen3-32B");
+            Check(cachedModel.DisplayName == "Qwen3 32B", "Hugging Face cache inventory uses the model identity as its display name");
+            Check(cachedModels.All(model => !model.Model.Equals("stabilityai/stable-diffusion-xl", StringComparison.OrdinalIgnoreCase)), "non-text Hugging Face cache assets stay out of the AirLLM model inventory");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HF_HOME", previousHfHome);
+            try { Directory.Delete(cacheRoot, recursive: true); } catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
         Check(ModelDisplayNameFormatter.Format("qwen3:14b") == "Qwen3 14B", "Ollama parameter-size tags become readable model labels");
         Check(ModelDisplayNameFormatter.Format("hf.co/Thaurock/Qwen3-Coder-30B-A3B-Instruct-abliterated-GGUF:Q4_K_M") == "Qwen3 Coder 30B A3B Instruct · Q4_K_M", "Hugging Face Ollama IDs expose the model name and quantization instead of the runtime family alias");
         Check(ModelDisplayNameFormatter.Format("hf.co/example/model-name:latest") == "Model Name" && ModelDisplayNameFormatter.Format("") == "Unknown model", "generic and empty model IDs receive safe readable labels");
@@ -97,6 +121,11 @@ internal static class ModelLibraryTests
         var imageRoute = ModelRuntimeRouter.Route("ComfyUI", "flux1-dev", files: ["diffusion_model.safetensors"]);
         Check(imageRoute.Format == ModelFormat.SafeTensors && imageRoute.Runtime == "ComfyUI" && imageRoute.Task == ModelTask.TextToImage,
             "runtime router maps diffusion weights to the ComfyUI adapter");
+        var airLlmRoute = ModelRuntimeRouter.Route("AirLLM", "Qwen/Qwen3-32B", files: ["model.safetensors"], capabilities: ["text-generation"]);
+        Check(airLlmRoute.Format == ModelFormat.SafeTensors && airLlmRoute.Runtime == "AirLLM runtime" && airLlmRoute.Task == ModelTask.TextGeneration,
+            "runtime router keeps optional AirLLM models labeled as AirLLM instead of exposing the PyTorch implementation detail");
+        var pytorchRoute = ModelRuntimeRouter.Route("Local model", "custom-model", files: ["model.pt"]);
+        Check(pytorchRoute.Runtime == "PyTorch sidecar", "generic PyTorch artifacts retain their implementation-specific runtime label");
         var resilientInventory = new ModelLibraryService(new HttpClient(new StubHandler((request, _) =>
         {
             if (request.RequestUri?.Port == 1234 && request.RequestUri.AbsolutePath == "/api/v1/models")

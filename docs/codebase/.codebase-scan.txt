@@ -14,205 +14,205 @@
 .github\workflows\release.yml
 .gitignore
 .tmp
-.tmp\accessibility-review-after.txt
-.tmp\accessibility-review.txt
-.tmp\agent-host-filesystem-check
-.tmp\agent-host-filesystem-check\airllm
-.tmp\agent-host-filesystem-check\airllm\install.ps1
-.tmp\agent-host-filesystem-check\airllm\install.sh
-.tmp\agent-host-filesystem-check\airllm\README.md
-.tmp\agent-host-filesystem-check\airllm\requirements.txt
-.tmp\agent-host-filesystem-check\airllm\skai_airllm.py
-.tmp\agent-host-filesystem-check\diffusers
-.tmp\agent-host-filesystem-check\diffusers\requirements.txt
-.tmp\agent-host-filesystem-check\diffusers\skai_diffusers.py
-.tmp\agent-host-filesystem-check\diffusers\skai_pet_background.py
-.tmp\agent-host-filesystem-check\Porta.Pty.dll
-.tmp\agent-host-filesystem-check\runtimes
-.tmp\agent-host-filesystem-check\runtimes\linux-arm64
-.tmp\agent-host-filesystem-check\runtimes\linux-x64
-.tmp\agent-host-filesystem-check\runtimes\osx-arm64
-.tmp\agent-host-filesystem-check\runtimes\osx-x64
-.tmp\agent-host-filesystem-check\runtimes\win-arm64
-.tmp\agent-host-filesystem-check\runtimes\win-x64
-.tmp\agent-host-filesystem-check\runtimes\win-x86
-.tmp\agent-host-filesystem-check\SkaiDesktop.AgentHost.deps.json
-.tmp\agent-host-filesystem-check\SkaiDesktop.AgentHost.dll
-.tmp\agent-host-filesystem-check\SkaiDesktop.AgentHost.exe
-.tmp\agent-host-filesystem-check\SkaiDesktop.AgentHost.pdb
-.tmp\agent-host-filesystem-check\SkaiDesktop.AgentHost.runtimeconfig.json
-.tmp\agent-host-filesystem-check\SkaiDesktop.Core.deps.json
-.tmp\agent-host-filesystem-check\SkaiDesktop.Core.dll
-.tmp\agent-host-filesystem-check\SkaiDesktop.Core.pdb
-.tmp\agent-host-filesystem-check\System.Security.Cryptography.ProtectedData.dll
-.tmp\agent-host-filesystem-check\UglyToad.PdfPig.Core.dll
-.tmp\agent-host-filesystem-check\UglyToad.PdfPig.dll
-.tmp\agent-host-filesystem-check\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
-.tmp\agent-host-filesystem-check\UglyToad.PdfPig.Fonts.dll
-.tmp\agent-host-filesystem-check\UglyToad.PdfPig.Package.dll
-.tmp\agent-host-filesystem-check\UglyToad.PdfPig.Tokenization.dll
-.tmp\agent-host-filesystem-check\UglyToad.PdfPig.Tokens.dll
-.tmp\agent-host-filesystem-check\XTerm.NET.dll
-.tmp\agent-host-local-only-check
-.tmp\agent-host-local-only-check\airllm
-.tmp\agent-host-local-only-check\airllm\install.ps1
-.tmp\agent-host-local-only-check\airllm\install.sh
-.tmp\agent-host-local-only-check\airllm\README.md
-.tmp\agent-host-local-only-check\airllm\requirements.txt
-.tmp\agent-host-local-only-check\airllm\skai_airllm.py
-.tmp\agent-host-local-only-check\diffusers
-.tmp\agent-host-local-only-check\diffusers\requirements.txt
-.tmp\agent-host-local-only-check\diffusers\skai_diffusers.py
-.tmp\agent-host-local-only-check\diffusers\skai_pet_background.py
-.tmp\agent-host-local-only-check\Porta.Pty.dll
-.tmp\agent-host-local-only-check\runtimes
-.tmp\agent-host-local-only-check\runtimes\linux-arm64
-.tmp\agent-host-local-only-check\runtimes\linux-x64
-.tmp\agent-host-local-only-check\runtimes\osx-arm64
-.tmp\agent-host-local-only-check\runtimes\osx-x64
-.tmp\agent-host-local-only-check\runtimes\win-arm64
-.tmp\agent-host-local-only-check\runtimes\win-x64
-.tmp\agent-host-local-only-check\runtimes\win-x86
-.tmp\agent-host-local-only-check\SkaiDesktop.AgentHost.deps.json
-.tmp\agent-host-local-only-check\SkaiDesktop.AgentHost.dll
-.tmp\agent-host-local-only-check\SkaiDesktop.AgentHost.exe
-.tmp\agent-host-local-only-check\SkaiDesktop.AgentHost.pdb
-.tmp\agent-host-local-only-check\SkaiDesktop.AgentHost.runtimeconfig.json
-.tmp\agent-host-local-only-check\SkaiDesktop.Core.deps.json
-.tmp\agent-host-local-only-check\SkaiDesktop.Core.dll
-.tmp\agent-host-local-only-check\SkaiDesktop.Core.pdb
-.tmp\agent-host-local-only-check\System.Security.Cryptography.ProtectedData.dll
-.tmp\agent-host-local-only-check\UglyToad.PdfPig.Core.dll
-.tmp\agent-host-local-only-check\UglyToad.PdfPig.dll
-.tmp\agent-host-local-only-check\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
-.tmp\agent-host-local-only-check\UglyToad.PdfPig.Fonts.dll
-.tmp\agent-host-local-only-check\UglyToad.PdfPig.Package.dll
-.tmp\agent-host-local-only-check\UglyToad.PdfPig.Tokenization.dll
-.tmp\agent-host-local-only-check\UglyToad.PdfPig.Tokens.dll
-.tmp\agent-host-local-only-check\XTerm.NET.dll
-.tmp\agent-host-marketplace
-.tmp\agent-host-marketplace\airllm
-.tmp\agent-host-marketplace\airllm\install.ps1
-.tmp\agent-host-marketplace\airllm\install.sh
-.tmp\agent-host-marketplace\airllm\README.md
-.tmp\agent-host-marketplace\airllm\requirements.txt
-.tmp\agent-host-marketplace\airllm\skai_airllm.py
-.tmp\agent-host-marketplace\diffusers
-.tmp\agent-host-marketplace\diffusers\requirements.txt
-.tmp\agent-host-marketplace\diffusers\skai_diffusers.py
-.tmp\agent-host-marketplace\diffusers\skai_pet_background.py
-.tmp\agent-host-marketplace\Google.FlatBuffers.dll
-.tmp\agent-host-marketplace\Porta.Pty.dll
-.tmp\agent-host-marketplace\runtimes
-.tmp\agent-host-marketplace\runtimes\linux-arm64
-.tmp\agent-host-marketplace\runtimes\linux-x64
-.tmp\agent-host-marketplace\runtimes\osx-arm64
-.tmp\agent-host-marketplace\runtimes\osx-x64
-.tmp\agent-host-marketplace\runtimes\win-arm64
-.tmp\agent-host-marketplace\runtimes\win-x64
-.tmp\agent-host-marketplace\runtimes\win-x86
-.tmp\agent-host-marketplace\SkaiDesktop.AgentHost.deps.json
-.tmp\agent-host-marketplace\SkaiDesktop.AgentHost.dll
-.tmp\agent-host-marketplace\SkaiDesktop.AgentHost.exe
-.tmp\agent-host-marketplace\SkaiDesktop.AgentHost.pdb
-.tmp\agent-host-marketplace\SkaiDesktop.AgentHost.runtimeconfig.json
-.tmp\agent-host-marketplace\SkaiDesktop.Core.deps.json
-.tmp\agent-host-marketplace\SkaiDesktop.Core.dll
-.tmp\agent-host-marketplace\SkaiDesktop.Core.pdb
-.tmp\agent-host-marketplace\System.Security.Cryptography.ProtectedData.dll
-.tmp\agent-host-marketplace\UglyToad.PdfPig.Core.dll
-.tmp\agent-host-marketplace\UglyToad.PdfPig.dll
-.tmp\agent-host-marketplace\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
-.tmp\agent-host-marketplace\UglyToad.PdfPig.Fonts.dll
-.tmp\agent-host-marketplace\UglyToad.PdfPig.Package.dll
-.tmp\agent-host-marketplace\UglyToad.PdfPig.Tokenization.dll
-.tmp\agent-host-marketplace\UglyToad.PdfPig.Tokens.dll
-.tmp\agent-host-marketplace\XTerm.NET.dll
-.tmp\agent-host-marketplace-check
-.tmp\agent-host-marketplace-check\airllm
-.tmp\agent-host-marketplace-check\airllm\install.ps1
-.tmp\agent-host-marketplace-check\airllm\install.sh
-.tmp\agent-host-marketplace-check\airllm\README.md
-.tmp\agent-host-marketplace-check\airllm\requirements.txt
-.tmp\agent-host-marketplace-check\airllm\skai_airllm.py
-.tmp\agent-host-marketplace-check\diffusers
-.tmp\agent-host-marketplace-check\diffusers\requirements.txt
-.tmp\agent-host-marketplace-check\diffusers\skai_diffusers.py
-.tmp\agent-host-marketplace-check\diffusers\skai_pet_background.py
-.tmp\agent-host-marketplace-check\Porta.Pty.dll
-.tmp\agent-host-marketplace-check\runtimes
-.tmp\agent-host-marketplace-check\runtimes\linux-arm64
-.tmp\agent-host-marketplace-check\runtimes\linux-x64
-.tmp\agent-host-marketplace-check\runtimes\osx-arm64
-.tmp\agent-host-marketplace-check\runtimes\osx-x64
-.tmp\agent-host-marketplace-check\runtimes\win-arm64
-.tmp\agent-host-marketplace-check\runtimes\win-x64
-.tmp\agent-host-marketplace-check\runtimes\win-x86
-.tmp\agent-host-marketplace-check\SkaiDesktop.AgentHost.deps.json
-.tmp\agent-host-marketplace-check\SkaiDesktop.AgentHost.dll
-.tmp\agent-host-marketplace-check\SkaiDesktop.AgentHost.exe
-.tmp\agent-host-marketplace-check\SkaiDesktop.AgentHost.pdb
-.tmp\agent-host-marketplace-check\SkaiDesktop.AgentHost.runtimeconfig.json
-.tmp\agent-host-marketplace-check\SkaiDesktop.Core.deps.json
-.tmp\agent-host-marketplace-check\SkaiDesktop.Core.dll
-.tmp\agent-host-marketplace-check\SkaiDesktop.Core.pdb
-.tmp\agent-host-marketplace-check\System.Security.Cryptography.ProtectedData.dll
-.tmp\agent-host-marketplace-check\UglyToad.PdfPig.Core.dll
-.tmp\agent-host-marketplace-check\UglyToad.PdfPig.dll
-.tmp\agent-host-marketplace-check\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
-.tmp\agent-host-marketplace-check\UglyToad.PdfPig.Fonts.dll
-.tmp\agent-host-marketplace-check\UglyToad.PdfPig.Package.dll
-.tmp\agent-host-marketplace-check\UglyToad.PdfPig.Tokenization.dll
-.tmp\agent-host-marketplace-check\UglyToad.PdfPig.Tokens.dll
-.tmp\agent-host-marketplace-check\XTerm.NET.dll
-.tmp\agent-host-marketplace-mcp-check
-.tmp\agent-host-marketplace-mcp-check\airllm
-.tmp\agent-host-marketplace-mcp-check\airllm\install.ps1
-.tmp\agent-host-marketplace-mcp-check\airllm\install.sh
-.tmp\agent-host-marketplace-mcp-check\airllm\README.md
-.tmp\agent-host-marketplace-mcp-check\airllm\requirements.txt
-.tmp\agent-host-marketplace-mcp-check\airllm\skai_airllm.py
-.tmp\agent-host-marketplace-mcp-check\diffusers
-.tmp\agent-host-marketplace-mcp-check\diffusers\requirements.txt
-.tmp\agent-host-marketplace-mcp-check\diffusers\skai_diffusers.py
-.tmp\agent-host-marketplace-mcp-check\diffusers\skai_pet_background.py
-.tmp\agent-host-marketplace-mcp-check\Porta.Pty.dll
-.tmp\agent-host-marketplace-mcp-check\runtimes
-.tmp\agent-host-marketplace-mcp-check\runtimes\linux-arm64
-.tmp\agent-host-marketplace-mcp-check\runtimes\linux-x64
-.tmp\agent-host-marketplace-mcp-check\runtimes\osx-arm64
-.tmp\agent-host-marketplace-mcp-check\runtimes\osx-x64
-.tmp\agent-host-marketplace-mcp-check\runtimes\win-arm64
-.tmp\agent-host-marketplace-mcp-check\runtimes\win-x64
-.tmp\agent-host-marketplace-mcp-check\runtimes\win-x86
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.AgentHost.deps.json
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.AgentHost.dll
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.AgentHost.exe
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.AgentHost.pdb
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.AgentHost.runtimeconfig.json
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.Core.deps.json
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.Core.dll
-.tmp\agent-host-marketplace-mcp-check\SkaiDesktop.Core.pdb
-.tmp\agent-host-marketplace-mcp-check\System.Security.Cryptography.ProtectedData.dll
-.tmp\agent-host-marketplace-mcp-check\UglyToad.PdfPig.Core.dll
-.tmp\agent-host-marketplace-mcp-check\UglyToad.PdfPig.dll
-.tmp\agent-host-marketplace-mcp-check\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
-.tmp\agent-host-marketplace-mcp-check\UglyToad.PdfPig.Fonts.dll
-.tmp\agent-host-marketplace-mcp-check\UglyToad.PdfPig.Package.dll
-.tmp\agent-host-marketplace-mcp-check\UglyToad.PdfPig.Tokenization.dll
+.tmp\accessibility-final.log
+.tmp\agent-host-smoke
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\airllm
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\diffusers
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\Porta.Pty.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\runtimes
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\XTerm.NET.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\airllm
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\diffusers
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\Porta.Pty.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\runtimes
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\XTerm.NET.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\airllm
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\diffusers
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\Porta.Pty.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\runtimes
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\XTerm.NET.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\airllm
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\diffusers
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\Porta.Pty.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\runtimes
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\XTerm.NET.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\airllm
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\diffusers
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\Porta.Pty.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\runtimes
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\XTerm.NET.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\airllm
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\diffusers
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\Porta.Pty.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\runtimes
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\XTerm.NET.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\airllm
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\diffusers
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\Porta.Pty.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\runtimes
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\XTerm.NET.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\airllm
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\diffusers
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\Google.FlatBuffers.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\Porta.Pty.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\runtimes
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.AgentHost.deps.json
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.AgentHost.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.AgentHost.exe
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.AgentHost.pdb
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.AgentHost.runtimeconfig.json
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.Core.deps.json
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.Core.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\SkaiDesktop.Core.pdb
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\System.Security.Cryptography.ProtectedData.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.Core.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.DocumentLayoutAnalysis.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.Fonts.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.Package.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.Tokenization.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.Tokens.dll
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\XTerm.NET.dll
 
 === STACK DETECTION (manifest files) ===
 
 --- package-lock.json ---
 {
   "name": "skai-desktop",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "skai-desktop",
-      "version": "0.1.4",
+      "version": "0.1.5",
       "license": "MIT"
     }
   }
@@ -221,7 +221,7 @@
 --- package.json ---
 {
   "name": "skai-desktop",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Skai Desktop — a local-first Electron workspace for chat, coding, projects, and local AI models",
   "author": "Skai Desktop",
   "license": "MIT",
@@ -232,12 +232,14 @@
     "build": "npm run desktop:build",
     "open": "node scripts/open-desktop.cjs",
     "open:desktop": "node scripts/open-desktop.cjs",
-    "check:syntax": "node --check scripts/start-desktop.cjs && node --check scripts/open-desktop.cjs && node --check scripts/check-repo-hygiene.cjs && node --check scripts/audit-release-workflow.cjs && node --check scripts/audit-future-features.cjs && node --check scripts/audit-electron-runtime.cjs && node --check scripts/audit-electron-tray.cjs && node --check scripts/audit-bridge-methods.cjs && node --check scripts/audit-local-only.cjs && node --check scripts/package-electron.cjs && node --check scripts/package-windows-installer.cjs && node --check scripts/smoke-windows-installer.cjs && node --check scripts/smoke-windows-ocr-installer.cjs && node --check scripts/smoke-windows-update-feed.cjs && node --check scripts/smoke-linux-update-feed.cjs && node --check scripts/smoke-published-update-feed.cjs && node --check scripts/smoke-electron-accessibility.cjs && node --check scripts/smoke-windows.cjs && node --check scripts/smoke-electron-artifact.cjs && node --check scripts/smoke-voice-acceptance.cjs && node --check scripts/smoke-voice-workbench.cjs && node --check scripts/smoke-chatterbox-adapter.cjs && node --check scripts/smoke-qwen3-tts.cjs && node --check scripts/validate-release-readiness.cjs && node --check scripts/smoke-electron-themes.cjs && node --check scripts/smoke-electron-overflow.cjs && node --check scripts/smoke-electron-ui-matrix.cjs && node --check scripts/smoke-task-replan.cjs && node --check scripts/smoke-agent-host.cjs && node --check scripts/smoke-agent-host-build.cjs && node --check scripts/smoke-marketplace-host.cjs && node --check scripts/smoke-comfy-live.cjs && node --check scripts/smoke-conversation-import.cjs && node --check scripts/smoke-project-browser.cjs && node --check scripts/smoke-project-terminal.cjs && node --check scripts/smoke-task-journal.cjs && node --check scripts/smoke-project-editor.cjs && node --check scripts/smoke-conversation-search.cjs && node --check scripts/smoke-conversation-metadata.cjs && node --check scripts/smoke-chat-queue.cjs && node --check scripts/smoke-memory.cjs && node --check scripts/smoke-pdf-attachment.cjs && node --check scripts/validate-release-config.cjs && node --check scripts/test-pet-wander.cjs && node --check scripts/test-linux-windowing.cjs && node --check scripts/test-update-policy.cjs && node --check apps/desktop/electron/update-policy.cjs && node --check apps/desktop/electron/update-manager.cjs && node --check scripts/test-update-manager.cjs && node --check apps/desktop/electron/agent-host-client.cjs && node --check scripts/test-agent-host-client.cjs && node --check apps/desktop/electron/main.cjs && node --check apps/desktop/electron/computer-use.cjs && node --check apps/desktop/electron/computer-use-ipc.cjs && node --check apps/desktop/electron/clipboard-ipc.cjs && node --check apps/desktop/electron/pet-window.cjs && node --check apps/desktop/electron/workspace-ipc.cjs && node --check apps/desktop/electron/pdf-ocr.cjs && node --check apps/desktop/electron/preload.cjs && node --check apps/desktop/electron/pet-wander.cjs && node --check apps/desktop/electron/linux-windowing.cjs && node --check apps/desktop/scripts/launch-electron.cjs && node --check scripts/audit-theme-tokens.cjs && node scripts/audit-theme-tokens.cjs && node --check apps/desktop/electron/theme-files.cjs && node --check scripts/theme-generate.cjs && node --check scripts/theme-community.cjs && node --check scripts/test-theme-files.cjs && node scripts/test-theme-files.cjs && node --check scripts/package-linux-appimage.cjs && node --check scripts/validate-update-metadata.cjs && node --check scripts/smoke-personas.cjs && node --check scripts/test-pet-wander.cjs && node --check apps/desktop/electron/pet-chase.cjs",
+    "check:syntax": "node --check scripts/start-desktop.cjs && node --check scripts/open-desktop.cjs && node --check scripts/check-repo-hygiene.cjs && node --check scripts/audit-release-workflow.cjs && node --check scripts/audit-future-features.cjs && node --check scripts/audit-electron-runtime.cjs && node --check scripts/audit-electron-tray.cjs && node --check scripts/audit-bridge-methods.cjs && node --check scripts/audit-local-only.cjs && node --check scripts/package-electron.cjs && node --check scripts/package-windows-installer.cjs && node --check scripts/smoke-windows-installer.cjs && node --check scripts/smoke-windows-ocr-installer.cjs && node --check scripts/smoke-windows-update-feed.cjs && node --check scripts/smoke-linux-update-feed.cjs && node --check scripts/smoke-published-update-feed.cjs && node --check scripts/smoke-electron-accessibility.cjs && node --check scripts/smoke-windows.cjs && node --check scripts/smoke-electron-artifact.cjs && node --check scripts/smoke-voice-acceptance.cjs && node --check scripts/smoke-voice-workbench.cjs && node --check scripts/smoke-chatterbox-adapter.cjs && node --check scripts/smoke-chatterbox-remove.cjs && node --check scripts/smoke-qwen3-tts.cjs && node --check scripts/validate-release-readiness.cjs && node --check scripts/smoke-electron-themes.cjs && node --check scripts/smoke-electron-overflow.cjs && node --check scripts/smoke-electron-ui-matrix.cjs && node --check scripts/smoke-task-replan.cjs && node --check scripts/smoke-agent-host.cjs && node --check scripts/smoke-agent-host-build.cjs && node --check scripts/smoke-marketplace-host.cjs && node --check scripts/smoke-comfy-live.cjs && node --check scripts/smoke-conversation-import.cjs && node --check scripts/smoke-project-browser.cjs && node --check scripts/smoke-project-terminal.cjs && node --check scripts/smoke-task-journal.cjs && node --check scripts/smoke-project-editor.cjs && node --check scripts/smoke-conversation-search.cjs && node --check scripts/smoke-conversation-metadata.cjs && node --check scripts/smoke-chat-queue.cjs && node --check scripts/smoke-memory.cjs && node --check scripts/smoke-pdf-attachment.cjs && node --check scripts/validate-release-config.cjs && node --check scripts/test-pet-wander.cjs && node --check scripts/test-linux-windowing.cjs && node --check scripts/test-update-policy.cjs && node --check apps/desktop/electron/update-policy.cjs && node --check apps/desktop/electron/update-manager.cjs && node --check scripts/test-update-manager.cjs && node --check apps/desktop/electron/agent-host-client.cjs && node --check scripts/test-agent-host-client.cjs && node --check apps/desktop/electron/main.cjs && node --check apps/desktop/electron/computer-use.cjs && node --check apps/desktop/electron/computer-use-ipc.cjs && node --check apps/desktop/electron/clipboard-ipc.cjs && node --check apps/desktop/electron/pet-window.cjs && node --check apps/desktop/electron/workspace-ipc.cjs && node --check apps/desktop/electron/pdf-ocr.cjs && node --check apps/desktop/electron/preload.cjs && node --check apps/desktop/electron/pet-wander.cjs && node --check apps/desktop/electron/linux-windowing.cjs && node --check apps/desktop/scripts/launch-electron.cjs && node --check scripts/audit-theme-tokens.cjs && node scripts/audit-theme-tokens.cjs && node --check apps/desktop/electron/theme-files.cjs && node --check scripts/theme-generate.cjs && node --check scripts/theme-community.cjs && node --check scripts/test-theme-files.cjs && node scripts/test-theme-files.cjs && node --check scripts/package-linux-appimage.cjs && node --check scripts/validate-update-metadata.cjs && node --check scripts/smoke-personas.cjs && node --check scripts/test-pet-wander.cjs && node --check apps/desktop/electron/pet-chase.cjs && node --check scripts/validate-acceptance-evidence.cjs",
     "test:pet": "node scripts/test-pet-wander.cjs && node scripts/test-pet-attack.cjs && node scripts/test-pet-animations.cjs",
-    "test:update-policy": "node scripts/test-update-policy.cjs && node scripts/test-update-manager.cjs",
+    "test:update-policy": "node scripts/test-update-policy.cjs && node scripts/test-update-manager.cjs && node scripts/test-marketplace-artex-link.cjs",
     "test:agent-host-client": "node scripts/test-agent-host-client.cjs",
     "test:linux-windowing": "node scripts/test-linux-windowing.cjs",
+    "test:window-state": "node scripts/test-window-state.cjs",
     "audit:future-features": "node scripts/audit-future-features.cjs",
+    "check:protocol-contract": "node --check scripts/check-agent-protocol-contract.cjs && node scripts/check-agent-protocol-contract.cjs",
     "audit:electron-runtime": "node scripts/audit-electron-runtime.cjs",
     "audit:electron-tray": "node scripts/audit-electron-tray.cjs",
     "audit:bridge-methods": "node scripts/audit-bridge-methods.cjs",
@@ -259,6 +261,7 @@
     "smoke:linux:update-feed:published": "node scripts/smoke-linux-update-feed.cjs --published-feed",
     "smoke:published-update-feed": "node scripts/smoke-published-update-feed.cjs",
     "smoke:electron:artifact": "node scripts/smoke-electron-artifact.cjs",
+    "smoke:electron:release-loop": "node scripts/smoke-electron-release-loop.cjs",
     "smoke:voice:acceptance": "node scripts/smoke-voice-acceptance.cjs",
     "check:syntax:voice-qwen3-tts": "node --check scripts/smoke-qwen3-tts.cjs",
     "smoke:voice:qwen3-tts": "node scripts/smoke-qwen3-tts.cjs",
@@ -270,6 +273,7 @@
     "smoke:voice:workbench": "node scripts/smoke-voice-workbench.cjs",
     "test:voice:activity": "node scripts/test-voice-activity.cjs",
     "smoke:chatterbox-adapter": "node scripts/smoke-chatterbox-adapter.cjs",
+    "smoke:voice:chatterbox-remove": "node scripts/smoke-chatterbox-remove.cjs",
     "smoke:airllm": "node scripts/smoke-airllm.cjs",
     "smoke:electron:accessibility": "node scripts/smoke-electron-accessibility.cjs",
     "smoke:electron:themes": "node scripts/smoke-electron-themes.cjs",
@@ -290,17 +294,13 @@
     "smoke:conversation-metadata": "node scripts/smoke-conversation-metadata.cjs",
     "smoke:chat-queue": "node scripts/smoke-chat-queue.cjs",
     "smoke:documents-only": "node scripts/smoke-documents-only.cjs",
+    "test:prompt-rewrite": "node scripts/test-prompt-rewrite-contract.cjs",
     "smoke:memory": "node scripts/smoke-memory.cjs",
-    "smoke:pdf-attachment": "node scripts/smoke-pdf-attachment.cjs",
-    "test": "dotnet run --project native/SkaiDesktop.Core.Tests/SkaiDesktop.Core.Tests.csproj",
-    "agent-host:build": "dotnet build services/agent-host/SkaiDesktop.AgentHost.csproj",
-    "agent-host:build:smoke": "dotnet build services/agent-host/SkaiDesktop.AgentHost.csproj --configuration Debug --output .tmp/agent-host-smoke",
-    "desktop:install": "npm --prefix apps/desktop install",
-    "desktop:dev": "npm --prefix apps/desktop run dev",
-    "desktop:build": "npm --prefix apps/desktop run build",
-    "desktop:typecheck": "npm --prefix apps/desktop run typecheck",
+    "smoke:workspace-backup": "node scripts/smoke-workspace-backup.cjs",
+    "smoke:support-bundle": "node scripts/smoke-support-bundle.cjs",
+    "check:syntax:workspace-backup": "node --check scripts/smoke-workspace-backup.cjs",
 
-[TRUNCATED] Showing first 80 of 92 lines.
+[TRUNCATED] Showing first 80 of 102 lines.
 
 === ENTRY POINTS ===
 No common entry points found. Check 'main' or 'scripts.start' in manifest files above.
@@ -312,14 +312,6 @@ No linting or formatting config files found in project root.
 No .env.example or .env.template found. Identify required environment variables by searching the code and config for environment variable reads.
 
 === TODO / FIXME / HACK (production code only, test dirs excluded) ===
-.tmp\bench-coder30-label\src\format-model-label.js:2: // TODO: derive a readable label from a local model identifier.
-.tmp\capability-bench-qwen27b-full\src\format-model-label.js:2: // TODO: derive a readable label from a local model identifier.
-.tmp\capability-bench-qwen27b-full\src\summarize-tasks.js:2: // TODO: summarize known statuses and median completed-task duration.
-.tmp\capability-bench-qwen3-14b\src\format-model-label.js:2: // TODO: derive a readable label from a local model identifier.
-.tmp\capability-bench-qwen3-14b\src\summarize-tasks.js:2: // TODO: summarize known statuses and median completed-task duration.
-.tmp\capability-bench-qwen3-coder-30b\src\summarize-tasks.js:2: // TODO: summarize known statuses and median completed-task duration.
-.tmp\capability-bench-qwen30b-summary\src\format-model-label.js:2: // TODO: derive a readable label from a local model identifier.
-.tmp\eval-30b-label\src\summarize-tasks.js:2: // TODO: summarize known statuses and median completed-task duration.
 native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:3: // (TODOs, secret-looking strings, very large UI files) as a compact Markdown report.
 native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:112: if (text.Contains("TODO", StringComparison.OrdinalIgnoreCase) || text.Contains("FIXME", StringComparison.OrdinalIgnoreCase))
 native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:112: if (text.Contains("TODO", StringComparison.OrdinalIgnoreCase) || text.Contains("FIXME", StringComparison.OrdinalIgnoreCase))
@@ -328,76 +320,76 @@ native\SkaiDesktop.Core\Services\LocalProjectHealthAnalyzer.cs:113: Add(findings
 native\SkaiDesktop.Core.Tests\ProjectHealthTests.cs:18: await File.WriteAllTextAsync(Path.Combine(healthRoot, "Program.cs"), "// TODO: cover this path\nvar api_key=\"test\";\n");
 
 === GIT RECENT COMMITS (last 20) ===
-5182d958 feat: route delegated tasks to selected local models
-8ec796b1 feat: persist subagent model settings
-1a4b0ef0 feat: consolidate desktop workflow and project tooling
-3813e25b fix: route computer use through vision models
-f2650619 refine chat layout and response mode control
-f850ed21 fix: guard smart prompt rewrites
-b7481dfe Improve coding project navigation and task capacity
-59ffdad0 fix(ui): close refactor regressions and smoke checks
-f299e8e9 refactor(ui): split large renderer modules
-2adfe416 Refactor workspace workflows and document UI updates
-c4a77c91 refactor(ui): extract coding pane workspace
-c031b1cb feat(ui): make coding splits optional and improve tabs
-cbd9f13e fix(ui): keep Coding chat full width when sidebar is collapsed
-12027129 feat(ui): add Codex-style coding workspace panels
-494f2b5f fix(security): pass UI smoke inputs as CDP arguments
-3e10a1e8 docs: advance revision four review queue
-265fd97c fix(images): preserve history selection during edit
-251cfdfe feat: expand coding diff and git review workflows
-89e1e4d1 feat: refine coding inline diff workflow
-2c8f579e fix: finish project entry flow and task cancellation
+5e801a39 Link AirLLM clean boundary evidence
+526bc3d0 Document AirLLM marketplace-only boundary
+f2ba60c3 Fix mobile coding pane continuity
+7d851812 Reconcile Revision 4 visual audit status
+f0c5915c Document cross-workflow UI and AirLLM audit
+3526377a Refresh knowledge scan after UI matrix verification
+01704c36 Record full UI matrix after evidence repair
+8f026d78 Refresh codebase scan for Revision 4 evidence
+442b8b52 Restore Revision 4 Coding evidence capture
+20ab35f4 Refresh codebase knowledge scan after acceptance slice
+993f793e Document Coding continuity and optional AirLLM boundary
+3b3e6e14 Stabilize Coding file hydration smoke
+54426341 Hide legacy AirLLM model IDs until runtime ready
+05bf9783 Hide stale AirLLM IDs from Coding history
+56f7cfa7 Keep AirLLM recovery guidance Marketplace-only
+67462978 Record optional AirLLM verification evidence
+5e439f0e Clarify optional AirLLM artifact readiness
+c1d49fdc Refresh packaged Coding acceptance evidence
+ccba2a8e Keep AirLLM developer setup out of user artifacts
+9609c8e0 Reconcile AirLLM Marketplace-only documentation
 
 === HIGH-CHURN FILES (last 90 days, top 20) ===
+ 390 apps/desktop/src/styles.css
  362 docs/GOAL_EXECUTION.md
- 270 apps/desktop/src/styles.css
  269 docs/CAPABILITY_MATRIX.md
+ 231 docs/planning/TO_DO_NEXT.md
  179 docs/SKAI_PREMIUM_UI_PROGRESS.md
+ 150 apps/desktop/electron/main.cjs
+ 145 services/agent-host/Protocol/AgentHostLoop.cs
  145 scripts/audit-native-ui.cjs
+ 143 scripts/smoke-electron-ui-matrix.cjs
  143 native/ServerRock.Native/MainPage.xaml.cs
- 138 services/agent-host/Protocol/AgentHostLoop.cs
- 132 apps/desktop/electron/main.cjs
- 108 apps/desktop/src/app/useDesktopWorkspace.ts
- 101 package.json
- 100 docs/planning/TO_DO_NEXT.md
-  96 apps/desktop/src/app/AppRouteView.tsx
-  88 apps/desktop/src/App.tsx
-  86 docs/FUTURE_FEATURES.md
-  74 apps/desktop/src/features/chat/ChatPage.tsx
-  71 apps/desktop/shared/contracts.ts
-  69 README.md
-  67 native/ServerRock.Core.Tests/Program.cs
-  65 scripts/smoke-agent-host.cjs
-  62 apps/desktop/src/features/settings/SettingsPage.tsx
+ 139 apps/desktop/src/app/useDesktopWorkspace.ts
+ 136 apps/desktop/src/app/AppRouteView.tsx
+ 125 docs/operations/ACCEPTANCE_EVIDENCE.md
+ 111 package.json
+ 108 apps/desktop/src/App.tsx
+ 102 apps/desktop/src/features/chat/ChatPage.tsx
+  94 scripts/smoke-agent-host.cjs
+  92 docs/codebase/TESTING.md
+  90 apps/desktop/shared/contracts.ts
+  88 apps/desktop/src/features/settings/SettingsPage.tsx
 
 === MONOREPO SIGNALS ===
 Sub-package directory found: apps/
 Sub-package directory found: services/
 
 === CODE METRICS ===
-Total files scanned: 3000
-Total lines of code: 264380
+Total files scanned: 4595
+Total lines of code: 268842
 
 Files by language:
-  Other: 2116
-  Python: 459
-  C#: 265
-  TypeScript/React: 70
-  TypeScript: 47
-  JavaScript: 43
+  Other: 3528
+  Python: 636
+  C#: 282
+  TypeScript/React: 87
+  TypeScript: 49
+  JavaScript: 13
 
 Top 10 largest files:
-.tmp\skai-electron-density\Skai Desktop.exe: 244229.5KB
-.tmp\skai-electron-panel-smoke\Skai Desktop.exe: 244229.5KB
-.tmp\skai-electron-r4\Skai Desktop.exe: 244229.5KB
-.tmp\skai-electron-r4-final\Skai Desktop.exe: 244229.5KB
-.tmp\skai-electron-r4-git\Skai Desktop.exe: 244229.5KB
-.tmp\skai-electron-density\resources\agent-host\SkaiDesktop.AgentHost.exe: 79859.9KB
-.tmp\skai-electron-panel-smoke\resources\agent-host\SkaiDesktop.AgentHost.exe: 79859.9KB
-.tmp\skai-electron-r4-final\resources\agent-host\SkaiDesktop.AgentHost.exe: 79859.9KB
-.tmp\skai-electron-r4-git\resources\agent-host\SkaiDesktop.AgentHost.exe: 79859.9KB
-.tmp\skai-electron-r4\resources\agent-host\SkaiDesktop.AgentHost.exe: 79859.4KB
+.tmp\agent-host-smoke\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\10024-1796276628361-398d9e0a6abbc\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\10068-1796277786055-3e3f3af483ede8\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\10400-1796252046874-bca9a4a390148\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\11084-1796223636125-8c54bd35673ed8\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\11176-1796268772467-8175efebd48818\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\11528-1796244009014-0d77993477edd8\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\11736-1796227223247-c5c97026241b88\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\12188-1796208074170-f51d5fb2a3552\UglyToad.PdfPig.dll: 4152.0KB
+.tmp\agent-host-smoke\13004-1796250456112-8188256bf6b41\UglyToad.PdfPig.dll: 4152.0KB
 
 === CI/CD PIPELINES ===
 CI/CD: GitHub Actions
@@ -411,4 +403,39 @@ Security: SECURITY.md
 === PERFORMANCE & TESTING ===
 No performance testing configs detected.
 
+=== RECENT ACCEPTANCE SLICE (2026-12-03) ===
+docs/design-review/workflow-collection/revision-4/evidence-coding-panel-files-1440.png:
+tracked Files & Changes reference capture restored; post-repair packaged UI
+matrix passed across 22 routes and five window sizes.
+docs/operations/ACCEPTANCE_EVIDENCE.md: Slices 105 and 106 recorded.
+The cross-workflow visual audit found no concrete packaged layout regression;
+AirLLM installed and forced-clean Marketplace states both passed.
+Revision 4 README wording now separates verified desktop references from
+remaining mobile, GitHub, and native-platform acceptance gaps.
+
+=== RECENT ACCEPTANCE SLICE (2026-12-03) ===
+apps/desktop/src/styles.css:
+mobile Coding splits now stack vertically, keep a fixed secondary tab host,
+and clip horizontal app scrolling so file focus helpers cannot move the tab
+strip off-canvas.
+scripts/smoke-electron-ui-matrix.cjs:
+Coding fixture lookup accepts both the Revision 4 and packaged starter-project
+seed names, keeping Monaco acceptance deterministic across capture modes.
+docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 107 recorded.
+Packaged Coding smoke passed at 390x844 and 1440x900 after the fix.
+
 === SCAN COMPLETE ===
+Recent acceptance update (2026-12-03): Slice 108 passed the forced-clean
+packaged Electron artifact smoke. AirLLM remains Marketplace-only: a clean
+profile has no AirLLM provider/model/integrations/discover/chat/installed
+surface, while Marketplace -> Tools exposes the explicit optional-runtime
+install action. This verifies the existing optional-runtime boundary without
+downloading Python dependencies or model weights.
+
+=== RECENT ACCEPTANCE SLICE (2026-12-03) ===
+docs/operations/ACCEPTANCE_EVIDENCE.md: Slice 108 records the clean-install
+AirLLM boundary. The packaged artifact smoke passed with dependenciesAvailable
+false, no AirLLM provider/model/integrations/discover/chat/installed leakage,
+and Marketplace -> Tools exposing the explicit optional-runtime install action.
+The installed Marketplace matrix also passed with the runtime marked Installed.
+The latest verified commits are 526bc3d0 and 5e801a39.

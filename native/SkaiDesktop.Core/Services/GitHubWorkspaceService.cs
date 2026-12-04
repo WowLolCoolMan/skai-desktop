@@ -31,17 +31,57 @@ public sealed partial class GitHubWorkspaceService
         var fullDestination = Path.GetFullPath(destination);
         var parent = Path.GetDirectoryName(fullDestination) ?? throw new ArgumentException("Choose a destination folder.", nameof(destination));
         Directory.CreateDirectory(parent);
-        if (File.Exists(fullDestination) || Directory.Exists(fullDestination) && Directory.EnumerateFileSystemEntries(fullDestination).Any())
+        var destinationExisted = Directory.Exists(fullDestination);
+        if (File.Exists(fullDestination))
             throw new IOException("The repository destination already exists and is not empty. Choose another folder.");
+        if (Directory.Exists(fullDestination))
+        {
+            var existing = new DirectoryInfo(fullDestination);
+            if (existing.LinkTarget is not null || (existing.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("The repository destination cannot be a linked or reparse-point directory.");
+            if (existing.EnumerateFileSystemInfos().Any())
+                throw new IOException("The repository destination already exists and is not empty. Choose another folder.");
+        }
 
-        var result = await RunGitAsync(parent, ["clone", "--quiet", "--", repository.CloneUrl.AbsoluteUri, fullDestination], accessToken,
-            TimeSpan.FromMinutes(10), cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(result, "GitHub repository could not be cloned.");
-        var status = await GetStatusAsync(fullDestination, cancellationToken).ConfigureAwait(false);
-        if (!status.Repository.Equals(repository.FullName, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The cloned repository identity did not match the selected GitHub repository.");
-        return fullDestination;
+        try
+        {
+            var result = await RunGitAsync(parent, ["clone", "--quiet", "--", repository.CloneUrl.AbsoluteUri, fullDestination], accessToken,
+                TimeSpan.FromMinutes(10), cancellationToken).ConfigureAwait(false);
+            EnsureSuccess(result, "GitHub repository could not be cloned.");
+            var status = await GetStatusAsync(fullDestination, cancellationToken).ConfigureAwait(false);
+            if (!status.Repository.Equals(repository.FullName, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The cloned repository identity did not match the selected GitHub repository.");
+            return fullDestination;
+        }
+        catch
+        {
+            if (!destinationExisted) TryDeleteIncompleteClone(fullDestination, parent);
+            throw;
+        }
     }
+
+    private static void TryDeleteIncompleteClone(string destination, string expectedParent)
+    {
+        try
+        {
+            var fullDestination = Path.GetFullPath(destination);
+            var fullParent = Path.GetFullPath(expectedParent);
+            if (!string.Equals(Path.GetDirectoryName(fullDestination), fullParent,
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+                || !Directory.Exists(fullDestination)) return;
+            var directory = new DirectoryInfo(fullDestination);
+            if (directory.LinkTarget is not null || (directory.Attributes & FileAttributes.ReparsePoint) != 0) return;
+            directory.Delete(recursive: true);
+        }
+        catch
+        {
+            // Preserve the original clone/cancellation error. The bounded
+            // destination remains available for the user to inspect or remove.
+        }
+    }
+
+    internal static void CleanupIncompleteCloneForTest(string destination, string expectedParent)
+        => TryDeleteIncompleteClone(destination, expectedParent);
 
     public async Task<GitWorkspaceStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken = default)
     {

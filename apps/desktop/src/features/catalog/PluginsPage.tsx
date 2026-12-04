@@ -27,6 +27,23 @@ import { useMarketplaceMcp, type McpConnection, type McpTool } from "./useMarket
 import { refreshInstalledVoiceModels } from "../../services/nativeTts";
 export { VoiceWorkbench } from "./VoiceWorkbench";
 
+type MarketplaceReadResponse = Awaited<ReturnType<typeof request>>;
+const marketplaceReadInflight = new Map<string, Promise<MarketplaceReadResponse>>();
+
+// Marketplace aliases can mount/unmount rapidly while the workspace matrix
+// changes routes or viewport sizes. Share identical read requests while one
+// is still in flight so an abandoned page cannot queue duplicate Agent Host
+// work behind the next page.
+function sharedMarketplaceRead(key: string, method: string, params?: Record<string, unknown>) {
+  const existing = marketplaceReadInflight.get(key);
+  if (existing) return existing;
+  const pending = request(method, params).finally(() => {
+    if (marketplaceReadInflight.get(key) === pending) marketplaceReadInflight.delete(key);
+  });
+  marketplaceReadInflight.set(key, pending);
+  return pending;
+}
+
 export function PluginsPage({
   onNavigate,
   onSelectAirLlmModel,
@@ -113,15 +130,17 @@ export function PluginsPage({
     const isQwen3 = entry.adapter === "local-voice-qwen3-tts";
     const method = isWhisper ? "whisper" : isChatterbox ? "chatterbox" : isPocketTts ? "pocket" : isQwen3 ? "qwen3" : isPiper ? "piper" : "kokoro";
     const modelName = isWhisper ? "Whisper large-v3" : isChatterbox ? "Chatterbox Nano" : isPocketTts ? "Pocket TTS" : isQwen3 ? "Qwen3-TTS 0.6B CustomVoice" : isPiper ? "Piper" : "Kokoro";
-    const removingQwen3 = isQwen3 && localStorage.getItem("skai.voice.qwen3TtsInstalled") === "true";
+    const removing = (isQwen3 && localStorage.getItem("skai.voice.qwen3TtsInstalled") === "true")
+      || (isChatterbox && localStorage.getItem("skai.voice.chatterboxInstalled") === "true");
+    const removeMethod = isChatterbox ? "voice.chatterbox.remove" : "voice.qwen3.remove";
     setVoiceBusy(true);
-    setNotice(removingQwen3 ? `Removing ${modelName} and its local runtime…` : `Preparing an isolated local ${modelName} runtime…`);
+    setNotice(removing ? `Removing ${modelName} and its local runtime…` : `Preparing an isolated local ${modelName} runtime…`);
     try {
-      if (removingQwen3) {
-        const removed = await request("voice.qwen3.remove");
+      if (removing) {
+        const removed = await request(removeMethod);
         const state = removed.result as { removed?: boolean; error?: string } | undefined;
         if (!removed.ok || !state?.removed) throw new Error(state?.error ?? removed.error?.message ?? `${modelName} could not be removed.`);
-        localStorage.removeItem("skai.voice.qwen3TtsInstalled");
+        localStorage.removeItem(isChatterbox ? "skai.voice.chatterboxInstalled" : "skai.voice.qwen3TtsInstalled");
         await refreshInstalledVoiceModels();
         setNotice(`${modelName} and its local runtime were removed from this device.`);
         return;
@@ -138,6 +157,7 @@ export function PluginsPage({
           else {
             if (isPocketTts) localStorage.setItem("skai.voice.pocketTtsInstalled", "true");
             if (isQwen3) localStorage.setItem("skai.voice.qwen3TtsInstalled", "true");
+            if (isChatterbox) localStorage.setItem("skai.voice.chatterboxInstalled", "true");
             await refreshInstalledVoiceModels();
           }
           setNotice(`${modelName} is installed, checksum-verified, and ready for ${isWhisper ? "offline transcription" : "local speech"}.`);
@@ -244,9 +264,9 @@ export function PluginsPage({
     try {
       const [catalogResponse, skillsResponse, connectionsResponse] =
         await Promise.all([
-          request("marketplace.catalog"),
-          request("skills.list"),
-          request("mcp.connections.list"),
+          sharedMarketplaceRead("catalog", "marketplace.catalog"),
+          sharedMarketplaceRead("skills", "skills.list"),
+          sharedMarketplaceRead("mcp-connections", "mcp.connections.list"),
         ]);
       void refreshInstalledVoiceModels();
       if (!catalogResponse.ok)
@@ -290,7 +310,7 @@ export function PluginsPage({
   }, []);
   useEffect(() => {
     let active = true;
-    void request("system.capacity").then((response) => {
+    void sharedMarketplaceRead("system-capacity", "system.capacity").then((response) => {
       if (active && response.ok) setHardware(response.result as typeof hardware);
     });
     return () => { active = false; };
@@ -301,14 +321,15 @@ export function PluginsPage({
     const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
     const provider = localStorage.getItem("skai.provider") ?? "Ollama";
     setRuntimeStatus("Checking");
-    void request("models.runtime.status", { endpoint, provider }).then(async (response) => {
+    const runtimeKey = `runtime-status:${endpoint}:${provider}`;
+    void sharedMarketplaceRead(runtimeKey, "models.runtime.status", { endpoint, provider }).then(async (response) => {
       if (!active) return;
       if (!response.ok || !(response.result as { available?: boolean } | undefined)?.available) {
         setRuntimeModelCount(0);
         setRuntimeStatus("unavailable");
         return;
       }
-      const inventory = await request("models.list", { endpoint, provider });
+      const inventory = await sharedMarketplaceRead(`models:${endpoint}:${provider}`, "models.list", { endpoint, provider });
       if (!active) return;
       const result = (inventory.result as Array<{ provider?: string }>) ?? [];
       setRuntimeModelCount(result.filter((model) => model.provider?.toLowerCase() === provider.toLowerCase()).length);
@@ -330,6 +351,21 @@ export function PluginsPage({
   }, [catalogSection, query, view]);
 
   const entries = useMemo(() => createMarketplaceEntries(skills, tools, connections, query, curated, internetItems), [connections, curated, internetItems, query, skills, tools]);
+  const installVoiceById = (voiceId: string) => {
+    const adapterByVoiceId: Record<string, string> = {
+      "kokoro-82m-onnx": "local-voice-kokoro",
+      "kokoro-82m": "local-voice-kokoro",
+      piper: "local-voice-piper",
+      chatterbox: "local-voice-chatterbox",
+      "pocket-tts": "local-voice-pocket-tts",
+      "qwen3-tts": "local-voice-qwen3-tts",
+      "whisper-large-v3": "local-voice-whisper",
+    };
+    const adapter = adapterByVoiceId[voiceId];
+    const entry = adapter ? entries.find((item) => item.adapter === adapter) : undefined;
+    if (entry) void installVoiceEntry(entry);
+    else setNotice("This voice is cataloged, but no verified local installer is connected yet.");
+  };
   const sectionEntries = useMemo(() => filterMarketplaceEntries(entries, catalogSection), [catalogSection, entries]);
   const selected = sectionEntries.find((entry) => entry.id === selectedId) ?? null;
   const groupedEntries = useMemo(() => groupMarketplaceEntries(sectionEntries), [sectionEntries]);
@@ -413,6 +449,8 @@ export function PluginsPage({
             onSelectAirLlmModel={onSelectAirLlmModel}
             onImageChange={onImageChange}
             onImportWorkflow={onImportWorkflow}
+            onInstallVoice={installVoiceById}
+            voiceBusy={voiceBusy}
           />
         ) : (
           <>

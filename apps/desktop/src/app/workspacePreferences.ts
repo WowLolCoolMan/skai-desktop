@@ -1,4 +1,4 @@
-import { localEndpointOrFallback, localProviderOrFallback } from "../services/localOnly";
+import { isAirLlmProvider, localEndpointOrFallback, localProviderOrFallback } from "../services/localOnly";
 import type { ThemeMode } from "./types";
 
 export function readPetInteractionDemoPreference(): boolean {
@@ -21,8 +21,13 @@ function readPreferredChatModel(): { model: string; provider: string; endpoint?:
 }
 const preferredChatModel = readPreferredChatModel();
 export const defaultEndpoint = localEndpointOrFallback(preferredChatModel?.endpoint ?? localStorage.getItem("skai.endpoint"), "http://localhost:11434/v1");
-export const defaultModel = preferredChatModel?.model ?? localStorage.getItem("skai.model") ?? "llama3.2";
-export const defaultProvider = localProviderOrFallback(preferredChatModel?.provider ?? localStorage.getItem("skai.provider"));
+const persistedProvider = localProviderOrFallback(preferredChatModel?.provider ?? localStorage.getItem("skai.provider"));
+const persistedModel = preferredChatModel?.model ?? localStorage.getItem("skai.model") ?? "llama3.2";
+export const defaultModel = isAirLlmProvider(persistedProvider) ? "" : persistedModel;
+// Do not let a stale optional-provider preference leak into the first renderer
+// frame. Agent Host settings hydration keeps the requested value separately so
+// Settings can still explain how to restore it after Marketplace setup.
+export const defaultProvider = isAirLlmProvider(persistedProvider) ? "Ollama" : persistedProvider;
 export const SIDEBAR_WIDTH_KEY = "skai.sidebar.width";
 const DEFAULT_SIDEBAR_WIDTH = 276;
 export const MIN_SIDEBAR_WIDTH = 248;

@@ -66,7 +66,13 @@ public static class ModelRuntimeRouter
     {
         if (provider.Contains("comfy", StringComparison.OrdinalIgnoreCase) || task == ModelTask.TextToImage) return "ComfyUI";
         if (format == ModelFormat.Onnx) return "ONNX Runtime";
-        if (provider.Contains("airllm", StringComparison.OrdinalIgnoreCase) || format == ModelFormat.PyTorch) return "PyTorch sidecar";
+        // AirLLM is an explicit optional product route. Keep its user-facing
+        // label tied to the runtime the user chose instead of exposing the
+        // implementation detail (PyTorch sidecar) used by the worker. Generic
+        // PyTorch artifacts retain the implementation label because they do
+        // not have a stronger provider identity.
+        if (provider.Contains("airllm", StringComparison.OrdinalIgnoreCase)) return "AirLLM runtime";
+        if (format == ModelFormat.PyTorch) return "PyTorch sidecar";
         if (format == ModelFormat.Gguf) return "llama.cpp-compatible server";
         return "Unknown local adapter";
     }

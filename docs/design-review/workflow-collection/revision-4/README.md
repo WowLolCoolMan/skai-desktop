@@ -60,9 +60,17 @@ stacks into a scrollable mobile workspace; the editor, file tree, Save, and Undo
 remain reachable. Desktop and mobile panel switching, file editing, Git review,
 and split close/reopen are exercised. Coding file-tab restore and interaction
 state are separated from the pane renderer and pass the packaged editor and
-browser acceptance smokes. A model-backed Side chat task and the
-#16–30 visual continuity review remain open. Persona Workshop and Pet Workshop
-remain separate routes. The Video page remains a planned concept.
+browser acceptance smokes. A model-backed Side chat task now passes after
+reload: the project selection and Coding Agent conversation are restored, the
+isolated Local API fixture completes the two-request read-then-summary flow,
+and the result remains beside the main thread in the secondary project-tools
+strip. The mobile Coding split now stacks vertically at 390×844, keeps its
+secondary tab host in a stable 44px row, and remains reachable after file
+reveal/focus actions. The targeted continuity review now also covers the packaged Projects,
+Terminal, Marketplace, Persona, and Pets states; Persona Workshop and Pet
+Workshop remain separate routes. The remaining open work is reference-specific
+mobile/platform review and live GitHub acceptance, not a blanket layout gap.
+The Video page remains a planned concept.
 
 ### Image workflow continuity evidence
 
@@ -197,10 +205,13 @@ This page keeps task review in the
 project's Activity drawer beside the Coding Agent thread rather than navigating
 to a separate task page.
 
-The per-reference visual pass remains open for references #16–30. References
-#13–15 now have packaged desktop captures and focused Coding workspace flows;
-the remaining reference-specific states still need comparison and interaction
-evidence.
+The targeted packaged review now covers references #12, #13–16, #20–21, and
+#30 with paired captures and workflow checks. Reference #12 remains a visible
+shell approximation because Projects stays inside the shared workspace; the
+native mobile folder picker is untested. References #13–15 still need mobile
+and deeper keyboard/accessibility comparison, and #17 still needs an isolated
+live GitHub consent/repository test. These are explicit follow-ups rather than
+evidence that the desktop layout is missing.
 
 ### Schedule from a conversation — reference #10
 
@@ -297,16 +308,16 @@ the command and isolation evidence remain local to a disposable project.
 ### GitHub repositories — reference #17
 
 The reference calls for a live account repository list, selection, and opening
-the chosen repository as a project. The current desktop-to-Agent Host protocol
-does not expose GitHub device authorization, repository listing, or cloning.
-The core project has device-flow, credential-store, API-client, and workspace
-service code with unit coverage, but these services are not wired to the
-desktop workflow. The visible GitHub controls cover local project changes and
-pull-request creation through the existing CLI session; they do not provide
-the referenced repo picker. Therefore no packaged UI journey exists yet for
-consent denial, repo selection, clone conflict, cancellation, or retry. This
-is a feature/bridge gap in addition to needing an isolated repository fixture;
-see the next step in [the active queue](../../../planning/TO_DO_NEXT.md).
+the chosen repository as a project. The desktop-to-Agent Host protocol now
+exposes bounded device authorization, a connection-gated repository list, and
+a guarded clone-as-project handoff. Settings opens the verification page while
+polling stays in Agent Host; Projects rechecks authorization before cloning.
+The packaged workflow still lacks isolated live evidence for consent denial,
+refresh-token lifecycle, clone conflict, cancellation, and retry, so those
+states remain open rather than implied. Bounded partial-clone cleanup now has
+deterministic native regression evidence, but still needs live-account
+confirmation. See the current acceptance notes in
+[the active queue](../../../planning/TO_DO_NEXT.md).
 
 ### Local model library and download review — references #18–19
 
@@ -336,19 +347,19 @@ selected the listing, and verified that availability, license, publisher,
 capabilities, and the local model adapter guidance appear in the inspector.
 The [selected listing capture](evidence-marketplace-discover-1440.png) shows
 the filtered result and its details. The independent Marketplace host smoke
-returned 63 model results across six providers without downloading model files.
+returned 37 model results across six providers without downloading model files.
 
 ### Installed voices — reference #22
 
-The packaged Installed & updates view opens, but its isolated profile's local
-inventory request was still refreshing when the focused UI smoke captured the
-state. The inventory pane now shows an explicit checking state instead of a
-contradictory empty result; see [Installed voice inventory](evidence-marketplace-installed-voices-1440.png).
-The host's separate voice acceptance test confirms native Windows speech plus
-installed Piper and Kokoro synthesis. The packaged profile has not returned
-those voice profiles for inspection, so #22's selected installed-voice UI
-state remains blocked on the local inventory bridge settling and surfacing
-those runtimes.
+The packaged Installed & updates view now settles its local inventory in the
+focused smoke. The test filters to Voice profiles, selects Piper or Kokoro, and
+checks the list-left/detail-right layout, local availability rows, enabled
+Preview voice, and reachable footer actions at the five supported sizes. The
+[updated inventory capture](evidence-marketplace-installed-inventory-1440.png)
+shows the availability summary above the scrollable metadata. The host's
+separate voice acceptance test also confirms native Windows speech plus local
+Piper and Kokoro synthesis. The older [checking-state capture](evidence-marketplace-installed-voices-1440.png)
+is retained as the before state for this fix.
 
 ### Installed item inspector — Slice 33
 
@@ -478,7 +489,7 @@ The packaged mobile panel pass also has [single-pane Chat](evidence-coding-panel
 [Changes](evidence-coding-panel-changes-390.png) captures. The main thread and
 right-side panel stack vertically at 390×844; there is no horizontal overflow.
 
-The full packaged matrix passed 20 routes at five window sizes across dark and
+The full packaged matrix passed 22 routes at five window sizes across dark and
 light themes with expanded and collapsed sidebars, with no runtime errors or
 layout findings. After the matrix exposed a clipped Recent Projects section
 label, the sidebar control sizing was corrected and the dedicated overflow
@@ -492,26 +503,29 @@ beside the main thread; this workflow exposed and fixed omission handling for
 unknown model size/context metadata. Changes without a Git repository show an
 inline status message and can be refreshed through Project actions.
 
-After the Image changes, the packaged layout matrix captured all 20 routes at
+After the Image changes, the packaged layout matrix captured all 22 routes at
 1440×900 in the dark expanded-sidebar state with no renderer or layout findings.
 Focused interaction smokes passed for queueing, search/import, task handoff and
 journal/schedules, project file/terminal flows, Memory, MCP, Marketplace, and
 Voice Workbench. Additional Revision 4 work now has packaged evidence for
-references #23 and #26–31, including MCP approval, omnmodal attachment choices,
+references #23 and #26–31, including MCP approval, multimodal attachment choices,
 Voice Mode, Memory, Usage, Pets, and the planned Video destination. The current
-open gaps are #17 GitHub repository browsing/cloning (desktop bridge not wired)
-and #22 voice inventory in the isolated package profile. Reference #18's installed-model
-selection and real local inference now pass. These results
+open gap is #17 live GitHub consent/repository acceptance. The connection-gated repository
+browser and clone-as-project handoff are wired; live consent, denial, refresh,
+conflict, cancellation, and retry still need an isolated test repository and
+scoped credential. Reference #18's installed-model selection and real local
+inference now pass. These results
 advance the review but do not close it.
 
 This is route and representative-flow evidence, not proof that every numbered
 image has been matched. Several references describe distinct states within one
-route. References #4–8, #16, #19–21, #23, and #26–31 now have targeted workflow
-evidence; see the individual notes above and the progress log. Do not mark the
-Revision 4 continuity pass complete until remaining supported journeys have
-paired screenshots and interaction evidence, and the listed environmental
-blockers are resolved. Local model-backed inference must be verified against
-an available local runtime; a rendered page is not inference evidence. See
+route. References #4–8, #12–16, #19–21, #23, and #26–31 now have targeted
+workflow evidence; see the individual notes above and the progress log. Do not
+mark the Revision 4 continuity pass complete until the remaining supported
+journeys have paired screenshots and interaction evidence, and the listed
+environmental blockers are resolved. Local model-backed inference must be
+verified against an available local runtime; a rendered page is not inference
+evidence. See
 [UI evidence](../../../planning/SKAI_PREMIUM_UI_PROGRESS.md) and [the active
 queue](../../../planning/TO_DO_NEXT.md).
 

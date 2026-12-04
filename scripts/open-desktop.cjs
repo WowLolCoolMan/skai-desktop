@@ -64,6 +64,16 @@ const earlyFailure = new Promise((resolve) => {
     return;
   }
 
+  // Electron exits with code 0 when the single-instance lock is held by an
+  // already-open Skai window. Treat that as a successful "open" request; the
+  // previous behavior reported a launch failure even though the desktop was
+  // already available to the user.
+  if (result.code === 0 && /cache_util_win|disk_cache|single.instance|already running/i.test(stderr)) {
+    console.log("Skai Desktop is already running.");
+    process.exitCode = 0;
+    return;
+  }
+
   const detail = result.error?.message
     ?? `Electron exited before the desktop opened${result.signal ? ` with ${result.signal}` : ` (code ${result.code ?? "unknown"})`}.`;
   console.error(`Unable to open the Electron desktop: ${detail}`);
