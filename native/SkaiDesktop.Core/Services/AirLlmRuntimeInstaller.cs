@@ -5,6 +5,42 @@ namespace SkaiDesktop.Core.Services;
 /// <summary>Installs AirLLM dependencies into Skai's user-local optional environment.</summary>
 public sealed class AirLlmRuntimeInstaller
 {
+    public static string GetManagedInstallRoot()
+        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Skai", "AirLLM");
+
+    public static AirLlmRemovalResult RemoveInstall()
+        => RemoveInstallCore(GetManagedInstallRoot(), GetManagedInstallRoot());
+
+    internal static AirLlmRemovalResult RemoveInstall(string disposableManagedRoot)
+        => RemoveInstallCore(disposableManagedRoot, disposableManagedRoot);
+
+    private static AirLlmRemovalResult RemoveInstallCore(string root, string expectedRoot)
+    {
+        try
+        {
+            var fullRoot = Path.GetFullPath(root);
+            var expectedFullRoot = Path.GetFullPath(expectedRoot);
+            var parentName = Path.GetFileName(Path.GetDirectoryName(fullRoot) ?? string.Empty);
+            if (!string.Equals(Path.GetFileName(fullRoot), "AirLLM", StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(parentName, "Skai", StringComparison.OrdinalIgnoreCase)
+                || !fullRoot.Equals(expectedFullRoot, StringComparison.OrdinalIgnoreCase))
+                return new(false, "blocked", "The AirLLM runtime path is not Skai's managed optional-runtime folder.");
+            if (!Directory.Exists(fullRoot)) return new(true, "not-installed", null);
+
+            var directory = new DirectoryInfo(fullRoot);
+            if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                return new(false, "blocked", "The AirLLM runtime folder is a link or reparse point, so Skai left it untouched.");
+
+            Directory.Delete(fullRoot, recursive: true);
+            AirLlmProvider.InvalidateRuntimeStatusCache();
+            return new(true, "removed", null);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new(false, "failed", error.Message);
+        }
+    }
+
     public async Task InstallAsync(Action<string> reportProgress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reportProgress);
@@ -12,7 +48,7 @@ public sealed class AirLlmRuntimeInstaller
         var requirements = Path.Combine(packageDirectory, "requirements.txt");
         if (!File.Exists(requirements)) throw new FileNotFoundException("Skai's AirLLM dependency list is missing.", requirements);
 
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create), "Skai", "AirLLM");
+        var root = GetManagedInstallRoot();
         var venv = Path.Combine(root, "venv");
         Directory.CreateDirectory(root);
         var python = OperatingSystem.IsWindows() ? "python" : "python3";
@@ -86,3 +122,5 @@ public sealed class AirLlmRuntimeInstaller
             ?? throw new DirectoryNotFoundException("The optional AirLLM installer files are unavailable in this Skai package.");
     }
 }
+
+public sealed record AirLlmRemovalResult(bool Removed, string Status, string? Error);

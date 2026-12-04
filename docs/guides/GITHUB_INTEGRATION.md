@@ -1,13 +1,16 @@
 # GitHub connection and repository workflow
 
-Skai Desktop exposes GitHub sign-in, repository selection/manual resolution,
-clone-as-project, and guarded commit/push in its Coding Agent workspace. It
-requires a real GitHub App Client ID configured by the distributor or entered
-in Settings → GitHub; the app owner must enable Device Flow and grant the
-minimum required repository permissions. Credentials are stored through the
-platform credential store when available.
+Skai Desktop exposes credential-safe GitHub readiness and device-flow setup in
+Settings → Integrations, plus a connection-gated repository browser in Projects.
+Local Git review/commit/push remains available in Coding. Connected users can
+explicitly clone a selected repository into a new local project; live-account
+acceptance remains separate from this bounded implementation.
 
-Skai Desktop connects directly to GitHub from the desktop app. The GitHub access and refresh tokens are kept in the operating system credential store. Repository browsing, cloning, and pushing happen only when the user asks for them.
+Skai Desktop connects directly to GitHub from the desktop app. The currently
+implemented access token is kept in the operating system credential store;
+refresh-token persistence and renewal remain a planned acceptance slice.
+Repository browsing, cloning, and pushing happen only when the user asks for
+them.
 
 ## Configure the app once
 
@@ -21,12 +24,36 @@ organization and grant it access to the repositories they want to use.
 
 The app requests offline_access so expiring GitHub App user tokens can be refreshed. The client ID must belong to a GitHub App with Device flow enabled.
 
-## Use it
+## Current shipped workflow
 
-1. Open Settings → GitHub, enter the app client ID if the build has not preconfigured it, and choose Connect.
-2. Approve the app on GitHub using the one-time device code.
-3. Open GitHub repositories, choose a repository, and choose its local parent folder. Skai Desktop clones it and adds it as a Coding Agent project.
-4. Ask the Coding Agent to make changes. Use Push to owner/repository or `/push <commit message>` to open a review of the current branch and changed file list, then explicitly commit and push after checking the paths and commit message. The reviewed status and contents are fingerprinted; if the repository changes before confirmation, the push is rejected and the review must be reopened.
+1. Open Settings → Integrations and enter the GitHub App public Client ID. It is
+   stored in ordinary settings because it is not a secret; no client secret is
+   requested.
+2. Click **Connect GitHub**. Skai starts device authorization in Agent Host,
+   opens the approved GitHub verification URL, and shows the short user code.
+   Polling stays in Agent Host; on success only the access token is written to
+   protected OS credential storage. Canceling or a failed poll clears the local
+   pending session.
+3. Open Projects → GitHub repositories. When GitHub is not connected, the page
+   explains the missing setup and provides a retry/open-Integrations action.
+4. When a connection exists, the browser shows a bounded repository summary and
+   offers **Open on GitHub** or **Clone as project**. For cloning, choose an
+   existing destination parent folder. Agent Host re-resolves the selected
+   repository through the authorized account, clones it with the host-side
+   credential, saves a local project with the GitHub full name, and opens the
+   Coding workspace. A running clone can be cancelled from the progress banner.
+5. Use Coding for local Git review, commit, push, and pull-request workflows.
+   The reviewed status and contents are fingerprinted; if the repository
+   changes before confirmation, the push is rejected and the review must be
+   reopened.
+
+## Planned follow-up
+
+Live device-flow consent/denial, refresh-token lifecycle, and the full
+clone-as-project journey will be accepted only after consent, access-denial,
+cancellation, partial-clone cleanup, destination conflict, retry, and
+isolated-repository checks are available. Do not use a production repository as
+a fixture.
 
 The push action stages all changes Git sees in that repository, including untracked files not excluded by `.gitignore`. The review dialog shows changed paths, not a line-by-line diff. Review file contents and exclude local-only data before confirming. Commits are made locally before network push; if push fails, the local commit remains and the current branch can be retried after checking its status.
 

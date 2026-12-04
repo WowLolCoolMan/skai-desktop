@@ -53,6 +53,10 @@ async function evaluate(expression) {
   return result.result?.value;
 }
 
+function parseEvaluatedJson(value) {
+  return typeof value === "string" ? JSON.parse(value) : value;
+}
+
 async function callFunction(functionDeclaration, args = []) {
   // Keep inspected values in CDP's structured arguments; never splice them into JavaScript source.
   const windowResult = await command("Runtime.evaluate", { expression: "window", returnByValue: false });
@@ -147,6 +151,23 @@ async function main() {
     await command("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35, nativeVirtualKeyCode: 35 });
   }
   const largeTextPreference = JSON.parse(await evaluate(`(() => { const slider = document.querySelector('.appearance-options input[aria-label="Text size"]'); return JSON.stringify({ ...${JSON.stringify(largeTextSetup)}, value: slider?.value, output: slider?.parentElement?.querySelector('output')?.textContent, rootScale: document.documentElement.dataset.textScale, computedScale: getComputedStyle(document.documentElement).getPropertyValue('--skai-text-scale').trim() }); })()`));
+  const settingsModalSetupValue = await evaluate(`(() => { const panel = document.querySelector('.settings-overlay-panel'); if (!panel) return JSON.stringify({ available: false }); const focusable = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')].filter((element) => element.offsetParent !== null); if (focusable.length < 2) return JSON.stringify({ available: false, focusableCount: focusable.length }); focusable.at(-1).focus(); return JSON.stringify({ available: true, focusableCount: focusable.length }); })()`);
+  const settingsModalSetup = typeof settingsModalSetupValue === "string" ? JSON.parse(settingsModalSetupValue) : settingsModalSetupValue;
+  let settingsModal = { ...settingsModalSetup, forwardWrap: false, reverseWrap: false, escapeCloses: false };
+  if (settingsModalSetup.available) {
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+    const forwardWrap = parseEvaluatedJson(await evaluate(`(() => { const panel = document.querySelector('.settings-overlay-panel'); const focusable = [...(panel?.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') ?? [])].filter((element) => element.offsetParent !== null); return JSON.stringify(Boolean(focusable.length && document.activeElement === focusable[0])); })()`));
+    await evaluate(`(() => { const panel = document.querySelector('.settings-overlay-panel'); const focusable = [...(panel?.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') ?? [])].filter((element) => element.offsetParent !== null); focusable[0]?.focus(); })()`);
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", modifiers: 8, windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", modifiers: 8, windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
+    const reverseWrap = parseEvaluatedJson(await evaluate(`(() => { const panel = document.querySelector('.settings-overlay-panel'); const focusable = [...(panel?.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') ?? [])].filter((element) => element.offsetParent !== null); return JSON.stringify(Boolean(focusable.length && document.activeElement === focusable.at(-1))); })()`));
+    await evaluate(`(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))()`);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const escapeClosesValue = await evaluate(`!document.querySelector('.settings-overlay-panel')`);
+    const escapeCloses = escapeClosesValue === true || escapeClosesValue === "true";
+    settingsModal = { ...settingsModalSetup, forwardWrap, reverseWrap, escapeCloses };
+  }
   const largeTextActions = JSON.parse(await evaluate(`(() => { const root = document.documentElement; const previousScale = root.dataset.textScale; const previousTextSize = root.style.getPropertyValue('--skai-text-scale'); root.dataset.textScale = 'large'; root.style.setProperty('--skai-text-scale', '2'); const fixture = document.createElement('div'); fixture.style.cssText = 'position:fixed;left:-10000px;top:0'; fixture.innerHTML = '<div class="sidebar-history-row"><button class="sidebar-history-menu-trigger" aria-label="History actions"></button></div><div class="sidebar-project-tree-row"><button class="sidebar-project-menu-trigger" aria-label="Project actions"></button><button class="sidebar-project-new-thread" aria-label="New project thread"></button></div><div class="workspace-tab"><button class="workspace-tab-select">Project</button><button class="workspace-tab-close" aria-label="Close tab"></button></div>'; document.body.append(fixture); const actions = [...fixture.querySelectorAll('.sidebar-history-menu-trigger,.sidebar-project-menu-trigger,.sidebar-project-new-thread,.workspace-tab-close')].map((button) => { const style = getComputedStyle(button); const bounds = button.getBoundingClientRect(); return { className: button.className, opacity: Number(style.opacity), pointerEvents: style.pointerEvents, width: bounds.width, height: bounds.height }; }); const largeTextActionsAvailable = actions.length === 4 && actions.every((action) => action.opacity >= 0.99 && action.pointerEvents === 'auto' && action.width >= 32 && action.height >= 32); fixture.remove(); if (previousScale === undefined) delete root.dataset.textScale; else root.dataset.textScale = previousScale; if (previousTextSize) root.style.setProperty('--skai-text-scale', previousTextSize); else root.style.removeProperty('--skai-text-scale'); return JSON.stringify({ largeTextActionsAvailable, actions }); })()`));
   currentPhase = "checking platform shortcut labels and menu alignment";
   console.log(`Accessibility smoke: ${currentPhase}`);
@@ -172,13 +193,22 @@ async function main() {
     if (existing) existing.routes.push(result.route);
     else incompleteByNode.set(key, { id: check.id, impact: check.impact, help: check.help, routes: [result.route], target: node.target, summary: node.summary, backgrounds: node.backgrounds ?? [] });
   }
-  const incomplete = [...incompleteByNode.values()];
+  const incomplete = [...incompleteByNode.values()].map((item) => {
+    const targetText = item.target.join(" ");
+    const decorativeContrast = item.id === "color-contrast"
+      && (/aria-hidden/i.test(targetText) || /marketplace-reference-check|pet-workshop-(optional-callout|action-icon)/i.test(targetText)
+        || /only non-text characters/i.test(item.summary ?? ""));
+    return { ...item, classification: decorativeContrast ? "decorative-heuristic" : "actionable-review" };
+  });
+  const decorativeIncomplete = incomplete.filter((item) => item.classification === "decorative-heuristic");
+  const actionableIncomplete = incomplete.filter((item) => item.classification === "actionable-review");
   const critical = violations.filter((item) => item.impact === "critical");
   const serious = violations.filter((item) => item.impact === "serious");
-  console.log(JSON.stringify({ routesInspected: results.length, wcagViolations: violations.length, serious: serious.length, critical: critical.length, keyboard, motion, largeTextPreference, largeTextActions, menuShortcuts, popups, violations, incompleteChecks: results.reduce((sum, result) => sum + result.incomplete.length, 0), uniqueIncompletePatterns: incomplete.length, incomplete }, null, 2));
+  console.log(JSON.stringify({ routesInspected: results.length, wcagViolations: violations.length, serious: serious.length, critical: critical.length, keyboard, motion, largeTextPreference, settingsModal, largeTextActions, menuShortcuts, popups, violations, incompleteChecks: results.reduce((sum, result) => sum + result.incomplete.length, 0), uniqueIncompletePatterns: incomplete.length, incompleteSummary: { decorativeHeuristics: decorativeIncomplete.length, actionableReview: actionableIncomplete.length }, incomplete }, null, 2));
   if (keyboard.skipLink !== true || keyboard.skipFocusWorks !== true || keyboard.mainLandmark !== true || keyboard.focusableCount < 1 || keyboard.clippedFocusRingWorks !== true) throw new Error(`Keyboard navigation landmarks or clipped focus ring failed: ${JSON.stringify(keyboard)}`);
   if (!motion.preference || !motion.explicitFullMotion && !motion.duration.split(",").some((duration) => Number.parseFloat(duration) <= 0.01)) throw new Error(`Reduced-motion preference was not applied: ${JSON.stringify(motion)}`);
   if (!largeTextActions.largeTextActionsAvailable) throw new Error(`Hover-only actions became hidden or too small at 200% text scale: ${JSON.stringify(largeTextActions)}`);
+  if (settingsModal.available && (!settingsModal.forwardWrap || !settingsModal.reverseWrap || !settingsModal.escapeCloses)) throw new Error(`Settings modal focus boundary failed: ${JSON.stringify(settingsModal)}`);
   if (!largeTextPreference.supported || largeTextPreference.min !== "80" || largeTextPreference.max !== "200" || largeTextPreference.value !== "200" || largeTextPreference.output !== "200%" || largeTextPreference.rootScale !== "large" || Number(largeTextPreference.computedScale) < 2) throw new Error(`The appearance setting did not apply 200% text scale: ${JSON.stringify(largeTextPreference)}`);
   if (!menuShortcuts.hostPlatformLabelWorks || !menuShortcuts.macModifierLabelsWork || !menuShortcuts.macAccessibleLabelsWork || !menuShortcuts.rightAligned || !menuShortcuts.tabPlatformLabelsWork || !menuShortcuts.tabAccessibleLabelsWork || !menuShortcuts.tabMenu.aligned) throw new Error(`Platform shortcut labels or menu alignment failed: ${JSON.stringify(menuShortcuts)}`);
   if (!popups.skipped && (!popups.modelPicker.controlsValid || popups.modelPicker.popupType !== "dialog" || !popups.overflowMenu.controlsValid || popups.overflowMenu.popupType !== "menu")) throw new Error(`Expanded popover accessibility relationships failed: ${JSON.stringify(popups)}`);

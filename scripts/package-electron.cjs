@@ -118,7 +118,12 @@ run("dotnet", ["publish", path.join("services", "agent-host", "SkaiDesktop.Agent
 const airLlmWorkerSource = path.join(root, "services", "airllm");
 const airLlmWorkerTarget = path.join(hostRoot, "airllm");
 if (!fs.existsSync(path.join(airLlmWorkerSource, "skai_airllm.py"))) throw new Error("The AirLLM worker is missing from services/airllm.");
-fs.cpSync(airLlmWorkerSource, airLlmWorkerTarget, { recursive: true, force: true });
+fs.mkdirSync(airLlmWorkerTarget, { recursive: true });
+for (const file of ["requirements.txt", "skai_airllm.py"]) {
+  const source = path.join(airLlmWorkerSource, file);
+  if (!fs.existsSync(source)) throw new Error(`The AirLLM Marketplace seam file is missing: ${source}`);
+  fs.copyFileSync(source, path.join(airLlmWorkerTarget, file));
+}
 const diffusersWorkerSource = path.join(root, "services", "diffusers");
 const diffusersWorkerTarget = path.join(hostRoot, "diffusers");
 if (!fs.existsSync(path.join(diffusersWorkerSource, "skai_diffusers.py")) || !fs.existsSync(path.join(diffusersWorkerSource, "requirements.txt"))) throw new Error("The optional local image workers are missing from services/diffusers.");

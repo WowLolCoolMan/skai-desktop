@@ -225,7 +225,11 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
       };
       if (restoredTab !== activeTab) setWorkspaceTabs([restoredTab]);
     }
-    const conversation = restoredTab.conversationId ? chat.conversations.find((item) => item.id === restoredTab.conversationId) : undefined;
+    const conversation = restoredTab.conversationId
+      ? chat.conversations.find((item) => item.id === restoredTab.conversationId)
+      : restoredTab.projectId
+        ? chat.conversations.find((item) => item.projectId === restoredTab.projectId && (item.mode ?? "ChatBot") === "Coding Agent")
+        : undefined;
     if (conversation) {
       const mode = conversation.mode === "Coding Agent" ? "Coding Agent" : "ChatBot";
       setAgentModeState(mode);

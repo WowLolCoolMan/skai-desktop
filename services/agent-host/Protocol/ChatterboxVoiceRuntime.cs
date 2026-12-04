@@ -61,6 +61,37 @@ internal static class ChatterboxVoiceRuntime
         lock (StateGate) return new { installed = IsInstalled, status = IsInstalled ? "installed" : installState, step = installStep, error = installError };
     }
 
+    public static object RemoveInstall()
+    {
+        lock (StateGate)
+        {
+            if (installTask is { IsCompleted: false }) return new { removed = false, status = "busy", error = "Chatterbox Nano is still installing." };
+            if (!Directory.Exists(Root)) return new { removed = true, status = "not-installed", error = (string?)null };
+            if (!WorkerGate.Wait(0)) return new { removed = false, status = "busy", error = "Chatterbox Nano is being used for speech." };
+            try
+            {
+                StopWorker();
+                var fullRoot = Path.GetFullPath(Root);
+                var expectedParent = Path.GetFullPath(Environment.GetEnvironmentVariable("SKAI_VOICE_ROOT") is { Length: > 0 } isolated
+                    ? isolated
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Skai", "Voice"));
+                if (!string.Equals(Path.GetFileName(fullRoot), "ChatterboxNano", StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(Path.GetDirectoryName(fullRoot), expectedParent, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                    throw new IOException("Refusing to remove Chatterbox Nano data outside its registered voice runtime folder.");
+                var directory = new DirectoryInfo(fullRoot);
+                if (directory.LinkTarget is not null || (directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Refusing to remove a linked Chatterbox Nano runtime directory.");
+                Directory.Delete(fullRoot, recursive: true);
+                installState = "not-installed";
+                installStep = "";
+                installError = null;
+                verifiedModelFiles = false;
+                return new { removed = true, status = "not-installed", error = (string?)null };
+            }
+            finally { WorkerGate.Release(); }
+        }
+    }
+
     public static async Task<string> SynthesizeDataUrlAsync(string text, double rate, int expressiveness)
     {
         if (!IsInstalled) throw new InvalidOperationException("Install Chatterbox Nano from Marketplace before selecting it for speech.");

@@ -1,7 +1,10 @@
 import { NavIcon, type NavIconName } from "../../components/ui/NavIcon";
 import type { MarketplaceSection } from "./MarketplacePage";
 
-const embeddedSections: MarketplaceSection[] = ["Models", "Voices", "Image workflows", "Installed"];
+// The unified Marketplace owns optional local runtime installers too. Keep Tools
+// in the embedded hub so AirLLM and REA are discoverable beside model search,
+// without promoting either runtime into the default provider surface.
+const embeddedSections: MarketplaceSection[] = ["Models", "Voices", "Image workflows", "Tools", "Installed"];
 const sectionIcons: Record<MarketplaceSection, NavIconName> = {
   Discover: "sparkle", Models: "model", "Image models": "image", Voices: "activity",
   "Image workflows": "image", Skills: "sparkle", Tools: "terminal", Installed: "memory", Updates: "memory",
@@ -22,7 +25,7 @@ export function MarketplaceNavigation({ section, embedded, installedCount, setSe
     <div className="marketplace-nav-heading"><span>Browse</span><small>{embedded ? "Embedded" : "Skai catalog"}</small></div>
     <nav className="marketplace-sections" aria-label="Marketplace sections">
       {sections.map((item) => (
-        <button key={item} className={(section === item || (item === "Installed" && section === "Updates")) ? "is-active" : ""} type="button" aria-current={(section === item || (item === "Installed" && section === "Updates")) ? "page" : undefined} onClick={() => { setSection(item); setQuery(""); onSectionChange?.(item); }}><NavIcon name={sectionIcons[item]} /><span>{item === "Installed" ? "Installed & updates" : item}</span>{item === "Installed" && <small>{installedCount}</small>}</button>
+        <button key={item} className={(section === item || (item === "Installed" && section === "Updates")) ? "is-active" : ""} type="button" aria-current={(section === item || (item === "Installed" && section === "Updates")) ? "page" : undefined} onClick={() => { setSection(item); setQuery(""); if (!(embedded && item === "Tools")) onSectionChange?.(item); }}><NavIcon name={sectionIcons[item]} /><span>{item === "Installed" ? "Installed & updates" : item}</span>{item === "Installed" && <small>{installedCount}</small>}</button>
       ))}
     </nav>
     <div className="marketplace-nav-note"><span className="marketplace-nav-note-dot" /><div><strong>Everything stays local</strong><small>Review source, runtime, and permissions before installing.</small></div></div>

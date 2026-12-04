@@ -63,11 +63,20 @@ public static partial class AgentHostLoop
                 suppressPersonaContinuity = true,
                 messages = new[] { new ChatMessage("system", pass.SystemPrompt), new ChatMessage("user", pass.UserPrompt) },
             }, JsonOptions);
-            var response = await CompleteChatAsync(new AgentRequest(ProtocolVersion, $"{request.Id}-{pass.Name}", "chat.complete", parameters)).ConfigureAwait(false);
-            var content = response.Result is null ? null : JsonSerializer.SerializeToElement(response.Result, JsonOptions) is var result && result.TryGetProperty("content", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
+            AgentResponse? response = null;
+            Exception? responseFailure = null;
+            try
+            {
+                response = await CompleteChatAsync(new AgentRequest(ProtocolVersion, $"{request.Id}-{pass.Name}", "chat.complete", parameters)).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                responseFailure = error;
+            }
+            var content = response?.Result is null ? null : JsonSerializer.SerializeToElement(response.Result, JsonOptions) is var result && result.TryGetProperty("content", out var text) && text.ValueKind == JsonValueKind.String ? text.GetString() : null;
             // A structured response can be empty when a local model spends its budget or
             // struggles with a large evidence window. Retry that pass once with bounded evidence.
-            var coerced = response.Ok && content is not null
+            var coerced = response?.Ok == true && content is not null
                 ? PersonaProfileDrafting.CoerceFields(content, pass.Fields)
                 : pass.Fields.ToDictionary(field => field, _ => string.Empty, StringComparer.Ordinal);
             if (coerced.Values.All(string.IsNullOrWhiteSpace))
@@ -86,12 +95,19 @@ public static partial class AgentHostLoop
                     suppressPersonaContinuity = true,
                     messages = new[] { new ChatMessage("system", retryPass.SystemPrompt), new ChatMessage("user", retryPass.UserPrompt) },
                 }, JsonOptions);
-                var retry = await CompleteChatAsync(new AgentRequest(ProtocolVersion, $"{request.Id}-{retryPass.Name}", "chat.complete", retryParameters)).ConfigureAwait(false);
-                var retryContent = retry.Result is null ? null : JsonSerializer.SerializeToElement(retry.Result, JsonOptions) is var retryResult && retryResult.TryGetProperty("content", out var retryText) && retryText.ValueKind == JsonValueKind.String ? retryText.GetString() : null;
-                if (retry.Ok && retryContent is not null)
-                    coerced = PersonaProfileDrafting.CoerceFields(retryContent, pass.Fields);
+                try
+                {
+                    var retry = await CompleteChatAsync(new AgentRequest(ProtocolVersion, $"{request.Id}-{retryPass.Name}", "chat.complete", retryParameters)).ConfigureAwait(false);
+                    var retryContent = retry.Result is null ? null : JsonSerializer.SerializeToElement(retry.Result, JsonOptions) is var retryResult && retryResult.TryGetProperty("content", out var retryText) && retryText.ValueKind == JsonValueKind.String ? retryText.GetString() : null;
+                    if (retry.Ok && retryContent is not null)
+                        coerced = PersonaProfileDrafting.CoerceFields(retryContent, pass.Fields);
+                }
+                catch (Exception retryError)
+                {
+                    failures.Add($"{pass.Name}: compact retry failed ({retryError.Message})");
+                }
                 if (coerced.Values.All(string.IsNullOrWhiteSpace))
-                    failures.Add($"{pass.Name}: compact retry returned no usable fields ({response.Error?.Message ?? "invalid or empty structured reply"})");
+                    failures.Add($"{pass.Name}: no model fields were usable; evidence fallback applied ({responseFailure?.Message ?? response?.Error?.Message ?? "invalid or empty structured reply"})");
             }
             // Keep the profile usable when a small local model fills only one JSON key or spends
             // its budget thinking. Missing values are deliberately evidence-labelled, not guessed.

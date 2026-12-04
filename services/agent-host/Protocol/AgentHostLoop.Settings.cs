@@ -48,6 +48,7 @@ public static partial class AgentHostLoop
             codingModelProvider = settings.CodingModelProvider,
             codingModelSizeBytes = settings.CodingModelSizeBytes,
             codingModelContextLength = settings.CodingModelContextLength,
+            airLlmAutoFallbackEnabled = settings.AirLlmAutoFallbackEnabled,
             ollamaContextWindowTokens = settings.OllamaContextWindowTokens,
             localRamBudgetBytes = settings.LocalRamBudgetBytes,
             localGpuBudgetBytes = settings.LocalGpuBudgetBytes,
@@ -63,6 +64,7 @@ public static partial class AgentHostLoop
             chatRetentionDays = settings.ChatRetentionDays,
             taskRetentionDays = settings.TaskRetentionDays,
             taskLogRetentionDays = settings.TaskLogRetentionDays,
+            githubAppClientId = settings.GitHubAppClientId,
             presets = settings.SavedPresets.Select(preset => new { id = preset.Id, name = preset.Name }).ToArray(),
         });
     }
@@ -156,6 +158,8 @@ public static partial class AgentHostLoop
                 else if (codingContext.TryGetInt32(out var tokens) && tokens is >= 0 and <= 16_777_216) settings.CodingModelContextLength = tokens;
                 else throw new InvalidOperationException("The coding model context length is invalid.");
             }
+            if (parameters.TryGetProperty("airLlmAutoFallbackEnabled", out var airLlmFallback) && airLlmFallback.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                settings.AirLlmAutoFallbackEnabled = airLlmFallback.GetBoolean();
             if (parameters.TryGetProperty("ollamaContextWindowTokens", out var contextWindow) && contextWindow.TryGetInt32(out var contextTokens))
             {
                 if (contextTokens is not (0 or 32_768 or 131_072 or 1_048_576))
@@ -200,9 +204,16 @@ public static partial class AgentHostLoop
                 settings.TaskRetentionDays = ValidateRetentionDays(taskDays, "Task");
             if (parameters.TryGetProperty("taskLogRetentionDays", out var taskLogRetention) && taskLogRetention.TryGetInt32(out var taskLogDays))
                 settings.TaskLogRetentionDays = ValidateRetentionDays(taskLogDays, "Task log");
+            if (parameters.TryGetProperty("githubAppClientId", out var githubClientId) && githubClientId.ValueKind == JsonValueKind.String)
+            {
+                var value = githubClientId.GetString()?.Trim() ?? "";
+                if (value.Length > 80 || value.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('.' or '_' or '-')))
+                    throw new InvalidOperationException("The GitHub App client ID is invalid.");
+                settings.GitHubAppClientId = value;
+            }
         }
         store.Save(settings);
-        return new(ProtocolVersion, request.Id, true, new { endpoint = settings.Endpoint, model = settings.Model, provider = settings.ModelProvider, comfyEndpoint = settings.ComfyEndpoint, imageWorkflow = settings.ImageWorkflow, threeDWorkflow = settings.ThreeDWorkflow, subagentModel = settings.SubagentModel, subagentModelProvider = settings.SubagentModelProvider, subagentModelSizeBytes = settings.SubagentModelSizeBytes, subagentModelContextLength = settings.SubagentModelContextLength, codingModel = settings.CodingModel, codingModelProvider = settings.CodingModelProvider, codingModelSizeBytes = settings.CodingModelSizeBytes, codingModelContextLength = settings.CodingModelContextLength, ollamaContextWindowTokens = settings.OllamaContextWindowTokens, localRamBudgetBytes = settings.LocalRamBudgetBytes, localGpuBudgetBytes = settings.LocalGpuBudgetBytes, themeMode = settings.ThemeMode, accentColor = settings.AccentColor, interfaceDensity = settings.InterfaceDensity, backdropPreset = settings.BackdropPreset, reduceMotion = settings.ReduceMotion, developerMode = settings.DeveloperMode, memoryInjectionEnabled = settings.MemoryInjectionEnabled, smartPromptRewritingEnabled = settings.SmartPromptRewritingEnabled, personaConversationRetentionMinutes = settings.PersonaConversationRetentionMinutes, chatRetentionDays = settings.ChatRetentionDays, taskRetentionDays = settings.TaskRetentionDays, taskLogRetentionDays = settings.TaskLogRetentionDays, presets = settings.SavedPresets.Select(preset => new { id = preset.Id, name = preset.Name }).ToArray() });
+        return new(ProtocolVersion, request.Id, true, new { endpoint = settings.Endpoint, model = settings.Model, provider = settings.ModelProvider, comfyEndpoint = settings.ComfyEndpoint, imageWorkflow = settings.ImageWorkflow, threeDWorkflow = settings.ThreeDWorkflow, subagentModel = settings.SubagentModel, subagentModelProvider = settings.SubagentModelProvider, subagentModelSizeBytes = settings.SubagentModelSizeBytes, subagentModelContextLength = settings.SubagentModelContextLength, codingModel = settings.CodingModel, codingModelProvider = settings.CodingModelProvider, codingModelSizeBytes = settings.CodingModelSizeBytes, codingModelContextLength = settings.CodingModelContextLength, airLlmAutoFallbackEnabled = settings.AirLlmAutoFallbackEnabled, ollamaContextWindowTokens = settings.OllamaContextWindowTokens, localRamBudgetBytes = settings.LocalRamBudgetBytes, localGpuBudgetBytes = settings.LocalGpuBudgetBytes, themeMode = settings.ThemeMode, accentColor = settings.AccentColor, interfaceDensity = settings.InterfaceDensity, backdropPreset = settings.BackdropPreset, reduceMotion = settings.ReduceMotion, developerMode = settings.DeveloperMode, memoryInjectionEnabled = settings.MemoryInjectionEnabled, smartPromptRewritingEnabled = settings.SmartPromptRewritingEnabled, personaConversationRetentionMinutes = settings.PersonaConversationRetentionMinutes, chatRetentionDays = settings.ChatRetentionDays, taskRetentionDays = settings.TaskRetentionDays, githubAppClientId = settings.GitHubAppClientId, presets = settings.SavedPresets.Select(preset => new { id = preset.Id, name = preset.Name }).ToArray() });
     }
 
     private static int ValidateRetentionDays(int days, string label) => days is 0 or 7 or 30 or 90 or 365

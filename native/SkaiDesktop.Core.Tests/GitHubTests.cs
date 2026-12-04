@@ -122,6 +122,23 @@ internal static class GitHubTests
             new GitWorkspaceFileChange("??", "src/app.cs")
         ]);
         Check(unsafeGitPaths.Count == 3 && unsafeGitPaths.Contains(".env.production") && unsafeGitPaths.Contains("config/credentials.json") && unsafeGitPaths.Contains("certs/client.p12"), "GitHub commit safety blocks secret-like paths");
+        if (OperatingSystem.IsWindows())
+        {
+            var cloneParent = Path.Combine(Path.GetTempPath(), "skai-github-clone-cancel-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(cloneParent);
+            var destination = Path.Combine(cloneParent, "cancel-fixture");
+            try
+            {
+                Directory.CreateDirectory(destination);
+                await File.WriteAllTextAsync(Path.Combine(destination, "partial.txt"), "partial clone");
+                GitHubWorkspaceService.CleanupIncompleteCloneForTest(destination, cloneParent);
+                Check(!Directory.Exists(destination), "GitHub clone cleanup removes the disposable partial destination");
+            }
+            finally
+            {
+                try { Directory.Delete(cloneParent, recursive: true); } catch { }
+            }
+        }
         const string repositoryJson = "{\"id\":42,\"full_name\":\"owner/project\",\"name\":\"project\",\"private\":true,\"default_branch\":\"main\",\"description\":\"Demo\",\"updated_at\":\"2026-11-03T12:00:00Z\",\"clone_url\":\"https://github.com/owner/project.git\"}";
         var githubApi = new GitHubApiClient(new HttpClient(new StubHandler((request, _) =>
         {

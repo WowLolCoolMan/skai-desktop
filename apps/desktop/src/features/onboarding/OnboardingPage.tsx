@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Model, Route } from "../../app/types";
 import type { RuntimeHealth } from "../../../shared/contracts";
 import { Button, Card, PageHeader, StatusBadge } from "../../components/ui/Primitives";
+import { isAirLlmProvider } from "../../services/localOnly";
 
 type ChecklistId = "privacy" | "sample";
 type DemoWorkflow = "task" | "git" | "media";
@@ -9,6 +10,7 @@ type OnboardingPageProps = {
   connection: "checking" | "ready" | "error";
   health: RuntimeHealth | null;
   models: Model[];
+  airLlmReady?: boolean | null;
   selectedModel: string;
   provider: string;
   projectCount: number;
@@ -29,25 +31,28 @@ function readProgress(): Set<ChecklistId> {
   } catch { return new Set(); }
 }
 
-export function OnboardingPage({ connection, health, models, selectedModel, provider, projectCount, connectedFolderCount, ramTotalBytes, onNavigate, onSendSample }: OnboardingPageProps) {
+export function OnboardingPage({ connection, health, models, airLlmReady = null, selectedModel, provider, projectCount, connectedFolderCount, ramTotalBytes, onNavigate, onSendSample }: OnboardingPageProps) {
   const [progress, setProgress] = useState(readProgress);
   const [showDemo, setShowDemo] = useState(false);
   const [demoWorkflow, setDemoWorkflow] = useState<DemoWorkflow>("task");
   const [showNavigationGuide, setShowNavigationGuide] = useState(() => localStorage.getItem("skai.onboarding.navigation-guide-dismissed.v1") !== "true");
-  const hasModel = models.length > 0;
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider)), [airLlmReady, models]);
+  const hasModel = visibleModels.length > 0;
   const runtimeReady = connection === "ready";
+  const selectedModelEntry = models.find((item) => item.model === selectedModel);
+  const displaySelectedModel = (isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true ? "optional runtime unavailable" : selectedModel || "configured model";
   const recommendedModel = useMemo(() => {
-    if (!models.length) return null;
-    const selected = models.find((item) => item.model === selectedModel);
+    if (!visibleModels.length) return null;
+    const selected = visibleModels.find((item) => item.model === selectedModel);
     if (selected) return { model: selected, reason: "Your current selection is the safest recommendation because it is already configured." };
-    const candidates = [...models].sort((a, b) => (a.sizeBytes ?? Number.MAX_SAFE_INTEGER) - (b.sizeBytes ?? Number.MAX_SAFE_INTEGER));
+    const candidates = [...visibleModels].sort((a, b) => (a.sizeBytes ?? Number.MAX_SAFE_INTEGER) - (b.sizeBytes ?? Number.MAX_SAFE_INTEGER));
     const small = candidates.find((item) => item.sizeBytes != null && item.sizeBytes < 8 * 1024 ** 3);
     return { model: small ?? candidates[0], reason: small ? "Advisory: the smallest discovered model is a reasonable starting point for this machine." : "Advisory: choose a discovered model and check its memory requirements before loading it." };
-  }, [models, selectedModel]);
+  }, [selectedModel, visibleModels]);
   const complete = new Set<ChecklistId>(progress);
   const checklist = [
     { id: "runtime", title: "Connect the local agent", detail: connection === "ready" ? "Agent Host is responding." : connection === "checking" ? "Checking the local runtime…" : "The local agent is not connected yet.", done: runtimeReady, action: connection === "error" ? "Retry in Settings" : "Runtime details", route: "settings" as Route },
-    { id: "model", title: "Choose a chat model", detail: hasModel ? `${models.length} local model${models.length === 1 ? "" : "s"} discovered · ${provider}` : "No local models have been discovered yet.", done: hasModel, action: "Browse models", route: "models" as Route },
+    { id: "model", title: "Choose a chat model", detail: hasModel ? `${visibleModels.length} local model${visibleModels.length === 1 ? "" : "s"} discovered · ${(isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true ? "optional runtime unavailable" : provider}` : "No local models have been discovered yet.", done: hasModel, action: "Browse models", route: "models" as Route },
     { id: "workspace", title: "Connect a project folder", detail: connectedFolderCount ? `${connectedFolderCount} connected folder${connectedFolderCount === 1 ? "" : "s"} across ${projectCount} project${projectCount === 1 ? "" : "s"}.` : "Optional for chat. Connect a folder when you want project-aware coding tools.", done: connectedFolderCount > 0, action: "Open projects", route: "projects" as Route },
     { id: "privacy", title: "Review what stays local", detail: "Chat uses your configured local model. Network features such as web search or external integrations are separate capabilities and can send data outside this device when enabled.", done: complete.has("privacy"), action: complete.has("privacy") ? "Reviewed" : "Mark reviewed", route: null },
     { id: "sample", title: "Try a safe sample chat", detail: hasModel ? "Sends one short prompt to the selected chat model. It does not ask for file or project changes." : "Discover a local chat model first. The sample only runs against a model visible to Skai.", done: complete.has("sample"), action: complete.has("sample") ? "Sent" : "Send sample", route: null },
@@ -95,7 +100,7 @@ export function OnboardingPage({ connection, health, models, selectedModel, prov
         <Card className="onboarding-card onboarding-capabilities">
           <div className="onboarding-card-heading"><div><p className="section-kicker">AVAILABLE HERE</p><h2>What Skai can do now</h2></div><StatusBadge tone={runtimeReady ? "success" : "warning"}>{runtimeReady ? "Local agent connected" : connection === "checking" ? "Checking" : "Needs setup"}</StatusBadge></div>
           <ul>{[
-            ["Chat", runtimeReady ? `Ready · ${selectedModel || "configured model"}` : "Connect the local agent to begin"],
+            ["Chat", runtimeReady ? `Ready · ${displaySelectedModel}` : "Connect the local agent to begin"],
             ["Project coding", connectedFolderCount ? `${connectedFolderCount} folder${connectedFolderCount === 1 ? "" : "s"} connected` : "Available after connecting a project folder"],
             ["Image creation", health?.capabilities.includes("image.generate") ? "Local image endpoint is available; check workflow readiness in Images" : "Check Images for local workflow setup"],
             ["Video and music", "Planned · workflows are not enabled yet"],

@@ -242,6 +242,38 @@
   }
 }
 
+/* The editor header is a two-row control group in the split workspace. This
+   keeps the file identity and edit actions independently reachable at every
+   pane width, including restored narrow panes and display scaling. */
+body .app-content-coding .coding-page-active .coding-session-grid.is-chat .coding-project-browser.is-editor-panel .file-editor-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: 6px;
+}
+
+body .app-content-coding .coding-page-active .coding-session-grid.is-chat .coding-project-browser.is-editor-panel .file-editor-heading > .file-editor-heading-copy {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 100%;
+}
+
+body .app-content-coding .coding-page-active .coding-session-grid.is-chat .coding-project-browser.is-editor-panel .file-editor-heading-copy > .ui-button {
+  align-self: flex-start;
+  width: auto;
+}
+
+body .app-content-coding .coding-page-active .coding-session-grid.is-chat .coding-project-browser.is-editor-panel .file-editor-heading > div:not(.file-editor-heading-copy) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
 .app-content-coding .coding-harness-adapters[open] {
   display: grid;
   max-height: min(36vh, 340px);

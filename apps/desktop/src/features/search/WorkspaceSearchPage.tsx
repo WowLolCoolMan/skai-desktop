@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { DesktopConversation, DesktopPersona, DesktopProject, DesktopScheduledTask, DesktopTask } from "../../../shared/contracts";
 import type { MemoryEntry, Model, Route } from "../../app/types";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
+import { isAirLlmProvider } from "../../services/localOnly";
 
 export type WorkspaceSearchResult = {
   id: string;
@@ -49,6 +50,7 @@ type Props = {
   tasks: DesktopTask[];
   scheduledTasks: DesktopScheduledTask[];
   models: Model[];
+  airLlmReady?: boolean | null;
   personas: DesktopPersona[];
   memories: MemoryEntry[];
   references: Array<{ id: string; title: string; source: string; content: string; updatedAtUtc: string }>;
@@ -62,7 +64,7 @@ type Props = {
   onExecuteTask: (id: string) => void;
 };
 
-export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledTasks, models, personas, memories, references, images, onSearchWorkspace, onNavigate, onOpenConversation, onOpenProject, onOpenFile, onTransitionTask, onExecuteTask }: Props) {
+export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledTasks, models, airLlmReady = null, personas, memories, references, images, onSearchWorkspace, onNavigate, onOpenConversation, onOpenProject, onOpenFile, onTransitionTask, onExecuteTask }: Props) {
   const [query, setQuery] = useState(() => localStorage.getItem(QUERY_KEY) ?? "");
   const [filters, setFilters] = useState<SearchFilters>(readFilters);
   const [savedSearches, setSavedSearches] = useState(readSavedSearches);
@@ -74,6 +76,7 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
   const [lastActivityVisit, setLastActivityVisit] = useState(() => Number(localStorage.getItem("skai.workspace-activity.last-visit.v1") ?? 0));
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [busyTask, setBusyTask] = useState<string | null>(null);
+  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider)), [airLlmReady, models]);
 
   useEffect(() => { localStorage.setItem(QUERY_KEY, query); }, [query]);
   useEffect(() => { localStorage.setItem(FILTERS_KEY, JSON.stringify(filters)); }, [filters]);
@@ -110,9 +113,9 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
     for (const reference of references) if (matches(`${reference.title} ${reference.source} ${reference.content}`)) result.push({ id: `reference:${reference.id}`, type: "reference", title: reference.title, detail: `Reference · ${reference.source}`, content: reference.content.slice(0, 260), updatedAt: reference.updatedAtUtc });
     for (const image of images) if (matches(`${image.fileName} ${image.prompt ?? ""}`)) result.push({ id: `image:${image.fileName}`, type: "image", title: image.fileName, detail: "Saved local media", content: image.prompt ?? "", updatedAt: image.createdAt });
     for (const schedule of scheduledTasks) if (matches(`${schedule.prompt} ${schedule.status}`)) result.push({ id: `schedule:${schedule.id}`, type: "schedule", title: schedule.prompt, detail: `Scheduled task · ${schedule.status}`, content: schedule.outcome ?? "", updatedAt: schedule.dueAt, status: schedule.status, conversationId: schedule.conversationId });
-    for (const model of models) if (matches(`${model.displayName ?? ""} ${model.model} ${model.provider ?? ""} ${model.capabilities.join(" ")}`)) result.push({ id: `model:${model.provider}:${model.model}`, type: "model", title: model.displayName || model.model, detail: `${model.provider ?? "Local runtime"} · ${model.capabilities.join(" · ") || "Text generation"}`, content: model.model, model: model.model });
+    for (const model of visibleModels) if (matches(`${model.displayName ?? ""} ${model.model} ${model.provider ?? ""} ${model.capabilities.join(" ")}`)) result.push({ id: `model:${model.provider}:${model.model}`, type: "model", title: model.displayName || model.model, detail: `${model.provider ?? "Local runtime"} · ${model.capabilities.join(" · ") || "Text generation"}`, content: model.model, model: model.model });
     return result;
-  }, [conversations, images, memories, models, personas, projects, query, references, scheduledTasks, tasks]);
+  }, [conversations, images, memories, personas, projects, query, references, scheduledTasks, tasks, visibleModels]);
 
   const filteredResults = useMemo(() => {
     const merged = [...remoteResults, ...localResults].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index).filter((item) => matchesText(item, query));
@@ -191,7 +194,7 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
         <label>Type<select value={filters.type} onChange={(event) => updateFilter("type", event.target.value)}><option value="all">All content</option>{["chat", "project", "file", "task", "schedule", "skill", "persona", "memory", "reference", "image", "model"].map((item) => <option key={item} value={item}>{titleCase(item)}</option>)}</select></label>
         <label>Project<select value={filters.project} onChange={(event) => updateFilter("project", event.target.value)}><option value="all">All projects</option>{projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>Date<select value={filters.date} onChange={(event) => updateFilter("date", event.target.value)}><option value="all">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select></label>
-        <label>Model<select value={filters.model} onChange={(event) => updateFilter("model", event.target.value)}><option value="all">Any model</option>{models.map((item) => <option key={`${item.provider}:${item.model}`} value={item.model}>{item.displayName || item.model}</option>)}</select></label>
+        <label>Model<select value={filters.model} onChange={(event) => updateFilter("model", event.target.value)}><option value="all">Any model</option>{visibleModels.map((item) => <option key={`${item.provider}:${item.model}`} value={item.model}>{item.displayName || item.model}</option>)}</select></label>
         <label>Status<select value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}><option value="all">Any status</option>{[...new Set([...tasks.map((item) => item.status), ...scheduledTasks.map((item) => item.status)])].sort().map((item) => <option key={item} value={item}>{titleCase(item)}</option>)}</select></label>
       </Card>
       <div className="workspace-search-results-heading"><strong>{query.trim().length < 2 ? "Start with a search" : searching ? "Searching your workspace…" : `${filteredResults.length} result${filteredResults.length === 1 ? "" : "s"}`}</strong><span>Files are matched by name and path; their contents stay unopened.</span></div>

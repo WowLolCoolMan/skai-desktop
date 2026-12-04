@@ -236,7 +236,7 @@ export function MarketplaceCatalogBrowser({
                           })()}
                           {selected.adapter === "local-voice-chatterbox" && (() => {
                             const installed = localStorage.getItem("skai.voice.chatterboxInstalled") === "true";
-                            return <div className="plugins-detail-actions"><Button variant="primary" type="button" disabled={voiceBusy || installed} onClick={() => onInstallVoice(selected)}>{installed ? "Installed · Chatterbox Nano ready" : voiceBusy ? "Preparing about 2 GB of local weights…" : "Install Chatterbox Nano · ~1.9 GB"}</Button></div>;
+                            return <div className="plugins-detail-actions"><Button variant={installed ? "secondary" : "primary"} type="button" disabled={voiceBusy} onClick={() => onInstallVoice(selected)}>{installed ? voiceBusy ? "Removing Chatterbox Nano…" : "Remove Chatterbox Nano and free local storage" : voiceBusy ? "Preparing about 2 GB of local weights…" : "Install Chatterbox Nano · ~1.9 GB"}</Button></div>;
                           })()}
                           {selected.adapter === "local-voice-pocket-tts" && (() => {
                             const installed = localStorage.getItem("skai.voice.pocketTtsInstalled") === "true";

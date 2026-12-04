@@ -79,5 +79,24 @@ public static partial class AgentHostLoop
         public void Fail(string message) { lock (gate) { State = "failed"; Error = string.IsNullOrWhiteSpace(message) ? "Marketplace model download failed." : message[..Math.Min(message.Length, 400)]; } }
     }
 
+    private sealed class GitHubCloneOperation(string id, long repositoryId, CancellationTokenSource cancellation)
+    {
+        private readonly object gate = new();
+        public string Id { get; } = id;
+        public long RepositoryId { get; } = repositoryId;
+        public CancellationTokenSource Cancellation { get; } = cancellation;
+        public string State { get; private set; } = "running";
+        public string? Error { get; private set; }
+        public string? Repository { get; private set; }
+        public string? ProjectId { get; private set; }
+        public string? ProjectName { get; private set; }
+        public string? FolderPath { get; private set; }
+        public List<string> Progress { get; } = [];
+        public void AddProgress(string? message) { if (!string.IsNullOrWhiteSpace(message)) lock (gate) { if (Progress.Count < 32) Progress.Add(message[..Math.Min(message.Length, 240)]); } }
+        public void Complete(string repository, string projectId, string projectName, string folderPath) { lock (gate) { if (State != "running") return; Repository = repository; ProjectId = projectId; ProjectName = projectName; FolderPath = folderPath; State = "completed"; } }
+        public void Cancelled() { lock (gate) { if (State == "running") State = "cancelled"; } }
+        public void Fail(string message) { lock (gate) { if (State != "running") return; State = "failed"; Error = string.IsNullOrWhiteSpace(message) ? "GitHub repository clone failed." : message[..Math.Min(message.Length, 400)]; } }
+    }
+
 
 }

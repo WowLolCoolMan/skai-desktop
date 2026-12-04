@@ -14,27 +14,68 @@ namespace SkaiDesktop.Core.Services;
 public sealed class AirLlmProvider
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly object RuntimeStatusCacheGate = new();
+    private static readonly TimeSpan RuntimeStatusCacheDuration = TimeSpan.FromSeconds(20);
+    private static AirLlmRuntimeStatus? CachedRuntimeStatus;
+    private static string? CachedRuntimeStatusKey;
+    private static DateTimeOffset CachedRuntimeStatusAt;
     private readonly SemaphoreSlim _requestGate = new(1, 1);
 
     public bool CanHandle(AppSettings settings)
         => IsAirLlmProvider(settings.ModelProvider) || (settings.AirLlmAutoFallbackEnabled && IsHuggingFaceModel(settings.Model));
 
-    public bool IsInstalled => ResolveScriptPath() is not null;
+    /// <summary>Reports whether the optional AirLLM dependencies are usable, not merely whether the staged worker exists.</summary>
+    public bool IsInstalled => GetRuntimeStatus(new AppSettings()).DependenciesAvailable;
+
+    public bool IsWorkerAvailable => ResolveScriptPath() is not null;
 
     public AirLlmRuntimeStatus GetRuntimeStatus(AppSettings settings)
     {
         var script = ResolveScriptPath();
-        if (script is null)
-            return new(false, false, ResolvePythonPath(settings.AirLlmPythonPath), "worker-missing", "The packaged AirLLM worker is unavailable.");
+        var python = ResolvePythonPath(settings.AirLlmPythonPath);
+        var cacheKey = $"{script}|{python}";
+        lock (RuntimeStatusCacheGate)
+        {
+            if (CachedRuntimeStatus is not null && CachedRuntimeStatusKey == cacheKey && DateTimeOffset.UtcNow - CachedRuntimeStatusAt < RuntimeStatusCacheDuration)
+                return CachedRuntimeStatus;
+        }
 
-        var probe = ProbeRuntime(settings);
-        if (!probe.DependenciesAvailable)
-            return new(true, false, ResolvePythonPath(settings.AirLlmPythonPath), "dependencies-missing", OperatingSystem.IsWindows()
-                ? "Install the local AirLLM runtime with airllm\\install.ps1 (in the Agent Host folder, or services/airllm in a source checkout), then retry the readiness check."
-                : "Install the local AirLLM runtime with airllm/install.sh (in the Agent Host folder, or services/airllm in a source checkout), then retry the readiness check.");
-        return probe.CudaAvailable
-            ? new(true, true, ResolvePythonPath(settings.AirLlmPythonPath), "ready", "AirLLM is ready for local Hugging Face model execution.")
-            : new(true, true, ResolvePythonPath(settings.AirLlmPythonPath), "cpu-fallback", "AirLLM is ready to run on CPU. Inference will be slower without an accelerator; 4-bit and 8-bit compression require CUDA.");
+        AirLlmRuntimeStatus status;
+        if (script is null)
+            status = new(false, false, python, "worker-missing", "The optional AirLLM runtime is unavailable. Open Marketplace → Tools to install it, then retry the readiness check.");
+        else
+        {
+            var probe = ProbeRuntime(settings);
+            status = !probe.DependenciesAvailable
+                ? new(true, false, python, "dependencies-missing", "Open Marketplace → Tools and install the optional AirLLM runtime, then retry the readiness check.")
+                : probe.CudaAvailable
+                    ? new(true, true, python, "ready", "AirLLM is ready for local Hugging Face model execution.")
+                    : new(true, true, python, "cpu-fallback", "AirLLM is ready to run on CPU. Inference will be slower without an accelerator; 4-bit and 8-bit compression require CUDA.");
+        }
+        lock (RuntimeStatusCacheGate)
+        {
+            CachedRuntimeStatusKey = cacheKey;
+            CachedRuntimeStatus = status;
+            CachedRuntimeStatusAt = DateTimeOffset.UtcNow;
+        }
+        return status;
+    }
+
+    public static void InvalidateRuntimeStatusCache()
+    {
+        lock (RuntimeStatusCacheGate)
+        {
+            CachedRuntimeStatus = null;
+            CachedRuntimeStatusKey = null;
+            CachedRuntimeStatusAt = default;
+        }
+    }
+
+    public void EnsureRuntimeAvailable(AppSettings settings)
+    {
+        var status = GetRuntimeStatus(settings);
+        if (!status.DependenciesAvailable)
+            throw new InvalidOperationException(status.Message);
     }
 
     public bool IsRuntimeAvailable(AppSettings settings)
@@ -116,7 +157,7 @@ public sealed class AirLlmProvider
 
         var script = ResolveScriptPath();
         if (script is null)
-            throw new InvalidOperationException("The built-in AirLLM runtime is not installed. Install the Skai AirLLM runtime or set SKAI_AIRLLM_SCRIPT to its worker path.");
+            throw new InvalidOperationException(GetRuntimeStatus(settings).Message);
 
         await _requestGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
