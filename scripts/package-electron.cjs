@@ -198,7 +198,7 @@ fs.writeFileSync(path.join(outputRoot, "renderer-manifest.tsv"), rendererManifes
 fs.writeFileSync(path.join(outputRoot, "provenance.json"), JSON.stringify({
   sourceCommit: gitRevision,
   dirty: worktreeDirty,
-  packagePath: finalOutputRoot,
+  packagePath: path.basename(finalOutputRoot),
   artifactManifestSha256: sha256(path.join(outputRoot, "artifact-manifest.json")),
   rendererManifestSha256: sha256(path.join(outputRoot, "renderer-manifest.tsv")),
 }, null, 2) + "\n", "utf8");
