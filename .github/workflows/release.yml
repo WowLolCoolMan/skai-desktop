@@ -231,6 +231,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Previous renderer build failed.' }
           npm --prefix $previous run package:electron
           if ($LASTEXITCODE -ne 0) { throw 'Previous Electron package build failed.' }
+          $previousVersion = (Get-Content (Join-Path $previous 'package.json') -Raw | ConvertFrom-Json).version
+          if (-not $previousVersion) { throw 'Previous package version is missing.' }
           $previousPackage = Join-Path $previous 'dist/electron/win-x64'
           $targets = @((Join-Path $previousPackage 'Skai Desktop.exe')) + @(Get-ChildItem (Join-Path $previousPackage 'resources/agent-host') -Filter '*.exe' | ForEach-Object FullName)
           if ($env:RELEASE_SIGNING_READY -eq 'true') {
@@ -254,6 +256,8 @@ jobs:
           $env:SKAI_ALLOW_UNSIGNED_INSTALLER = if ($env:RELEASE_UNSIGNED_TEST -eq 'true') { 'true' } else { 'false' }
           node (Join-Path $env:GITHUB_WORKSPACE 'scripts/package-windows-installer.cjs') $previousPackage $previousInstallerDir
           if ($LASTEXITCODE -ne 0) { throw 'Previous-version NSIS installer build failed.' }
+          $previousInstaller = Join-Path $previousInstallerDir ("Skai-Desktop-{0}-Setup-x64.exe" -f $previousVersion)
+          if (-not (Test-Path -LiteralPath $previousInstaller)) { throw "Previous-version installer was not produced: $previousInstaller" }
       - name: Install, upgrade, and uninstall the exact signed installers
         if: runner.os == 'Windows'
         shell: pwsh
@@ -262,7 +266,9 @@ jobs:
           SKAI_RELEASE_EVIDENCE_PATH: ${{ runner.temp }}\windows-install-lifecycle-evidence.json
         run: |
           $ErrorActionPreference = 'Stop'
-          $previousInstaller = Join-Path $env:RUNNER_TEMP 'previous-installer/Skai-Desktop-0.1.4-Setup-x64.exe'
+          $previousVersion = (Get-Content (Join-Path $env:GITHUB_WORKSPACE '.tmp/release-v0.1.5/package.json') -Raw | ConvertFrom-Json).version
+          $previousInstaller = Join-Path $env:RUNNER_TEMP ("previous-installer/Skai-Desktop-{0}-Setup-x64.exe" -f $previousVersion)
+          if (-not (Test-Path -LiteralPath $previousInstaller)) { throw "Previous-version installer is missing: $previousInstaller" }
           $currentInstaller = Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/Skai-Desktop-0.1.6-Setup-x64.exe'
           node scripts/smoke-windows-installer.cjs $previousInstaller $currentInstaller .tmp/release-v0.1.5/scripts/smoke-electron-artifact.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Windows install/upgrade/uninstall lifecycle smoke failed.' }
@@ -273,7 +279,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $packagedApp = Join-Path $env:GITHUB_WORKSPACE 'dist/electron/win-x64'
           $currentInstaller = Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/Skai-Desktop-0.1.6-Setup-x64.exe'
-          node scripts/smoke-windows-update-feed.cjs $packagedApp $currentInstaller
+          node scripts/smoke-windows-update-feed.cjs $packagedApp $currentInstaller --keep-temp
           if ($LASTEXITCODE -ne 0) { throw 'Windows in-app update feed/download/install smoke failed.' }
       - name: Sign Linux Electron archive
         if: runner.os == 'Linux' && env.RELEASE_SIGNING_READY == 'true'

@@ -111,7 +111,7 @@ function createAgentHostClient(options) {
       const entry = pending.get(message.id);
       if (!entry) return;
       if (message.kind === "progress") {
-        entry.onProgress?.(message.result?.delta, message.result?.reset === true);
+        entry.onProgress?.(message.result?.delta, message.result?.reset === true, message.result?.activityType, message.result?.text);
         return;
       }
       pending.delete(message.id);

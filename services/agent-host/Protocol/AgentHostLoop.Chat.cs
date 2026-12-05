@@ -284,8 +284,10 @@ public static partial class AgentHostLoop
         {
             text.Append(chunk);
             var visible = progressFilter.Push(chunk);
-            if (visible.Length > 0) ChatProgress.Value?.Invoke(visible, false);
+            if (visible.Length > 0) ChatProgress.Value?.Invoke(new ChatProgressUpdate(visible));
         }
+        void ReportProviderStatus(string status) => ChatProgress.Value?.Invoke(new ChatProgressUpdate(ActivityType: "status", Text: status));
+        void ReportPublicSummary(string summary) => ChatProgress.Value?.Invoke(new ChatProgressUpdate(ActivityType: "summary", Text: summary));
         var evidenceSummary = activePersona is { SourceMode: "public-research" } ? TryBuildPersonaEvidenceSummary(activePersona, personaQuery) : null;
         if (evidenceSummary is not null) text.Append(evidenceSummary);
         var airLlm = new AirLlmProvider();
@@ -327,12 +329,12 @@ public static partial class AgentHostLoop
                 try
                 {
                     await openAiProvider.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
-                        completionMaxTokens, OptionalString(request, "apiKey"));
+                    completionMaxTokens, OptionalString(request, "apiKey"), ReportPublicSummary, ReportProviderStatus);
                 }
                 catch (Exception error) when (AirLlmProvider.ShouldAutoFallback(settings, endpoint, error, airLlm.IsRuntimeAvailable(settings)))
                 {
                     usedFallback = true;
-                    ChatProgress.Value?.Invoke(string.Empty, true);
+                    ChatProgress.Value?.Invoke(new ChatProgressUpdate(Reset: true, ActivityType: "status", Text: "Switching to the configured local fallback"));
                     text.Clear();
                     progressFilter = new ChatProgressFilter();
                     settings.ModelProvider = "AirLLM";
@@ -362,7 +364,7 @@ public static partial class AgentHostLoop
             throw new TimeoutException($"The local model did not complete within {timeoutSeconds} seconds.");
         }
         var finalVisibleTail = progressFilter.Complete();
-        if (finalVisibleTail.Length > 0) ChatProgress.Value?.Invoke(finalVisibleTail, false);
+        if (finalVisibleTail.Length > 0) ChatProgress.Value?.Invoke(new ChatProgressUpdate(finalVisibleTail));
         var responseText = StripModelReasoningMarkup(text.ToString());
         if (activePersona is { SourceMode: "public-research" } && evidenceSummary is null && ContainsUnverifiedQuotation(activePersona, responseText))
             responseText = "I can't verify that quoted wording in the selected evidence, so I won't present it as a real line. I can summarize what the sources establish instead.";

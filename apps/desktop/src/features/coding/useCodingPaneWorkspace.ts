@@ -6,19 +6,14 @@ export type CodingPanePage = { id: string; panel: CodingPanePanel; filePath?: st
 export type CodingPanePreset = "single" | "chat-files" | "chat-terminal" | "review" | "research";
 
 const DEFAULT_PAGES: CodingPanePage[] = [
-  { id: "coding-activity", panel: "activity" },
   { id: "coding-editor", panel: "editor" },
-  { id: "coding-side-chat", panel: "side-chat" },
-  { id: "coding-files-changes", panel: "files-changes" },
-  { id: "coding-terminal", panel: "terminal" },
-  { id: "coding-review", panel: "review" },
 ];
 
 const pagePanels: CodingPanePanel[] = ["activity", "editor", "files-changes", "side-chat", "terminal", "review", "scratchpad", "preview"];
 const MAX_PAGES = 24;
 
 const PRESET_PAGES: Record<CodingPanePreset, CodingPanePage[]> = {
-  single: [{ id: "coding-editor", panel: "editor" }, { id: "coding-files-changes", panel: "files-changes" }],
+  single: [{ id: "coding-editor", panel: "editor" }],
   "chat-files": [{ id: "coding-side-chat", panel: "side-chat" }, { id: "coding-files-changes", panel: "files-changes" }],
   "chat-terminal": [{ id: "coding-side-chat", panel: "side-chat" }, { id: "coding-terminal", panel: "terminal" }],
   review: [{ id: "coding-editor", panel: "editor" }, { id: "coding-side-chat", panel: "side-chat" }, { id: "coding-files-changes", panel: "files-changes" }],
@@ -100,7 +95,7 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
       : restoredPages.find((page) => page.panel === "activity")?.id ?? restoredPages[0].id);
     const storedSplitOpen = localStorage.getItem(splitOpenKey(paneScopeId))
       ?? (paneScopeId !== legacyProjectId ? localStorage.getItem(splitOpenKey(legacyProjectId)) : null);
-    setIsSplitOpen(storedSplitOpen === null ? true : storedSplitOpen === "true");
+    setIsSplitOpen(storedSplitOpen === null ? false : storedSplitOpen === "true");
     setLoadedProjectId(paneScopeId);
     setSplitLoadedProjectId(paneScopeId);
   }, [legacyProjectId, paneScopeId]);

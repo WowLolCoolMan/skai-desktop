@@ -154,14 +154,16 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         Action<string> onText,
         CancellationToken cancellationToken,
         int? maxTokens = null,
-        string? apiKey = null)
+        string? apiKey = null,
+        Action<string>? onPublicSummary = null,
+        Action<string>? onStatus = null)
     {
         ValidateRequest(settings, messages);
         var modelMessages = ChatAttachmentPrompt.PrepareMessagesForModel(messages);
         ValidateRequest(settings, modelMessages);
         if (settings.ModelProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase) && settings.OllamaContextWindowTokens > 0)
         {
-            await StreamOllamaNativeChatAsync(settings, modelMessages, onText, cancellationToken, maxTokens, apiKey).ConfigureAwait(false);
+            await StreamOllamaNativeChatAsync(settings, modelMessages, onText, cancellationToken, maxTokens, apiKey, onPublicSummary, onStatus).ConfigureAwait(false);
             return;
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -185,6 +187,8 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
                 response.StatusCode);
         }
 
+        onStatus?.Invoke("Connected to the local model endpoint");
+
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
         using var reader = new StreamReader(stream);
         var lineReader = BoundedHttpContent.CreateLineReader(reader);
@@ -201,8 +205,13 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
             if (!chunk.RootElement.TryGetProperty("choices", out var choices)
                 || choices.ValueKind != JsonValueKind.Array
                 || choices.GetArrayLength() == 0
-                || !choices[0].TryGetProperty("delta", out var delta)
-                || !delta.TryGetProperty("content", out var content)) continue;
+                || !choices[0].TryGetProperty("delta", out var delta)) continue;
+
+            // Only explicitly public summary fields may enter the activity UI.
+            // Never surface provider fields named "reasoning", "thinking", or
+            // "analysis"; those can contain private chain-of-thought.
+            if (TryGetPublicSummary(delta, out var summary)) onPublicSummary?.Invoke(summary);
+            if (!delta.TryGetProperty("content", out var content)) continue;
 
             var text = content.ValueKind switch
             {
@@ -217,6 +226,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
                 throw new InvalidDataException($"The model response exceeds the {MaxStreamedResponseCharacters:N0}-character limit.");
             receivedCharacters += text.Length;
             receivedContent = true;
+            if (receivedCharacters == text.Length) onStatus?.Invoke("The model is streaming its reply");
             onText(text);
         }
         if (!receivedContent) throw new InvalidOperationException("The model server closed the stream without returning a response.");
@@ -271,7 +281,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         return JsonSerializer.Serialize(requestBody, JsonOptions);
     }
 
-    private async Task StreamOllamaNativeChatAsync(AppSettings settings, IReadOnlyList<ChatMessage> messages, Action<string> onText, CancellationToken cancellationToken, int? maxTokens, string? apiKey)
+    private async Task StreamOllamaNativeChatAsync(AppSettings settings, IReadOnlyList<ChatMessage> messages, Action<string> onText, CancellationToken cancellationToken, int? maxTokens, string? apiKey, Action<string>? onPublicSummary, Action<string>? onStatus)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(5));
@@ -289,6 +299,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
             var body = await BoundedHttpContent.ReadTextAsync(response.Content, timeout.Token, "Ollama error", BoundedHttpContent.MaxTextBytes).ConfigureAwait(false);
             throw new HttpRequestException($"Ollama returned {(int)response.StatusCode} {response.ReasonPhrase}. {body}", null, response.StatusCode);
         }
+        onStatus?.Invoke("Connected to the local Ollama model");
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
         using var reader = new StreamReader(stream);
         var lineReader = BoundedHttpContent.CreateLineReader(reader);
@@ -301,16 +312,35 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
             using var chunk = JsonDocument.Parse(line);
             if (chunk.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
                 throw new InvalidOperationException($"Ollama could not run this context window: {error.GetString()}");
-            if (!chunk.RootElement.TryGetProperty("message", out var message) || !message.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.String) continue;
+            if (!chunk.RootElement.TryGetProperty("message", out var message)) continue;
+            if (TryGetPublicSummary(message, out var summary)) onPublicSummary?.Invoke(summary);
+            // Ollama's "thinking" field can be private chain-of-thought. It is
+            // deliberately ignored; only message.content is rendered as reply.
+            if (!message.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.String) continue;
             var text = content.GetString();
             if (string.IsNullOrEmpty(text)) continue;
             if (text.Length > MaxStreamedResponseCharacters - receivedCharacters)
                 throw new InvalidDataException($"The model response exceeds the {MaxStreamedResponseCharacters:N0}-character limit.");
             receivedCharacters += text.Length;
             receivedContent = true;
+            if (receivedCharacters == text.Length) onStatus?.Invoke("The model is streaming its reply");
             onText(text);
         }
         if (!receivedContent) throw new InvalidOperationException("Ollama closed the stream without returning a response.");
+    }
+
+    private static bool TryGetPublicSummary(JsonElement source, out string summary)
+    {
+        summary = string.Empty;
+        foreach (var name in new[] { "reasoning_summary", "reasoning_summary_text" })
+        {
+            if (!source.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) continue;
+            var candidate = value.GetString();
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            summary = candidate.Length > 2_000 ? candidate[..2_000] : candidate;
+            return true;
+        }
+        return false;
     }
 
     private static string SerializeOllamaNativeRequest(AppSettings settings, IReadOnlyList<ChatMessage> messages, int? maxTokens)

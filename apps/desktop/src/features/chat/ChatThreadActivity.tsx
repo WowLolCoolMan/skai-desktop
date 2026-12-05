@@ -1,13 +1,11 @@
 import { useState } from "react";
 import type { DesktopTask } from "../../../shared/contracts";
-import type { Message } from "../../app/types";
 import type { Route } from "../../app/types";
 import { Button } from "../../components/ui/Primitives";
 import "./ChatThreadActivity.css";
 
 type ChatThreadActivityProps = {
   tasks: DesktopTask[];
-  messages: Message[];
   taskBusy: string | null;
   workspaceMode: "conversation" | "project";
   onTaskAction: (id: string, operation: "cancel" | "retry") => void;
@@ -17,7 +15,7 @@ type ChatThreadActivityProps = {
 
 const activeStatuses = ["queued", "running", "verifying", "awaiting_approval", "failed", "blocked"];
 
-export function ChatThreadActivity({ tasks, messages, taskBusy, workspaceMode, onTaskAction, onOpenFile, onNavigate }: ChatThreadActivityProps) {
+export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskAction, onOpenFile, onNavigate }: ChatThreadActivityProps) {
   const [copiedCorrelationId, setCopiedCorrelationId] = useState<string | null>(null);
   const [exportedFailureId, setExportedFailureId] = useState<string | null>(null);
   const activeCount = tasks.filter((task) => task.status === "running" || task.status === "verifying").length;
@@ -28,24 +26,16 @@ export function ChatThreadActivity({ tasks, messages, taskBusy, workspaceMode, o
   const earlierTasks = tasks.filter((task) => !currentTasks.includes(task));
   const dependencyTasks = tasks.filter((task) => task.dependsOn.length > 0);
   const taskById = new Map(tasks.map((task) => [task.id, task]));
-  const timelineEvents = [
-    ...messages.map((message, index) => ({
-      id: `message:${index}`,
-      kind: message.role === "user" ? "chat-user" : "chat-agent",
-      label: message.role === "user" ? "You" : "Agent",
-      detail: message.content.replace(/\s+/g, " ").trim().slice(0, 180),
-      timestamp: message.createdAtUtc ?? "",
-    })),
-    ...tasks.flatMap((task) => (task.activity ?? []).map((event) => ({
+  const timelineEvents = tasks.flatMap((task) => (task.activity ?? []).map((event) => ({
       id: `task:${task.id}:${event.sequence}`,
       kind: "task-event",
       label: task.title,
       detail: [event.type.replaceAll("_", " "), event.actor, event.payload?.detail ?? event.payload?.command ?? event.payload?.path].filter(Boolean).join(" · ").slice(0, 180),
       timestamp: event.timestamp,
-    }))),
-  ].filter((event) => event.detail && Number.isFinite(Date.parse(event.timestamp)))
+    }))).filter((event) => event.detail && Number.isFinite(Date.parse(event.timestamp)))
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .slice(0, 24);
+  const openWorkCount = activeCount + queuedCount + approvalCount + attentionCount;
 
   if (!tasks.length) return null;
 
@@ -94,8 +84,8 @@ export function ChatThreadActivity({ tasks, messages, taskBusy, workspaceMode, o
   </article>;
 
   return <>
-    {timelineEvents.length > 0 && <details className="thread-activity-timeline" open>
-      <summary><strong>Activity timeline</strong><span>{timelineEvents.length} recent event{timelineEvents.length === 1 ? "" : "s"}</span></summary>
+    {timelineEvents.length > 0 && <details className="thread-activity-timeline" open={openWorkCount > 0}>
+      <summary><strong>Run activity</strong><span>{timelineEvents.length} recorded event{timelineEvents.length === 1 ? "" : "s"}</span></summary>
       <ol aria-label="Conversation and task activity">
         {timelineEvents.map((event) => <li className={`thread-activity-event is-${event.kind}`} key={event.id}>
           <span className="thread-activity-dot" aria-hidden="true" />

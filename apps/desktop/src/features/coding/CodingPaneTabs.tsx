@@ -37,7 +37,7 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
   ];
 
   if (!isSplitOpen) {
-    return <div className="coding-split-launcher"><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={[...actions, ...presets]} /></div>;
+    return <div className="coding-split-launcher"><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} /></div>;
   }
 
   return <div className="workspace-tab-strip coding-pane-tab-strip is-split-open" role="group" aria-label={contextLabel}>
@@ -57,6 +57,6 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
         <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onClick={() => onClose(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
-    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={actions} />
+    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} portalMenu items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />
   </div>;
 }
