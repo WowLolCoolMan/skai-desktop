@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export type OverflowMenuItem = {
@@ -15,9 +15,10 @@ export function OverflowMenu({ items, label = "More", icon, className = "", port
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusOnCloseRef = useRef(false);
   const menuId = useId();
 
-  const restoreTriggerFocus = () => window.requestAnimationFrame(() => {
+  const restoreTriggerFocus = () => {
     const trigger = triggerRef.current;
     if (trigger?.isConnected && trigger.getClientRects().length > 0 && !trigger.disabled) {
       trigger.focus();
@@ -26,12 +27,18 @@ export function OverflowMenu({ items, label = "More", icon, className = "", port
     const replacement = [...document.querySelectorAll<HTMLButtonElement>(".overflow-menu-trigger")]
       .find((button) => button.isConnected && button.getClientRects().length > 0 && !button.disabled && button.getAttribute("aria-label") === label);
     replacement?.focus();
-  });
+  };
 
   const close = (restoreFocus = true) => {
+    restoreFocusOnCloseRef.current = restoreFocus;
     setOpen(false);
-    if (restoreFocus) restoreTriggerFocus();
   };
+
+  useLayoutEffect(() => {
+    if (open || !restoreFocusOnCloseRef.current) return;
+    restoreFocusOnCloseRef.current = false;
+    restoreTriggerFocus();
+  }, [open, label]);
 
   const toggleMenu = () => {
     if (open) { close(false); return; }
@@ -60,8 +67,7 @@ export function OverflowMenu({ items, label = "More", icon, className = "", port
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      setOpen(false);
-      restoreTriggerFocus();
+      close();
     };
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
