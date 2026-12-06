@@ -337,10 +337,24 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
 
 
   const handleOmniMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const menuItem = target?.closest<HTMLButtonElement>('[role^="menuitem"]');
+    // The Skills/tools picker is a nested form-like surface. Do not let the
+    // outer menu consume spaces, arrows, or button keys from its search,
+    // select, checkboxes, or Back/Done controls. Escape returns to the parent
+    // menu without closing the composer, preserving the nested focus path.
+    if (toolPickerOpen) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeToolPicker();
+      }
+      if (!menuItem) return;
+    }
     const actions = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([disabled])'));
-    const current = document.activeElement as HTMLButtonElement | null;
+    const current = menuItem ?? (document.activeElement as HTMLButtonElement | null);
     const index = current ? actions.indexOf(current) : -1;
-    if (event.key === "Escape") { event.preventDefault(); setOmniOpen(false); addTriggerRef.current?.focus(); return; }
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOmniOpen(false); addTriggerRef.current?.focus(); return; }
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); current?.click(); return; }
     const nextIndex = event.key === "ArrowDown" ? (index + 1) % actions.length
       : event.key === "ArrowUp" ? (index - 1 + actions.length) % actions.length
@@ -599,6 +613,11 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     setOneTurnToolIds((current) => current.includes(skillId) ? current.filter((id) => id !== skillId) : [...current, skillId].slice(-12));
   };
   const closeToolPicker = () => { setToolPickerOpen(false); setToolQuery(""); };
+  const handleNestedButtonKeyDown = (event: KeyboardEvent<HTMLButtonElement>, onActivate: () => void) => {
+    if (event.repeat || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    onActivate();
+  };
   const removeDuplicateAttachments = () => {
     const seen = new Set<string>();
     onSetAttachments(attachments.filter((attachment) => {
@@ -696,12 +715,12 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
           <button ref={addTriggerRef} className="composer-tool-button composer-add-button" type="button" onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); setOmniOpen((open) => !open); }} onClick={() => setOmniOpen((open) => !open)} disabled={rewriteBusy} aria-label="Add to message" title="Add to message" aria-haspopup="menu" aria-expanded={omniOpen}><NavIcon name="plus" /><span className="composer-toolbar-label">Add</span></button>
           {omniOpen && <div className="composer-add-menu" role="menu" aria-label="Add to message" onKeyDown={handleOmniMenuKeyDown}>
             {toolPickerOpen ? <div className="composer-tool-picker" role="group" aria-label="Skills and tools for the next turn">
-              <div className="composer-tool-picker-heading"><button type="button" className="composer-tool-picker-back" onClick={closeToolPicker} aria-label="Back to add menu">‹</button><div><strong>Skills and tools</strong><small>{selectedToolIds.length ? `${selectedToolIds.length} selected` : "None selected"} · {modeLabel} mode · {toolPolicyLabel}</small></div></div>
+              <div className="composer-tool-picker-heading"><button type="button" className="composer-tool-picker-back" onKeyDown={(event) => handleNestedButtonKeyDown(event, closeToolPicker)} onClick={closeToolPicker} aria-label="Back to add menu">‹</button><div><strong>Skills and tools</strong><small>{selectedToolIds.length ? `${selectedToolIds.length} selected` : "None selected"} · {modeLabel} mode · {toolPolicyLabel}</small></div></div>
               <input className="composer-tool-search" value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="Search installed skills…" aria-label="Search installed skills" autoFocus />
               <label className="composer-tool-scope"><span>Apply selection</span><select value={toolScope} onChange={(event) => setToolScope(event.target.value as "turn" | "persistent")} aria-label="Tool selection scope"><option value="turn">This turn only</option><option value="persistent">Remember for future turns</option></select></label>
               <div className="composer-tool-list">{filteredSkills.map((skill) => { const blocked = skillBlockedByMode(skill); const checked = selectedToolIds.includes(skill.id); return <label className={`composer-tool-row${checked ? " is-selected" : ""}${blocked ? " is-blocked" : ""}`} key={skill.id}><input type="checkbox" checked={checked} disabled={blocked} onChange={() => toggleComposerSkill(skill.id)} /><span><strong>{skill.name}</strong><small>{blocked ? "Unavailable in this read-only mode" : skill.description || skill.category || skill.id}</small></span><em>{blocked ? "Read-only" : skill.permissions?.length ? "Approval" : (skill.source || "Local")}</em></label>; })}</div>
               {toolLoadStatus && <p className="composer-tool-empty" role="status">{toolLoadStatus}</p>}
-              <div className="composer-tool-picker-actions"><button type="button" onClick={() => { closeToolPicker(); onNavigate("marketplace"); }}>Browse Marketplace</button><button type="button" onClick={closeToolPicker}>Done</button></div>
+              <div className="composer-tool-picker-actions"><button type="button" onKeyDown={(event) => handleNestedButtonKeyDown(event, () => { closeToolPicker(); onNavigate("marketplace"); })} onClick={() => { closeToolPicker(); onNavigate("marketplace"); }}>Browse Marketplace</button><button type="button" onKeyDown={(event) => handleNestedButtonKeyDown(event, closeToolPicker)} onClick={closeToolPicker}>Done</button></div>
             </div> : <>
               <p className="composer-menu-label">Add to this message</p>
               <button className="composer-menu-option" type="button" role="menuitem" onClick={openFilePickerFromOmni} disabled={attachments.length >= 5}><NavIcon name="document" /><span><strong>Files and folders</strong><small>Attach up to 5 images, documents, PDFs, or videos · {imageCapabilityHint}</small></span></button>
