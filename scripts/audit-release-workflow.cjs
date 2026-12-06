@@ -1,5 +1,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
+const yaml = require(require.resolve("js-yaml", { paths: [path.join(__dirname, "..", "apps", "desktop")] }));
 
 const root = path.resolve(__dirname, "..");
 const workflowPath = path.join(root, ".github", "workflows", "release.yml");
@@ -95,10 +96,19 @@ try {
 } catch (error) {
   errors.push(`Unable to read scripts/ci-with-disposable-secret-service.sh: ${error.message}`);
 }
-if (!/run:\s+bash scripts\/ci-with-disposable-secret-service\.sh npm test/.test(fs.readFileSync(electronWorkflowPath, "utf8"))) {
+let electronCi = {};
+try {
+  electronCi = yaml.load(fs.readFileSync(electronWorkflowPath, "utf8")) ?? {};
+} catch (error) {
+  errors.push(`Unable to parse .github/workflows/electron-ci.yml: ${error.message}`);
+}
+const replacementSteps = electronCi?.jobs?.["replacement-build"]?.steps ?? [];
+const coreTestStep = replacementSteps.find((step) => step.name === "Core tests");
+const protocolSmokeStep = replacementSteps.find((step) => step.name === "Smoke replacement protocol");
+if (coreTestStep?.run?.trim() !== "bash scripts/ci-with-disposable-secret-service.sh npm test") {
   errors.push("Electron Core tests must run inside the disposable unlocked Linux Secret Service.");
 }
-if (!/run:\s+bash scripts\/ci-with-disposable-secret-service\.sh npm run smoke:agent-host/.test(fs.readFileSync(electronWorkflowPath, "utf8"))) {
+if (protocolSmokeStep?.run?.trim() !== "bash scripts/ci-with-disposable-secret-service.sh npm run smoke:agent-host") {
   errors.push("The replacement protocol smoke must share the disposable Linux Secret Service fixture.");
 }
 for (const [label, pattern] of [
