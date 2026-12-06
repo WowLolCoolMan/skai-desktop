@@ -5724,7 +5724,7 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-termi
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-project-browser .project-file-explorer { display: none !important; }
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-project-browser.is-file-explorer-hidden .project-file-layout,
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-project-browser .project-file-layout { grid-template-columns: minmax(0, 1fr); }
-.message-timestamp { align-self: center; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); font-variant-numeric: tabular-nums; opacity: .82; }
+.message-timestamp { align-self: center; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); font-variant-numeric: tabular-nums; }
 .chat-date-separator { display: block; width: fit-content; margin: 12px auto; padding: 4px 9px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-text-muted); background: var(--skai-color-surface-soft); font-size: var(--skai-text-xs); font-variant-numeric: tabular-nums; }
 
 /* Keep the project conversation and an opened side task visible together,
