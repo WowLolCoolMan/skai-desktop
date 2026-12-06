@@ -11,7 +11,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .new-chat-button { width: 100%; color: var(--skai-color-on-accent); }
 .new-chat-button > span,
 .new-chat-button > .nav-icon,
-.new-chat-button > kbd { color: var(--skai-color-on-accent); }
+.new-chat-button > kbd { color: var(--skai-color-on-accent) !important; }
 .sidebar-nav { display: grid; gap: 4px; }
 .sidebar-label, .sidebar-label-row { margin: 0 8px 5px; color: var(--skai-color-sidebar-muted); font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
 .sidebar-active-session { display: grid; gap: 7px; margin: 18px 0 4px; }.sidebar-active-session .sidebar-label-row { margin-bottom: 0; }.sidebar-session-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--skai-color-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skai-color-accent) 12%, transparent); }.sidebar-session-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 10px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); color: var(--skai-color-text); background: var(--skai-color-surface-soft); text-align: left; }.sidebar-session-item:hover, .sidebar-session-item:focus-visible { border-color: color-mix(in srgb, var(--skai-color-accent) 55%, transparent); }.sidebar-session-item span { display: grid; min-width: 0; gap: 3px; }.sidebar-session-item strong { overflow: hidden; font-size: var(--skai-text-sm); text-overflow: ellipsis; white-space: nowrap; }.sidebar-session-item small { color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); }.sidebar-session-item .nav-icon { width: 13px; height: 13px; color: var(--skai-color-text-muted); }
@@ -103,7 +103,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .ui-button-secondary { border-color: var(--skai-color-border); color: var(--skai-color-text); background: var(--skai-color-surface-soft); }
 .ui-button-ghost { color: var(--skai-color-text); background: transparent; }
 .ui-button-danger { color: var(--skai-color-danger-strong); background: color-mix(in srgb, var(--skai-color-danger) 14%, transparent); }
-.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-text); font-size: var(--skai-text-xs); }
 .status-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--skai-color-text-muted); }
 .status-badge-success .status-badge-dot { background: var(--skai-color-success); }.status-badge-warning .status-badge-dot { background: var(--skai-color-warning); }.status-badge-danger .status-badge-dot { background: var(--skai-color-danger); }
 .chat-layout { display: grid; grid-template-columns: minmax(0,1fr) 280px; gap: 20px; }.chat-column { display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 14px; min-width: 0; min-height: calc(100vh - 190px); align-content: stretch; }
@@ -5672,7 +5672,7 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 .toolbar-route-context { display: inline-flex; align-items: center; gap: 7px; min-width: 0; margin-left: 4px; padding: 5px 10px; border-left: 1px solid var(--skai-color-border); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); font-weight: 600; letter-spacing: .02em; }
 .toolbar-route-context svg { width: 14px; height: 14px; color: var(--skai-color-accent); }
 .toolbar-route-context-copy { display: inline-flex; align-items: baseline; gap: 7px; min-width: 0; }
-.toolbar-route-context-copy strong { color: var(--skai-color-text); }
+.toolbar-route-context-copy strong { color: var(--skai-color-text) !important; }
 .toolbar-route-context-copy small { max-width: 240px; overflow: hidden; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .toolbar-mode-chip { padding: 2px 6px; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 30%, var(--skai-color-border)); border-radius: var(--skai-radius-pill); color: var(--skai-color-accent); font-size: var(--skai-text-3xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 @media (max-width: 640px) { .toolbar-route-context { max-width: 100px; margin-left: 0; padding-inline: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
