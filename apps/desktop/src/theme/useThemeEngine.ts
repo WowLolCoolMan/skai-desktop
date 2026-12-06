@@ -24,6 +24,21 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
     let queued = false;
     let generation = 0;
     let confirmed = { background: "", foreground: "" };
+    const toolbar = () => root.querySelector<HTMLElement>(".app-toolbar");
+    const applyInlinePair = (pair: { background: string; foreground: string }) => {
+      toolbar()?.style.setProperty("background", pair.background, "important");
+      root.querySelectorAll<HTMLElement>(".app-toolbar .app-menu-trigger").forEach((trigger) => {
+        trigger.style.setProperty("color", pair.foreground, "important");
+        trigger.style.setProperty("transition", "none", "important");
+      });
+    };
+    const clearInlinePair = () => {
+      toolbar()?.style.removeProperty("background");
+      root.querySelectorAll<HTMLElement>(".app-toolbar .app-menu-trigger").forEach((trigger) => {
+        trigger.style.removeProperty("color");
+        trigger.style.removeProperty("transition");
+      });
+    };
     const sync = () => {
       queued = false;
       const style = getComputedStyle(root);
@@ -34,16 +49,17 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
       void window.skaiAgent?.window?.setTitleBarTheme(background, foreground).then((applied) => {
         if (requestGeneration !== generation) return;
         if (applied) {
-          // The native title-bar surface has changed. Switch the HTML toolbar's
-          // foreground and surface as one style update so the first painted frame
-          // cannot combine text from one palette with the previous native surface.
+          // The native title-bar surface has changed. Keep the matching colors
+          // on the DOM toolbar until its theme styles can resume in the same frame.
           root.style.setProperty("--skai-native-titlebar-background", background);
           root.style.setProperty("--skai-native-titlebar-foreground", foreground);
           confirmed = { background, foreground };
+          clearInlinePair();
+          delete root.dataset.nativeTitlebarSyncing;
+          return;
         }
-        delete root.dataset.nativeTitlebarSyncing;
       }).catch(() => {
-        if (requestGeneration === generation) delete root.dataset.nativeTitlebarSyncing;
+        // Keep the last acknowledged pair visible if the native update fails.
       });
     };
     const scheduleSync = () => {
@@ -54,6 +70,7 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
         root.style.setProperty("--skai-native-titlebar-background", confirmed.background);
         root.style.setProperty("--skai-native-titlebar-foreground", confirmed.foreground);
         root.dataset.nativeTitlebarSyncing = "true";
+        applyInlinePair(confirmed);
       }
       requestAnimationFrame(sync);
     };
