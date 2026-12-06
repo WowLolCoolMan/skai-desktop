@@ -1,13 +1,25 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const yaml = require(require.resolve("js-yaml", { paths: [path.join(__dirname, "..", "apps", "desktop")] }));
-
 const root = path.resolve(__dirname, "..");
 const workflowPath = path.join(root, ".github", "workflows", "release.yml");
 const electronWorkflowPath = path.join(root, ".github", "workflows", "electron-ci.yml");
 const installerSmokePath = path.join(root, "scripts", "smoke-windows-installer.cjs");
 const disposableSecretServicePath = path.join(root, "scripts", "ci-with-disposable-secret-service.sh");
 const errors = [];
+const namedStepText = (source, name) => {
+  const lines = source.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === `- name: ${name}`);
+  if (start < 0) return "";
+  const indentation = lines[start].match(/^\s*/)?.[0].length ?? 0;
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (/^\s*-\s/.test(lines[index]) && (lines[index].match(/^\s*/)?.[0].length ?? 0) === indentation) {
+      end = index;
+      break;
+    }
+  }
+  return lines.slice(start, end).join("\n");
+};
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, "apps", "desktop", "package.json"), "utf8"));
 const [releaseMajor, releaseMinor, releasePatch] = packageJson.version.split(".").map(Number);
@@ -15,10 +27,8 @@ const currentVersion = packageJson.version;
 const previousVersion = `${releaseMajor}.${releaseMinor}.${releasePatch - 1}`;
 
 let workflow = "";
-let releaseYaml = {};
 try {
   workflow = fs.readFileSync(workflowPath, "utf8");
-  releaseYaml = yaml.load(workflow) ?? {};
 } catch (error) {
   errors.push(`Unable to read .github/workflows/release.yml: ${error.message}`);
 }
@@ -70,14 +80,13 @@ requireContract("AppImage metadata validator checks artifact integrity", /valida
 requireContract("Electron release readiness gate", /ELECTRON_PACKAGED_READY/);
 requireContract("Release waits for Electron packaging", /needs:\s*\[electron\]/);
 requireContract("no legacy Uno packaging", { test: (text) => !/SkaiDesktop\.Native|NATIVE_MIGRATION_COMPLETE|\n  package:/.test(text) });
-const releaseVerifySteps = releaseYaml?.jobs?.verify?.steps ?? [];
-const releaseCoreTestStep = releaseVerifySteps.find((step) => step.name === "Core tests");
-const releaseLinuxDepsStep = releaseVerifySteps.find((step) => step.name === "Install Linux sandbox and credential test dependencies");
-if (releaseCoreTestStep?.shell !== "bash" || releaseCoreTestStep?.run?.trim() !== "bash scripts/ci-with-disposable-secret-service.sh npm test") {
+const releaseCoreTestStep = namedStepText(workflow, "Core tests");
+const releaseLinuxDepsStep = namedStepText(workflow, "Install Linux sandbox and credential test dependencies");
+if (!/^\s+shell:\s*bash\s*$/m.test(releaseCoreTestStep) || !/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(releaseCoreTestStep)) {
   errors.push("Release Core tests must run inside the disposable unlocked Linux Secret Service.");
 }
 for (const packageName of ["dbus-daemon", "gnome-keyring", "libsecret-tools"]) {
-  if (!releaseLinuxDepsStep?.run?.includes(packageName)) errors.push(`Release verify job must install ${packageName} for its Secret Service fixture.`);
+  if (!releaseLinuxDepsStep.includes(packageName)) errors.push(`Release verify job must install ${packageName} for its Secret Service fixture.`);
 }
 requireContract("Release downloads Electron artifacts", /pattern:\s+Skai-Desktop-\*/);
 requireContract("release signature evidence gate", /Require signed artifact evidence/);
@@ -106,19 +115,18 @@ try {
 } catch (error) {
   errors.push(`Unable to read scripts/ci-with-disposable-secret-service.sh: ${error.message}`);
 }
-let electronCi = {};
+let electronCi = "";
 try {
-  electronCi = yaml.load(fs.readFileSync(electronWorkflowPath, "utf8")) ?? {};
+  electronCi = fs.readFileSync(electronWorkflowPath, "utf8");
 } catch (error) {
-  errors.push(`Unable to parse .github/workflows/electron-ci.yml: ${error.message}`);
+  errors.push(`Unable to read .github/workflows/electron-ci.yml: ${error.message}`);
 }
-const replacementSteps = electronCi?.jobs?.["replacement-build"]?.steps ?? [];
-const coreTestStep = replacementSteps.find((step) => step.name === "Core tests");
-const protocolSmokeStep = replacementSteps.find((step) => step.name === "Smoke replacement protocol");
-if (coreTestStep?.run?.trim() !== "bash scripts/ci-with-disposable-secret-service.sh npm test") {
+const coreTestStep = namedStepText(electronCi, "Core tests");
+const protocolSmokeStep = namedStepText(electronCi, "Smoke replacement protocol");
+if (!/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(coreTestStep)) {
   errors.push("Electron Core tests must run inside the disposable unlocked Linux Secret Service.");
 }
-if (protocolSmokeStep?.run?.trim() !== "bash scripts/ci-with-disposable-secret-service.sh npm run smoke:agent-host") {
+if (!/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm run smoke:agent-host\s*$/m.test(protocolSmokeStep)) {
   errors.push("The replacement protocol smoke must share the disposable Linux Secret Service fixture.");
 }
 for (const [label, pattern] of [
