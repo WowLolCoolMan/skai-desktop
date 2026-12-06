@@ -203,7 +203,7 @@ async function main() {
     const synchronizedTransitionSamples = samples.filter((sample) => sample.syncing).length;
     return JSON.stringify({ repetitions: 8, sampleCount: samples.length, synchronizedTransitionSamples, invalidCount: invalid.length + (requiresNativeSync && synchronizedTransitionSamples === 0 ? 1 : 0), minimumContrast: ratios.length ? Math.min(...ratios) : null, themesCovered, invalid: invalid.slice(0, 8), examples: [samples[0], samples[11], samples[12], samples.at(-1)] });
   }, []));
-  console.log(`Settings-to-Workbench theme transitions: ${themeTransitions.repetitions} repetitions, ${themeTransitions.sampleCount} frame samples, minimum ${themeTransitions.minimumContrast?.toFixed(2)}:1, themes ${themeTransitions.themesCovered.join("/")}, ${themeTransitions.invalidCount} contrast/transition failures.`);
+  console.log(`Settings-to-Workbench theme transitions: ${themeTransitions.repetitions} repetitions, ${themeTransitions.sampleCount} frame samples, ${themeTransitions.synchronizedTransitionSamples} coordinated native-toolbar samples, minimum ${themeTransitions.minimumContrast?.toFixed(2)}:1, themes ${themeTransitions.themesCovered.join("/")}, ${themeTransitions.invalidCount} contrast/transition failures.`);
   if (themeTransitions.invalidCount || themeTransitions.themesCovered.length !== 2) throw new Error(`Theme transition contrast fell below 4.5:1, animates foreground text, or did not exercise both themes: ${JSON.stringify(themeTransitions.invalid)}`);
   currentPhase = "checking keyboard landmarks";
   console.log(`Accessibility smoke: ${currentPhase}`);
