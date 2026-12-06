@@ -61,17 +61,23 @@ function uninstallerPath() {
 }
 
 function uninstallRegistryEntry() {
-  const script = "$roots=@('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'); $installRoot=[IO.Path]::GetFullPath($env:SKAI_INSTALL_ROOT).TrimEnd('\\'); $roots | ForEach-Object { $root=$_; Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { $p=Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if($p.InstallLocation) { try { $location=[IO.Path]::GetFullPath([string]$p.InstallLocation).TrimEnd('\\') } catch { $location=$null }; if($location -and $location -ieq $installRoot) { [pscustomobject]@{path=$_.PSPath;displayName=$p.DisplayName;installLocation=$p.InstallLocation;uninstallString=$p.UninstallString} } } } } | ConvertTo-Json -Compress";
+  const script = "$roots=@('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall','HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'); $roots | ForEach-Object { $root=$_; Get-ChildItem $root -ErrorAction SilentlyContinue | ForEach-Object { $p=Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue; if($p.DisplayName -like 'Skai Desktop*') { [pscustomobject]@{path=$_.PSPath;displayName=$p.DisplayName;installLocation=$p.InstallLocation;uninstallString=$p.UninstallString} } } } | ConvertTo-Json -Compress";
   const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { env: { ...process.env, SKAI_INSTALL_ROOT: installDir }, encoding: "utf8", windowsHide: true, timeout: 20_000 });
   if (result.error || result.status !== 0) throw new Error(`Unable to inspect Windows uninstall registry: ${result.error?.message || result.stderr || result.status}`);
   if (!result.stdout.trim()) throw new Error("Installed application is missing its Windows uninstall registry entry.");
   const value = JSON.parse(result.stdout.trim());
-  const entry = Array.isArray(value) ? value[0] : value;
-  if (!entry?.displayName || !entry?.installLocation || !entry?.uninstallString) throw new Error("Windows uninstall registry entry is incomplete.");
-  if (!entry.uninstallString.toLowerCase().includes(installDir.toLowerCase())) throw new Error("Windows uninstall command does not resolve inside the disposable install directory.");
-  return entry;
+  const candidates = Array.isArray(value) ? value : [value];
+  const entry = candidates.find((candidate) => {
+    const uninstallPath = candidate.uninstallString?.match(/^\s*"([^"]+\.exe)"/i)?.[1];
+    const resolved = candidate.installLocation || (uninstallPath ? path.dirname(uninstallPath) : "");
+    return resolved && path.resolve(resolved).toLowerCase() === path.resolve(installDir).toLowerCase();
+  });
+  if (!entry?.displayName || !entry?.uninstallString) throw new Error(`Windows uninstall registry entry for ${installDir} is missing or incomplete. Candidates: ${JSON.stringify(candidates.map(({ displayName, installLocation, uninstallString }) => ({ displayName, installLocation, uninstallString })))}`);
+  const uninstallPath = entry.uninstallString.match(/^\s*"([^"]+\.exe)"/i)?.[1];
+  const resolved = entry.installLocation || (uninstallPath ? path.dirname(uninstallPath) : "");
+  if (!resolved || path.resolve(resolved).toLowerCase() !== path.resolve(installDir).toLowerCase()) throw new Error("Windows uninstall command does not resolve inside the disposable install directory.");
+  return { ...entry, installLocation: resolved };
 }
-
 function assertInstalledVersion(expected) {
   const packagePath = path.join(installDir, "resources", "app", "package.json");
   const actual = JSON.parse(fs.readFileSync(packagePath, "utf8")).version;
