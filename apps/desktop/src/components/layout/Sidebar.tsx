@@ -9,6 +9,11 @@ import "./LongLabelLayout.css";
 type ConversationPatch = { pinned?: boolean; archived?: boolean; title?: string };
 type AgentMode = "ChatBot" | "Coding Agent";
 
+function projectThreadCountDescriptionId(projectId: string) {
+  const safeId = Array.from(projectId, (character) => character.codePointAt(0)?.toString(16) ?? "0").join("-");
+  return `sidebar-project-thread-count-${safeId || "empty"}`;
+}
+
 function relativeConversationTime(updatedAt: string) {
   const timestamp = Date.parse(updatedAt);
   if (!Number.isFinite(timestamp)) return "";
@@ -151,12 +156,13 @@ export function Sidebar({ route, activeConversationId, activeProjectId: activePr
   };
   const renderProjectItem = (project: DesktopProject) => {
     const threads = projectThreads(project.id);
+    const threadCountDescriptionId = projectThreadCountDescriptionId(project.id);
     const expanded = expandedProjectIds.has(project.id) || (Boolean(searchQuery) && threads.length > 0);
     return <div className="sidebar-project-group" data-project-id={project.id} key={project.id}>
       <div className={`sidebar-project-tree-row${project.id === activeProjectId ? " is-active" : ""}`}>
         <button className={`sidebar-project-expand${expanded ? " is-expanded" : ""}`} type="button" aria-label={`${expanded ? "Collapse" : "Expand"} ${project.name}`} aria-expanded={expanded} onClick={() => toggleProject(project.id)}><NavIcon name="chevron-right" /></button>
-        <button className="sidebar-project-tree-open" type="button" onClick={() => onOpenProject(project)}><NavIcon name="project" /><span>{project.name}</span></button>
-        <span className="sidebar-project-thread-count"><span aria-hidden="true">{threads.length}</span><span className="sr-only">{threads.length} coding thread{threads.length === 1 ? "" : "s"}</span></span>
+        <button className="sidebar-project-tree-open" type="button" aria-describedby={threadCountDescriptionId} onClick={() => onOpenProject(project)}><NavIcon name="project" /><span>{project.name}</span></button>
+        <span className="sidebar-project-thread-count"><span aria-hidden="true">{threads.length}</span><span id={threadCountDescriptionId} className="sr-only">{threads.length} coding thread{threads.length === 1 ? "" : "s"}</span></span>
         <button className="sidebar-project-new-thread" type="button" aria-label={`New coding thread in ${project.name}`} title="New coding thread" onClick={() => onNewProjectThread(project)}><NavIcon name="plus" /></button>
         <button className="sidebar-project-menu-trigger" type="button" aria-label={`Actions for ${project.name}`} aria-haspopup="menu" aria-expanded={menuProjectId === project.id} onClick={(event) => { projectMenuTriggerRef.current = event.currentTarget; setMenuConversationId(null); setMenuProjectId((current) => current === project.id ? null : project.id); }}><NavIcon name="more" /></button>
         {menuProjectId === project.id && <div ref={projectMenuRef} className="sidebar-project-menu" role="menu" aria-label={`Actions for ${project.name}`} onKeyDown={onProjectMenuKeyDown}><button ref={projectMenuFirstActionRef} type="button" role="menuitem" onClick={() => { setMenuProjectId(null); onOpenProject(project); }}>Open project</button><button type="button" role="menuitem" onClick={() => { setMenuProjectId(null); onNewProjectThread(project); }}>New coding thread</button><button type="button" role="menuitem" onClick={() => toggleProjectPin(project.id)}>{pinnedProjectIds.includes(project.id) ? "Unpin project" : "Pin project"}</button></div>}
