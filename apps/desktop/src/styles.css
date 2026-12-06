@@ -5628,7 +5628,7 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 .sidebar-project-tree-open span, .sidebar-project-thread > span, .sidebar-history-item, .workspace-tab-select > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-history-item { display: flex; align-items: center; gap: 8px; }
 .sidebar-history-item > span { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-history-item > time { flex: 0 0 auto; color: var(--skai-color-text-muted); font-size: var(--skai-text-3xs); font-variant-numeric: tabular-nums; }
+.sidebar-history-item > time { flex: 0 0 auto; color: var(--skai-color-sidebar-strong); font-size: var(--skai-text-3xs); font-variant-numeric: tabular-nums; }
 .message-content, .message-content p, .message-content li, .message-content th, .message-content td { overflow-wrap: anywhere; }
 .app-content-coding .project-thread-panel .message-content { width: min(100%, 68ch); }
 .ui-dialog { max-height: calc(100dvh - 32px); }
