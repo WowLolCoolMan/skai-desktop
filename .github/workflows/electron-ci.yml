@@ -80,7 +80,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install --yes bubblewrap python3 xvfb
+          sudo apt-get install --yes bubblewrap dbus-daemon gnome-keyring libsecret-tools python3 xvfb
 
       - name: Smoke packaged Electron artifact
         run: xvfb-run -a npm run smoke:electron:artifact
@@ -98,7 +98,32 @@ jobs:
         run: npm test
 
       - name: Smoke replacement protocol
-        run: npm run smoke:agent-host
+        shell: bash
+        run: |
+          set -euo pipefail
+          dbus-run-session -- bash -euo pipefail -c '
+            scratch="$(mktemp -d)"
+            trap '\''rm -rf "$scratch"'\'' EXIT
+            export HOME="$scratch/home"
+            export XDG_CONFIG_HOME="$HOME/.config"
+            export XDG_DATA_HOME="$HOME/.local/share"
+            export XDG_RUNTIME_DIR="$scratch/runtime"
+            mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
+            chmod 700 "$XDG_RUNTIME_DIR"
+            eval "$(printf "\n" | gnome-keyring-daemon --unlock --components=secrets)"
+            probe="skai-ci-$(cat /proc/sys/kernel/random/uuid)"
+            printf "disposable fixture probe\n" | secret-tool store --label="Skai CI disposable fixture" application skaidesktop-ci-fixture account "$probe"
+            test "$(secret-tool lookup application skaidesktop-ci-fixture account "$probe")" = "disposable fixture probe"
+            secret-tool clear application skaidesktop-ci-fixture account "$probe"
+            if secret-tool lookup application skaidesktop account github-user-token >/dev/null 2>"$scratch/lookup.err"; then
+              echo "Unexpected GitHub credential in the disposable keyring." >&2
+              exit 1
+            else
+              status=$?
+              if [[ "$status" -ne 1 || -s "$scratch/lookup.err" ]]; then cat "$scratch/lookup.err" >&2; echo "The disposable Secret Service lookup failed rather than returning empty." >&2; exit 1; fi
+            fi
+            npm run smoke:agent-host
+          '
 
       - name: Smoke bounded project browser
         run: npm run smoke:project-browser
