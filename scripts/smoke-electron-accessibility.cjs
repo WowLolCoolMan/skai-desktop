@@ -130,6 +130,68 @@ async function main() {
     results.push(JSON.parse(routeResult));
     console.log(`Finished #/${route}: ${results.at(-1).violations.length} violations, ${results.at(-1).incomplete.length} incomplete checks.`);
   }
+  currentPhase = "checking repeated Settings-to-Workbench theme transitions";
+  const themeTransitions = JSON.parse(await callFunction(async function () {
+    const waitFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const openSettings = async () => {
+      const trigger = [...document.querySelectorAll(".app-menu-trigger")].find((button) => button.textContent.trim() === "Skai");
+      trigger?.click();
+      await waitFrame();
+      [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes("Settings"))?.click();
+      await wait(80);
+      [...document.querySelectorAll(".settings-nav button")].find((button) => button.textContent.trim() === "Appearance")?.click();
+      await wait(80);
+    };
+    const themeSelect = () => [...document.querySelectorAll(".settings-field select")].find((select) => select.closest("label")?.textContent.includes("Color theme"));
+    const setTheme = async (theme) => {
+      const select = themeSelect();
+      if (!select) throw new Error("The Color theme control was not available in Settings.");
+      select.value = theme;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await waitFrame();
+      if (document.documentElement.dataset.scheme !== theme) throw new Error(`The ${theme} theme did not apply before returning to Workbench.`);
+    };
+    const contrast = (foreground, background) => {
+      const parse = (value) => {
+        const rgb = value.match(/rgba?\(([^)]+)\)/i);
+        if (rgb) return rgb[1].split(/[\s,\/]+/).filter(Boolean).slice(0, 3).map(Number);
+        const srgb = value.match(/color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i);
+        return srgb ? srgb.slice(1, 4).map((channel) => Number(channel) * 255) : null;
+      };
+      const linear = (channel) => { const value = channel / 255; return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4; };
+      const luminance = (value) => { const rgb = parse(value); if (!rgb) return null; return 0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]); };
+      const foregroundLuminance = luminance(foreground);
+      const backgroundLuminance = luminance(background);
+      if (foregroundLuminance === null || backgroundLuminance === null) return null;
+      return (Math.max(foregroundLuminance, backgroundLuminance) + 0.05) / (Math.min(foregroundLuminance, backgroundLuminance) + 0.05);
+    };
+    const samples = [];
+    for (let iteration = 0; iteration < 8; iteration += 1) {
+      await openSettings();
+      const nextTheme = document.documentElement.dataset.scheme === "light" ? "dark" : "light";
+      await setTheme(nextTheme);
+      const close = document.querySelector(".settings-overlay-header button[aria-label='Close settings']");
+      if (!close) throw new Error("Settings close control was not found.");
+      close.click();
+      for (let frame = 0; frame < 12; frame += 1) {
+        await waitFrame();
+        const trigger = [...document.querySelectorAll(".app-menu-trigger")].find((button) => button.textContent.trim() === "Skai");
+        const foreground = trigger && getComputedStyle(trigger).color;
+        const toolbar = trigger?.closest(".app-toolbar");
+        const background = toolbar && getComputedStyle(toolbar).backgroundColor;
+        const ratio = foreground && background ? contrast(foreground, background) : null;
+        samples.push({ iteration, frame, theme: document.documentElement.dataset.scheme, foreground, background, ratio, transition: trigger ? getComputedStyle(trigger).transitionProperty : null });
+      }
+      if (document.querySelector(".settings-overlay") || !["#/chat", "#/coding"].includes(location.hash)) throw new Error(`Closing Settings did not restore the workspace: ${location.hash}`);
+    }
+    const invalid = samples.filter((sample) => sample.ratio === null || sample.ratio < 4.5 || sample.transition?.split(",").map((value) => value.trim()).includes("color"));
+    const ratios = samples.map((sample) => sample.ratio).filter((ratio) => ratio !== null);
+    const themesCovered = [...new Set(samples.map((sample) => sample.theme))];
+    return JSON.stringify({ repetitions: 8, sampleCount: samples.length, invalidCount: invalid.length, minimumContrast: ratios.length ? Math.min(...ratios) : null, themesCovered, invalid: invalid.slice(0, 8), examples: [samples[0], samples[11], samples[12], samples.at(-1)] });
+  }, []));
+  console.log(`Settings-to-Workbench theme transitions: ${themeTransitions.repetitions} repetitions, ${themeTransitions.sampleCount} frame samples, minimum ${themeTransitions.minimumContrast?.toFixed(2)}:1, themes ${themeTransitions.themesCovered.join("/")}, ${themeTransitions.invalidCount} contrast/transition failures.`);
+  if (themeTransitions.invalidCount || themeTransitions.themesCovered.length !== 2) throw new Error(`Theme transition contrast fell below 4.5:1, animates foreground text, or did not exercise both themes: ${JSON.stringify(themeTransitions.invalid)}`);
   currentPhase = "checking keyboard landmarks";
   console.log(`Accessibility smoke: ${currentPhase}`);
   const navigationResult = JSON.parse(await evaluate(`(() => { const skip = document.querySelector('.skip-link'); const main = document.querySelector('#main-content'); const controls = [...document.querySelectorAll('button,a,input,select,textarea,[tabindex]')].filter((el) => !el.disabled && el.tabIndex >= 0); skip?.focus(); const skipFocusWorks = document.activeElement === skip; const fixture = document.createElement('div'); fixture.tabIndex = 0; fixture.style.cssText = 'position:fixed;z-index:99999;left:4px;top:4px;width:180px;height:48px;overflow:hidden;border-radius:12px;background:var(--skai-color-surface-raised)'; const clippedButton = document.createElement('button'); clippedButton.type = 'button'; clippedButton.textContent = 'Focus ring fixture'; clippedButton.style.cssText = 'display:block;box-sizing:border-box;width:180px;height:48px;margin:0;padding:0;border-radius:12px'; fixture.append(clippedButton); document.body.append(fixture); fixture.focus(); window.__skaiFocusFixture = fixture; window.__skaiFocusButton = clippedButton; return JSON.stringify({ skipLink: Boolean(skip && skip.getAttribute('href') === '#main-content'), skipFocusWorks, mainLandmark: Boolean(main?.closest('main')), focusableCount: controls.length }); })()`));
