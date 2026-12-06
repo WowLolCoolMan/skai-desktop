@@ -166,6 +166,12 @@ async function main() {
       if (foregroundLuminance === null || backgroundLuminance === null) return null;
       return (Math.max(foregroundLuminance, backgroundLuminance) + 0.05) / (Math.min(foregroundLuminance, backgroundLuminance) + 0.05);
     };
+    const normalizeColor = (value) => {
+      const hex = value.trim().match(/^#([0-9a-f]{6})$/i);
+      if (!hex) return value.toLowerCase().replace(/\s+/g, "");
+      const color = hex[1];
+      return `rgb(${parseInt(color.slice(0, 2), 16)},${parseInt(color.slice(2, 4), 16)},${parseInt(color.slice(4, 6), 16)})`;
+    };
     const samples = [];
     for (let iteration = 0; iteration < 8; iteration += 1) {
       await openSettings();
@@ -181,14 +187,21 @@ async function main() {
         const toolbar = trigger?.closest(".app-toolbar");
         const background = toolbar && getComputedStyle(toolbar).backgroundColor;
         const ratio = foreground && background ? contrast(foreground, background) : null;
-        samples.push({ iteration, frame, theme: document.documentElement.dataset.scheme, foreground, background, ratio, transition: trigger ? getComputedStyle(trigger).transitionProperty : null });
+        const rootStyle = getComputedStyle(document.documentElement);
+        const syncing = document.documentElement.dataset.nativeTitlebarSyncing === "true";
+        const synchronized = !syncing || Boolean(toolbar && trigger
+          && normalizeColor(background) === normalizeColor(rootStyle.getPropertyValue("--skai-native-titlebar-background"))
+          && normalizeColor(foreground) === normalizeColor(rootStyle.getPropertyValue("--skai-native-titlebar-foreground")));
+        samples.push({ iteration, frame, theme: document.documentElement.dataset.scheme, foreground, background, ratio, syncing, synchronized, transition: trigger ? getComputedStyle(trigger).transitionProperty : null });
       }
       if (document.querySelector(".settings-overlay") || !["#/chat", "#/coding"].includes(location.hash)) throw new Error(`Closing Settings did not restore the workspace: ${location.hash}`);
     }
-    const invalid = samples.filter((sample) => sample.ratio === null || sample.ratio < 4.5 || sample.transition?.split(",").map((value) => value.trim()).includes("color"));
+    const requiresNativeSync = window.skaiAgent?.window?.platform === "win32";
+    const invalid = samples.filter((sample) => sample.ratio === null || sample.ratio < 4.5 || !sample.synchronized || sample.transition?.split(",").map((value) => value.trim()).includes("color"));
     const ratios = samples.map((sample) => sample.ratio).filter((ratio) => ratio !== null);
     const themesCovered = [...new Set(samples.map((sample) => sample.theme))];
-    return JSON.stringify({ repetitions: 8, sampleCount: samples.length, invalidCount: invalid.length, minimumContrast: ratios.length ? Math.min(...ratios) : null, themesCovered, invalid: invalid.slice(0, 8), examples: [samples[0], samples[11], samples[12], samples.at(-1)] });
+    const synchronizedTransitionSamples = samples.filter((sample) => sample.syncing).length;
+    return JSON.stringify({ repetitions: 8, sampleCount: samples.length, synchronizedTransitionSamples, invalidCount: invalid.length + (requiresNativeSync && synchronizedTransitionSamples === 0 ? 1 : 0), minimumContrast: ratios.length ? Math.min(...ratios) : null, themesCovered, invalid: invalid.slice(0, 8), examples: [samples[0], samples[11], samples[12], samples.at(-1)] });
   }, []));
   console.log(`Settings-to-Workbench theme transitions: ${themeTransitions.repetitions} repetitions, ${themeTransitions.sampleCount} frame samples, minimum ${themeTransitions.minimumContrast?.toFixed(2)}:1, themes ${themeTransitions.themesCovered.join("/")}, ${themeTransitions.invalidCount} contrast/transition failures.`);
   if (themeTransitions.invalidCount || themeTransitions.themesCovered.length !== 2) throw new Error(`Theme transition contrast fell below 4.5:1, animates foreground text, or did not exercise both themes: ${JSON.stringify(themeTransitions.invalid)}`);

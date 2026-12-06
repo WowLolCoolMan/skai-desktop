@@ -2392,6 +2392,10 @@ html[data-pet-surface="opaque"] .pet-window-root { background: radial-gradient(c
 .app-menu-item:hover, .app-menu-item:focus-visible { outline: 0; background: color-mix(in srgb, var(--skai-color-accent) 12%, var(--skai-color-surface-raised)); }
 .app-menu-item.has-separator { margin-top: 5px; border-top: 1px solid var(--skai-color-border); border-radius: 0; padding-top: 11px; }
 .app-menu-item kbd { display: inline-block; min-width: 9ch; padding: 2px 5px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-xs); color: var(--skai-color-text-muted); background: var(--skai-color-surface-raised); font-family: var(--skai-font-mono); font-size: var(--skai-text-xs); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+html[data-native-titlebar-syncing="true"] .app-toolbar { background: var(--skai-native-titlebar-background) !important; }
+html[data-native-titlebar-syncing="true"] .app-toolbar .app-menu-trigger,
+html[data-native-titlebar-syncing="true"] .app-toolbar .app-menu-trigger:hover,
+html[data-native-titlebar-syncing="true"] .app-toolbar .app-menu-trigger[aria-expanded="true"] { color: var(--skai-native-titlebar-foreground) !important; transition: none !important; }
 .app-toolbar .toolbar-brand { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; margin: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 30%, var(--skai-color-border)); border-radius: var(--skai-radius-lg); background: color-mix(in srgb, var(--skai-color-accent) 10%, var(--skai-color-surface-raised)); box-shadow: 0 2px 10px color-mix(in srgb, var(--skai-color-accent) 12%, transparent); }
 .app-toolbar .toolbar-brand img { width: 25px; height: 25px; }
 .app-toolbar .toolbar-history { margin-left: 2px; }

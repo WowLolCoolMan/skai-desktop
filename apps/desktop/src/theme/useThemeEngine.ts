@@ -22,22 +22,49 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
     if (!window.skaiAgent?.window || window.skaiAgent.window.platform !== "win32") return;
     const root = document.documentElement;
     let queued = false;
+    let generation = 0;
+    let confirmed = { background: "", foreground: "" };
     const sync = () => {
       queued = false;
       const style = getComputedStyle(root);
       const background = style.getPropertyValue("--skai-color-canvas").trim();
       const foreground = style.getPropertyValue("--skai-color-text").trim();
-      if (/^#[0-9a-f]{6}$/i.test(background) && /^#[0-9a-f]{6}$/i.test(foreground)) {
-        void window.skaiAgent?.window?.setTitleBarTheme(background, foreground);
-      }
+      if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(foreground)) return;
+      const requestGeneration = generation;
+      void window.skaiAgent?.window?.setTitleBarTheme(background, foreground).then((applied) => {
+        if (requestGeneration !== generation) return;
+        if (applied) {
+          // The native title-bar surface has changed. Switch the HTML toolbar's
+          // foreground and surface as one style update so the first painted frame
+          // cannot combine text from one palette with the previous native surface.
+          root.style.setProperty("--skai-native-titlebar-background", background);
+          root.style.setProperty("--skai-native-titlebar-foreground", foreground);
+          confirmed = { background, foreground };
+        }
+        delete root.dataset.nativeTitlebarSyncing;
+      }).catch(() => {
+        if (requestGeneration === generation) delete root.dataset.nativeTitlebarSyncing;
+      });
     };
     const scheduleSync = () => {
       if (queued) return;
       queued = true;
+      generation += 1;
+      if (confirmed.background && confirmed.foreground) {
+        root.style.setProperty("--skai-native-titlebar-background", confirmed.background);
+        root.style.setProperty("--skai-native-titlebar-foreground", confirmed.foreground);
+        root.dataset.nativeTitlebarSyncing = "true";
+      }
       requestAnimationFrame(sync);
     };
     const observer = new MutationObserver(scheduleSync);
-    observer.observe(root, { attributes: true, attributeFilter: ["style", "data-scheme"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-scheme", "data-theme-id"] });
+    const initialStyle = getComputedStyle(root);
+    confirmed = {
+      background: initialStyle.getPropertyValue("--skai-color-canvas").trim(),
+      foreground: initialStyle.getPropertyValue("--skai-color-text").trim(),
+    };
+    generation += 1;
     sync();
     return () => observer.disconnect();
   }, []);
