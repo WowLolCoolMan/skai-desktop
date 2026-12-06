@@ -8,6 +8,9 @@ html[data-skai-gradient-canvas] body,
 html[data-skai-gradient-canvas] .app-main { background: var(--skai-bg-canvas) !important; }
 html[data-skai-gradient-sidebar] .app-sidebar { background: var(--skai-bg-sidebar) !important; }
 html[data-skai-gradient-toolbar] .app-toolbar { background: var(--skai-bg-toolbar) !important; }
+/* While Electron applies the matching native title-bar palette, use its
+   confirmed flat surface instead of letting a theme gradient split the pair. */
+html[data-native-titlebar-syncing="true"][data-skai-gradient-toolbar] .app-toolbar { background: var(--skai-native-titlebar-background) !important; }
 html[data-skai-gradient-rail] .global-rail { background: var(--skai-bg-rail) !important; }
 html[data-skai-gradient-composer] .chat-page .composer-card { background: var(--skai-bg-composer) !important; }
 html[data-skai-gradient-user-bubble] .message-bubble.user,
