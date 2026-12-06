@@ -45,7 +45,9 @@ export function readSidebarWidth() {
 
 export function readThemeMode(): ThemeMode {
   const stored = localStorage.getItem("skai.themeMode");
-  return stored === "light" || stored === "dark" || stored === "system" ? stored : "dark";
+  // Match AppSettings.ThemeMode so a fresh workspace does not paint dark first
+  // and then flash to the persisted light default after the agent connects.
+  return stored === "light" || stored === "dark" || stored === "system" ? stored : "light";
 }
 
 export function readStoredBoolean(key: string, fallback: boolean) {
