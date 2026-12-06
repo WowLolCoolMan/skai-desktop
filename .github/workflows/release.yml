@@ -25,10 +25,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Install Linux Coding Agent sandbox
+      - name: Install Linux sandbox and credential test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes bubblewrap python3
+          sudo apt-get install --yes bubblewrap python3 dbus-daemon gnome-keyring libsecret-tools
       - run: npm ci
       - name: Audit production dependencies
         run: npm audit --audit-level=high --omit=dev
@@ -41,7 +41,9 @@ jobs:
       - run: npm run audit:local-only
       - run: npm run check:release-readiness
       - run: npm run check:acceptance-evidence
-      - run: npm test
+      - name: Core tests
+        shell: bash
+        run: bash scripts/ci-with-disposable-secret-service.sh npm test
       - run: npm run agent-host:build
 
   electron:

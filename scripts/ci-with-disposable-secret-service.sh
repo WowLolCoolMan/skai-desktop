@@ -6,16 +6,29 @@ if (($# == 0)); then
   exit 2
 fi
 
-if ! command -v dbus-run-session >/dev/null 2>&1; then
-  echo "dbus-run-session is required for the disposable Secret Service fixture." >&2
-  exit 2
-fi
+missing=0
+for tool in dbus-run-session gnome-keyring-daemon secret-tool; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "Missing '$tool' for the disposable Secret Service fixture (install dbus-daemon, gnome-keyring, and libsecret-tools)." >&2
+    missing=1
+  fi
+done
+if ((missing)); then exit 2; fi
 
 dbus-run-session -- bash -euo pipefail -c '
   scratch="$(mktemp -d)"
   cleanup() {
+    status=$?
+    trap - EXIT
     if [[ -n "${probe:-}" ]]; then secret-tool clear application skaidesktop-ci-fixture account "$probe" >/dev/null 2>&1 || true; fi
     rm -rf "$scratch"
+    if [[ ! -e "$scratch" ]]; then
+      echo "Disposable Secret Service fixture cleaned up."
+    else
+      echo "Disposable Secret Service fixture cleanup failed: $scratch" >&2
+      status=1
+    fi
+    exit "$status"
   }
   trap cleanup EXIT
   export HOME="$scratch/home"

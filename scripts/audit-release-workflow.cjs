@@ -15,8 +15,10 @@ const currentVersion = packageJson.version;
 const previousVersion = `${releaseMajor}.${releaseMinor}.${releasePatch - 1}`;
 
 let workflow = "";
+let releaseYaml = {};
 try {
   workflow = fs.readFileSync(workflowPath, "utf8");
+  releaseYaml = yaml.load(workflow) ?? {};
 } catch (error) {
   errors.push(`Unable to read .github/workflows/release.yml: ${error.message}`);
 }
@@ -68,7 +70,15 @@ requireContract("AppImage metadata validator checks artifact integrity", /valida
 requireContract("Electron release readiness gate", /ELECTRON_PACKAGED_READY/);
 requireContract("Release waits for Electron packaging", /needs:\s*\[electron\]/);
 requireContract("no legacy Uno packaging", { test: (text) => !/SkaiDesktop\.Native|NATIVE_MIGRATION_COMPLETE|\n  package:/.test(text) });
-requireContract("verify job runs Core tests", /run:\s+npm test/);
+const releaseVerifySteps = releaseYaml?.jobs?.verify?.steps ?? [];
+const releaseCoreTestStep = releaseVerifySteps.find((step) => step.name === "Core tests");
+const releaseLinuxDepsStep = releaseVerifySteps.find((step) => step.name === "Install Linux sandbox and credential test dependencies");
+if (releaseCoreTestStep?.shell !== "bash" || releaseCoreTestStep?.run?.trim() !== "bash scripts/ci-with-disposable-secret-service.sh npm test") {
+  errors.push("Release Core tests must run inside the disposable unlocked Linux Secret Service.");
+}
+for (const packageName of ["dbus-daemon", "gnome-keyring", "libsecret-tools"]) {
+  if (!releaseLinuxDepsStep?.run?.includes(packageName)) errors.push(`Release verify job must install ${packageName} for its Secret Service fixture.`);
+}
 requireContract("Release downloads Electron artifacts", /pattern:\s+Skai-Desktop-\*/);
 requireContract("release signature evidence gate", /Require signed artifact evidence/);
 requireContract("release requires lifecycle evidence", /missing clean Windows install\/upgrade\/uninstall evidence/);
@@ -115,6 +125,7 @@ for (const [label, pattern] of [
   ["fresh temporary HOME", /HOME=\"\$scratch\/home\"/],
   ["isolated XDG runtime", /XDG_RUNTIME_DIR=\"\$scratch\/runtime\"/],
   ["unlocked disposable GNOME keyring", /gnome-keyring-daemon --unlock --components=secrets/],
+  ["fixture readiness probe", /disposable fixture probe[\s\S]*secret-tool lookup application skaidesktop-ci-fixture/],
   ["fixture probe verification and cleanup", /secret-tool store[\s\S]*secret-tool lookup[\s\S]*secret-tool clear/],
   ["no ambient GitHub credential", /Unexpected GitHub credential in the disposable keyring/],
   ["temporary fixture cleanup", /cleanup\(\)[\s\S]*rm -rf \"\$scratch\"[\s\S]*trap cleanup EXIT/],
