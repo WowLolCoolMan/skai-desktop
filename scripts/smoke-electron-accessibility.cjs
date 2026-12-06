@@ -189,10 +189,12 @@ async function main() {
         const ratio = foreground && background ? contrast(foreground, background) : null;
         const rootStyle = getComputedStyle(document.documentElement);
         const syncing = document.documentElement.dataset.nativeTitlebarSyncing === "true";
-        const synchronized = !syncing || Boolean(toolbar && trigger
-          && normalizeColor(background) === normalizeColor(rootStyle.getPropertyValue("--skai-native-titlebar-background"))
-          && normalizeColor(foreground) === normalizeColor(rootStyle.getPropertyValue("--skai-native-titlebar-foreground")));
-        samples.push({ iteration, frame, theme: document.documentElement.dataset.scheme, foreground, background, ratio, syncing, synchronized, transition: trigger ? getComputedStyle(trigger).transitionProperty : null });
+        const nativeBackground = rootStyle.getPropertyValue("--skai-native-titlebar-background").trim();
+        const nativeForeground = rootStyle.getPropertyValue("--skai-native-titlebar-foreground").trim();
+        const backgroundSynchronized = Boolean(background && nativeBackground && normalizeColor(background) === normalizeColor(nativeBackground));
+        const foregroundSynchronized = Boolean(foreground && nativeForeground && normalizeColor(foreground) === normalizeColor(nativeForeground));
+        const synchronized = !syncing || Boolean(toolbar && trigger && backgroundSynchronized && foregroundSynchronized);
+        samples.push({ iteration, frame, theme: document.documentElement.dataset.scheme, foreground, background, nativeForeground, nativeBackground, backgroundSynchronized, foregroundSynchronized, ratio, syncing, synchronized, gradientToolbar: document.documentElement.hasAttribute("data-skai-gradient-toolbar"), transition: trigger ? getComputedStyle(trigger).transitionProperty : null });
       }
       if (document.querySelector(".settings-overlay") || !["#/chat", "#/coding"].includes(location.hash)) throw new Error(`Closing Settings did not restore the workspace: ${location.hash}`);
     }
