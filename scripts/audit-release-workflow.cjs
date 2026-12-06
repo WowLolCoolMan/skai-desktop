@@ -5,6 +5,7 @@ const root = path.resolve(__dirname, "..");
 const workflowPath = path.join(root, ".github", "workflows", "release.yml");
 const electronWorkflowPath = path.join(root, ".github", "workflows", "electron-ci.yml");
 const installerSmokePath = path.join(root, "scripts", "smoke-windows-installer.cjs");
+const disposableSecretServicePath = path.join(root, "scripts", "ci-with-disposable-secret-service.sh");
 const errors = [];
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, "apps", "desktop", "package.json"), "utf8"));
@@ -86,6 +87,29 @@ if (installerSmoke && !/Import-Module \$module -ErrorAction Stop[\s\S]*Get-Authe
 }
 if (installerSmoke && !/if \(!parsed\.status\) throw new Error\(/.test(installerSmoke)) {
   errors.push("Missing installer contract: absent Authenticode status fails the lifecycle smoke.");
+}
+
+let disposableSecretService = "";
+try {
+  disposableSecretService = fs.readFileSync(disposableSecretServicePath, "utf8");
+} catch (error) {
+  errors.push(`Unable to read scripts/ci-with-disposable-secret-service.sh: ${error.message}`);
+}
+if (!/run:\s+bash scripts\/ci-with-disposable-secret-service\.sh npm test/.test(fs.readFileSync(electronWorkflowPath, "utf8"))) {
+  errors.push("Electron Core tests must run inside the disposable unlocked Linux Secret Service.");
+}
+if (!/run:\s+bash scripts\/ci-with-disposable-secret-service\.sh npm run smoke:agent-host/.test(fs.readFileSync(electronWorkflowPath, "utf8"))) {
+  errors.push("The replacement protocol smoke must share the disposable Linux Secret Service fixture.");
+}
+for (const [label, pattern] of [
+  ["fresh temporary HOME", /HOME=\"\$scratch\/home\"/],
+  ["isolated XDG runtime", /XDG_RUNTIME_DIR=\"\$scratch\/runtime\"/],
+  ["unlocked disposable GNOME keyring", /gnome-keyring-daemon --unlock --components=secrets/],
+  ["fixture probe verification and cleanup", /secret-tool store[\s\S]*secret-tool lookup[\s\S]*secret-tool clear/],
+  ["no ambient GitHub credential", /Unexpected GitHub credential in the disposable keyring/],
+  ["temporary fixture cleanup", /cleanup\(\)[\s\S]*rm -rf \"\$scratch\"[\s\S]*trap cleanup EXIT/],
+]) {
+  if (disposableSecretService && !pattern.test(disposableSecretService)) errors.push(`Missing disposable Secret Service contract: ${label}.`);
 }
 
 if (errors.length > 0) {
