@@ -96,7 +96,7 @@ public static partial class AgentHostLoop
         {
             prompt,
             progress,
-            images = images.Select(image => new { url = image.Url.ToString(), fileName = image.FileName, mediaType = image.MediaType }).ToArray(),
+            images = images.Select(image => new { url = image.PreviewUrl, fileName = image.FileName, mediaType = image.MediaType }).ToArray(),
         });
     }
 

@@ -3847,6 +3847,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .visuals-suggestions button:hover { color: var(--skai-color-text); border-color: var(--skai-color-border-strong); }
 .visuals-output { display: grid; justify-items: center; width: min(100%, 1080px); max-height: 100%; gap: 10px; }
 .visuals-output-media { display: block; max-width: 100%; max-height: min(66vh, 720px); object-fit: contain; border-radius: var(--skai-radius-md); box-shadow: 0 14px 44px color-mix(in srgb, black 24%, transparent); }
+.visuals-offline-preview { display: grid; justify-items: center; align-content: center; gap: 9px; width: min(520px, 100%); min-height: 220px; padding: 22px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); color: var(--skai-color-text); background: var(--skai-color-surface-soft); text-align: center; line-height: 1.45; }
+.visuals-offline-preview span { max-width: 42ch; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); overflow-wrap: anywhere; }
+.visuals-offline-preview.is-gallery { width: 100%; min-height: 112px; aspect-ratio: 1; gap: 5px; padding: 8px; font-size: var(--skai-text-2xs); }
+.visuals-offline-preview.is-gallery span { font-size: var(--skai-text-3xs); }
 .visuals-output-video { width: min(100%, 1080px); }
 .visuals-output-video .visuals-output-media { width: 100%; }
 .visuals-audio-output { display: grid; justify-items: center; width: min(520px, 100%); gap: 16px; padding: 30px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-xl); background: var(--skai-color-surface); }

@@ -122,6 +122,50 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+function isLoopbackOutput(url: string) {
+  try {
+    const parsed = new URL(url);
+    return ["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname);
+  } catch { return false; }
+}
+
+function SavedMediaPreview({ image, inGallery, endpoint, onCheckComfy }: { image: ImageResult; inGallery: boolean; endpoint: string; onCheckComfy: () => void }) {
+  const localComfyOutput = image.provider === "comfyui" && isLoopbackOutput(image.url);
+  const [unavailable, setUnavailable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const timeoutRef = useRef<number | null>(null);
+  useEffect(() => {
+    setUnavailable(false);
+    if (!localComfyOutput) return;
+    timeoutRef.current = window.setTimeout(() => setUnavailable(true), 15_000);
+    return () => { if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current); };
+  }, [image.url, localComfyOutput, attempt]);
+
+  const ready = () => {
+    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+    setUnavailable(false);
+  };
+  const failed = () => {
+    if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current);
+    timeoutRef.current = null;
+    if (localComfyOutput) setUnavailable(true);
+  };
+
+  if (unavailable && localComfyOutput) return <div className={`visuals-offline-preview${inGallery ? " is-gallery" : ""}`} role="status" aria-live="polite">
+    <strong>Saved preview unavailable</strong>
+    <span>Start ComfyUI at {endpoint || "the configured local endpoint"} to load this output.</span>
+    {!inGallery && <Button variant="secondary" type="button" onClick={() => { setAttempt((value) => value + 1); onCheckComfy(); }}>Check ComfyUI</Button>}
+  </div>;
+
+  const className = inGallery ? "visuals-gallery-media" : "visuals-output-media";
+  if (image.mediaType === "video") return <video key={attempt} className={className} src={image.url} muted={inGallery} controls={!inGallery} playsInline preload={inGallery ? "metadata" : "auto"} aria-label={image.fileName} onLoadedMetadata={ready} onCanPlay={ready} onError={failed} />;
+  if (image.mediaType === "audio") return inGallery
+    ? <span className="visuals-gallery-audio"><NavIcon name="audio" /></span>
+    : <div className="visuals-audio-output"><NavIcon name="audio" /><strong>{image.fileName}</strong><audio key={attempt} src={image.url} controls preload="metadata" aria-label={`Play ${image.fileName}`} onLoadedMetadata={ready} onError={failed} /></div>;
+  return <img key={attempt} className={className} src={image.url} alt={image.fileName} onLoad={ready} onError={failed} />;
+}
+
 type ImageProvider = "comfyui" | "diffusers";
 type ImageRuntime = { workerAvailable: boolean; dependenciesAvailable: boolean; backgroundRemovalAvailable?: boolean; pythonCommand: string; status: string; message: string };
 type ImageRuntimeInstall = { id: string; status: string; progress: string[]; error?: string | null };
@@ -363,11 +407,8 @@ export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelR
     }
     if (imported.length) { setLocalMedia((current) => [...imported, ...current].slice(0, 12)); setSelectedImage(imported[0]); preserveImageSelectionRef.current = true; }
   };
-  const renderMedia = (image: ImageResult, inGallery = false) => mediaTypeOf(image) === "video"
-    ? <video className={inGallery ? "visuals-gallery-media" : "visuals-output-media"} src={image.url} muted={inGallery} controls={!inGallery} playsInline preload={inGallery ? "metadata" : "auto"} aria-label={image.fileName} />
-    : mediaTypeOf(image) === "audio"
-      ? inGallery ? <span className="visuals-gallery-audio"><NavIcon name="audio" /></span> : <div className="visuals-audio-output"><NavIcon name="audio" /><strong>{image.fileName}</strong><audio src={image.url} controls preload="metadata" aria-label={`Play ${image.fileName}`} /></div>
-      : <img className={inGallery ? "visuals-gallery-media" : "visuals-output-media"} src={image.url} alt={image.fileName} />;
+  const checkComfyFromPreview = () => { setWorkflowSettingsOpen(true); void discoverCheckpoints(); };
+  const renderMedia = (image: ImageResult, inGallery = false) => <SavedMediaPreview key={`${image.url}:${inGallery ? "gallery" : "detail"}`} image={image} inGallery={inGallery} endpoint={endpoint} onCheckComfy={checkComfyFromPreview} />;
   const sourceImageUrl = sourceImage?.mediaType && sourceImage.content
     ? `data:${sourceImage.mediaType};base64,${sourceImage.content}`
     : null;
