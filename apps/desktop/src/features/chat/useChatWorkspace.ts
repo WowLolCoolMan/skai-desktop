@@ -349,6 +349,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     }
     const hasImageAttachment = messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/"));
     const responseModel = hasImageAttachment ? readPreferredModel("vision", model) : model;
+    const responseAttribution = { model: responseModel, modelDisplayName: responseModel === model ? modelMetadata?.displayName || responseModel : responseModel, modelProvider: provider };
     const progressChannel = crypto.randomUUID();
     const operationId = crypto.randomUUID();
     const assistantCreatedAtUtc = new Date().toISOString();
@@ -383,7 +384,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       if (reset || activityType || delta) updateRunActivity(activityScope, { type: "progress", operationId, ...(activityType ? { activityType } : {}), ...(activityText ? { text: activityText } : {}), ...(delta ? { hasReplyDelta: true } : {}), ...(reset ? { reset: true } : {}) });
       if (!delta) return;
       if (!isCurrentOperation()) return;
-      setMessages([...next, { role: "assistant", content: streamedText, createdAtUtc: assistantCreatedAtUtc }]);
+      setMessages([...next, { role: "assistant", content: streamedText, createdAtUtc: assistantCreatedAtUtc, ...responseAttribution }]);
       if (speakReply && !speechCancelled) {
         const drained = takeSpeakableText((speechBuffer += delta));
         speechBuffer = drained.remaining;
@@ -424,7 +425,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       if (isCurrentOperation()) setBusy(false);
       return false;
     }
-    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: assistantCreatedAtUtc }];
+    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: assistantCreatedAtUtc, ...responseAttribution }];
     updateRunActivity(activityScope, { type: "finish", operationId, status: "completed" });
     if (isCurrentOperation()) setMessages(completed);
     if (!temporary && !await saveConversation(completed, savedId, undefined, {}, isCurrentOperation)) {
@@ -531,11 +532,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     }
     setBusy(false);
     if (!response.ok) { setMessages(originalMessages); onError(formatModelConnectionError(response.error?.message, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) })); return; }
-    const completed = [...prefix, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString() }];
+    const completed = [...prefix, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model: retryModel, modelDisplayName: modelOverride?.displayName || (retryModel === model ? modelMetadata?.displayName : null) || retryModel, modelProvider: retryProvider }];
     setMessages(completed); const savedConversationId = await saveConversation(completed, conversationId, retryModel, { modelProvider: retryProvider, modelSizeBytes: modelOverride?.sizeBytes ?? modelMetadata?.sizeBytes, modelContextLength: retryContextLength });
     if (originalResponse?.role === "assistant") {
       const key = `skai.conversation.response-branches.v1:${savedConversationId ?? conversationId}`;
-      const branch: ConversationResponseBranch = { id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`, createdAtUtc: new Date().toISOString(), messageIndex, originalModel: model, retryModel, originalContent: originalResponse.content, alternateContent: (response.result as { content: string }).content };
+      const branch: ConversationResponseBranch = { id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`, createdAtUtc: new Date().toISOString(), messageIndex, originalModel: originalResponse.model ?? model, retryModel, originalContent: originalResponse.content, alternateContent: (response.result as { content: string }).content };
       try {
         const existing = JSON.parse(localStorage.getItem(key) ?? "[]") as unknown;
         const branches = Array.isArray(existing) ? existing.filter((item): item is ConversationResponseBranch => Boolean(item && typeof item === "object" && typeof (item as ConversationResponseBranch).id === "string" && typeof (item as ConversationResponseBranch).originalContent === "string" && typeof (item as ConversationResponseBranch).alternateContent === "string")) : [];
@@ -567,7 +568,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     }
     setBusy(false);
     if (!response.ok) { setMessages(originalMessages); onError(formatModelConnectionError(response.error?.message, "The edited message could not be completed.", { provider, model, hasImages: messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/")) })); return false; }
-    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString() }];
+    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model, modelDisplayName: modelMetadata?.displayName || model, modelProvider: provider }];
     setMessages(completed); await saveConversation(completed, conversationId);
     void speakNativeResponse(completed.at(-1)?.content ?? "", false);
     return true;

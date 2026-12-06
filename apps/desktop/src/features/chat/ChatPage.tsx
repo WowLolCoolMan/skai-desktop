@@ -371,7 +371,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
   };
   const createCheckpoint = () => {
     if (!conversationId || messages.length === 0) return;
-    const snapshotMessages = messages.map((message) => ({ role: message.role, content: message.content, createdAtUtc: message.createdAtUtc }));
+    const snapshotMessages = messages.map((message) => ({ role: message.role, content: message.content, createdAtUtc: message.createdAtUtc, model: message.model, modelDisplayName: message.modelDisplayName, modelProvider: message.modelProvider }));
     const checkpoint: ConversationCheckpoint = {
       id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
       label: checkpointLabelDraft.trim().slice(0, 120) || "Before next change",
@@ -470,7 +470,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
               {!isCodingAgent && <div className="chat-start-actions"><button type="button" onClick={() => onNavigate("projects")}><strong>Open a project</strong><span>Choose a folder and work with its files.</span></button><button type="button" onClick={() => onNavigate("models")}><strong>Choose a model</strong><span>Review models available on this computer.</span></button></div>}
             </section></div>
           ) : (
-      <ChatMessageList conversationId={conversationId} messages={messages} busy={busy} runActivities={runActivities} model={model} models={models} airLlmReady={capacity?.runtime?.airLlmReady} copiedMessage={copiedMessage} onCopy={(content, itemIndex) => void copyMessage(content, itemIndex)} onRetry={onRetryMessage} onFork={onForkFromMessage} onEdit={onEditMessage} />
+      <ChatMessageList conversationId={conversationId} messages={messages} busy={busy} runActivities={runActivities} models={models} airLlmReady={capacity?.runtime?.airLlmReady} copiedMessage={copiedMessage} onCopy={(content, itemIndex) => void copyMessage(content, itemIndex)} onRetry={onRetryMessage} onFork={onForkFromMessage} onEdit={onEditMessage} />
           )}
           {isCodingAgent && threadTasks.length > 0 && <section className="chat-activity-inline" aria-label="Task and conversation activity"><div className="chat-activity-heading"><div><p className="section-kicker">THREAD WORK</p><strong>Activity</strong></div><span>{threadTasks.length} task{threadTasks.length === 1 ? "" : "s"}</span></div><ChatThreadActivity tasks={threadTasks} taskBusy={taskBusy} workspaceMode={workspaceMode} onTaskAction={onTaskAction} onOpenFile={onOpenFile} onNavigate={onNavigate} /></section>}
         </section>

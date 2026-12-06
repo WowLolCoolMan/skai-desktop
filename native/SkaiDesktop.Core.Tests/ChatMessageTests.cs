@@ -5,6 +5,7 @@
 using SkaiDesktop.Core.Infrastructure;
 using SkaiDesktop.Core.Models;
 using SkaiDesktop.Core.Services;
+using System.Text.Json;
 using static TestSupport;
 
 internal static class ChatMessageTests
@@ -40,6 +41,14 @@ internal static class ChatMessageTests
         var modelTextMessage = new ChatMessage("user", "Review this", [new ChatAttachment("notes.md", "private note")], [new ChatSource("Docs", "https://example.org", "A snippet")]).ForModel("Review this");
         Check(modelTextMessage.Attachments is [{ IsImage: false }] && modelTextMessage.Sources is null,
             "model messages preserve content attachments for provider prompt construction while stripping web source metadata");
+        var attributedReply = new ChatMessage("assistant", "Reply from the original model", Model: "local/old", ModelDisplayName: "Old Local Model", ModelProvider: "Ollama");
+        var serializedReply = JsonSerializer.Serialize(attributedReply, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var restoredReply = JsonSerializer.Deserialize<ChatMessage>(serializedReply, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Check(restoredReply is { Model: "local/old", ModelDisplayName: "Old Local Model", ModelProvider: "Ollama" },
+            "assistant model attribution survives conversation serialization and reload");
+        var modelFacingReply = restoredReply!.ForModel(restoredReply.Content);
+        Check(modelFacingReply.Model is null && modelFacingReply.ModelDisplayName is null && modelFacingReply.ModelProvider is null,
+            "local assistant model attribution is stripped from provider-facing chat messages");
 
         // Fixed model instruction text (moved from the former desktop shell into Core).
         Check(ModelInstructions.CodingAgent.StartsWith("You are the Coding Agent", StringComparison.Ordinal)

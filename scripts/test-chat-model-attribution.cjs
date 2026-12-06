@@ -1,0 +1,39 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const hook = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/useChatWorkspace.ts"), "utf8");
+const bubble = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/ChatMessage.tsx"), "utf8");
+const chatPage = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/ChatPage.tsx"), "utf8");
+const messageModel = fs.readFileSync(path.join(root, "native/SkaiDesktop.Core/Models/ChatMessage.cs"), "utf8");
+const sendStart = hook.indexOf("const responseModel = hasImageAttachment");
+const attributionStart = hook.indexOf("const responseAttribution =", sendStart);
+const requestStart = hook.indexOf('response = await request("chat.complete"', attributionStart);
+assert.ok(sendStart >= 0 && attributionStart > sendStart && requestStart > attributionStart, "reply attribution is snapshotted before the asynchronous request");
+assert.match(hook.slice(attributionStart, requestStart), /model: responseModel/);
+assert.match(hook, /content: streamedText, createdAtUtc: assistantCreatedAtUtc, \.\.\.responseAttribution/);
+assert.match(hook, /content: \(response\.result as \{ content: string \}\)\.content, createdAtUtc: assistantCreatedAtUtc, \.\.\.responseAttribution/);
+assert.match(bubble, /message\.modelDisplayName \|\| message\.model \|\| "Model not recorded"/);
+assert.match(bubble, /visibleModels\.filter\(\(item\) => !message\.model \|\| item\.model !== message\.model\)/, "legacy messages without attribution should not imply the selected model");
+assert.match(chatPage, /snapshotMessages = messages\.map\(\(message\) => \(\{ role: message\.role, content: message\.content, createdAtUtc: message\.createdAtUtc, model: message\.model, modelDisplayName: message\.modelDisplayName, modelProvider: message\.modelProvider \}\)\)/, "conversation checkpoints preserve the reply attribution");
+assert.match(hook, /originalModel: originalResponse\.model \?\? model/, "retry branches preserve the source reply's model");
+assert.match(messageModel, /ModelDisplayName/);
+assert.match(messageModel, /new\(Role, content, Attachments\?\.ToList\(\)\)/, "local attribution must not be sent as model context");
+
+// Deferred fixture: changing the selected picker value after dispatch must not
+// change the attribution captured for the already-running response.
+let selectedModel = "local/old";
+const sentModel = selectedModel;
+const responseAttribution = Object.freeze({ model: sentModel, modelDisplayName: "Old Local Model", modelProvider: "Ollama" });
+const requestFinishedLater = new Promise((resolve) => setTimeout(() => resolve({ content: "old-model response" }), 0));
+selectedModel = "cloud/new";
+requestFinishedLater.then((result) => {
+  const renderedReply = { ...result, ...responseAttribution };
+  assert.equal(selectedModel, "cloud/new");
+  assert.equal(renderedReply.model, "local/old");
+  assert.equal(renderedReply.modelDisplayName, "Old Local Model");
+  const legacyMessage = {};
+  assert.equal(legacyMessage.modelDisplayName || legacyMessage.model || "Model not recorded", "Model not recorded");
+  console.log("Chat running-request model attribution contract passed.");
+}).catch((error) => { console.error(error); process.exitCode = 1; });
