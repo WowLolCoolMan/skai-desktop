@@ -65,9 +65,23 @@ async function main() {
     await cdp('Runtime.enable'); await cdp('Page.enable');
     const poll = async (label, expression, timeout=15000) => { const start=Date.now(); while(Date.now()-start<timeout){ const val=await evaluate(expression); if(val) return val; await wait(150); } const debug=await evaluate(`({url:location.href,title:document.title,body:document.body?.innerText?.slice(0,1800),html:document.getElementById('root')?.innerHTML?.slice(0,500),requests:window.__fixture?.requests})`).catch(e=>String(e)); throw new Error(`Timed out waiting for ${label}; renderer=${JSON.stringify(debug)}; errors=${browserErrors.join(';')}`); };
     await poll('chat composer', `Boolean(document.querySelector('textarea[aria-label*="Message"]'))`);
+    const composerLayouts = [];
+    for (const [width, height] of [[1440, 900], [1024, 768]]) {
+      await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await wait(120);
+      const layout = await evaluate(`(() => { const selectors=['.composer-card','textarea[aria-label*="Message"]','.composer-add-button','.composer-access-button','.model-picker-trigger','.composer-send-button','.composer-locality-indicator']; const items=selectors.map(selector=>{const el=document.querySelector(selector);if(!el)return {selector,missing:true};const r=el.getBoundingClientRect();const s=getComputedStyle(el);return {selector,visible:s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0,inside:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,rect:{left:Math.round(r.left),right:Math.round(r.right),top:Math.round(r.top),bottom:Math.round(r.bottom)}}});return {viewport:[innerWidth,innerHeight],items};})()`);
+      const failed = layout.items.filter((item) => item.missing || !item.visible || !item.inside);
+      if (failed.length) throw new Error(`Composer controls clipped or missing at ${width}x${height}: ${JSON.stringify(failed)}`);
+      composerLayouts.push(layout);
+    }
+    await cdp('Emulation.clearDeviceMetricsOverride');
     const setup = await evaluate(`(()=>({route:location.pathname,model:document.querySelector('.model-picker-trigger')?.innerText,errors:[...document.querySelectorAll('[role=alert]')].map(e=>e.innerText)}))()`);
     if (!setup.model?.includes('model-a')) throw new Error(`Model A was not selected: ${JSON.stringify(setup)}`);
     await evaluate(`(()=>{const t=document.querySelector('textarea[aria-label*="Message"]');const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;set.call(t,'fixture prompt');t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
+    await evaluate(`(()=>{const add=document.querySelector('.composer-add-button');add?.focus();add?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return !!add})()`);
+    await poll('Add menu keyboard open', `Boolean(document.querySelector('.composer-add-menu[role="menu"]'))`);
+    await evaluate(`document.querySelector('.composer-add-menu')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+    await poll('Add menu keyboard close and focus restore', `!document.querySelector('.composer-add-menu')&&document.activeElement===document.querySelector('.composer-add-button')`);
     await evaluate(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>/send/i.test(b.getAttribute('aria-label')||b.title||'')); if(b){b.click();return 'button'} const t=document.querySelector('textarea[aria-label*="Message"]');t.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));return 'enter'})()`);
     await poll('request dispatched', `window.__fixture?.requests?.some(x=>x.method==='chat.complete'||x.method==='chat.stream'||x.method==='chat.send')`);
     const sent = await evaluate(`window.__fixture.requests.find(x=>['chat.complete','chat.stream','chat.send'].includes(x.method))`);
@@ -101,7 +115,7 @@ async function main() {
     await poll('Comfy detail preview recovers', `(()=>{const img=document.querySelector('.visuals-output-media');return img&&img.complete&&img.naturalWidth>0&&!document.querySelector('.visuals-offline-preview:not(.is-gallery)')})()`, 10000);
     const methods = await evaluate(`window.__fixture.requests.map(x=>x.method)`);
     if (methods.some((x)=>/install|start|generate/i.test(x))) throw new Error('A forbidden provider start/install/generation call occurred in the fixture.');
-    console.log(JSON.stringify({ ok:true, setup, requestMethod:sent.method, sentModel:reqModel, reply, reload, legacy, embeddedPng:embedded, webmPlayback:webm, webmFixtureError:await evaluate('window.__webmFixtureError||null'), explicitComfyProbe:methods.filter(x=>x==='image.models.list').length, noProviderStartInstallGenerate:true, fixtureRequests:methods },null,2));
+    console.log(JSON.stringify({ ok:true, setup, composerLayouts, addMenuKeyboardFocusRestored:true, requestMethod:sent.method, sentModel:reqModel, reply, reload, legacy, embeddedPng:embedded, webmPlayback:webm, webmFixtureError:await evaluate('window.__webmFixtureError||null'), explicitComfyProbe:methods.filter(x=>x==='image.models.list').length, noProviderStartInstallGenerate:true, fixtureRequests:methods },null,2));
     await cdp('Browser.close').catch(()=>{});
     ws.close();
   } finally {
