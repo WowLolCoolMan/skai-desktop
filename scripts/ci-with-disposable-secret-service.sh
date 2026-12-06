@@ -6,8 +6,7 @@ if (($# == 0)); then
   exit 2
 fi
 
-command=($(command -v dbus-run-session))
-if [[ -z "${command[0]}" ]]; then
+if ! command -v dbus-run-session >/dev/null 2>&1; then
   echo "dbus-run-session is required for the disposable Secret Service fixture." >&2
   exit 2
 fi
