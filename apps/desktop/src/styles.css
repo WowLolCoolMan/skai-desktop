@@ -835,7 +835,6 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
   .chat-page .composer-card .composer-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .chat-page .composer-card .composer-actions > div { grid-column: 1 / -1; justify-content: space-between; padding-top: 4px; }
 }
-
 @media (max-width: 1100px) {
   /* The app rail reduces usable width before the viewport itself is narrow. */
   .chat-page .composer-card .composer-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -4741,6 +4740,61 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .chat-page .composer-card .composer-add-menu { max-height: 52vh; }
 }
 
+/* Keep the embedded Coding composer readable without making the compact split
+   surrender its transcript.  At 1024px the split gives the thread a narrow
+   column, so preserve every control but remove the generous standalone-chat
+   spacing.  This leaves the keyboard order and visible actions unchanged. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-card {
+    padding: 7px 9px;
+    min-height: 150px;
+  }
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-card > textarea {
+    min-height: 52px;
+    height: 52px;
+    max-height: 52px;
+    padding: 7px 9px;
+    overflow-y: auto !important;
+    resize: none;
+  }
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-actions {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    height: auto !important;
+    margin-top: 0;
+    min-height: 72px;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 5px 6px 0;
+  }
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-action-left,
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-action-right {
+    width: auto;
+    min-width: 0;
+    gap: 5px;
+  }
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-action-left { flex: 1 1 auto; }
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-action-right { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-project-switcher {
+    flex-basis: 140px;
+  }
+  .app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-action-right .model-picker {
+    min-width: 124px;
+    max-width: 160px;
+  }
+  /* The add menu opens upward from the compact composer. Let it escape the
+     split's scroll containers while open so its first actions are not hidden
+     behind the conversation viewport. */
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:has(.composer-add-menu),
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:has(.composer-add-menu) > .project-thread-panel,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:has(.composer-add-menu) .chat-page.is-coding-agent,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:has(.composer-add-menu) .chat-layout,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:has(.composer-add-menu) .chat-column {
+    overflow: visible;
+  }
+}
+
 /* Keep ordinary chat threads focused on the conversation, with controls in one compact title row. */
 .app-content-chat .chat-page:not(.project-task-chat) .chat-context-bar { align-items: center; margin: 0 auto 4px; padding: 4px 0 8px; }
 .app-content-chat .chat-page:not(.project-task-chat) .chat-heading-copy { display: block; min-width: 0; }
@@ -5665,8 +5719,18 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 }
 @media (max-width: 1100px) and (min-width: 761px) {
   .app-content-coding .coding-page-active .coding-session-grid.is-chat {
-    min-height: 360px;
-    flex: 0 0 auto;
+    /* The desktop compact split must keep the composer in the viewport. Let
+       the transcript/editor share the remaining row instead of forcing a
+       360px floor below the app-content viewport. */
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open {
+    /* The opened three-column split has its own viewport floor later in the
+       cascade; clear it here so the conversation and composer remain in the
+       first compact viewport alongside the workbench. */
+    min-height: 0;
+    flex: 1 1 0;
   }
 }
 .toolbar-route-context { display: inline-flex; align-items: center; gap: 7px; min-width: 0; margin-left: 4px; padding: 5px 10px; border-left: 1px solid var(--skai-color-border); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); font-weight: 600; letter-spacing: .02em; }
@@ -6083,5 +6147,3 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
     padding: 1px 6px;
   }
 }
-
-\n
