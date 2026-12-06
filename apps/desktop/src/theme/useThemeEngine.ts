@@ -46,6 +46,9 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
       const foreground = style.getPropertyValue("--skai-color-text").trim();
       if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(foreground)) return;
       const requestGeneration = generation;
+      // Stage the new DOM palette before asking Electron to update the native
+      // title bar. The two surfaces then change in the same compositor frame.
+      applyInlinePair({ background, foreground });
       void window.skaiAgent?.window?.setTitleBarTheme(background, foreground).then((applied) => {
         if (requestGeneration !== generation) return;
         if (applied) {
@@ -58,8 +61,9 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
           delete root.dataset.nativeTitlebarSyncing;
           return;
         }
+        applyInlinePair(confirmed);
       }).catch(() => {
-        // Keep the last acknowledged pair visible if the native update fails.
+        if (requestGeneration === generation) applyInlinePair(confirmed);
       });
     };
     const scheduleSync = () => {
