@@ -46,6 +46,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   const [projectActivityBusy, setProjectActivityBusy] = useState(false);
   const projectActivityRequestId = useRef(0);
   const projectSelectionRequestId = useRef(0);
+  const activeProjectIdRef = useRef<string | null>(null);
   // Terminal replies can outlive a project switch, a new command, or a
   // persistent-session close. Keep a small explicit scope so late IPC
   // responses cannot repaint another project's terminal surface.
@@ -60,6 +61,8 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   const fileDraftSaveTimer = useRef<number | null>(null);
 
   const projectDraftKey = (projectId: string, path: string) => `${projectId}:${path}`;
+  const isCurrentProjectOperation = (projectId: string, selectionRequestId: number) =>
+    projectSelectionRequestId.current === selectionRequestId && activeProjectIdRef.current === projectId;
   const persistProjectDraftNow = (projectId: string, path: string, content: string) => {
     if (fileDraftSaveTimer.current !== null) window.clearTimeout(fileDraftSaveTimer.current);
     fileDraftSaveTimer.current = null;
@@ -147,6 +150,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     terminalGenerationRef.current += 1;
     terminalOperationRef.current += 1;
     terminalProjectRef.current = project.id;
+    activeProjectIdRef.current = project.id;
     terminalSessionRef.current = null;
     terminalSessionProjectRef.current = null;
     setTerminalBusy(false);
@@ -160,6 +164,13 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     projectActivityRequestId.current += 1;
     setProjectActivity([]);
     setProjectActivityBusy(false);
+    setProjectChecksBusy(false);
+    setProjectCheckBusy(false);
+    setGitBusy(false);
+    setGitDiffBusy(false);
+    setGitCommitBusy(false);
+    setGitPushBusy(false);
+    setGitPullRequestBusy(false);
     fileReadRequestId.current += 1;
     localStorage.setItem("skai.selectedProject", project.id);
     setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); setGitStatus(null); setGitDiff(null);
@@ -169,7 +180,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     setSelectedProject(project);
     const response = await request("project.files", { id: project.id });
     if (selectionRequestId !== projectSelectionRequestId.current) return;
-    if (!response.ok) { setSelectedProject(null); terminalProjectRef.current = null; terminalGenerationRef.current += 1; setProjectFiles([]); localStorage.removeItem("skai.selectedProject"); onError(`${response.error?.message ?? "Project folder is unavailable."} Reconnect its folder in Projects.`); if (navigateToProject) onNavigate("projects"); return; }
+    if (!response.ok) { setSelectedProject(null); activeProjectIdRef.current = null; terminalProjectRef.current = null; terminalGenerationRef.current += 1; setProjectFiles([]); localStorage.removeItem("skai.selectedProject"); onError(`${response.error?.message ?? "Project folder is unavailable."} Reconnect its folder in Projects.`); if (navigateToProject) onNavigate("projects"); return; }
     const result = response.result as { files: DesktopProjectFile[]; protectedFilesSkipped: number; hitEntryLimit: boolean };
     if (selectionRequestId !== projectSelectionRequestId.current) return;
     setProjectFiles(result.files ?? []);
@@ -196,8 +207,10 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
 
   const loadProjectChecks = async (projectId = selectedProject?.id) => {
     if (!projectId || projectChecksBusy) return;
+    const selectionRequestId = projectSelectionRequestId.current;
     setProjectChecksBusy(true);
     const response = await request("project.checks.list", { id: projectId });
+    if (!isCurrentProjectOperation(projectId, selectionRequestId)) return;
     setProjectChecksBusy(false);
     if (!response.ok) { setProjectChecks([]); onError(response.error?.message ?? "Project checks could not be detected."); return; }
     setProjectChecks((response.result as { checks?: DesktopProjectCheck[] }).checks ?? []);
@@ -225,8 +238,10 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
 
   const runProjectCheck = async (projectId: string, taskId: string, checkId: string) => {
     if (projectCheckBusy) return;
+    const selectionRequestId = projectSelectionRequestId.current;
     setProjectCheckBusy(true);
     const response = await request("project.check.run", { projectId, taskId, checkId });
+    if (!isCurrentProjectOperation(projectId, selectionRequestId)) return null;
     setProjectCheckBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "The selected project check failed to run."); return null; }
     void loadProjectActivity(projectId);
@@ -236,8 +251,10 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
 
   const refreshGitStatus = async (projectId = selectedProject?.id) => {
     if (!projectId || gitBusy) return;
+    const selectionRequestId = projectSelectionRequestId.current;
     setGitBusy(true);
     const response = await request("project.git.status", { id: projectId });
+    if (!isCurrentProjectOperation(projectId, selectionRequestId)) return;
     setGitBusy(false);
     if (!response.ok) { setGitStatus(null); onError(response.error?.message ?? "Git status could not be loaded."); return; }
     setGitStatus(response.result as DesktopGitStatus);
@@ -246,9 +263,12 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
 
   const loadGitDiff = async (selectedPaths?: string[]) => {
     if (!selectedProject || !gitStatus?.changes.length || gitDiffBusy) return;
+    const projectId = selectedProject.id;
+    const selectionRequestId = projectSelectionRequestId.current;
     const paths = selectedPaths?.length ? selectedPaths : gitStatus.changes.map((change) => change.path);
     setGitDiffBusy(true);
-    const response = await request("project.git.diff", { id: selectedProject.id, paths });
+    const response = await request("project.git.diff", { id: projectId, paths });
+    if (!isCurrentProjectOperation(projectId, selectionRequestId)) return;
     setGitDiffBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "Git diff could not be loaded."); return; }
     setGitDiff(response.result as DesktopGitDiff);
@@ -257,38 +277,47 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
 
   const commitGitChanges = async (message: string, selectedPaths?: string[], selectedHunks?: Record<string, number[]>) => {
     if (!selectedProject || !gitStatus?.changes.length || !message.trim() || gitCommitBusy) return false;
+    const projectId = selectedProject.id;
+    const selectionRequestId = projectSelectionRequestId.current;
     const paths = (selectedPaths?.length ? selectedPaths : gitStatus.changes.map((change) => change.path)).filter((path, index, all) => all.indexOf(path) === index);
     if (!paths.length) return false;
     setGitCommitBusy(true);
-    const response = await request("project.git.commit", { id: selectedProject.id, paths, message: message.trim(), ...(selectedHunks ? { hunks: selectedHunks } : {}) });
+    const response = await request("project.git.commit", { id: projectId, paths, message: message.trim(), ...(selectedHunks ? { hunks: selectedHunks } : {}) });
+    if (!isCurrentProjectOperation(projectId, selectionRequestId)) return false;
     setGitCommitBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "Local Git commit was rejected."); return false; }
     setGitDiff(null);
-    void loadProjectActivity(selectedProject.id);
-    await refreshGitStatus(selectedProject.id);
+    void loadProjectActivity(projectId);
+    await refreshGitStatus(projectId);
     onError(null);
     return true;
   };
 
   const pushGitChanges = async () => {
     if (!selectedProject || gitPushBusy) return false;
+    const projectId = selectedProject.id;
+    const selectionRequestId = projectSelectionRequestId.current;
     setGitPushBusy(true);
-    const response = await request("project.git.push", { id: selectedProject.id });
+    const response = await request("project.git.push", { id: projectId });
+    if (!isCurrentProjectOperation(projectId, selectionRequestId)) return false;
     setGitPushBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "Git push was rejected."); return false; }
-    void loadProjectActivity(selectedProject.id);
-    await refreshGitStatus(selectedProject.id);
+    void loadProjectActivity(projectId);
+    await refreshGitStatus(projectId);
     onError(null);
     return true;
   };
 
   const createGitPullRequest = async (title: string, body: string, draft = false) => {
     if (!selectedProject || gitPullRequestBusy || !title.trim()) return false;
+    const projectId = selectedProject.id;
+    const selectionRequestId = projectSelectionRequestId.current;
     setGitPullRequestBusy(true);
-    const response = await request("project.git.pullRequest", { id: selectedProject.id, title: title.trim(), body: body.trim(), draft });
+    const response = await request("project.git.pullRequest", { id: projectId, title: title.trim(), body: body.trim(), draft });
+    if (!isCurrentProjectOperation(projectId, selectionRequestId)) return false;
     setGitPullRequestBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "Pull request creation was unavailable."); return false; }
-    void loadProjectActivity(selectedProject.id);
+    void loadProjectActivity(projectId);
     onError(null);
     return true;
   };
