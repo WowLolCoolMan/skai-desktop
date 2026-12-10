@@ -729,11 +729,14 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
 
   const updateConversationMetadata = async (patch: { pinned?: boolean; archived?: boolean; title?: string }, targetId = conversationId) => {
     if (!targetId) return false;
+    const operationGeneration = chatGenerationRef.current;
+    const operationConversationId = conversationId;
+    const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
     const response = await request("conversation.metadata.save", { id: targetId, ...patch });
-    if (!response.ok) { onError(response.error?.message ?? "Conversation metadata could not be saved."); return false; }
+    if (!response.ok) { if (isCurrentOperation()) onError(response.error?.message ?? "Conversation metadata could not be saved."); return false; }
     const refreshed = await request("conversations.list", { includeArchived: Boolean(patch.archived) });
     if (refreshed.ok) setConversations((refreshed.result as DesktopConversation[]) ?? []);
-    else { onError(refreshed.error?.message ?? "Conversations could not be refreshed."); return false; }
+    else { if (isCurrentOperation()) onError(refreshed.error?.message ?? "Conversations could not be refreshed."); return false; }
     return true;
   };
 
@@ -787,10 +790,13 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     setResponseModeState(next);
     localStorage.setItem("skai.chat.responseMode", next);
     if (!targetConversationId) return;
+    const operationGeneration = chatGenerationRef.current;
+    const operationConversationId = conversationId;
+    const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
     void request("conversation.metadata.save", { id: targetConversationId, responseMode: next }).then((result) => {
-      if (!result.ok) { onError(result.error?.message ?? "Response mode could not be saved."); return; }
+      if (!result.ok) { if (isCurrentOperation()) onError(result.error?.message ?? "Response mode could not be saved."); return; }
       setConversations((current) => current.map((conversation) => conversation.id === targetConversationId ? { ...conversation, responseMode: next } : conversation));
-    }).catch(() => onError("Response mode could not be saved."));
+    }).catch(() => { if (isCurrentOperation()) onError("Response mode could not be saved."); });
   };
   const activeConversation = conversations.find((conversation) => conversation.id === conversationId) ?? null;
 

@@ -94,6 +94,21 @@ assert.match(restoreSource, /const isCurrentOperation = \(\) => chatGenerationRe
 assert.match(restoreSource, /saveConversation\(bounded, operationConversationId, undefined, \{\}, isCurrentOperation\)/);
 assert.match(restoreSource, /return Boolean\(savedId\) && isCurrentOperation\(\);/);
 
+// Metadata and response-mode saves must not surface an old thread's failure
+// after the user has already selected another conversation.
+const metadataStart = hook.indexOf("const updateConversationMetadata = async");
+const forkAfterMetadata = hook.indexOf("const forkConversation = async", metadataStart);
+const metadataSource = hook.slice(metadataStart, forkAfterMetadata);
+assert.match(metadataSource, /const operationGeneration = chatGenerationRef\.current;/);
+assert.match(metadataSource, /const operationConversationId = conversationId;/);
+assert.match(metadataSource, /const isCurrentOperation = \(\) => chatGenerationRef\.current === operationGeneration && conversationId === operationConversationId;/);
+assert.match(metadataSource, /if \(isCurrentOperation\(\)\) onError/);
+const modeStart = hook.indexOf("const setResponseMode =");
+const activeConversationStart = hook.indexOf("const activeConversation =", modeStart);
+const modeSource = hook.slice(modeStart, activeConversationStart);
+assert.match(modeSource, /const operationGeneration = chatGenerationRef\.current;/);
+assert.match(modeSource, /if \(isCurrentOperation\(\)\) onError/);
+
 // Deferred fixture: changing the selected picker value after dispatch must not
 // change the attribution captured for the already-running response.
 let selectedModel = "local/old";
