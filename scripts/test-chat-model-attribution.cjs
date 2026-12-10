@@ -32,6 +32,18 @@ assert.match(chatPage, /\[sendScope\.key\]: \{ text/);
 assert.match(chatPage, /\[retry\.scope\]: \{ \.\.\.retry, retrying: true \}/);
 assert.doesNotMatch(chatPage, /failedSendsByTab|updateFailedSendsByTab|failedSendsStore\.get\(workspaceTabId\)|delete next\[workspaceTabId\]/);
 
+// Retry is asynchronous too. Switching threads while it is running must not
+// restore the old transcript into the newly selected thread or move focus to
+// the old conversation when the response completes.
+const retryStart = hook.indexOf("const retryMessage = async");
+const retrySource = hook.slice(retryStart, hook.indexOf("const editMessage = async", retryStart));
+assert.ok(retryStart >= 0 && retrySource.length > 0, "retry operation source is present");
+assert.match(retrySource, /const operationGeneration = \+\+chatGenerationRef\.current;/);
+assert.match(retrySource, /const operationConversationId = conversationId;/);
+assert.match(retrySource, /const isCurrentOperation = \(\) => chatGenerationRef\.current === operationGeneration && conversationId === operationConversationId;/);
+assert.match(retrySource, /saveConversation\(completed, operationConversationId, retryModel,[\s\S]*isCurrentOperation\)/);
+assert.match(retrySource, /if \(isCurrentOperation\(\)\) \{\s*setMessages\(completed\);\s*setBusy\(false\);/);
+
 // Deferred fixture: changing the selected picker value after dispatch must not
 // change the attribution captured for the already-running response.
 let selectedModel = "local/old";

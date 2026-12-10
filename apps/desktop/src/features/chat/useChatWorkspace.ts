@@ -507,6 +507,9 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
 
   const retryMessage = async (messageIndex: number, modelOverride?: Model) => {
     if (busy || !conversationId) return;
+    const operationGeneration = ++chatGenerationRef.current;
+    const operationConversationId = conversationId;
+    const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
     const retryModel = modelOverride?.model.trim() || model;
     const retryProvider = modelOverride?.provider || modelMetadata?.provider || provider;
     const retryEndpoint = modelOverride?.endpoint || endpoint;
@@ -525,15 +528,27 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     try {
       response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix) });
     } catch (error) {
-      setMessages(originalMessages);
-      setBusy(false);
-      onError(formatModelConnectionError(error, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) }));
+      if (isCurrentOperation()) {
+        setMessages(originalMessages);
+        setBusy(false);
+        onError(formatModelConnectionError(error, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) }));
+      }
       return;
     }
-    setBusy(false);
-    if (!response.ok) { setMessages(originalMessages); onError(formatModelConnectionError(response.error?.message, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) })); return; }
+    if (!response.ok) {
+      if (isCurrentOperation()) {
+        setMessages(originalMessages);
+        setBusy(false);
+        onError(formatModelConnectionError(response.error?.message, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) }));
+      }
+      return;
+    }
     const completed = [...prefix, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model: retryModel, modelDisplayName: modelOverride?.displayName || (retryModel === model ? modelMetadata?.displayName : null) || retryModel, modelProvider: retryProvider }];
-    setMessages(completed); const savedConversationId = await saveConversation(completed, conversationId, retryModel, { modelProvider: retryProvider, modelSizeBytes: modelOverride?.sizeBytes ?? modelMetadata?.sizeBytes, modelContextLength: retryContextLength });
+    const savedConversationId = await saveConversation(completed, operationConversationId, retryModel, { modelProvider: retryProvider, modelSizeBytes: modelOverride?.sizeBytes ?? modelMetadata?.sizeBytes, modelContextLength: retryContextLength }, isCurrentOperation);
+    if (isCurrentOperation()) {
+      setMessages(completed);
+      setBusy(false);
+    }
     if (originalResponse?.role === "assistant") {
       const key = `skai.conversation.response-branches.v1:${savedConversationId ?? conversationId}`;
       const branch: ConversationResponseBranch = { id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`, createdAtUtc: new Date().toISOString(), messageIndex, originalModel: originalResponse.model ?? model, retryModel, originalContent: originalResponse.content, alternateContent: (response.result as { content: string }).content };
@@ -544,7 +559,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         window.dispatchEvent(new Event("skai-response-branch-changed"));
       } catch { /* Branch comparison is optional and never blocks the saved response. */ }
     }
-    void speakNativeResponse(completed.at(-1)?.content ?? "", false);
+    if (isCurrentOperation()) void speakNativeResponse(completed.at(-1)?.content ?? "", false);
   };
 
   const editMessage = async (messageIndex: number, content: string, messageAttachments: ChatAttachment[] = []) => {
