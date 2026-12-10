@@ -44,6 +44,16 @@ assert.match(retrySource, /const isCurrentOperation = \(\) => chatGenerationRef\
 assert.match(retrySource, /saveConversation\(completed, operationConversationId, retryModel,[\s\S]*isCurrentOperation\)/);
 assert.match(retrySource, /if \(isCurrentOperation\(\)\) \{\s*setMessages\(completed\);\s*setBusy\(false\);/);
 
+const editStart = hook.indexOf("const editMessage = async");
+const attachmentStart = hook.indexOf("const pickAttachments = async", editStart);
+const editSource = hook.slice(editStart, attachmentStart);
+assert.ok(editStart >= 0 && attachmentStart > editStart, "edit operation source is present");
+assert.match(editSource, /const operationGeneration = \+\+chatGenerationRef\.current;/);
+assert.match(editSource, /const operationConversationId = conversationId;/);
+assert.match(editSource, /const isCurrentOperation = \(\) => chatGenerationRef\.current === operationGeneration && conversationId === operationConversationId;/);
+assert.match(editSource, /saveConversation\(completed, operationConversationId, undefined, \{\}, isCurrentOperation\)/);
+assert.match(editSource, /if \(isCurrentOperation\(\)\) \{\s*setMessages\(completed\);\s*setBusy\(false\);/);
+
 // Deferred fixture: changing the selected picker value after dispatch must not
 // change the attribution captured for the already-running response.
 let selectedModel = "local/old";

@@ -564,6 +564,9 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
 
   const editMessage = async (messageIndex: number, content: string, messageAttachments: ChatAttachment[] = []) => {
     if (busy || !conversationId || !content.trim()) return false;
+    const operationGeneration = ++chatGenerationRef.current;
+    const operationConversationId = conversationId;
+    const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
     if (messages[messageIndex]?.role !== "user") return false;
     if (!isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return false; }
     const originalMessages = messages;
@@ -576,16 +579,28 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     try {
       response = await request("chat.complete", { provider, endpoint, model, modelContextLength: modelMetadata?.contextLength ?? null, messages: next, responseMode, skills: skillMentions(next) });
     } catch (error) {
-      setMessages(originalMessages);
-      setBusy(false);
-      onError(formatModelConnectionError(error, "The edited message could not be completed.", { provider, model, hasImages: messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/")) }));
+      if (isCurrentOperation()) {
+        setMessages(originalMessages);
+        setBusy(false);
+        onError(formatModelConnectionError(error, "The edited message could not be completed.", { provider, model, hasImages: messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/")) }));
+      }
       return false;
     }
-    setBusy(false);
-    if (!response.ok) { setMessages(originalMessages); onError(formatModelConnectionError(response.error?.message, "The edited message could not be completed.", { provider, model, hasImages: messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/")) })); return false; }
+    if (!response.ok) {
+      if (isCurrentOperation()) {
+        setMessages(originalMessages);
+        setBusy(false);
+        onError(formatModelConnectionError(response.error?.message, "The edited message could not be completed.", { provider, model, hasImages: messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/")) }));
+      }
+      return false;
+    }
     const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model, modelDisplayName: modelMetadata?.displayName || model, modelProvider: provider }];
-    setMessages(completed); await saveConversation(completed, conversationId);
-    void speakNativeResponse(completed.at(-1)?.content ?? "", false);
+    await saveConversation(completed, operationConversationId, undefined, {}, isCurrentOperation);
+    if (isCurrentOperation()) {
+      setMessages(completed);
+      setBusy(false);
+      void speakNativeResponse(completed.at(-1)?.content ?? "", false);
+    }
     return true;
   };
 
