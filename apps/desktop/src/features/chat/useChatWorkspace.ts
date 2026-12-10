@@ -195,7 +195,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
   const chatGenerationRef = useRef(0);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [conversations, setConversations] = useState<DesktopConversation[]>([]);
@@ -224,12 +228,14 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
           const first = loaded.find((conversation) => conversation.id === savedConversationId) ?? loaded.find((conversation) => (conversation.mode ?? "ChatBot") === modeRef.current);
           if (first) {
             onConversationModelRestore?.(first.model, first.modelProvider);
+            conversationIdRef.current = first.id;
             setConversationId(first.id);
             localStorage.setItem("skai.conversation.active", first.id);
             setMessages(first.messages.filter((item) => item.role !== "system") as Message[]);
             setResponseModeState(normalizeResponseMode(first.responseMode));
             localStorage.setItem("skai.chat.responseMode", normalizeResponseMode(first.responseMode));
           } else {
+            conversationIdRef.current = null;
             setConversationId(null);
             localStorage.removeItem("skai.conversation.active");
             setMessages([]);
@@ -266,6 +272,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!response.ok) { if (shouldActivate()) onError(response.error?.message ?? "Conversation could not be saved."); return null; }
     const savedId = (response.result as { id: string }).id;
     if (shouldActivate()) {
+      conversationIdRef.current = savedId;
       setConversationId(savedId);
       localStorage.setItem("skai.conversation.active", savedId);
     }
@@ -436,6 +443,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: assistantCreatedAtUtc, ...responseAttribution }];
     updateRunActivity(activityScope, { type: "finish", operationId, status: "completed" });
     if (isCurrentOperation()) setMessages(completed);
+    else if (conversationIdRef.current === operationConversationId && messagesRef.current.length === next.length && messagesRef.current.every((message, index) => message === next[index])) setMessages(completed);
     if (!temporary && !await saveConversation(completed, savedId, undefined, {}, isCurrentOperation)) {
       if (isCurrentOperation()) setBusy(false);
       return false;
@@ -757,6 +765,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!response.ok) { if (isCurrentOperation()) onError(response.error?.message ?? "Conversation could not be forked."); return; }
     const result = response.result as { id: string };
     if (isCurrentOperation()) {
+      conversationIdRef.current = result.id;
       setConversationId(result.id);
       if (throughIndex !== undefined) setMessages((current) => current.slice(0, throughIndex + 1));
     }
@@ -765,7 +774,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     else if (isCurrentOperation()) onError(refreshed.error?.message ?? "Conversations could not be refreshed.");
   };
 
-  const startNewChat = (workspaceTabId = "workspace") => { chatGenerationRef.current += 1; setBusy(false); setConversationId(null); localStorage.removeItem("skai.conversation.active"); setMessages([]); setAttachments([]); setRunActivitiesByThread((current) => { const key = chatRunActivityScopeKey(workspaceTabId, null); if (!(key in current)) return current; const next = { ...current }; delete next[key]; return next; }); onError(null); };
+  const startNewChat = (workspaceTabId = "workspace") => { chatGenerationRef.current += 1; setBusy(false); conversationIdRef.current = null; setConversationId(null); localStorage.removeItem("skai.conversation.active"); setMessages([]); setAttachments([]); setRunActivitiesByThread((current) => { const key = chatRunActivityScopeKey(workspaceTabId, null); if (!(key in current)) return current; const next = { ...current }; delete next[key]; return next; }); onError(null); };
   const restoreConversationMessages = async (nextMessages: Message[]) => {
     if (!conversationId || busy) return false;
     const operationGeneration = ++chatGenerationRef.current;
@@ -783,6 +792,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!selected) return;
     chatGenerationRef.current += 1;
     setBusy(false);
+    conversationIdRef.current = selected.id;
     setConversationId(selected.id);
     onConversationModelRestore?.(selected.model, selected.modelProvider);
     localStorage.setItem("skai.conversation.active", selected.id);
