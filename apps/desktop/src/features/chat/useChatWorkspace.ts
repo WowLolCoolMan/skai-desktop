@@ -739,14 +739,19 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
 
   const forkConversation = async (throughIndex?: number) => {
     if (!conversationId) return;
+    const operationGeneration = ++chatGenerationRef.current;
+    const operationConversationId = conversationId;
+    const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
     const response = await request("conversation.fork", { id: conversationId, ...(throughIndex === undefined ? {} : { throughIndex }) });
-    if (!response.ok) { onError(response.error?.message ?? "Conversation could not be forked."); return; }
+    if (!response.ok) { if (isCurrentOperation()) onError(response.error?.message ?? "Conversation could not be forked."); return; }
     const result = response.result as { id: string };
-    setConversationId(result.id);
-    if (throughIndex !== undefined) setMessages((current) => current.slice(0, throughIndex + 1));
+    if (isCurrentOperation()) {
+      setConversationId(result.id);
+      if (throughIndex !== undefined) setMessages((current) => current.slice(0, throughIndex + 1));
+    }
     const refreshed = await request("conversations.list", { includeArchived: false });
     if (refreshed.ok) setConversations((refreshed.result as DesktopConversation[]) ?? []);
-    else onError(refreshed.error?.message ?? "Conversations could not be refreshed.");
+    else if (isCurrentOperation()) onError(refreshed.error?.message ?? "Conversations could not be refreshed.");
   };
 
   const startNewChat = (workspaceTabId = "workspace") => { chatGenerationRef.current += 1; setBusy(false); setConversationId(null); localStorage.removeItem("skai.conversation.active"); setMessages([]); setAttachments([]); setRunActivitiesByThread((current) => { const key = chatRunActivityScopeKey(workspaceTabId, null); if (!(key in current)) return current; const next = { ...current }; delete next[key]; return next; }); onError(null); };
