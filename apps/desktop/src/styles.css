@@ -5026,7 +5026,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .coding-pane-tab-strip.is-split-open .workspace-tab.coding-pane-tab-pinned .workspace-tab-select > .nav-icon { display: none; }
 .coding-pane-tab-strip.is-split-open .workspace-tab-select > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[aria-current="page"]) { flex-grow: 1.6; }
-.coding-pane-tab-strip .workspace-tab.coding-pane-tab-pinned > .workspace-tab-close { display: none; }
 .coding-split-launcher { display: flex; flex: 0 0 auto; align-items: center; }
 .coding-split-launcher .overflow-menu-trigger,
 .coding-pane-tab-strip .overflow-menu-trigger { display: grid; width: 30px; height: 30px; place-items: center; margin: 1px 6px 0 2px; padding: 0; }
@@ -5636,6 +5635,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .workspace-tab-close { position: absolute; z-index: 2; top: 1px; right: 3px; width: 23px; height: 23px; margin: 4px 0 0; opacity: 0; pointer-events: none; transition: opacity var(--skai-duration-fast) var(--skai-ease-standard); }
 .workspace-tab:hover .workspace-tab-close,
 .workspace-tab:focus-within .workspace-tab-close,
+.workspace-tab.is-active .workspace-tab-close,
 .workspace-tab-close:focus-visible { opacity: 1; pointer-events: auto; }
 .workspace-tab.is-drop-target { box-shadow: inset 2px 0 0 var(--skai-color-accent); }
 .workspace-tab.is-drop-target .workspace-tab-select { background: color-mix(in srgb, var(--skai-color-accent) 8%, var(--skai-color-surface)); }
