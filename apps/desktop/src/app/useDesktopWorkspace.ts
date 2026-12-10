@@ -98,6 +98,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [memoryBusy, setMemoryBusy] = useState(false);
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState<string | null>(null);
+  const memoryRequestRef = useRef(0);
   const [corpusDocuments, setCorpusDocuments] = useState<CorpusDocument[]>([]);
   const [corpusLoading, setCorpusLoading] = useState(false);
   const [corpusError, setCorpusError] = useState<string | null>(null);
@@ -436,10 +437,55 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   };
   const transitionScheduledTask = async (id: string, operation: "pause" | "resume" | "cancel" | "runNow" | "resolveMissed", choice?: "run_once" | "skip") => { setTaskBusy(id); const response = await request(`scheduled.${operation}`, { id, ...(choice ? { choice } : {}) }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Scheduled task could not be updated."); return false; } await loadTaskState(); return true; };
   const planTask = async (title: string, instruction: string, environment: TaskEnvironment, conversationId?: string | null, requiresApproval = true, projectId?: string | null, gitHubIssueUrl?: string | null, acceptanceCriteria?: string | null) => { setTaskBusy("planning"); const response = await request("tasks.plan", { title, instruction, environment, conversationId: conversationId ?? null, projectId: projectId ?? null, requiresApproval, gitHubIssueUrl: gitHubIssueUrl ?? null, acceptanceCriteria: acceptanceCriteria ?? null }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Task could not be planned."); return false; } setError(null); await loadTaskState(false); return true; };
-  const loadMemory = async (query?: string) => { setMemoryLoading(true); setMemoryError(null); try { const response = await request(query?.trim() ? "memory.search" : "memory.list", query?.trim() ? { query: query.trim() } : undefined); if (!response.ok) throw new Error(response.error?.message ?? "Memory could not be loaded."); setMemoryEntries((response.result as MemoryEntry[]) ?? []); } catch (loadError) { setMemoryError(loadError instanceof Error ? loadError.message : "Memory could not be loaded."); } finally { setMemoryLoading(false); } };
-  const saveMemory = async (content: string, scope: string, tags: string, id?: string) => { setMemoryBusy(true); const response = await request("memory.save", { ...(id ? { id } : {}), content, scope, source: "user", approvalId: `electron-${Date.now()}`, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); setMemoryBusy(false); if (!response.ok) { setError(response.error?.message ?? "Memory could not be saved."); return false; } await loadMemory(); return true; };
-  const toggleMemory = async (entry: MemoryEntry) => { setMemoryBusy(true); const response = await request("memory.enabled", { id: entry.id, enabled: !entry.enabled }); setMemoryBusy(false); if (!response.ok) setError(response.error?.message ?? "Memory state could not be changed."); else await loadMemory(); };
-  const removeMemory = async (entry: MemoryEntry) => { setMemoryBusy(true); const response = await request("memory.remove", { id: entry.id }); setMemoryBusy(false); if (!response.ok) { setError(response.error?.message ?? "Memory could not be removed."); return false; } await loadMemory(); return true; };
+  const loadMemory = async (query?: string) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryLoading(true);
+    setMemoryError(null);
+    try {
+      const normalizedQuery = query?.trim();
+      const response = await request(normalizedQuery ? "memory.search" : "memory.list", normalizedQuery ? { query: normalizedQuery } : undefined);
+      if (!isCurrentRequest()) return;
+      if (!response.ok) throw new Error(response.error?.message ?? "Memory could not be loaded.");
+      setMemoryEntries((response.result as MemoryEntry[]) ?? []);
+    } catch (loadError) {
+      if (isCurrentRequest()) setMemoryError(loadError instanceof Error ? loadError.message : "Memory could not be loaded.");
+    } finally {
+      if (isCurrentRequest()) setMemoryLoading(false);
+    }
+  };
+  const saveMemory = async (content: string, scope: string, tags: string, id?: string) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryBusy(true);
+    const response = await request("memory.save", { ...(id ? { id } : {}), content, scope, source: "user", approvalId: `electron-${Date.now()}`, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) });
+    if (!isCurrentRequest()) return true;
+    setMemoryBusy(false);
+    if (!response.ok) { setError(response.error?.message ?? "Memory could not be saved."); return false; }
+    await loadMemory();
+    return true;
+  };
+  const toggleMemory = async (entry: MemoryEntry) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryBusy(true);
+    const response = await request("memory.enabled", { id: entry.id, enabled: !entry.enabled });
+    if (!isCurrentRequest()) return;
+    setMemoryBusy(false);
+    if (!response.ok) setError(response.error?.message ?? "Memory state could not be changed.");
+    else await loadMemory();
+  };
+  const removeMemory = async (entry: MemoryEntry) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryBusy(true);
+    const response = await request("memory.remove", { id: entry.id });
+    if (!isCurrentRequest()) return true;
+    setMemoryBusy(false);
+    if (!response.ok) { setError(response.error?.message ?? "Memory could not be removed."); return false; }
+    await loadMemory();
+    return true;
+  };
   const exportMemory = async () => { const response = await request("memory.export"); if (!response.ok) { setError(response.error?.message ?? "Memory export failed."); return; } const result = response.result as { fileName: string; json: string }; const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([result.json], { type: "application/json" })); link.download = result.fileName; link.click(); URL.revokeObjectURL(link.href); };
   const loadCorpus = async (query?: string, scope = "all") => {
     const requestId = ++corpusRequestRef.current;
