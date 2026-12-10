@@ -31,6 +31,7 @@
     "test:coding-editor-scope": "node scripts/test-coding-editor-scope.cjs",
     "test:coding-project-save-scope": "node scripts/test-coding-project-save-scope.cjs",
     "test:model-discovery-scope": "node scripts/test-model-discovery-scope.cjs",
+    "test:model-pull-scope": "node scripts/test-model-pull-scope.cjs",
     "test:image-generation-scope": "node scripts/test-image-generation-scope.cjs",
     "check:hygiene": "node scripts/check-repo-hygiene.cjs",
     "check:release-config": "node scripts/validate-release-config.cjs",

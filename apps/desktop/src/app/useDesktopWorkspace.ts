@@ -460,8 +460,56 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     return true;
   };
   const activeModelPullId = useRef<string | null>(null);
-  const pullModel = async (modelId: string, onProgress: (message: string) => void): Promise<boolean> => { if (!isLocalEndpoint(endpoint) || provider !== "Ollama") { setError("Model downloads are currently available only through a local Ollama endpoint."); return false; } const started = await request("models.pull.start", { endpoint, model: modelId }); if (!started.ok) { setError(started.error?.message ?? "Local model download could not start."); return false; } const operationId = (started.result as { id?: string }).id; if (!operationId) { setError("Local model download did not return an operation ID."); return false; } activeModelPullId.current = operationId; for (let attempt = 0; attempt < 600; attempt += 1) { await new Promise((resolve) => window.setTimeout(resolve, 500)); const status = await request("models.pull.status", { id: operationId }); if (!status.ok) { setError(status.error?.message ?? "Local model download status was unavailable."); activeModelPullId.current = null; return false; } const result = status.result as { status: string; progress?: string[]; error?: string }; for (const message of result.progress ?? []) onProgress(message); if (result.status === "completed") { setError(null); activeModelPullId.current = null; return true; } if (result.status === "failed" || result.status === "cancelled") { setError(result.error ?? "Local model download did not complete."); activeModelPullId.current = null; return false; } } setError("Local model download timed out; the local operation may still be running."); return false; };
-  const cancelModelPull = async (): Promise<boolean> => { const id = activeModelPullId.current; if (!id) return false; const response = await request("models.pull.cancel", { id }); if (!response.ok) { setError(response.error?.message ?? "Local model cancellation failed."); return false; } setError(null); return true; };
+  const modelPullRequestRef = useRef(0);
+  useEffect(() => {
+    const operationId = activeModelPullId.current;
+    if (!operationId) return;
+    modelPullRequestRef.current += 1;
+    activeModelPullId.current = null;
+    void request("models.pull.cancel", { id: operationId }).catch(() => undefined);
+  }, [endpoint, provider, request]);
+  const pullModel = async (modelId: string, onProgress: (message: string) => void): Promise<boolean> => {
+    const pullEndpoint = endpoint;
+    const pullProvider = provider;
+    const requestId = ++modelPullRequestRef.current;
+    const isCurrentPull = () => modelPullRequestRef.current === requestId
+      && endpointRef.current === pullEndpoint
+      && providerRef.current === pullProvider;
+    if (!isLocalEndpoint(pullEndpoint) || pullProvider !== "Ollama") { if (isCurrentPull()) setError("Model downloads are currently available only through a local Ollama endpoint."); return false; }
+    const started = await request("models.pull.start", { endpoint: pullEndpoint, model: modelId });
+    if (!isCurrentPull()) return false;
+    if (!started.ok) { setError(started.error?.message ?? "Local model download could not start."); return false; }
+    const operationId = (started.result as { id?: string }).id;
+    if (!operationId) { setError("Local model download did not return an operation ID."); return false; }
+    if (!isCurrentPull()) { await request("models.pull.cancel", { id: operationId }).catch(() => undefined); return false; }
+    activeModelPullId.current = operationId;
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 500));
+      if (!isCurrentPull()) return false;
+      const status = await request("models.pull.status", { id: operationId });
+      if (!isCurrentPull()) return false;
+      if (!status.ok) { setError(status.error?.message ?? "Local model download status was unavailable."); activeModelPullId.current = null; return false; }
+      const result = status.result as { status: string; progress?: string[]; error?: string };
+      for (const message of result.progress ?? []) onProgress(message);
+      if (result.status === "completed") { setError(null); activeModelPullId.current = null; return true; }
+      if (result.status === "failed" || result.status === "cancelled") { setError(result.error ?? "Local model download did not complete."); activeModelPullId.current = null; return false; }
+    }
+    if (!isCurrentPull()) return false;
+    setError("Local model download timed out; the local operation may still be running.");
+    return false;
+  };
+  const cancelModelPull = async (): Promise<boolean> => {
+    const id = activeModelPullId.current;
+    if (!id) return false;
+    const requestId = modelPullRequestRef.current;
+    const cancelEndpoint = endpointRef.current;
+    const cancelProvider = providerRef.current;
+    const response = await request("models.pull.cancel", { id });
+    if (activeModelPullId.current !== id || modelPullRequestRef.current !== requestId || endpointRef.current !== cancelEndpoint || providerRef.current !== cancelProvider) return false;
+    if (!response.ok) { setError(response.error?.message ?? "Local model cancellation failed."); return false; }
+    setError(null);
+    return true;
+  };
   const compareModel = async (selectedModel: Model, prompt: string): Promise<string> => {
     const selectedProvider = isAirLlmProvider(selectedModel.provider) ? "AirLLM" : selectedModel.provider === "LM Studio" ? "LM Studio" : selectedModel.provider === "Ollama" ? "Ollama" : "Local API";
     const selectedEndpoint = selectedModel.endpoint || endpoint;
