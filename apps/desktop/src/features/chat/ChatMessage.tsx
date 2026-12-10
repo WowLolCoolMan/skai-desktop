@@ -4,6 +4,8 @@ import type { ChatAttachment } from "../../../shared/contracts";
 import { Button } from "../../components/ui/Primitives";
 import { AttachmentList } from "./AttachmentList";
 import { MessageContent } from "./MessageContent";
+import { AnswerSources } from "./AnswerSources";
+import { mapAnswerSources } from "./answerSourcesData";
 import { speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
 import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 
@@ -30,6 +32,7 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
   const [linkCopied, setLinkCopied] = useState(false);
   const contentId = `chat-message-content-${useId().replaceAll(":", "")}`;
   const messageId = `chat-message-${encodeURIComponent(conversationId ?? "new")}-${index}`;
+  const answerSources = message.role === "assistant" && message.sources?.length ? mapAnswerSources(messageId, message.sources) : null;
   const hasLongContent = message.content.length > 6000;
   const messageTimestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? new Date(message.createdAtUtc) : null;
   const messageModelLabel = message.modelDisplayName || message.model || "Model not recorded";
@@ -60,5 +63,6 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
     </div></div>
     {editing ? <div className="message-edit-form"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={4} aria-label="Edit user message" autoFocus />{editAttachments.length > 0 && <><p className="message-edit-attachments-label">Included attachments</p><AttachmentList attachments={editAttachments} onRemove={(attachmentIndex) => setEditAttachments((current) => current.filter((_, itemIndex) => itemIndex !== attachmentIndex))} trustLabel="Included with edited message · retained locally" /></>}<p className="message-edit-hint">Existing attachments stay with this message unless you remove them above.</p><div className="message-edit-actions"><Button variant="ghost" type="button" disabled={saving} onClick={() => { setDraft(message.content); setEditAttachments(message.attachments ?? []); setEditing(false); }}>Cancel</Button><Button variant="primary" type="button" disabled={saving || !draft.trim()} onClick={() => void saveEdit()}>{saving ? "Regenerating…" : "Save & regenerate"}</Button></div></div> : <><div id={contentId} className={`message-content-region${hasLongContent && !expanded ? " is-collapsed" : ""}`}><MessageContent content={message.content} /></div>{hasLongContent && <Button className="message-content-toggle" variant="ghost" type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded((value) => !value)}>{expanded ? "Collapse response" : "Show full response"}</Button>}</>}
     <AttachmentList attachments={message.attachments ?? []} trustLabel="Conversation content · retained locally" />
+    {answerSources && <AnswerSources view={answerSources} />}
   </article>;
 }
