@@ -16,6 +16,7 @@ import { useCodingWorkspace } from "../features/coding/useCodingWorkspace";
 import { loadImageHistory, pruneImageHistoryBefore, saveImageHistory, type ImageHistoryEntry } from "../features/catalog/imageHistory";
 import { useThemeEngine } from "../theme/useThemeEngine";
 import { useWorkspaceSessionTabs } from "./useWorkspaceSessionTabs";
+import { runModelDiscoveryRequest } from "./modelDiscoveryRequest";
 
 export type { WorkspaceSessionTab } from "./workspaceTabStore";
 export type { DesktopWorkspace } from "./desktopWorkspaceTypes";
@@ -551,12 +552,12 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     const isCurrentRequest = () => modelDiscoveryRequestRef.current === requestId
       && providerRef.current === requestedProvider
       && endpointRef.current === requestedEndpoint;
-    const response = await request("models.list", { provider: requestedProvider, endpoint: requestedEndpoint });
-    if (!isCurrentRequest()) return false;
-    if (!response.ok) { setError(response.error?.message ?? "Model discovery failed."); return false; }
-    setModels((response.result as Model[]) ?? []);
-    setError(null);
-    return true;
+    return runModelDiscoveryRequest({
+      request: () => request("models.list", { provider: requestedProvider, endpoint: requestedEndpoint }),
+      isCurrent: isCurrentRequest,
+      onModels: (inventory) => { setModels(inventory); setError(null); },
+      onError: setError,
+    });
   };
   const activeModelPullId = useRef<string | null>(null);
   const modelPullRequestRef = useRef(0);

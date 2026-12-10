@@ -31,6 +31,7 @@
     "test:coding-editor-scope": "node scripts/test-coding-editor-scope.cjs",
     "test:coding-project-save-scope": "node scripts/test-coding-project-save-scope.cjs",
     "test:model-discovery-scope": "node scripts/test-model-discovery-scope.cjs",
+    "test:model-discovery-race": "node scripts/test-model-discovery-race.cjs",
     "test:model-pull-scope": "node scripts/test-model-pull-scope.cjs",
     "test:corpus-search-scope": "node scripts/test-corpus-search-scope.cjs",
     "test:memory-search-scope": "node scripts/test-memory-search-scope.cjs",
