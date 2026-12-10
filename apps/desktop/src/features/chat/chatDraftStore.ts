@@ -1,6 +1,6 @@
 import type { ChatAttachment } from "../../../shared/contracts";
 
-export type ChatDraftRecord = { tabId: string; draft: string; attachments: ChatAttachment[]; updatedAt: number };
+export type ChatDraftRecord = { tabId: string; conversationId: string | null; draft: string; attachments: ChatAttachment[]; updatedAt: number };
 
 const databaseName = "skai-chat-drafts";
 const databaseVersion = 1;
@@ -9,6 +9,8 @@ const maxDraftCharacters = 24_000;
 const maxAttachments = 5;
 const maxAttachmentCharacters = 20 * 1024 * 1024;
 let databasePromise: Promise<IDBDatabase> | null = null;
+
+const draftStorageKey = (tabId: string, conversationId: string | null) => `${tabId}::${conversationId ?? "new"}`;
 
 function openDatabase(): Promise<IDBDatabase> {
   if (databasePromise) return databasePromise;
@@ -30,16 +32,32 @@ function validate(record: ChatDraftRecord): boolean {
     && record.attachments.reduce((total, item) => total + item.content.length, 0) <= maxAttachmentCharacters;
 }
 
-export async function loadChatDraft(tabId: string): Promise<ChatDraftRecord | null> {
+export async function loadChatDraft(tabId: string, conversationId: string | null): Promise<ChatDraftRecord | null> {
   try {
     const database = await openDatabase();
     try {
       const record = await new Promise<ChatDraftRecord | undefined>((resolve, reject) => {
-        const request = database.transaction(storeName, "readonly").objectStore(storeName).get(tabId);
-        request.onsuccess = () => resolve(request.result as ChatDraftRecord | undefined);
+        const store = database.transaction(storeName, "readonly").objectStore(storeName);
+        const request = store.get(draftStorageKey(tabId, conversationId));
+        request.onsuccess = () => {
+          if (request.result) {
+            resolve(request.result as ChatDraftRecord);
+            return;
+          }
+          // A v1 tab-scoped record belongs to the tab, not a known thread.
+          // Only the new-chat scope may inherit it; reusing it for an existing
+          // conversation could disclose another thread's draft.
+          if (conversationId === null) {
+            const legacyRequest = store.get(tabId);
+            legacyRequest.onsuccess = () => resolve(legacyRequest.result as ChatDraftRecord | undefined);
+            legacyRequest.onerror = () => reject(legacyRequest.error);
+          } else {
+            resolve(undefined);
+          }
+        };
         request.onerror = () => reject(request.error);
       });
-      return record && validate(record) ? record : null;
+      return record && validate(record) ? { ...record, tabId, conversationId } : null;
     } finally { /* Keep the connection open for responsive composer saves. */ }
   } catch { return null; }
 }
@@ -51,7 +69,7 @@ export async function saveChatDraft(record: ChatDraftRecord): Promise<boolean> {
     try {
       await new Promise<void>((resolve, reject) => {
         const transaction = database.transaction(storeName, "readwrite");
-        transaction.objectStore(storeName).put(record);
+        transaction.objectStore(storeName).put({ ...record, tabId: draftStorageKey(record.tabId, record.conversationId) });
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);
@@ -67,7 +85,14 @@ export async function removeChatDraft(tabId: string): Promise<void> {
     try {
       await new Promise<void>((resolve, reject) => {
         const transaction = database.transaction(storeName, "readwrite");
-        transaction.objectStore(storeName).delete(tabId);
+        const store = transaction.objectStore(storeName);
+        const keysRequest = store.getAllKeys();
+        keysRequest.onsuccess = () => {
+          for (const key of keysRequest.result) {
+            if (key === tabId || (typeof key === "string" && key.startsWith(`${tabId}::`))) store.delete(key);
+          }
+        };
+        keysRequest.onerror = () => transaction.abort();
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);

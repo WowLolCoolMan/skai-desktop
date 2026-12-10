@@ -6,6 +6,7 @@ const CHAT_DRAFT_KEY_PREFIX = "skai.chat.draft.";
 const LEGACY_CHAT_DRAFT_KEY = "skai.chat.draft";
 
 const chatDraftKey = (tabId: string, conversationId: string | null) => `${CHAT_DRAFT_KEY_PREFIX}tab.${tabId}.conversation.${conversationId ?? "new"}`;
+const chatDraftScope = (tabId: string, conversationId: string | null) => `${tabId}::${conversationId ?? "new"}`;
 
 function readChatDraft(tabId: string, conversationId: string | null) {
   const scopedKey = chatDraftKey(tabId, conversationId);
@@ -27,6 +28,7 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
   const [persistenceWarning, setPersistenceWarning] = useState<string | null>(null);
   const latestDraftRef = useRef(draft);
   const tabRef = useRef(tabId);
+  const conversationRef = useRef(conversationId);
   const hydrationRef = useRef("");
   const hydrationGenerationRef = useRef(0);
   const latestAttachmentsRef = useRef(attachments);
@@ -36,19 +38,23 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
 
   useEffect(() => {
     const generation = ++hydrationGenerationRef.current;
-    if (tabRef.current !== tabId) {
+    const scope = chatDraftScope(tabId, conversationId);
+    const scopeChanged = tabRef.current !== tabId || conversationRef.current !== conversationId;
+    if (scopeChanged) {
       tabRef.current = tabId;
+      conversationRef.current = conversationId;
       hydrationRef.current = "";
-    const tabDraft = readChatDraft(tabId, conversationId);
+      const tabDraft = readChatDraft(tabId, conversationId);
       latestDraftRef.current = tabDraft;
       setDraft(tabDraft);
+      latestAttachmentsRef.current = [];
       onSetAttachments([]);
     }
     let active = true;
     const startingDraft = readChatDraft(tabId, conversationId);
     const startingAttachments = latestAttachmentsRef.current;
-    void loadChatDraft(tabId).then((record) => {
-      if (!active || tabRef.current !== tabId || hydrationGenerationRef.current !== generation) return;
+    void loadChatDraft(tabId, conversationId).then((record) => {
+      if (!active || tabRef.current !== tabId || conversationRef.current !== conversationId || hydrationGenerationRef.current !== generation) return;
       const draftEditedDuringHydration = latestDraftRef.current !== startingDraft;
       const attachmentsEditedDuringHydration = latestAttachmentsRef.current !== startingAttachments;
       const restoredDraft = draftEditedDuringHydration
@@ -57,34 +63,38 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
       if (!draftEditedDuringHydration) updateDraft(restoredDraft);
       const restoredAttachments = attachmentsEditedDuringHydration ? latestAttachmentsRef.current : record?.attachments ?? latestAttachmentsRef.current;
       if (!attachmentsEditedDuringHydration && record) onSetAttachments(record.attachments);
-      hydrationRef.current = tabId;
+      hydrationRef.current = scope;
       localStorage.setItem(chatDraftKey(tabId, conversationId), restoredDraft);
-      void saveChatDraft({ tabId, draft: restoredDraft, attachments: restoredAttachments, updatedAt: Date.now() }).then((saved) => {
-        if (tabRef.current === tabId && hydrationGenerationRef.current === generation) setPersistenceWarning(saved ? null : "This draft could not be saved locally. It may be too large or local storage may be unavailable.");
+      void saveChatDraft({ tabId, conversationId, draft: restoredDraft, attachments: restoredAttachments, updatedAt: Date.now() }).then((saved) => {
+        if (tabRef.current === tabId && conversationRef.current === conversationId && hydrationGenerationRef.current === generation) setPersistenceWarning(saved ? null : "This draft could not be saved locally. It may be too large or local storage may be unavailable.");
       });
     });
     return () => { active = false; };
-  // Hydrate only when the workspace tab changes. Draft/attachment edits are persisted below.
+  // Hydrate whenever the workspace tab or conversation changes. A single tab
+  // can host many threads, so retaining the previous thread's composer here
+  // would leak private draft text and attachments into the next conversation.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabId]);
+  }, [tabId, conversationId]);
 
   useEffect(() => {
-    if (hydrationRef.current !== tabId) return;
+    const scope = chatDraftScope(tabId, conversationId);
+    if (hydrationRef.current !== scope) return;
     localStorage.setItem(chatDraftKey(tabId, conversationId), draft);
     const timer = window.setTimeout(() => {
-      void saveChatDraft({ tabId, draft: latestDraftRef.current, attachments: latestAttachmentsRef.current, updatedAt: Date.now() }).then((saved) => {
-        if (tabRef.current === tabId) setPersistenceWarning(saved ? null : "This draft could not be saved locally. It may be too large or local storage may be unavailable.");
+      void saveChatDraft({ tabId, conversationId, draft: latestDraftRef.current, attachments: latestAttachmentsRef.current, updatedAt: Date.now() }).then((saved) => {
+        if (tabRef.current === tabId && conversationRef.current === conversationId) setPersistenceWarning(saved ? null : "This draft could not be saved locally. It may be too large or local storage may be unavailable.");
       });
     }, 300);
     return () => window.clearTimeout(timer);
   }, [draft, tabId, conversationId]);
 
   useEffect(() => {
-    if (hydrationRef.current !== tabId) return;
-    void saveChatDraft({ tabId, draft: latestDraftRef.current, attachments, updatedAt: Date.now() }).then((saved) => {
-      if (tabRef.current === tabId) setPersistenceWarning(saved ? null : "This draft could not be saved locally. It may be too large or local storage may be unavailable.");
+    const scope = chatDraftScope(tabId, conversationId);
+    if (hydrationRef.current !== scope) return;
+    void saveChatDraft({ tabId, conversationId, draft: latestDraftRef.current, attachments, updatedAt: Date.now() }).then((saved) => {
+      if (tabRef.current === tabId && conversationRef.current === conversationId) setPersistenceWarning(saved ? null : "This draft could not be saved locally. It may be too large or local storage may be unavailable.");
     });
-  }, [attachments, tabId]);
+  }, [attachments, tabId, conversationId]);
 
   return { draft, updateDraft, persistenceWarning };
 }

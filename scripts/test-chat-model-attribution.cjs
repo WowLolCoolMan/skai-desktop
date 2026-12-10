@@ -6,6 +6,8 @@ const root = path.resolve(__dirname, "..");
 const hook = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/useChatWorkspace.ts"), "utf8");
 const bubble = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/ChatMessage.tsx"), "utf8");
 const chatPage = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/ChatPage.tsx"), "utf8");
+const chatDraft = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/useChatDraft.ts"), "utf8");
+const chatDraftStore = fs.readFileSync(path.join(root, "apps/desktop/src/features/chat/chatDraftStore.ts"), "utf8");
 const messageModel = fs.readFileSync(path.join(root, "native/SkaiDesktop.Core/Models/ChatMessage.cs"), "utf8");
 const sendStart = hook.indexOf("const responseModel = hasImageAttachment");
 const attributionStart = hook.indexOf("const responseAttribution =", sendStart);
@@ -31,6 +33,21 @@ assert.match(chatPage, /failedSendsStore\.get\(chatScope\)/);
 assert.match(chatPage, /\[sendScope\.key\]: \{ text/);
 assert.match(chatPage, /\[retry\.scope\]: \{ \.\.\.retry, retrying: true \}/);
 assert.doesNotMatch(chatPage, /failedSendsByTab|updateFailedSendsByTab|failedSendsStore\.get\(workspaceTabId\)|delete next\[workspaceTabId\]/);
+
+// Composer drafts are conversation-scoped even when the same workspace tab
+// stays mounted while the user selects another thread. Both text and
+// attachments must hydrate from the new scope, and tab cleanup must remove all
+// of that tab's conversation records without deleting another tab's draft.
+assert.match(chatDraftStore, /conversationId: string \| null/);
+assert.match(chatDraftStore, /const draftStorageKey = \(tabId: string, conversationId: string \| null\)/);
+assert.match(chatDraftStore, /store\.get\(draftStorageKey\(tabId, conversationId\)\)/);
+assert.match(chatDraftStore, /store\.get\(tabId\)/, "legacy tab-scoped drafts remain readable for migration");
+assert.match(chatDraftStore, /key === tabId \|\| \(typeof key === "string" && key\.startsWith\(`\$\{tabId\}::`\)\)/);
+assert.match(chatDraft, /const conversationRef = useRef\(conversationId\)/);
+assert.match(chatDraft, /conversationRef\.current !== conversationId/);
+assert.match(chatDraft, /loadChatDraft\(tabId, conversationId\)/);
+assert.match(chatDraft, /\}, \[tabId, conversationId\]\);/);
+assert.match(chatDraft, /saveChatDraft\(\{ tabId, conversationId,/);
 
 // Retry is asynchronous too. Switching threads while it is running must not
 // restore the old transcript into the newly selected thread or move focus to
