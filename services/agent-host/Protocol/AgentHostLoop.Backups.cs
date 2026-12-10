@@ -311,7 +311,7 @@ public static partial class AgentHostLoop
     private static string BackupCategoryDescription(string category) => category switch
     {
         "conversations" => "Saved chat history and branches; secret-like tokens are redacted.",
-        "settings" => "Preferences, theme, profile, and local drafts; machine paths and provider endpoints are kept local.",
+        "settings" => "Preferences, theme, and profile; active Chat composer drafts and staged attachments stay on this device.",
         "personas" => "Saved persona profiles and their user-selected source notes.",
         "projects" => "Project names and repository labels; folder roots and project instructions are excluded.",
         _ => string.Empty,

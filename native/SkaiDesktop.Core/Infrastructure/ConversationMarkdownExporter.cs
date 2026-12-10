@@ -54,7 +54,7 @@ public static class ConversationMarkdownExporter
                     output.AppendLine();
                     output.AppendLine("Attachments:");
                     foreach (var attachment in message.Attachments)
-                        output.Append("- `").Append(attachment.FileName).AppendLine("` (content included in the JSON archive)");
+                        output.Append("- `").Append(attachment.FileName).AppendLine("` (file content omitted from this Markdown export)");
                 }
                 if (message.Sources is { Count: > 0 })
                 {

@@ -60,7 +60,7 @@ async function run() {
   const project = await ok("project.save", { name: "Portable smoke project", instructions: "Do not export this private instruction.", folderPaths: [projectFolder] });
   const chat = await ok("conversation.save", {
     title: "Portable smoke conversation", mode: "ChatBot", projectId: project.id,
-    messages: [{ role: "user", content: "secret sk-abcdefghijklmnopqrstuvwxyz and api_key=private-secret-12345" }],
+    messages: [{ role: "user", content: "secret sk-abcdefghijklmnopqrstuvwxyz and api_key=private-secret-12345", attachments: [{ fileName: "portable-note.md", content: "saved attachment body fixture" }] }],
   });
   await ok("settings.save", { endpoint: "http://127.0.0.1:11435/v1", model: "backup-smoke", provider: "Ollama", themeMode: "light", interfaceDensity: "compact" });
   await ok("settings.save", { chatRetentionDays: 30, taskRetentionDays: 90, taskLogRetentionDays: 7 });
@@ -83,6 +83,7 @@ async function run() {
   assert(portable.settings.chatRetentionDays === 30 && portable.settings.taskRetentionDays === 90 && portable.settings.taskLogRetentionDays === 7, "Retention preferences were not included in the portable settings backup.");
   const backedUpChat = portable.conversations.find(item => item.id === chat.id);
   assert(backedUpChat && backedUpChat.projectId === null && backedUpChat.projectInstructions === null && backedUpChat.includeProjectFilesInChat === false, "Project trust context remained attached to the exported conversation.");
+  assert(backedUpChat?.messages?.[0]?.attachments?.[0]?.fileName === "portable-note.md" && backedUpChat.messages[0].attachments[0].content === "saved attachment body fixture", "Workspace Chats backup omitted the saved message attachment needed for restoration.");
 
   const encrypted = await ok("workspace.backup.export", { categories, passphrase: "backup-passphrase-test" });
   assert(JSON.parse(encrypted.content).encrypted === true, "Encrypted backup was not marked encrypted.");
@@ -105,6 +106,7 @@ async function run() {
   await ok("workspace.backup.restore.apply", { content: exported.content, categories: ["conversations", "settings", "projects"], archiveDigest: freshPreview.archiveDigest, stateFingerprint: freshPreview.stateFingerprint, policies: { conversations: "replace", settings: "replace", projects: "replace" } });
   chats = await ok("conversations.list", { includeArchived: true });
   assert(chats.find(item => item.id === chat.id)?.title === "Portable smoke conversation", "Replace policy did not restore the backed-up chat.");
+  assert(chats.find(item => item.id === chat.id)?.messages?.[0]?.attachments?.[0]?.content === "saved attachment body fixture", "Replace restore did not bring back the saved message attachment.");
   const restoredSettings = await ok("settings.get");
   assert(restoredSettings.endpoint === "http://127.0.0.1:11435/v1" && restoredSettings.interfaceDensity === "compact", "Settings restore overwrote local machine endpoint or failed to restore portable preference.");
   const projects = await ok("projects.list");

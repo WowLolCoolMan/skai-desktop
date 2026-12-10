@@ -2546,7 +2546,7 @@ async function main() {
           const toolsHidden = await cdp.evaluate(`!document.querySelector('.chat-layout')?.classList.contains('has-chat-tools')`);
           if (!toolsHidden) throw new Error("Chat task planning tools did not close from Chat options.");
           await clickInRenderer(cdp, ".chat-header-actions button[aria-label='Chat options']");
-          const importAvailable = await cdp.evaluate(`Boolean([...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent?.includes('Import conversations')))`).catch(() => false);
+          const importAvailable = await cdp.evaluate(`Boolean([...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent?.includes('Import JSON chat archive')))`).catch(() => false);
           if (!importAvailable) throw new Error("Chat options did not expose conversation import.");
           await clickInRenderer(cdp, ".overflow-menu-trigger[aria-label='Chat options']");
             const chatTitle = process.env.UI_MATRIX_EXERCISE_DOCUMENTS === "1" ? "Plan and results summary" : "Plan a simple herb garden";
