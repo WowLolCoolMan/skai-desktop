@@ -6089,6 +6089,57 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
   display: none !important;
 }
 
+/* In the 1024px two-pane workspace the Git action row sits in a narrow
+   secondary pane. Reflow its controls so the local commit message/action stay
+   visible without horizontal scrolling or an unreachable overflow edge. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-change-summary,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-change-summary {
+    overflow-x: hidden;
+  }
+
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-workbench,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-workbench > *,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-hunk-lines {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-actions > button {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 30px;
+    padding: 5px 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-actions > button:nth-of-type(3),
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-actions > input,
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-actions > button:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open .coding-project-browser.is-files-changes-panel.is-changes-view .git-review-actions > input {
+    width: 100%;
+    min-width: 0;
+    min-height: 30px;
+    padding: 5px 7px;
+  }
+}
+
 /* Let the selected workbench page own more of the fixed tab-strip width;
    inactive pages can stay compact and scroll when space is tight. */
 #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab {
