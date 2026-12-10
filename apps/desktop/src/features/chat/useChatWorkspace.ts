@@ -213,7 +213,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     void Promise.all([request("conversations.list", { includeArchived: false }), request("chat.queue.list")]).then(([conversationResponse, queueResponse]) => {
       if (conversationResponse.ok) {
         const loaded = (conversationResponse.result as DesktopConversation[]) ?? [];
-        setConversations(loaded);
+        setConversations((current) => {
+          if (shouldHydrateActiveConversation()) return loaded;
+          const currentIds = new Set(current.map((conversation) => conversation.id));
+          return [...current, ...loaded.filter((conversation) => !currentIds.has(conversation.id))];
+        });
         setConversationsLoaded(true);
         if (shouldHydrateActiveConversation()) {
           const savedConversationId = localStorage.getItem("skai.conversation.active");

@@ -59,6 +59,8 @@ assert.match(loadEffectSource, /const initialGeneration = chatGenerationRef\.cur
 assert.match(loadEffectSource, /const shouldHydrateActiveConversation = \(\) => chatGenerationRef\.current === initialGeneration;/);
 assert.match(loadEffectSource, /if \(shouldHydrateActiveConversation\(\)\) \{/);
 assert.match(loadEffectSource, /else if \(shouldHydrateActiveConversation\(\)\) onError/);
+assert.match(loadEffectSource, /if \(shouldHydrateActiveConversation\(\)\) return loaded;/);
+assert.match(loadEffectSource, /return \[\.\.\.current, \.\.\.loaded\.filter\(\(conversation\) => !currentIds\.has\(conversation\.id\)\)\];/);
 
 // Retry is asynchronous too. Switching threads while it is running must not
 // restore the old transcript into the newly selected thread or move focus to
