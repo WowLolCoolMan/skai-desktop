@@ -49,6 +49,17 @@ assert.match(chatDraft, /loadChatDraft\(tabId, conversationId\)/);
 assert.match(chatDraft, /\}, \[tabId, conversationId\]\);/);
 assert.match(chatDraft, /saveChatDraft\(\{ tabId, conversationId,/);
 
+// Initial hydration may complete after the user has already started a new
+// chat or selected a thread. It may refresh the list, but must not overwrite
+// the newer active conversation, transcript, model, or error state.
+const loadEffectStart = hook.indexOf('  useEffect(() => {', hook.indexOf('const [responseMode'));
+const saveConversationStart = hook.indexOf("  const saveConversation = async", loadEffectStart);
+const loadEffectSource = hook.slice(loadEffectStart, saveConversationStart);
+assert.match(loadEffectSource, /const initialGeneration = chatGenerationRef\.current;/);
+assert.match(loadEffectSource, /const shouldHydrateActiveConversation = \(\) => chatGenerationRef\.current === initialGeneration;/);
+assert.match(loadEffectSource, /if \(shouldHydrateActiveConversation\(\)\) \{/);
+assert.match(loadEffectSource, /else if \(shouldHydrateActiveConversation\(\)\) onError/);
+
 // Retry is asynchronous too. Switching threads while it is running must not
 // restore the old transcript into the newly selected thread or move focus to
 // the old conversation when the response completes.

@@ -208,29 +208,33 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
 
   useEffect(() => {
     if (connection !== "ready") return;
+    const initialGeneration = chatGenerationRef.current;
+    const shouldHydrateActiveConversation = () => chatGenerationRef.current === initialGeneration;
     void Promise.all([request("conversations.list", { includeArchived: false }), request("chat.queue.list")]).then(([conversationResponse, queueResponse]) => {
       if (conversationResponse.ok) {
         const loaded = (conversationResponse.result as DesktopConversation[]) ?? [];
         setConversations(loaded);
         setConversationsLoaded(true);
-        const savedConversationId = localStorage.getItem("skai.conversation.active");
-        const first = loaded.find((conversation) => conversation.id === savedConversationId) ?? loaded.find((conversation) => (conversation.mode ?? "ChatBot") === modeRef.current);
-        if (first) {
-          onConversationModelRestore?.(first.model, first.modelProvider);
-          setConversationId(first.id);
-          localStorage.setItem("skai.conversation.active", first.id);
-          setMessages(first.messages.filter((item) => item.role !== "system") as Message[]);
-          setResponseModeState(normalizeResponseMode(first.responseMode));
-          localStorage.setItem("skai.chat.responseMode", normalizeResponseMode(first.responseMode));
-        } else {
-          setConversationId(null);
-          localStorage.removeItem("skai.conversation.active");
-          setMessages([]);
+        if (shouldHydrateActiveConversation()) {
+          const savedConversationId = localStorage.getItem("skai.conversation.active");
+          const first = loaded.find((conversation) => conversation.id === savedConversationId) ?? loaded.find((conversation) => (conversation.mode ?? "ChatBot") === modeRef.current);
+          if (first) {
+            onConversationModelRestore?.(first.model, first.modelProvider);
+            setConversationId(first.id);
+            localStorage.setItem("skai.conversation.active", first.id);
+            setMessages(first.messages.filter((item) => item.role !== "system") as Message[]);
+            setResponseModeState(normalizeResponseMode(first.responseMode));
+            localStorage.setItem("skai.chat.responseMode", normalizeResponseMode(first.responseMode));
+          } else {
+            setConversationId(null);
+            localStorage.removeItem("skai.conversation.active");
+            setMessages([]);
+          }
         }
-      } else onError(conversationResponse.error?.message ?? "Conversations could not be loaded.");
+      } else if (shouldHydrateActiveConversation()) onError(conversationResponse.error?.message ?? "Conversations could not be loaded.");
       if (queueResponse.ok) setQueuedMessages((queueResponse.result as DesktopQueuedMessage[]) ?? []);
-      else onError(queueResponse.error?.message ?? "Queued messages could not be loaded.");
-    }).catch(() => onError("Chat workspace data could not be loaded."));
+      else if (shouldHydrateActiveConversation()) onError(queueResponse.error?.message ?? "Queued messages could not be loaded.");
+    }).catch(() => { if (shouldHydrateActiveConversation()) onError("Chat workspace data could not be loaded."); });
   }, [connection, onError, request]);
 
   const saveConversation = async (nextMessages: Message[], id = conversationId, modelOverride?: string, overrides: ConversationSaveOverrides = {}, shouldActivate: () => boolean = () => true) => {
