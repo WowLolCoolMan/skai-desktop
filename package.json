@@ -28,6 +28,7 @@
     "test:chat-model-attribution": "node scripts/test-chat-model-attribution.cjs",
     "test:coding-terminal-scope": "node scripts/test-coding-terminal-scope.cjs",
     "test:coding-project-scope": "node scripts/test-coding-project-scope.cjs",
+    "test:coding-editor-scope": "node scripts/test-coding-editor-scope.cjs",
     "check:hygiene": "node scripts/check-repo-hygiene.cjs",
     "check:release-config": "node scripts/validate-release-config.cjs",
     "check:pet-assets": "node scripts/validate-pet-assets.cjs",

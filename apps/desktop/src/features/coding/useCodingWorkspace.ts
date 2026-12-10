@@ -57,6 +57,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   const terminalSessionProjectRef = useRef<string | null>(null);
   const restoredProjectSelection = useRef(false);
   const fileReadRequestId = useRef(0);
+  const fileWriteRequestId = useRef(0);
   const localFileDrafts = useRef(new Map<string, string>());
   const fileDraftSaveTimer = useRef<number | null>(null);
 
@@ -172,6 +173,8 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     setGitPushBusy(false);
     setGitPullRequestBusy(false);
     fileReadRequestId.current += 1;
+    fileWriteRequestId.current += 1;
+    setFileBusy(false);
     localStorage.setItem("skai.selectedProject", project.id);
     setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); setGitStatus(null); setGitDiff(null);
     // Keep the workspace anchored to the user's selection while the file index loads.
@@ -327,6 +330,8 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     if (!activeProject) return;
     if (selectedFile && preserveCurrentDraft) persistCurrentProjectDraft();
     const requestId = ++fileReadRequestId.current;
+    fileWriteRequestId.current += 1;
+    setFileBusy(false);
     setSelectedFile(relativePath); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null);
     const suffix = relativePath.toLowerCase().split(".").pop() ?? "";
     const kind = (activeProject.id === selectedProject?.id ? projectFiles.find((file) => file.relativePath === relativePath)?.kind : undefined) ?? (suffix === "pdf" ? "pdf" : ["png", "jpg", "jpeg", "webp", "gif", "svg"].includes(suffix) ? "image" : "text");
@@ -352,22 +357,30 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     setFileDraft(content); setFileOriginal(result.content); setFileHash(result.hash);
   };
 
-  const closeProjectFile = () => { persistCurrentProjectDraft(); fileReadRequestId.current += 1; setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); };
+  const closeProjectFile = () => { persistCurrentProjectDraft(); fileReadRequestId.current += 1; fileWriteRequestId.current += 1; setFileBusy(false); setSelectedFile(null); setFileDraft(""); setFileOriginal(""); setFilePreview(null); setFilePreviewError(null); setFileHash(null); setFileUndoId(null); };
 
   const saveProjectFile = async () => {
     if (!selectedProject || !selectedFile || fileBusy) return false;
     if (!fileHash) { onError("The selected file is still loading. Wait for the editor to finish loading, then save again."); return false; }
+    const projectId = selectedProject.id;
+    const relativePath = selectedFile;
+    const draft = fileDraft;
+    const expectedHash = fileHash;
+    const readRequestId = fileReadRequestId.current;
+    const writeRequestId = ++fileWriteRequestId.current;
+    const isCurrentWrite = () => fileReadRequestId.current === readRequestId && fileWriteRequestId.current === writeRequestId;
     setFileBusy(true);
-    const response = await request("project.file.write", { id: selectedProject.id, relativePath: selectedFile, content: fileDraft, expectedHash: fileHash });
+    const response = await request("project.file.write", { id: projectId, relativePath, content: draft, expectedHash });
+    if (!isCurrentWrite()) return false;
     setFileBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "File edit was rejected."); return false; }
     const result = response.result as { hash: string; undoId: string };
-    setFileHash(result.hash); setFileOriginal(fileDraft); setFileUndoId(result.undoId);
-    if (selectedProject && selectedFile) {
+    setFileHash(result.hash); setFileOriginal(draft); setFileUndoId(result.undoId);
+    if (isCurrentWrite()) {
       if (fileDraftSaveTimer.current !== null) window.clearTimeout(fileDraftSaveTimer.current);
       fileDraftSaveTimer.current = null;
-      localFileDrafts.current.delete(projectDraftKey(selectedProject.id, selectedFile));
-      void removeProjectEditorDraft(selectedProject.id, selectedFile);
+      localFileDrafts.current.delete(projectDraftKey(projectId, relativePath));
+      void removeProjectEditorDraft(projectId, relativePath);
     }
     onError(null);
     return true;
@@ -375,20 +388,28 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
 
   const undoProjectFile = async () => {
     if (!fileUndoId || fileBusy) return;
+    const projectId = selectedProject?.id;
+    const relativePath = selectedFile;
+    if (!projectId || !relativePath) return;
+    const readRequestId = fileReadRequestId.current;
+    const writeRequestId = ++fileWriteRequestId.current;
+    const undoId = fileUndoId;
+    const isCurrentWrite = () => fileReadRequestId.current === readRequestId && fileWriteRequestId.current === writeRequestId;
     setFileBusy(true);
-    const response = await request("project.file.undo", { undoId: fileUndoId });
+    const response = await request("project.file.undo", { undoId });
+    if (!isCurrentWrite()) return;
     setFileBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "Undo was rejected."); return; }
     setFileUndoId(null);
-    if (selectedProject && selectedFile) {
+    if (isCurrentWrite()) {
       if (fileDraftSaveTimer.current !== null) window.clearTimeout(fileDraftSaveTimer.current);
       fileDraftSaveTimer.current = null;
-      localFileDrafts.current.delete(projectDraftKey(selectedProject.id, selectedFile));
-      await removeProjectEditorDraft(selectedProject.id, selectedFile);
+      localFileDrafts.current.delete(projectDraftKey(projectId, relativePath));
+      await removeProjectEditorDraft(projectId, relativePath);
       setFileHash(null);
       setFileDraft("");
     }
-    if (selectedFile) await openProjectFile(selectedFile, false);
+    if (isCurrentWrite()) await openProjectFile(relativePath, false, selectedProject ?? undefined);
   };
 
   const runTerminal = async (projectId: string, command: string, cwd: string) => {
