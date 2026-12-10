@@ -1,0 +1,37 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const source = fs.readFileSync(path.join(root, "apps/desktop/src/app/useDesktopWorkspace.ts"), "utf8");
+
+assert.match(source, /const activeImageGenerationId = useRef<string \| null>\(null\)/);
+assert.match(source, /const imageGenerationRequestRef = useRef\(0\)/);
+assert.match(source, /const imageProviderRef = useRef\(imageProvider\)/);
+assert.match(source, /const imageEndpointRef = useRef\(imageEndpoint\)/);
+assert.match(source, /const imageWorkflowRef = useRef\(imageWorkflow\)/);
+assert.match(source, /const imageGenerationContextRef = useRef/);
+assert.match(source, /const requestId = \+\+imageGenerationRequestRef\.current/);
+assert.match(source, /imageGenerationRequestRef\.current === requestId/);
+assert.match(source, /imageProviderRef\.current === context\.provider/);
+assert.match(source, /imageEndpointRef\.current === context\.endpoint/);
+assert.match(source, /imageWorkflowRef\.current === context\.workflow/);
+assert.match(source, /if \(!isCurrentGeneration\(\)\) return false;/, "late generation results must not repaint newer state");
+assert.match(source, /if \(!isCurrentGeneration\(\)\) \{ await request\("image\.generate\.cancel"/);
+assert.match(source, /if \(isCurrentGeneration\(\)\) \{\s+activeImageGenerationId\.current = null;/s);
+assert.match(source, /const requestId = imageGenerationRequestRef\.current;\s+const response = await request\("image\.generate\.cancel"/s);
+assert.match(source, /activeImageGenerationId\.current !== id \|\| imageGenerationRequestRef\.current !== requestId/);
+assert.match(source, /imageGenerationRequestRef\.current \+= 1;/, "provider/workflow changes invalidate the active generation");
+assert.match(source, /request\("image\.generate\.cancel", \{ id: operationId \}\)/);
+
+const start = source.indexOf("const generateImage = async");
+const cancel = source.indexOf("const cancelImageGeneration = async", start);
+assert.ok(start >= 0 && cancel > start, "image generation and cancellation are present");
+const block = source.slice(start, cancel);
+assert.match(block, /image\.generate\.start/);
+assert.match(block, /image\.generate\.status/);
+assert.match(block, /setImageProgress\(result\.progress \?\? \[\]\)/);
+assert.match(block, /setGeneratedImages/);
+assert.match(block, /void saveImageHistory\(images\)/);
+
+console.log("Image generation scope contract passed.");

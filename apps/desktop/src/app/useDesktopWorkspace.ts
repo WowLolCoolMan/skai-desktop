@@ -123,6 +123,14 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [imageCancelRequested, setImageCancelRequested] = useState(false);
   const [imageProgress, setImageProgress] = useState<string[]>([]);
   const [generatedImages, setGeneratedImages] = useState<ImageHistoryEntry[]>([]);
+  const imageProviderRef = useRef(imageProvider);
+  const imageEndpointRef = useRef(imageEndpoint);
+  const imageWorkflowRef = useRef(imageWorkflow);
+  imageProviderRef.current = imageProvider;
+  imageEndpointRef.current = imageEndpoint;
+  imageWorkflowRef.current = imageWorkflow;
+  const imageGenerationRequestRef = useRef(0);
+  const imageGenerationContextRef = useRef<{ provider: string; endpoint: string; workflow: string; usesWorkflow: boolean } | null>(null);
   const dismissError = useCallback(() => setError(null), []);
 
   useEffect(() => {
@@ -466,12 +474,40 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   };
   const saveSettings = async () => { const selectedProvider = localProviderOrFallback(provider); if (!isLocalEndpoint(endpoint) || !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("settings.save", { provider: selectedProvider, endpoint, model, comfyEndpoint: imageEndpoint, imageWorkflow, threeDWorkflow, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, airLlmAutoFallbackEnabled, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, themeMode, accentColor, interfaceDensity: density, backdropPreset: backdrop, reduceMotion, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled }); if (!response.ok) { setError(response.error?.message ?? "Workspace settings could not be saved."); return false; } setRequestedModel(selectedProvider === "AirLLM" ? model : null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); localStorage.setItem("skai.endpoint", endpoint); localStorage.setItem("skai.model", model); localStorage.setItem("skai.themeMode", themeMode); localStorage.setItem("skai.accentColor", accentColor); localStorage.setItem("skai.density", density); localStorage.setItem("skai.backdrop", backdrop); localStorage.setItem("skai.reduceMotion", String(reduceMotion)); localStorage.setItem("skai.smartPromptRewriting", String(smartPromptRewritingEnabled)); localStorage.setItem("skai.imageEndpoint", imageEndpoint); localStorage.setItem("skai.imageWorkflow", imageWorkflow); localStorage.setItem("skai.threeDWorkflow", threeDWorkflow); localStorage.setItem("skai.imageProvider", imageProvider); setError(null); return true; };
   const activeImageGenerationId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!imageBusy) return;
+    const context = imageGenerationContextRef.current;
+    if (!context) return;
+    const changed = imageProviderRef.current !== context.provider
+      || imageEndpointRef.current !== context.endpoint
+      || (context.usesWorkflow && imageWorkflowRef.current !== context.workflow);
+    if (!changed) return;
+    imageGenerationRequestRef.current += 1;
+    const operationId = activeImageGenerationId.current;
+    activeImageGenerationId.current = null;
+    if (operationId) void request("image.generate.cancel", { id: operationId }).catch(() => undefined);
+    imageGenerationContextRef.current = null;
+    setImageBusy(false);
+    setImageCancelRequested(false);
+    setImageProgress([]);
+  }, [imageEndpoint, imageProvider, imageWorkflow, request]);
   const generateImage = async (source?: import("../../shared/contracts").ChatAttachment, options?: { provider: "comfyui" | "diffusers"; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }): Promise<boolean> => {
     const generationProvider = options?.provider ?? imageProvider;
     const generationPrompt = options?.prompt ?? imagePrompt;
     const sourceWorkflow = options?.workflow ?? imageWorkflow;
     const generationSeed = generationProvider === "comfyui" ? options?.seed : undefined;
     const generationWorkflow = generationProvider === "comfyui" ? generationSeed === undefined ? sourceWorkflow : sourceWorkflow.replaceAll("{{seed}}", String(generationSeed)) : "";
+    const generationEndpoint = imageEndpoint;
+    const requestId = ++imageGenerationRequestRef.current;
+    imageGenerationContextRef.current = { provider: imageProvider, endpoint: generationEndpoint, workflow: sourceWorkflow, usesWorkflow: generationProvider === "comfyui" && options?.workflow === undefined };
+    const isCurrentGeneration = () => {
+      const context = imageGenerationContextRef.current;
+      return imageGenerationRequestRef.current === requestId
+        && context !== null
+        && imageProviderRef.current === context.provider
+        && imageEndpointRef.current === context.endpoint
+        && (!context.usesWorkflow || imageWorkflowRef.current === context.workflow);
+    };
     let workflowModel: string | undefined;
     let workflowWidth: number | undefined;
     let workflowHeight: number | undefined;
@@ -490,24 +526,31 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     const generationModel = options?.model ?? (generationProvider === "diffusers" ? "Stable Diffusion Turbo" : workflowModel ?? "ComfyUI workflow");
     const generationWidth = options?.width ?? workflowWidth ?? (generationProvider === "diffusers" ? 512 : undefined);
     const generationHeight = options?.height ?? workflowHeight ?? (generationProvider === "diffusers" ? 512 : undefined);
-    if (generationProvider === "comfyui" && !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; }
+    if (generationProvider === "comfyui" && !isLocalEndpoint(generationEndpoint)) { if (isCurrentGeneration()) setError(LOCAL_ENDPOINT_ERROR); return false; }
+    const previousOperationId = activeImageGenerationId.current;
+    activeImageGenerationId.current = null;
+    if (previousOperationId) void request("image.generate.cancel", { id: previousOperationId }).catch(() => undefined);
     setImageBusy(true);
     setImageCancelRequested(false);
     setImageProgress([]);
     setError(null);
-    localStorage.setItem("skai.imageEndpoint", imageEndpoint);
+    localStorage.setItem("skai.imageEndpoint", generationEndpoint);
     localStorage.setItem("skai.imageProvider", generationProvider);
       localStorage.setItem("skai.imageWorkflow", sourceWorkflow);
     try {
-      const started = await request("image.generate.start", { provider: generationProvider, ...(generationProvider === "comfyui" ? { endpoint: imageEndpoint, workflow: generationWorkflow } : {}), ...(source ? { sourceImage: source.content, sourceImageMediaType: source.mediaType } : {}), prompt: generationPrompt });
+      const started = await request("image.generate.start", { provider: generationProvider, ...(generationProvider === "comfyui" ? { endpoint: generationEndpoint, workflow: generationWorkflow } : {}), ...(source ? { sourceImage: source.content, sourceImageMediaType: source.mediaType } : {}), prompt: generationPrompt });
+      if (!isCurrentGeneration()) return false;
       if (!started.ok) { setError(started.error?.message ?? "Image generation failed to start."); return false; }
       const operationId = (started.result as { id?: string }).id;
       if (!operationId) { setError("Image generation did not return an operation ID."); return false; }
+      if (!isCurrentGeneration()) { await request("image.generate.cancel", { id: operationId }).catch(() => undefined); return false; }
       activeImageGenerationId.current = operationId;
       let result: { status: string; progress?: string[]; images?: Array<{ url: string; fileName: string; mediaType?: "image" | "video" | "audio" }>; error?: string } = { status: "running" };
       while (result.status === "running") {
         await new Promise((resolve) => window.setTimeout(resolve, 500));
+        if (!isCurrentGeneration()) return false;
         const status = await request("image.generate.status", { id: operationId });
+        if (!isCurrentGeneration()) return false;
         if (!status.ok) { setError(status.error?.message ?? "Image generation status was unavailable."); return false; }
         result = status.result as typeof result;
         setImageProgress(result.progress ?? []);
@@ -518,22 +561,28 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       const createdAt = new Date().toISOString();
       const imageSource = generationProvider === "comfyui" ? "comfyui" : "diffusers";
       const images: ImageHistoryEntry[] = (result.images ?? []).map((image) => ({ ...image, mediaType: image.mediaType ?? "image", createdAt, provider: imageSource, origin: source ? "edited" : "generated", prompt: generationPrompt.trim(), model: generationModel, seed: generationSeed, width: generationWidth, height: generationHeight, ...(generationWorkflow ? { workflow: generationWorkflow } : {}) }));
+      if (!isCurrentGeneration()) return false;
       setGeneratedImages((current) => [...images, ...current].slice(0, 24));
       void saveImageHistory(images);
       return true;
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Image generation failed.");
+      if (isCurrentGeneration()) setError(error instanceof Error ? error.message : "Image generation failed.");
       return false;
     } finally {
-      activeImageGenerationId.current = null;
-      setImageBusy(false);
-      setImageCancelRequested(false);
+      if (isCurrentGeneration()) {
+        activeImageGenerationId.current = null;
+        imageGenerationContextRef.current = null;
+        setImageBusy(false);
+        setImageCancelRequested(false);
+      }
     }
   };
   const cancelImageGeneration = async (): Promise<boolean> => {
     const id = activeImageGenerationId.current;
     if (!id) return false;
+    const requestId = imageGenerationRequestRef.current;
     const response = await request("image.generate.cancel", { id });
+    if (activeImageGenerationId.current !== id || imageGenerationRequestRef.current !== requestId) return false;
     if (!response.ok) { setError(response.error?.message ?? "Image generation cancellation failed."); return false; }
     setImageCancelRequested(true);
     setError(null);
