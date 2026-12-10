@@ -51,6 +51,77 @@ internal static class ImageGenerationTests
                 "a serialized-and-reopened PNG history record recovers its embedded bytes without another ComfyUI request");
         }
 
+        var mixedViewRequests = new List<string>();
+        var mixedOutputs = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/prompt") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"prompt_id\":\"mixed-preview-job\"}", Encoding.UTF8, "application/json") });
+            if (path == "/history/mixed-preview-job") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"mixed-preview-job\":{\"outputs\":{\"1\":{\"images\":[{\"filename\":\"valid.png\",\"type\":\"temp\"},{\"filename\":\"invalid.png\",\"type\":\"temp\"},{\"filename\":\"offline.png\",\"type\":\"temp\"}]}}}}", Encoding.UTF8, "application/json") });
+            mixedViewRequests.Add(request.RequestUri.Query);
+            if (request.RequestUri.Query.Contains("invalid.png", StringComparison.Ordinal)) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([0, 1, 2, 3]) });
+            if (request.RequestUri.Query.Contains("offline.png", StringComparison.Ordinal)) throw new HttpRequestException("synthetic loopback disconnect");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(validPng) });
+        })));
+        var mixedResults = await mixedOutputs.GenerateAsync("http://127.0.0.1:8188", "{\"1\":{\"inputs\":{\"text\":\"{{prompt}}\"}}}", "mixed outputs");
+        Check(mixedResults.Count == 1 && mixedResults[0].FileName == "valid.png" && mixedResults[0].Content is not null && mixedViewRequests.Count == 3,
+            "invalid or unavailable temporary previews do not discard another valid ComfyUI result");
+
+        var permanentViewRequests = 0;
+        var permanentOutput = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/prompt") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"prompt_id\":\"permanent-output-job\"}", Encoding.UTF8, "application/json") });
+            if (path == "/history/permanent-output-job") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"permanent-output-job\":{\"outputs\":{\"1\":{\"images\":[{\"filename\":\"saved.png\",\"type\":\"output\"},{\"filename\":\"gone.png\",\"type\":\"temp\"}]}}}}", Encoding.UTF8, "application/json") });
+            if (request.RequestUri.Query.Contains("type=output", StringComparison.Ordinal)) permanentViewRequests++;
+            throw new HttpRequestException("synthetic missing temporary output");
+        })));
+        var permanentResults = await permanentOutput.GenerateAsync("http://127.0.0.1:8188", "{\"1\":{\"inputs\":{\"text\":\"{{prompt}}\"}}}", "permanent output");
+        Check(permanentResults.Count == 1 && permanentResults[0].FileName == "saved.png" && permanentResults[0].Content is null && permanentResults[0].PreviewUrl.Contains("type=output", StringComparison.Ordinal) && permanentViewRequests == 0,
+            "a missing temporary output does not discard a valid permanent output URI");
+
+        var previewPng = new byte[5 * 1024 * 1024];
+        Buffer.BlockCopy(validPng, 0, previewPng, 0, validPng.Length);
+        var boundedPreviewRequests = 0;
+        var boundedOutputsByNode = Enumerable.Range(1, 5).ToDictionary(index => index.ToString(), index => (object)new { images = new[] { new { filename = $"large-{index}.png", type = "temp" } } });
+        var boundedHistoryJson = JsonSerializer.Serialize(new Dictionary<string, object> { ["bounded-preview-job"] = new { outputs = boundedOutputsByNode } });
+        var boundedOutputs = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/prompt") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"prompt_id\":\"bounded-preview-job\"}", Encoding.UTF8, "application/json") });
+            if (path == "/history/bounded-preview-job") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(boundedHistoryJson, Encoding.UTF8, "application/json") });
+            boundedPreviewRequests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(previewPng) });
+        })));
+        var boundedResults = await boundedOutputs.GenerateAsync("http://127.0.0.1:8188", "{\"1\":{\"inputs\":{\"text\":\"{{prompt}}\"}}}", "bounded outputs");
+        Check(boundedResults.Sum(result => result.Content?.Length ?? 0) == 20 * 1024 * 1024 && boundedPreviewRequests == 4,
+            "eager temporary previews obey a cumulative 20 MiB per-job snapshot limit");
+
+        using var previewCancellation = new CancellationTokenSource();
+        var previewCancellationRequests = new List<string>();
+        var cancellingPreview = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            previewCancellationRequests.Add(path);
+            if (path == "/prompt") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"prompt_id\":\"preview-cancel-job\"}", Encoding.UTF8, "application/json") });
+            if (path == "/history/preview-cancel-job") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"preview-cancel-job\":{\"outputs\":{\"1\":{\"images\":[{\"filename\":\"cancel.png\",\"type\":\"temp\"}]}}}}", Encoding.UTF8, "application/json") });
+            if (path == "/view")
+            {
+                previewCancellation.Cancel();
+                throw new OperationCanceledException(previewCancellation.Token);
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        })));
+        try
+        {
+            await cancellingPreview.GenerateAsync("http://127.0.0.1:8188", "{\"1\":{\"inputs\":{\"text\":\"{{prompt}}\"}}}", "cancel preview", cancellationToken: previewCancellation.Token);
+            throw new Exception("Expected preview cancellation to propagate.");
+        }
+        catch (OperationCanceledException) when (previewCancellation.IsCancellationRequested)
+        {
+            Check(previewCancellationRequests.Contains("/queue") && previewCancellationRequests.Contains("/interrupt"),
+                "cancelling a temporary preview propagates and cancels only its queued ComfyUI prompt");
+        }
+
         var fakeWebm = new byte[] { 0x1A, 0x45, 0xDF, 0xA3, 0x93, 0x42, 0x82, 0x84, (byte)'w', (byte)'e', (byte)'b', (byte)'m' };
         var webmProvider = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>
         {
