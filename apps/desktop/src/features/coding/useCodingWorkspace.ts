@@ -46,6 +46,14 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   const [projectActivityBusy, setProjectActivityBusy] = useState(false);
   const projectActivityRequestId = useRef(0);
   const projectSelectionRequestId = useRef(0);
+  // Terminal replies can outlive a project switch, a new command, or a
+  // persistent-session close. Keep a small explicit scope so late IPC
+  // responses cannot repaint another project's terminal surface.
+  const terminalGenerationRef = useRef(0);
+  const terminalOperationRef = useRef(0);
+  const terminalProjectRef = useRef<string | null>(null);
+  const terminalSessionRef = useRef<string | null>(null);
+  const terminalSessionProjectRef = useRef<string | null>(null);
   const restoredProjectSelection = useRef(false);
   const fileReadRequestId = useRef(0);
   const localFileDrafts = useRef(new Map<string, string>());
@@ -135,6 +143,20 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   const selectProject = async (project: DesktopProject, navigateToProject = true) => {
     const selectionRequestId = ++projectSelectionRequestId.current;
     persistCurrentProjectDraft();
+    const previousTerminalSessionId = terminalSessionRef.current;
+    terminalGenerationRef.current += 1;
+    terminalOperationRef.current += 1;
+    terminalProjectRef.current = project.id;
+    terminalSessionRef.current = null;
+    terminalSessionProjectRef.current = null;
+    setTerminalBusy(false);
+    setTerminalOutput(null);
+    setTerminalExitCode(null);
+    setTerminalSessionId(null);
+    setTerminalScreen(null);
+    if (previousTerminalSessionId) {
+      void request("project.terminal.close", { sessionId: previousTerminalSessionId }).catch(() => undefined);
+    }
     projectActivityRequestId.current += 1;
     setProjectActivity([]);
     setProjectActivityBusy(false);
@@ -147,7 +169,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     setSelectedProject(project);
     const response = await request("project.files", { id: project.id });
     if (selectionRequestId !== projectSelectionRequestId.current) return;
-    if (!response.ok) { setSelectedProject(null); setProjectFiles([]); localStorage.removeItem("skai.selectedProject"); onError(`${response.error?.message ?? "Project folder is unavailable."} Reconnect its folder in Projects.`); if (navigateToProject) onNavigate("projects"); return; }
+    if (!response.ok) { setSelectedProject(null); terminalProjectRef.current = null; terminalGenerationRef.current += 1; setProjectFiles([]); localStorage.removeItem("skai.selectedProject"); onError(`${response.error?.message ?? "Project folder is unavailable."} Reconnect its folder in Projects.`); if (navigateToProject) onNavigate("projects"); return; }
     const result = response.result as { files: DesktopProjectFile[]; protectedFilesSkipped: number; hitEntryLimit: boolean };
     if (selectionRequestId !== projectSelectionRequestId.current) return;
     setProjectFiles(result.files ?? []);
@@ -341,8 +363,14 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   };
 
   const runTerminal = async (projectId: string, command: string, cwd: string) => {
+    const operationGeneration = terminalGenerationRef.current;
+    const operationId = ++terminalOperationRef.current;
+    const isCurrentOperation = () => terminalGenerationRef.current === operationGeneration
+      && terminalOperationRef.current === operationId
+      && terminalProjectRef.current === projectId;
     setTerminalBusy(true); setTerminalOutput(null);
     const response = await request("project.command.run", { id: projectId, command, relativeWorkingDirectory: cwd || ".", timeoutSeconds: 30 });
+    if (!isCurrentOperation()) return;
     setTerminalBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "Command failed to run."); return; }
     const result = response.result as { output: string; exitCode: number; timedOut: boolean; outputTruncated: boolean; isolationStatus?: string };
@@ -351,34 +379,73 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   };
 
   const startTerminalSession = async (projectId: string, cwd: string) => {
+    const operationGeneration = terminalGenerationRef.current;
+    const operationId = ++terminalOperationRef.current;
+    const isCurrentOperation = () => terminalGenerationRef.current === operationGeneration
+      && terminalOperationRef.current === operationId
+      && terminalProjectRef.current === projectId;
     setTerminalBusy(true);
     const response = await request("project.terminal.start", { id: projectId, relativeWorkingDirectory: cwd || ".", columns: 100, rows: 26 });
+    if (!isCurrentOperation()) {
+      if (response.ok) {
+        const staleSessionId = (response.result as { sessionId?: string }).sessionId;
+        if (staleSessionId) void request("project.terminal.close", { sessionId: staleSessionId }).catch(() => undefined);
+      }
+      return false;
+    }
     setTerminalBusy(false);
     if (!response.ok) { onError(response.error?.message ?? "Persistent terminal could not start."); return false; }
     const result = response.result as { sessionId: string; screen: string; exitCode?: number | null };
+    terminalSessionRef.current = result.sessionId;
+    terminalSessionProjectRef.current = projectId;
     setTerminalSessionId(result.sessionId); setTerminalScreen(result.screen); setTerminalExitCode(result.exitCode ?? null); onError(null); return true;
   };
 
   const writeTerminalSession = async (text: string) => {
-    if (!terminalSessionId || !text) return false;
-    const response = await request("project.terminal.write", { sessionId: terminalSessionId, text });
+    const sessionId = terminalSessionRef.current;
+    const sessionProjectId = terminalSessionProjectRef.current;
+    if (!sessionId || !sessionProjectId || !text) return false;
+    const operationId = ++terminalOperationRef.current;
+    const isCurrentOperation = () => terminalOperationRef.current === operationId
+      && terminalSessionRef.current === sessionId
+      && terminalSessionProjectRef.current === sessionProjectId
+      && terminalProjectRef.current === sessionProjectId;
+    const response = await request("project.terminal.write", { sessionId, text });
+    if (!isCurrentOperation()) return false;
     if (!response.ok) { onError(response.error?.message ?? "Terminal input could not be sent."); return false; }
     const result = response.result as { screen: string; exitCode?: number | null };
     setTerminalScreen(result.screen); setTerminalExitCode(result.exitCode ?? null); return true;
   };
 
   const refreshTerminalSession = async () => {
-    if (!terminalSessionId) return false;
-    const response = await request("project.terminal.read", { sessionId: terminalSessionId });
+    const sessionId = terminalSessionRef.current;
+    const sessionProjectId = terminalSessionProjectRef.current;
+    if (!sessionId || !sessionProjectId) return false;
+    const operationId = ++terminalOperationRef.current;
+    const isCurrentOperation = () => terminalOperationRef.current === operationId
+      && terminalSessionRef.current === sessionId
+      && terminalSessionProjectRef.current === sessionProjectId
+      && terminalProjectRef.current === sessionProjectId;
+    const response = await request("project.terminal.read", { sessionId });
+    if (!isCurrentOperation()) return false;
     if (!response.ok) { onError(response.error?.message ?? "Terminal screen could not be read."); return false; }
     const result = response.result as { screen: string; exitCode?: number | null };
     setTerminalScreen(result.screen); setTerminalExitCode(result.exitCode ?? null); return true;
   };
 
   const closeTerminalSession = async () => {
-    if (!terminalSessionId) return true;
-    const response = await request("project.terminal.close", { sessionId: terminalSessionId });
+    const sessionId = terminalSessionRef.current;
+    const sessionProjectId = terminalSessionProjectRef.current;
+    if (!sessionId || !sessionProjectId) return true;
+    const operationId = ++terminalOperationRef.current;
+    const isCurrentOperation = () => terminalOperationRef.current === operationId
+      && terminalSessionRef.current === sessionId
+      && terminalSessionProjectRef.current === sessionProjectId;
+    const response = await request("project.terminal.close", { sessionId });
+    if (!isCurrentOperation()) return false;
     if (!response.ok) { onError(response.error?.message ?? "Terminal session could not be closed."); return false; }
+    terminalSessionRef.current = null;
+    terminalSessionProjectRef.current = null;
     setTerminalSessionId(null); setTerminalScreen(null); setTerminalExitCode(null); return true;
   };
 
