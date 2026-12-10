@@ -757,12 +757,15 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   const startNewChat = (workspaceTabId = "workspace") => { chatGenerationRef.current += 1; setBusy(false); setConversationId(null); localStorage.removeItem("skai.conversation.active"); setMessages([]); setAttachments([]); setRunActivitiesByThread((current) => { const key = chatRunActivityScopeKey(workspaceTabId, null); if (!(key in current)) return current; const next = { ...current }; delete next[key]; return next; }); onError(null); };
   const restoreConversationMessages = async (nextMessages: Message[]) => {
     if (!conversationId || busy) return false;
+    const operationGeneration = ++chatGenerationRef.current;
+    const operationConversationId = conversationId;
+    const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
     const bounded = nextMessages.filter((message) => message.role === "user" || message.role === "assistant").slice(0, 200);
     setMessages(bounded);
     setAttachments([]);
     onError(null);
-    await saveConversation(bounded, conversationId);
-    return true;
+    const savedId = await saveConversation(bounded, operationConversationId, undefined, {}, isCurrentOperation);
+    return Boolean(savedId) && isCurrentOperation();
   };
   const selectConversation = (id: string) => {
     const selected = conversations.find((conversation) => conversation.id === id);

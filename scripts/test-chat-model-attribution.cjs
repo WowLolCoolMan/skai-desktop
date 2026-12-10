@@ -81,6 +81,19 @@ assert.match(forkSource, /const isCurrentOperation = \(\) => chatGenerationRef\.
 assert.match(forkSource, /if \(isCurrentOperation\(\)\) \{\s*setConversationId\(result\.id\);/);
 assert.match(forkSource, /else if \(isCurrentOperation\(\)\) onError/);
 
+// Checkpoint restore is asynchronous too. If the user selects another thread
+// while the durable save is in flight, the old restore must not reactivate the
+// stale conversation or report success for the newly selected thread.
+const restoreStart = hook.indexOf("const restoreConversationMessages = async");
+const selectStart = hook.indexOf("const selectConversation =", restoreStart);
+const restoreSource = hook.slice(restoreStart, selectStart);
+assert.ok(restoreStart >= 0 && selectStart > restoreStart, "conversation restore source is present");
+assert.match(restoreSource, /const operationGeneration = \+\+chatGenerationRef\.current;/);
+assert.match(restoreSource, /const operationConversationId = conversationId;/);
+assert.match(restoreSource, /const isCurrentOperation = \(\) => chatGenerationRef\.current === operationGeneration && conversationId === operationConversationId;/);
+assert.match(restoreSource, /saveConversation\(bounded, operationConversationId, undefined, \{\}, isCurrentOperation\)/);
+assert.match(restoreSource, /return Boolean\(savedId\) && isCurrentOperation\(\);/);
+
 // Deferred fixture: changing the selected picker value after dispatch must not
 // change the attribution captured for the already-running response.
 let selectedModel = "local/old";
