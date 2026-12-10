@@ -30,6 +30,7 @@
     "test:coding-project-scope": "node scripts/test-coding-project-scope.cjs",
     "test:coding-editor-scope": "node scripts/test-coding-editor-scope.cjs",
     "test:coding-project-save-scope": "node scripts/test-coding-project-save-scope.cjs",
+    "test:model-discovery-scope": "node scripts/test-model-discovery-scope.cjs",
     "check:hygiene": "node scripts/check-repo-hygiene.cjs",
     "check:release-config": "node scripts/validate-release-config.cjs",
     "check:pet-assets": "node scripts/validate-pet-assets.cjs",

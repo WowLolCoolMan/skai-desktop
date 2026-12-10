@@ -64,6 +64,10 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [endpoint, setEndpoint] = useState(defaultEndpoint);
   const [model, setModel] = useState(defaultModel);
   const [provider, setProvider] = useState(defaultProvider);
+  const endpointRef = useRef(endpoint);
+  const providerRef = useRef(provider);
+  endpointRef.current = endpoint;
+  providerRef.current = provider;
   const [requestedProvider, setRequestedProvider] = useState<string | undefined>(undefined);
   const [requestedModel, setRequestedModel] = useState<string | null>(null);
   const requestedProviderRef = useRef<string | undefined>(undefined);
@@ -83,6 +87,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [localGpuBudgetBytes, setLocalGpuBudgetBytes] = useState(0);
   const [models, setModels] = useState<Model[]>([]);
   const modelInventoryLoadedRef = useRef(false);
+  const modelDiscoveryRequestRef = useRef(0);
   const [personas, setPersonas] = useState<DesktopPersona[]>([]);
   const [tasks, setTasks] = useState<DesktopTask[]>([]);
   const [scheduledTasks, setScheduledTasks] = useState<DesktopScheduledTask[]>([]);
@@ -263,15 +268,20 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   useEffect(() => {
     if (connection !== "ready" || modelInventoryLoadedRef.current) return;
     modelInventoryLoadedRef.current = true;
+    const inventoryRequestId = ++modelDiscoveryRequestRef.current;
+    let inventoryProvider = provider;
+    let inventoryEndpoint = endpoint;
     void request("settings.get").then((settingsResponse: AgentResponse) => {
       if (!settingsResponse.ok) return null;
       const settings = settingsResponse.result as { endpoint?: string; provider?: string };
       const selectedEndpoint = settings.endpoint && isLocalEndpoint(settings.endpoint) ? settings.endpoint : endpoint;
       const selectedProvider = localProviderOrFallback(settings.provider ?? provider);
       if (!isLocalEndpoint(selectedEndpoint)) return null;
+      inventoryEndpoint = selectedEndpoint;
+      inventoryProvider = selectedProvider;
       return request("models.list", { provider: selectedProvider, endpoint: selectedEndpoint });
     }).then((response: AgentResponse | null) => {
-      if (!response?.ok) return;
+      if (!response?.ok || modelDiscoveryRequestRef.current !== inventoryRequestId || providerRef.current !== inventoryProvider || endpointRef.current !== inventoryEndpoint) return;
       setModels((response.result as Model[]) ?? []);
     }).catch(() => { /* Model discovery remains available from Settings if the runtime is offline. */ });
   }, [connection, endpoint, provider, request]);
@@ -426,7 +436,21 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const saveCorpus = async (title: string, source: string, content: string, tags: string, scope: string, id?: string) => { setCorpusLoading(true); setCorpusError(null); try { const response = await request("corpus.upsert", { ...(id ? { id } : {}), title, source, content, scope, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); if (!response.ok) throw new Error(response.error?.message ?? "Document could not be added to the local corpus."); await loadCorpus(undefined, scope); return true; } catch (saveError) { setCorpusError(saveError instanceof Error ? saveError.message : "Document could not be added to the local corpus."); return false; } finally { setCorpusLoading(false); } };
   const removeCorpus = async (document: CorpusDocument) => { setCorpusLoading(true); setCorpusError(null); try { const response = await request("corpus.remove", { id: document.id }); if (!response.ok) throw new Error(response.error?.message ?? "Document could not be removed from the local corpus."); await loadCorpus(); return true; } catch (removeError) { setCorpusError(removeError instanceof Error ? removeError.message : "Document could not be removed from the local corpus."); return false; } finally { setCorpusLoading(false); } };
   const importCorpus = async (scope: string) => { const response = await request("workspace.pickFiles"); if (!response.ok) { setCorpusError(response.error?.message ?? "Local files could not be selected."); return; } const attachments = (response.result as { attachments?: Array<{ fileName: string; mediaType?: string | null; content: string }> }).attachments ?? []; if (!attachments.length) return; setCorpusLoading(true); setCorpusError(null); try { for (const attachment of attachments) { if (attachment.mediaType?.startsWith("image/")) throw new Error(`${attachment.fileName}: OCR is not available in the local corpus yet; add extracted text instead.`); let content = attachment.content; if (attachment.fileName.toLowerCase().endsWith(".pdf")) { const extracted = await request("workspace.attachment.extract", { fileName: attachment.fileName, content }); if (!extracted.ok) throw new Error(extracted.error?.message ?? `Could not extract ${attachment.fileName}.`); content = (extracted.result as { content?: string }).content ?? ""; } await request("corpus.upsert", { title: attachment.fileName, source: attachment.fileName, content, scope, tags: [attachment.fileName.toLowerCase().endsWith(".pdf") ? "pdf" : "imported"] }); } await loadCorpus(undefined, scope); } catch (importError) { setCorpusError(importError instanceof Error ? importError.message : "Local files could not be imported."); } finally { setCorpusLoading(false); } };
-  const discoverModels = async (): Promise<boolean> => { if (!isLocalEndpoint(endpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("models.list", { provider, endpoint }); if (!response.ok) { setError(response.error?.message ?? "Model discovery failed."); return false; } setModels((response.result as Model[]) ?? []); setError(null); return true; };
+  const discoverModels = async (): Promise<boolean> => {
+    if (!isLocalEndpoint(endpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; }
+    const requestedProvider = provider;
+    const requestedEndpoint = endpoint;
+    const requestId = ++modelDiscoveryRequestRef.current;
+    const isCurrentRequest = () => modelDiscoveryRequestRef.current === requestId
+      && providerRef.current === requestedProvider
+      && endpointRef.current === requestedEndpoint;
+    const response = await request("models.list", { provider: requestedProvider, endpoint: requestedEndpoint });
+    if (!isCurrentRequest()) return false;
+    if (!response.ok) { setError(response.error?.message ?? "Model discovery failed."); return false; }
+    setModels((response.result as Model[]) ?? []);
+    setError(null);
+    return true;
+  };
   const activeModelPullId = useRef<string | null>(null);
   const pullModel = async (modelId: string, onProgress: (message: string) => void): Promise<boolean> => { if (!isLocalEndpoint(endpoint) || provider !== "Ollama") { setError("Model downloads are currently available only through a local Ollama endpoint."); return false; } const started = await request("models.pull.start", { endpoint, model: modelId }); if (!started.ok) { setError(started.error?.message ?? "Local model download could not start."); return false; } const operationId = (started.result as { id?: string }).id; if (!operationId) { setError("Local model download did not return an operation ID."); return false; } activeModelPullId.current = operationId; for (let attempt = 0; attempt < 600; attempt += 1) { await new Promise((resolve) => window.setTimeout(resolve, 500)); const status = await request("models.pull.status", { id: operationId }); if (!status.ok) { setError(status.error?.message ?? "Local model download status was unavailable."); activeModelPullId.current = null; return false; } const result = status.result as { status: string; progress?: string[]; error?: string }; for (const message of result.progress ?? []) onProgress(message); if (result.status === "completed") { setError(null); activeModelPullId.current = null; return true; } if (result.status === "failed" || result.status === "cancelled") { setError(result.error ?? "Local model download did not complete."); activeModelPullId.current = null; return false; } } setError("Local model download timed out; the local operation may still be running."); return false; };
   const cancelModelPull = async (): Promise<boolean> => { const id = activeModelPullId.current; if (!id) return false; const response = await request("models.pull.cancel", { id }); if (!response.ok) { setError(response.error?.message ?? "Local model cancellation failed."); return false; } setError(null); return true; };
