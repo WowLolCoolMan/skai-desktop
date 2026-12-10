@@ -21,6 +21,17 @@ assert.match(hook, /originalModel: originalResponse\.model \?\? model/, "retry b
 assert.match(messageModel, /ModelDisplayName/);
 assert.match(messageModel, /new\(Role, content, Attachments\?\.ToList\(\)\)/, "local attribution must not be sent as model context");
 
+// Failed-send recovery belongs to the concrete thread, not merely the
+// workspace tab. A tab can switch conversations while its ChatPage shell stays
+// mounted, so a tab-only key would leak Retry into the wrong thread or replace
+// another thread's pending recovery.
+assert.match(chatPage, /const failedSendsStore = new Map<string, FailedSend>\(\)/);
+assert.match(chatPage, /const chatScope = `\$\{workspaceTabId\}:\$\{conversationId \?\? "new"\}`;/);
+assert.match(chatPage, /failedSendsStore\.get\(chatScope\)/);
+assert.match(chatPage, /\[sendScope\.key\]: \{ text/);
+assert.match(chatPage, /\[retry\.scope\]: \{ \.\.\.retry, retrying: true \}/);
+assert.doesNotMatch(chatPage, /failedSendsByTab|updateFailedSendsByTab|failedSendsStore\.get\(workspaceTabId\)|delete next\[workspaceTabId\]/);
+
 // Deferred fixture: changing the selected picker value after dispatch must not
 // change the attribution captured for the already-running response.
 let selectedModel = "local/old";

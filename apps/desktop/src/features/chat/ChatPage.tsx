@@ -83,7 +83,9 @@ type ChatPageProps = {
 type FailedSend = { text: string; draftValue: string; attachments: ChatAttachment[]; documentsOnly: boolean; speakReply: boolean; temporary: boolean; selectedToolIds: string[]; scope: string; retrying?: boolean };
 // ChatPage can unmount while the user switches workspace tabs. Keep Retry
 // recovery in the renderer module so returning to that thread restores it.
-const failedSendsByTabStore = new Map<string, FailedSend>();
+// The key must include the conversation: one workspace tab can switch threads
+// without unmounting the shell.
+const failedSendsStore = new Map<string, FailedSend>();
 
 type ConversationCheckpoint = {
   id: string;
@@ -115,17 +117,18 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
   const [importSummary, setImportSummary] = useState<string | null>(null);
   const [rewriteBusy, setRewriteBusy] = useState(false);
   const [, setFailedSendsVersion] = useState(0);
-  const failedSend = failedSendsByTabStore.get(workspaceTabId) ?? null;
-  const updateFailedSendsByTab = (update: (current: Record<string, FailedSend>) => Record<string, FailedSend>) => {
-    const current = Object.fromEntries(failedSendsByTabStore.entries());
+  // Keep recovery attached to the concrete conversation inside its workspace
+  // tab. A tab can switch threads without unmounting the shell, so the tab ID
+  // alone would let a failed send leak into an unrelated conversation.
+  const chatScope = `${workspaceTabId}:${conversationId ?? "new"}`;
+  const failedSend = failedSendsStore.get(chatScope) ?? null;
+  const updateFailedSends = (update: (current: Record<string, FailedSend>) => Record<string, FailedSend>) => {
+    const current = Object.fromEntries(failedSendsStore.entries());
     const next = update(current);
-    failedSendsByTabStore.clear();
-    for (const [tabId, value] of Object.entries(next)) failedSendsByTabStore.set(tabId, value);
+    failedSendsStore.clear();
+    for (const [scope, value] of Object.entries(next)) failedSendsStore.set(scope, value);
     setFailedSendsVersion((version) => version + 1);
   };
-  // A workspace tab is the stable owner for a conversation's Retry action.
-  // Keep the failure when another tab is selected, without showing it there.
-  const chatScope = workspaceTabId;
   const chatScopeRef = useRef({ key: chatScope, epoch: 0 });
   const operationScope = chatScopeRef.current.key === chatScope
     ? chatScopeRef.current
@@ -246,14 +249,14 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
           if (composerRevisionRef.current.attachments === attachmentsRevision) onSetAttachments(previousAttachments);
           if (composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(previousDocumentsOnly);
         }
-        updateFailedSendsByTab((current) => ({ ...current, [workspaceTabId]: { text, draftValue: previousDraft, attachments: previousAttachments, documentsOnly: previousDocumentsOnly, speakReply, temporary: temporaryChat, selectedToolIds, scope: sendScope.key } }));
+        updateFailedSends((current) => ({ ...current, [sendScope.key]: { text, draftValue: previousDraft, attachments: previousAttachments, documentsOnly: previousDocumentsOnly, speakReply, temporary: temporaryChat, selectedToolIds, scope: sendScope.key } }));
     };
     void Promise.resolve(onSend(text, previousAttachments, previousDocumentsOnly, speakReply, temporaryChat, selectedToolIds, false, workspaceTabId)).then((sent) => {
       const sameTab = chatScopeRef.current.key === sendScope.key;
       if (sent === false) { restoreComposer(); return; }
       if (sameTab && composerRevisionRef.current.draft === draftRevision) updateDraft("");
       if (sameTab && composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(false);
-      updateFailedSendsByTab((current) => { const next = { ...current }; delete next[workspaceTabId]; return next; });
+      updateFailedSends((current) => { const next = { ...current }; delete next[sendScope.key]; return next; });
       setRewritePreview(null);
       setRewriteToolIds([]);
     }).catch(restoreComposer);
@@ -269,14 +272,14 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
     const draftRevision = composerRevisionRef.current.draft;
     const attachmentsRevision = composerRevisionRef.current.attachments;
     const documentsOnlyRevision = composerRevisionRef.current.documentsOnly;
-    updateFailedSendsByTab((current) => ({ ...current, [workspaceTabId]: { ...retry, retrying: true } }));
+    updateFailedSends((current) => ({ ...current, [retry.scope]: { ...retry, retrying: true } }));
     const restoreRetry = () => {
       if (chatScopeRef.current.key === retryScope.key) {
         if (draftAtRetry === retry.draftValue && composerRevisionRef.current.draft === draftRevision) updateDraft(retry.draftValue);
         if (attachmentsAtRetry === retry.attachments && composerRevisionRef.current.attachments === attachmentsRevision) onSetAttachments(retry.attachments);
         if (documentsOnlyAtRetry === retry.documentsOnly && composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(retry.documentsOnly);
       }
-      updateFailedSendsByTab((current) => ({ ...current, [workspaceTabId]: { ...retry, retrying: false } }));
+      updateFailedSends((current) => ({ ...current, [retry.scope]: { ...retry, retrying: false } }));
     };
     void Promise.resolve(onSend(retry.text, retry.attachments, retry.documentsOnly, retry.speakReply, retry.temporary, retry.selectedToolIds, true, workspaceTabId)).then((sent) => {
       const sameTab = chatScopeRef.current.key === retryScope.key;
@@ -285,7 +288,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
         if (sameTab && draftAtRetry === retry.draftValue && composerRevisionRef.current.draft === draftRevision) updateDraft("");
         if (sameTab && attachmentsAtRetry === retry.attachments && composerRevisionRef.current.attachments === attachmentsRevision) onSetAttachments([]);
         if (sameTab && documentsOnlyAtRetry === retry.documentsOnly && composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(false);
-        updateFailedSendsByTab((current) => { const next = { ...current }; delete next[workspaceTabId]; return next; });
+        updateFailedSends((current) => { const next = { ...current }; delete next[retry.scope]; return next; });
       }
     }).catch(restoreRetry);
   };
@@ -317,7 +320,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
         }
         updateDraft("");
         setDocumentsOnly(false);
-        updateFailedSendsByTab((current) => { const next = { ...current }; delete next[workspaceTabId]; return next; });
+        updateFailedSends((current) => { const next = { ...current }; delete next[chatScope]; return next; });
       }).catch(() => {
         updateDraft(previousDraft);
         onSetAttachments(previousAttachments);
