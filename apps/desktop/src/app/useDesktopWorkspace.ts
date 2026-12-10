@@ -101,6 +101,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [corpusDocuments, setCorpusDocuments] = useState<CorpusDocument[]>([]);
   const [corpusLoading, setCorpusLoading] = useState(false);
   const [corpusError, setCorpusError] = useState<string | null>(null);
+  const corpusRequestRef = useRef(0);
   const [themeMode, setThemeMode] = useState<ThemeMode>(readThemeMode);
   const [accentColor, setAccentColor] = useState(() => localStorage.getItem("skai.accentColor") ?? "cyan");
   const [density, setDensity] = useState(() => localStorage.getItem("skai.density") ?? "comfortable");
@@ -440,9 +441,61 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const toggleMemory = async (entry: MemoryEntry) => { setMemoryBusy(true); const response = await request("memory.enabled", { id: entry.id, enabled: !entry.enabled }); setMemoryBusy(false); if (!response.ok) setError(response.error?.message ?? "Memory state could not be changed."); else await loadMemory(); };
   const removeMemory = async (entry: MemoryEntry) => { setMemoryBusy(true); const response = await request("memory.remove", { id: entry.id }); setMemoryBusy(false); if (!response.ok) { setError(response.error?.message ?? "Memory could not be removed."); return false; } await loadMemory(); return true; };
   const exportMemory = async () => { const response = await request("memory.export"); if (!response.ok) { setError(response.error?.message ?? "Memory export failed."); return; } const result = response.result as { fileName: string; json: string }; const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([result.json], { type: "application/json" })); link.download = result.fileName; link.click(); URL.revokeObjectURL(link.href); };
-  const loadCorpus = async (query?: string, scope = "all") => { setCorpusLoading(true); setCorpusError(null); try { const scoped = scope !== "all" ? { scope } : {}; const response = await request(query?.trim() ? "corpus.search" : "corpus.list", query?.trim() ? { query: query.trim(), ...scoped } : scoped); if (!response.ok) throw new Error(response.error?.message ?? "Document corpus could not be loaded."); const result = response.result as Array<CorpusDocument | { document: CorpusDocument }>; setCorpusDocuments(result.map((item) => "document" in item ? item.document : item)); } catch (loadError) { setCorpusError(loadError instanceof Error ? loadError.message : "Document corpus could not be loaded."); } finally { setCorpusLoading(false); } };
-  const saveCorpus = async (title: string, source: string, content: string, tags: string, scope: string, id?: string) => { setCorpusLoading(true); setCorpusError(null); try { const response = await request("corpus.upsert", { ...(id ? { id } : {}), title, source, content, scope, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); if (!response.ok) throw new Error(response.error?.message ?? "Document could not be added to the local corpus."); await loadCorpus(undefined, scope); return true; } catch (saveError) { setCorpusError(saveError instanceof Error ? saveError.message : "Document could not be added to the local corpus."); return false; } finally { setCorpusLoading(false); } };
-  const removeCorpus = async (document: CorpusDocument) => { setCorpusLoading(true); setCorpusError(null); try { const response = await request("corpus.remove", { id: document.id }); if (!response.ok) throw new Error(response.error?.message ?? "Document could not be removed from the local corpus."); await loadCorpus(); return true; } catch (removeError) { setCorpusError(removeError instanceof Error ? removeError.message : "Document could not be removed from the local corpus."); return false; } finally { setCorpusLoading(false); } };
+  const loadCorpus = async (query?: string, scope = "all") => {
+    const requestId = ++corpusRequestRef.current;
+    const isCurrentRequest = () => corpusRequestRef.current === requestId;
+    setCorpusLoading(true);
+    setCorpusError(null);
+    try {
+      const scoped = scope !== "all" ? { scope } : {};
+      const normalizedQuery = query?.trim();
+      const response = await request(normalizedQuery ? "corpus.search" : "corpus.list", normalizedQuery ? { query: normalizedQuery, ...scoped } : scoped);
+      if (!isCurrentRequest()) return;
+      if (!response.ok) throw new Error(response.error?.message ?? "Document corpus could not be loaded.");
+      const result = response.result as Array<CorpusDocument | { document: CorpusDocument }>;
+      setCorpusDocuments(result.map((item) => "document" in item ? item.document : item));
+    } catch (loadError) {
+      if (isCurrentRequest()) setCorpusError(loadError instanceof Error ? loadError.message : "Document corpus could not be loaded.");
+    } finally {
+      if (isCurrentRequest()) setCorpusLoading(false);
+    }
+  };
+  const saveCorpus = async (title: string, source: string, content: string, tags: string, scope: string, id?: string) => {
+    const requestId = ++corpusRequestRef.current;
+    const isCurrentRequest = () => corpusRequestRef.current === requestId;
+    setCorpusLoading(true);
+    setCorpusError(null);
+    try {
+      const response = await request("corpus.upsert", { ...(id ? { id } : {}), title, source, content, scope, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) });
+      if (!isCurrentRequest()) return true;
+      if (!response.ok) throw new Error(response.error?.message ?? "Document could not be added to the local corpus.");
+      await loadCorpus(undefined, scope);
+      return true;
+    } catch (saveError) {
+      if (isCurrentRequest()) setCorpusError(saveError instanceof Error ? saveError.message : "Document could not be added to the local corpus.");
+      return false;
+    } finally {
+      if (isCurrentRequest()) setCorpusLoading(false);
+    }
+  };
+  const removeCorpus = async (document: CorpusDocument) => {
+    const requestId = ++corpusRequestRef.current;
+    const isCurrentRequest = () => corpusRequestRef.current === requestId;
+    setCorpusLoading(true);
+    setCorpusError(null);
+    try {
+      const response = await request("corpus.remove", { id: document.id });
+      if (!isCurrentRequest()) return true;
+      if (!response.ok) throw new Error(response.error?.message ?? "Document could not be removed from the local corpus.");
+      await loadCorpus();
+      return true;
+    } catch (removeError) {
+      if (isCurrentRequest()) setCorpusError(removeError instanceof Error ? removeError.message : "Document could not be removed from the local corpus.");
+      return false;
+    } finally {
+      if (isCurrentRequest()) setCorpusLoading(false);
+    }
+  };
   const importCorpus = async (scope: string) => { const response = await request("workspace.pickFiles"); if (!response.ok) { setCorpusError(response.error?.message ?? "Local files could not be selected."); return; } const attachments = (response.result as { attachments?: Array<{ fileName: string; mediaType?: string | null; content: string }> }).attachments ?? []; if (!attachments.length) return; setCorpusLoading(true); setCorpusError(null); try { for (const attachment of attachments) { if (attachment.mediaType?.startsWith("image/")) throw new Error(`${attachment.fileName}: OCR is not available in the local corpus yet; add extracted text instead.`); let content = attachment.content; if (attachment.fileName.toLowerCase().endsWith(".pdf")) { const extracted = await request("workspace.attachment.extract", { fileName: attachment.fileName, content }); if (!extracted.ok) throw new Error(extracted.error?.message ?? `Could not extract ${attachment.fileName}.`); content = (extracted.result as { content?: string }).content ?? ""; } await request("corpus.upsert", { title: attachment.fileName, source: attachment.fileName, content, scope, tags: [attachment.fileName.toLowerCase().endsWith(".pdf") ? "pdf" : "imported"] }); } await loadCorpus(undefined, scope); } catch (importError) { setCorpusError(importError instanceof Error ? importError.message : "Local files could not be imported."); } finally { setCorpusLoading(false); } };
   const discoverModels = async (): Promise<boolean> => {
     if (!isLocalEndpoint(endpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; }
