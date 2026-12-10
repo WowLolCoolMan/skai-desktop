@@ -46,6 +46,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   const [projectActivityBusy, setProjectActivityBusy] = useState(false);
   const projectActivityRequestId = useRef(0);
   const projectSelectionRequestId = useRef(0);
+  const projectMutationRef = useRef(0);
   const activeProjectIdRef = useRef<string | null>(null);
   // Terminal replies can outlive a project switch, a new command, or a
   // persistent-session close. Keep a small explicit scope so late IPC
@@ -60,6 +61,11 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   const fileWriteRequestId = useRef(0);
   const localFileDrafts = useRef(new Map<string, string>());
   const fileDraftSaveTimer = useRef<number | null>(null);
+
+  const mergeProjectLists = (current: DesktopProject[], loaded: DesktopProject[]) => {
+    const loadedIds = new Set(loaded.map((project) => project.id));
+    return [...loaded, ...current.filter((project) => !loadedIds.has(project.id))];
+  };
 
   const projectDraftKey = (projectId: string, path: string) => `${projectId}:${path}`;
   const isCurrentProjectOperation = (projectId: string, selectionRequestId: number) =>
@@ -99,9 +105,11 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
 
   useEffect(() => {
     if (connection !== "ready") return;
+    const hydrationMutation = projectMutationRef.current;
     void request("projects.list").then((response) => {
       if (!response.ok) { onError(response.error?.message ?? "Projects could not be loaded."); return; }
-      setProjects((response.result as DesktopProject[]) ?? []);
+      const loadedProjects = (response.result as DesktopProject[]) ?? [];
+      setProjects((current) => projectMutationRef.current === hydrationMutation ? loadedProjects : mergeProjectLists(current, loadedProjects));
       setProjectsLoaded(true);
     }).catch(() => onError("Projects could not be loaded."));
   }, [connection, onError, request]);
@@ -127,6 +135,7 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
   };
 
   const saveProject = async (name: string, instructions: string, folderPaths: string[], id?: string): Promise<DesktopProject | null> => {
+    const mutationId = ++projectMutationRef.current;
     const response = await request("project.save", { name, instructions, folderPaths, ...(id ? { id } : {}) });
     if (!response.ok) { onError(response.error?.message ?? "Project could not be saved."); return null; }
     const result = response.result as { id?: string; updatedAt?: string };
@@ -134,11 +143,12 @@ export function useCodingWorkspace({ request, connection, onError, onNavigate, r
     if (!createdId) { onError("Project was saved, but Skai could not identify it to open the workspace."); return null; }
     const savedProject: DesktopProject = { ...(projects.find((project) => project.id === createdId) ?? {} as DesktopProject), id: createdId, name, instructions, folderPaths, updatedAt: result.updatedAt ?? new Date().toISOString(), gitHubRepository: projects.find((project) => project.id === createdId)?.gitHubRepository ?? null };
     const refreshed = await request("projects.list");
+    if (mutationId !== projectMutationRef.current) return savedProject;
     if (!refreshed.ok) { setProjects((current) => [savedProject, ...current.filter((project) => project.id !== createdId)]); onError(null); return savedProject; }
     const updatedProjects = (refreshed.result as DesktopProject[]) ?? [];
     const createdProject = updatedProjects.find((project) => project.id === createdId) ?? savedProject;
     const finalProjects = updatedProjects.some((project) => project.id === createdId) ? updatedProjects : [savedProject, ...updatedProjects];
-    setProjects(finalProjects);
+    setProjects((current) => mergeProjectLists(current, finalProjects));
     setSelectedProject((current) => current?.id === createdId ? finalProjects.find((project) => project.id === createdId) ?? savedProject : current);
     onError(null);
     return createdProject;
