@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Editor } from "./monacoLazy";
 import { useMonacoTheme } from "../../theme/useMonacoTheme";
@@ -194,8 +194,13 @@ export function CodingSessionView({ workspaceTabId = "workspace-home", conversat
   const [inspectorTab, setInspectorTab] = useState<"sources" | "changes" | "activity" | "terminal" | "browser">("sources");
   const [workspaceView, setWorkspaceView] = useState<"chat" | "files">("chat");
   const [filesChangesView, setFilesChangesView] = useState<"files" | "changes">(() => localStorage.getItem(`skai.coding.filesChangesView.${selectedProject.id}`) === "changes" ? "changes" : "files");
-  const gitChangeScrollKey = `${workspaceTabId}::${selectedProject.id}`;
+  // A Coding workspace tab can be recreated when switching projects. Keep this
+  // scroll position with the project so returning to it restores its review
+  // position, while other projects still start at their own saved position.
+  const gitChangeScrollKey = selectedProject.id;
+  const gitChangeScrollRef = useRef<HTMLDivElement | null>(null);
   const restoreGitChangeScrollPosition = useCallback((node: HTMLDivElement | null) => {
+    gitChangeScrollRef.current = node;
     if (node) node.scrollTop = gitChangeScrollPositions.get(gitChangeScrollKey) ?? 0;
   }, [gitChangeScrollKey]);
   const [codingLayout, setCodingLayout] = useState(() => ({ projectId: selectedProject.id, threadFirst: localStorage.getItem(`skai.coding.threadFirst.${selectedProject.id}`) !== "false" }));
@@ -209,6 +214,14 @@ export function CodingSessionView({ workspaceTabId = "workspace-home", conversat
   useEffect(() => { if (codingSplitRatio.projectId === selectedProject.id) localStorage.setItem(splitPaneRatioStorageKey(selectedProject.id), String(codingSplitRatio.threadPercent)); }, [codingSplitRatio, selectedProject.id]);
   const codingPane = useCodingPaneWorkspace(`${selectedProject.id}::${workspaceTabId}`, selectedProject.id);
   const { pages: codingPanePages, activePageId: activeCodingPanePageId, panel: workspacePanel, isSplitOpen: codingSplitOpen } = codingPane;
+  // On return to a project the pane can mount before its asynchronous diff has
+  // rendered. Re-apply after the diff content arrives so the browser cannot
+  // clamp the saved offset against the temporary, shorter loading layout.
+  useLayoutEffect(() => {
+    if (workspacePanel !== "files-changes" || filesChangesView !== "changes") return;
+    const node = gitChangeScrollRef.current;
+    if (node) node.scrollTop = gitChangeScrollPositions.get(gitChangeScrollKey) ?? 0;
+  }, [filesChangesView, gitChangeScrollKey, gitDiff?.text, workspacePanel]);
   const lastSideChatRequest = useRef(sideChatRequest);
   const [panelMode, setPanelMode] = useState<"editor" | "diff" | "preview">("editor");
   const [gitMessage, setGitMessage] = useState("Update local project");
