@@ -13,6 +13,7 @@ type VisualJob = { id: string; prompt: string; source?: ChatAttachment; options:
 type VisualCollection = { id: string; name: string; description: string; tags: string[]; projectLink: string; coverUrl?: string; assetUrls: string[]; createdAt: string };
 type VisualComment = { id: string; mediaUrl: string; text: string; annotation?: string; createdAt: string };
 type WorkflowMode = "generate" | "edit";
+type VisualGenerationResult = { status: "completed" } | { status: "cancelled" } | { status: "failed"; error?: string };
 type VisualTool = "image" | "edit" | "cutout" | "enhance" | "erase" | "video" | "threeD" | "texture" | "animate" | "character" | "lipsync" | "music" | "extend" | "motion";
 type GalleryFilter = "all" | "image" | "video" | "audio";
 const visualTools: Array<{ id: VisualTool; label: string; icon: NavIconName; prompt: string; note: string; comingSoon?: boolean }> = [
@@ -137,7 +138,7 @@ function SavedMediaPreview({ image, inGallery, endpoint, onCheckComfy, onAvailab
   useEffect(() => {
     setUnavailable(false);
     if (!localComfyOutput) return;
-    timeoutRef.current = window.setTimeout(() => setUnavailable(true), 15_000);
+    timeoutRef.current = window.setTimeout(() => { setUnavailable(true); onAvailabilityChange?.(false); }, 15_000);
     return () => { if (timeoutRef.current !== null) window.clearTimeout(timeoutRef.current); };
   }, [image.url, localComfyOutput, attempt]);
 
@@ -219,7 +220,7 @@ function readVisualComments(): VisualComment[] {
   } catch { return []; }
 }
 
-export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelRequested, progress, images, onChange, onGenerate, onCancel, onImportWorkflow, onPickSourceImage }: { provider: string; endpoint: string; prompt: string; workflow: string; busy: boolean; cancelRequested: boolean; progress: string[]; images: ImageResult[]; onChange: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void; onGenerate: (source?: ChatAttachment, options?: { provider: ImageProvider; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }) => Promise<boolean>; onCancel: () => Promise<boolean>; onImportWorkflow: () => Promise<Workflow | null>; onPickSourceImage: () => Promise<ChatAttachment | null> }) {
+export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelRequested, progress, images, onChange, onGenerate, onCancel, onImportWorkflow, onPickSourceImage }: { provider: string; endpoint: string; prompt: string; workflow: string; busy: boolean; cancelRequested: boolean; progress: string[]; images: ImageResult[]; onChange: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void; onGenerate: (source?: ChatAttachment, options?: { provider: ImageProvider; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }) => Promise<VisualGenerationResult>; onCancel: () => Promise<boolean>; onImportWorkflow: () => Promise<Workflow | null>; onPickSourceImage: () => Promise<ChatAttachment | null> }) {
   const selectedProvider: ImageProvider = provider === "diffusers" ? "diffusers" : "comfyui";
   const [activeTool, setActiveTool] = useState<VisualTool>(() => {
     const stored = localStorage.getItem("skai.visuals.tool");
@@ -464,11 +465,14 @@ export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelR
         setActiveVisualJobId(next.id);
         updateVisualJobs((current) => current.map((job) => job.id === next.id ? { ...job, status: "running", attempts: (job.attempts ?? 0) + 1, error: undefined } : job));
         preserveImageSelectionRef.current = false;
-        let succeeded = false;
-        try { succeeded = await onGenerate(next.source, next.options); }
-        catch (error) { updateVisualJobs((current) => current.map((job) => job.id === next.id ? { ...job, status: "failed", error: error instanceof Error ? error.message : "Generation failed." } : job)); }
-        if (succeeded) updateVisualJobs((current) => current.map((job) => job.id === next.id ? { ...job, status: "completed" } : job));
-        else if (visualJobsRef.current.find((job) => job.id === next.id)?.status === "running") updateVisualJobs((current) => current.map((job) => job.id === next.id ? { ...job, status: "failed", error: "The local generation did not complete. Review the runtime message, then retry." } : job));
+        let result: VisualGenerationResult;
+        try { result = await onGenerate(next.source, next.options); }
+        catch (error) { result = { status: "failed", error: error instanceof Error ? error.message : "Generation failed." }; }
+        if (visualJobsRef.current.find((job) => job.id === next.id)?.status === "running") {
+          if (result.status === "completed") updateVisualJobs((current) => current.map((job) => job.id === next.id ? { ...job, status: "completed" } : job));
+          else if (result.status === "cancelled") updateVisualJobs((current) => current.map((job) => job.id === next.id ? { ...job, status: "cancelled", error: undefined } : job));
+          else updateVisualJobs((current) => current.map((job) => job.id === next.id ? { ...job, status: "failed", error: result.error ?? "The local generation did not complete. Review the runtime message, then retry." } : job));
+        }
         setActiveVisualJobId(null);
       }
     } finally { queueRunnerRef.current = false; }

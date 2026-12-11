@@ -639,7 +639,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     setImageCancelRequested(false);
     setImageProgress([]);
   }, [imageEndpoint, imageProvider, imageWorkflow, request]);
-  const generateImage = async (source?: import("../../shared/contracts").ChatAttachment, options?: { provider: "comfyui" | "diffusers"; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }): Promise<boolean> => {
+  const generateImage = async (source?: import("../../shared/contracts").ChatAttachment, options?: { provider: "comfyui" | "diffusers"; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }): Promise<{ status: "completed" } | { status: "cancelled" } | { status: "failed"; error?: string }> => {
     const generationProvider = options?.provider ?? imageProvider;
     const generationPrompt = options?.prompt ?? imagePrompt;
     const sourceWorkflow = options?.workflow ?? imageWorkflow;
@@ -674,7 +674,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     const generationModel = options?.model ?? (generationProvider === "diffusers" ? "Stable Diffusion Turbo" : workflowModel ?? "ComfyUI workflow");
     const generationWidth = options?.width ?? workflowWidth ?? (generationProvider === "diffusers" ? 512 : undefined);
     const generationHeight = options?.height ?? workflowHeight ?? (generationProvider === "diffusers" ? 512 : undefined);
-    if (generationProvider === "comfyui" && !isLocalEndpoint(generationEndpoint)) { if (isCurrentGeneration()) setError(LOCAL_ENDPOINT_ERROR); return false; }
+    if (generationProvider === "comfyui" && !isLocalEndpoint(generationEndpoint)) { if (isCurrentGeneration()) setError(LOCAL_ENDPOINT_ERROR); return { status: "failed", error: LOCAL_ENDPOINT_ERROR }; }
     const previousOperationId = activeImageGenerationId.current;
     activeImageGenerationId.current = null;
     if (previousOperationId) void request("image.generate.cancel", { id: previousOperationId }).catch(() => undefined);
@@ -687,35 +687,36 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       localStorage.setItem("skai.imageWorkflow", sourceWorkflow);
     try {
       const started = await request("image.generate.start", { provider: generationProvider, ...(generationProvider === "comfyui" ? { endpoint: generationEndpoint, workflow: generationWorkflow } : {}), ...(source ? { sourceImage: source.content, sourceImageMediaType: source.mediaType } : {}), prompt: generationPrompt });
-      if (!isCurrentGeneration()) return false;
-      if (!started.ok) { setError(started.error?.message ?? "Image generation failed to start."); return false; }
+      if (!isCurrentGeneration()) return { status: "cancelled" };
+      if (!started.ok) { const message = started.error?.message ?? "Image generation failed to start."; setError(message); return { status: "failed", error: message }; }
       const operationId = (started.result as { id?: string }).id;
-      if (!operationId) { setError("Image generation did not return an operation ID."); return false; }
-      if (!isCurrentGeneration()) { await request("image.generate.cancel", { id: operationId }).catch(() => undefined); return false; }
+      if (!operationId) { const message = "Image generation did not return an operation ID."; setError(message); return { status: "failed", error: message }; }
+      if (!isCurrentGeneration()) { await request("image.generate.cancel", { id: operationId }).catch(() => undefined); return { status: "cancelled" }; }
       activeImageGenerationId.current = operationId;
       let result: { status: string; progress?: string[]; images?: Array<{ url: string; fileName: string; mediaType?: "image" | "video" | "audio" }>; error?: string } = { status: "running" };
       while (result.status === "running") {
         await new Promise((resolve) => window.setTimeout(resolve, 500));
-        if (!isCurrentGeneration()) return false;
+        if (!isCurrentGeneration()) return { status: "cancelled" };
         const status = await request("image.generate.status", { id: operationId });
-        if (!isCurrentGeneration()) return false;
-        if (!status.ok) { setError(status.error?.message ?? "Image generation status was unavailable."); return false; }
+        if (!isCurrentGeneration()) return { status: "cancelled" };
+        if (!status.ok) { const message = status.error?.message ?? "Image generation status was unavailable."; setError(message); return { status: "failed", error: message }; }
         result = status.result as typeof result;
         setImageProgress(result.progress ?? []);
       }
-      if (result.status === "cancelled") { setError("Image generation cancelled."); return false; }
-      if (result.status === "failed") { setError(result.error ?? "Image generation failed."); return false; }
-      if (result.status !== "completed") { setError("Image generation ended without a completed result."); return false; }
+      if (result.status === "cancelled") { setError(null); return { status: "cancelled" }; }
+      if (result.status === "failed") { const message = result.error ?? "Image generation failed."; setError(message); return { status: "failed", error: message }; }
+      if (result.status !== "completed") { const message = "Image generation ended without a completed result."; setError(message); return { status: "failed", error: message }; }
       const createdAt = new Date().toISOString();
       const imageSource = generationProvider === "comfyui" ? "comfyui" : "diffusers";
       const images: ImageHistoryEntry[] = (result.images ?? []).map((image) => ({ ...image, mediaType: image.mediaType ?? "image", createdAt, provider: imageSource, origin: source ? "edited" : "generated", prompt: generationPrompt.trim(), model: generationModel, seed: generationSeed, width: generationWidth, height: generationHeight, ...(generationWorkflow ? { workflow: generationWorkflow } : {}) }));
-      if (!isCurrentGeneration()) return false;
+      if (!isCurrentGeneration()) return { status: "cancelled" };
       setGeneratedImages((current) => [...images, ...current].slice(0, 24));
       void saveImageHistory(images);
-      return true;
+      return { status: "completed" };
     } catch (error) {
-      if (isCurrentGeneration()) setError(error instanceof Error ? error.message : "Image generation failed.");
-      return false;
+      const message = error instanceof Error ? error.message : "Image generation failed.";
+      if (isCurrentGeneration()) setError(message);
+      return { status: "failed", error: message };
     } finally {
       if (isCurrentGeneration()) {
         activeImageGenerationId.current = null;
