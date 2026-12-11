@@ -13,7 +13,7 @@
 
 Skai Desktop is built for people who want AI to fit their work, instead of reshaping their work around a single chat box. Start with a question, a codebase, a document, or a creative idea. Choose a model, bring in context, work through the task, and stay in control of the result.
 
-> **Check the latest testing release:** [Open GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases/latest) and review [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) and [Release Readiness](docs/operations/RELEASE_READINESS.md) before installing. The checked-in release evidence is version-specific and may lag the public release page.
+> **Published testing release:** [v0.1.6 (2026-12-06)](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6). The release lists Windows and Ubuntu packages, checksums, signature metadata, and a Windows install-lifecycle evidence file. The checked-in [Release Readiness](docs/operations/RELEASE_READINESS.md) report is dated 2026-12-03 and predates publication; read it as historical evidence, not current publication status. Publication alone does not establish every acceptance gate.
 
 ## Why switch to Skai?
 
@@ -22,7 +22,7 @@ If your AI setup is scattered across a chat app, a model launcher, a coding tool
 - **Bring your own models.** Connect a supported local runtime and choose which model handles the work. Chat prompts stay on your machine in the current release; Skai does not silently switch to a hosted model.
 - **Take an idea through to a result.** Keep project context with the conversation, inspect and edit files, review agent changes, and keep or undo the work.
 - **Stay in the loop.** Agent actions are bounded and reviewable, with approvals, cancellation, and undo. Supported project commands use OS isolation and fail closed when Skai cannot establish it.
-- **Use AI for more than coding.** Chat, documents, images, audio, personas, local creative tools, and desktop companions share the same app.
+- **Use AI for more than coding.** Chat, documents, images, audio, personas, local creative tools, and desktop pets share the same app.
 - **Help make the bigger idea real.** Skai is early and still has rough edges. Users and contributors can help decide what gets better next.
 
 **The idea:** ask → bring context → work → review → keep or undo.
@@ -36,7 +36,9 @@ If your AI setup is scattered across a chat app, a model launcher, a coding tool
 | **Models** | Local runtime discovery, model library, explicit model switching, capability checks, comparisons, and reviewed downloads for supported catalog formats. |
 | **Voice and media** | Local speech output, local audio transcription, hands-free controls, image generation/editing, and local video-frame sampling. Microphone dictation depends on the operating system's speech pack. |
 | **Marketplace and tools** | Search supported catalogs, review installs, manage installed items, and connect local MCP tools. Support varies by category; the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) lists current boundaries. |
-| **Personal workspace** | Themes, keyboard shortcuts, in-app documentation, saved personas, and seven built-in animated companions. |
+| **Personal workspace** | Themes, keyboard shortcuts, in-app documentation, saved personas, and seven built-in animated desktop pets. |
+
+These desktop pets are separate from the unreleased Skai Companion prototype. Live calls and game interaction have not been verified; neither is a shipped capability. See [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) for the current boundary.
 
 See the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) for what has been verified and what still has limits.
 
@@ -118,9 +120,9 @@ Linux x64 packages use a per-user installer and do not require root for installa
 
 Window behavior depends on your desktop environment:
 
-- **Wayland:** Skai uses XWayland by default so companion windows can be positioned. Set `SKAI_OZONE_PLATFORM=wayland` to use native Wayland; the compositor then controls pet placement and dragging.
+- **Wayland:** Skai uses XWayland by default so pet windows can be positioned. Set `SKAI_OZONE_PLATFORM=wayland` to use native Wayland; the compositor then controls pet placement and dragging.
 - **Tiling window managers:** Pets request a floating window. Add a window rule if your manager tiles them.
-- **X11 without a compositor:** Transparent companion windows may appear black. Run a compositor such as `picom`, or hide companions from the tray or Settings.
+- **X11 without a compositor:** Transparent pet windows may appear black. Run a compositor such as `picom`, or hide desktop pets from the tray or Settings.
 - **System tray:** Closing the window keeps Skai running only when a tray host is available. Without one, closing quits the app.
 
 macOS is not yet covered by the release acceptance matrix, and Coding Agent commands are disabled there.
@@ -131,7 +133,7 @@ macOS is not yet covered by the release acceptance matrix, and Coding Agent comm
 apps/desktop/              Electron + React desktop app
 services/agent-host/       Persistent .NET host and protocol boundary
 native/SkaiDesktop.Core/   Shared provider, persistence, workflow, and safety logic
-assets/                    Branding and built-in companion assets
+assets/                    Branding and built-in desktop pet assets
 docs/                      Guides, plans, release evidence, and research
 ```
 

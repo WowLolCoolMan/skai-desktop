@@ -45,7 +45,7 @@ unrestricted host shell. **Terminal** is a separately opened user shell. See
 [Architecture](ARCHITECTURE.md) for this security boundary and
 [Development & QA](DEVELOPMENT_AND_QA.md) for disposable test guidance.
 
-## Images, audio, voice, and companions
+## Images, audio, voice, and desktop pets
 
 - **Images:** select a configured local workflow and check its model,
   checkpoint, custom-node, disk, and runtime requirements before generating.
@@ -54,9 +54,14 @@ unrestricted host shell. **Terminal** is a separately opened user shell. See
 - **Dictation and Voice:** local speech support depends on installed runtimes
   and operating-system speech components. If a component is missing, Skai
   reports it unavailable instead of switching to a hosted speech service.
-- **Personas and companions:** review profile, grant, and activity controls
+- **Personas and desktop pets:** review profile, grant, and activity controls
   before using them. See [Pets and Companions](guides/PETS_AND_COMPANIONS.md)
   for local asset and behavior setup.
+
+Desktop pets are separate from the unreleased Skai Companion prototype. Live
+voice calls and game interaction have not been verified, so neither is a
+shipped capability. See [Roadmap & Status](ROADMAP_AND_STATUS.md) for the
+current status.
 
 The [Voice Architecture reference](engineering/ELECTRON_CSHARP_VOICE_ARCHITECTURE.md)
 and [Capability Matrix](planning/CAPABILITY_MATRIX.md) distinguish working

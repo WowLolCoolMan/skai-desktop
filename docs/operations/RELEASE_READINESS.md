@@ -1,5 +1,17 @@
 # Skai Desktop 0.1.6 release readiness
 
+> **Current publication status (checked 2026-12-11):** GitHub published
+> [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6)
+> on 2026-12-06 and lists Windows and Ubuntu packages plus install-lifecycle,
+> checksum, and signature metadata files. This report was last audited on
+> 2026-12-03, before publication. Its candidate/unpublished statements and
+> evidence gaps describe that audit date; it does not inspect the later
+> attached assets. Publication and the attached files do not by themselves
+> prove every acceptance gate. References here to the companion window describe
+> optional desktop pets, not the unreleased Skai Companion AI prototype. See
+> [Roadmap & Status](../ROADMAP_AND_STATUS.md) for current product and
+> publication status.
+
 Last audited: 2026-12-03
 
 Target release: **0.1.6**. Status: **candidate preparation; CI and exact Windows/Linux 0.1.6 artifact acceptance are still required**.

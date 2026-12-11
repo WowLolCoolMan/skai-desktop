@@ -4,7 +4,14 @@ This is the operational source of truth for preparing a public Skai Desktop
 release. A green local build does not establish that an installed app can update
 through the published feed or that every desktop platform is accepted.
 
-## 0.1.6 targets
+> **Current publication status:** [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6)
+> was published on 2026-12-06 (UTC). Its public record lists the Windows setup
+> package, Ubuntu AppImage, Windows lifecycle evidence JSON, checksums, and
+> signature metadata. This confirms publication and attached assets only;
+> assess the artifact evidence separately. The linked readiness report is a
+> 2026-12-03 prepublication snapshot.
+
+## Historical 0.1.6 targets
 
 - Windows 11 x64: unsigned per-user NSIS installer for testing.
 - Ubuntu 24.04 x64: unsigned AppImage for testing, with SHA-256 checksum.
@@ -21,7 +28,8 @@ update path.
 
 ## Before tagging a future version
 
-1. Set the matching `0.1.6` version in the root and desktop package metadata.
+1. Set the matching version for the planned future release in the root and desktop package
+   metadata.
 2. Run `npm ci`, `npm ci --prefix apps/desktop`, `npm run check:syntax`,
    `npm run check:hygiene`, `npm run check:release-config`,
    `npm run audit:release-workflow`, `npm test`,
@@ -58,8 +66,4 @@ restart. Release tags and update files must remain immutable after publication.
 
 ## Current status
 
-Version 0.1.5 was published on 2026-11-30 as an unsigned testing release for
-Windows and Ubuntu Linux. The published-feed and install evidence from 0.1.4 is
-historical and does not validate the 0.1.6 candidate. See
-[release readiness](RELEASE_READINESS.md) for current exact-artifact evidence
-and remaining platform and updater gates.
+Version [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) was published on 2026-12-06 (UTC) for Windows and Ubuntu Linux. Its release record lists the installer, AppImage, lifecycle evidence, checksums, and signature metadata. The published-feed and install evidence from 0.1.4 remains historical and does not validate v0.1.6. The [release readiness report](RELEASE_READINESS.md) is a 2026-12-03 snapshot; check it alongside the exact v0.1.6 assets and newer acceptance evidence.

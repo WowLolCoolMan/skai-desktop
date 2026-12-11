@@ -12,13 +12,11 @@ artifact detail.
 
 | Label | What the checked-in record says |
 |---|---|
-| Latest published version recorded in the release guide | `0.1.5`, published 2026-11-30 as an unsigned testing release. |
+| Latest published version | [`v0.1.6`](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6), published as a testing release on 2026-12-06 (UTC), per the official GitHub record. |
 | Current source package version | `0.1.6`. The changelog has a `0.1.6` entry dated 2026-12-05. |
-| `0.1.6` release evidence | The release-readiness report was last audited 2026-12-03 and says exact Windows and Ubuntu `0.1.6` artifact acceptance remains required. This checkout's Git tag set includes `v0.1.5` but no `v0.1.6`. Treat `0.1.6` as unreleased/candidate work until the release record and exact published artifacts are refreshed and verified. |
+| Published assets and acceptance evidence | The official release lists 14 assets, including the Windows installer, Ubuntu AppImage, Windows install-lifecycle evidence JSON, checksums, and signature metadata. The checked-in readiness report is dated 2026-12-03, before publication; it does not evaluate these published assets. Publication confirms availability, not that every platform or exact-artifact gate passed. |
 
-The public release page may advance independently of this source snapshot.
-Before installing or sharing a version claim, check [GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases)
-and the updated [Release Readiness report](operations/RELEASE_READINESS.md).
+This source snapshot's release table was checked against the official GitHub release record on 2026-12-11. Before installing or sharing a version claim, check [GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases) and review the dated [Release Readiness report](operations/RELEASE_READINESS.md) alongside the evidence attached to the specific release.
 
 ## Product status
 
@@ -34,7 +32,8 @@ listed checks and environments.
 | Local Chat and model discovery | Working | Local conversations, model discovery, and several attachment paths have focused evidence. Some audio, OCR, multimodal timestamp, and broader hardware cases remain open. |
 | Projects and Coding Agent | Partial | Project-linked threads, editor, review, undo, and guarded commands exist. External harnesses, some GitHub states, compact/platform acceptance, and parallel capacity remain limited. |
 | Images and local media | Partial | Local workflows, saved history, cancellation, and missing-runtime recovery are covered. Optional 3D GLB generation and SkinTokens rigging require separately configured local runtimes and assets; live ComfyUI, 3D, and broader hardware acceptance remain open. |
-| Voice and personas | Partial | Local voice engines, speech input/output paths, personas, and Companion surfaces exist. Live device, speech quality, call, and platform behavior still need acceptance. |
+| Voice, personas, and desktop pets | Partial | Local voice engines, speech input/output paths, personas, and optional desktop pets exist. Live device, speech quality, and platform behavior still need acceptance. |
+| Skai Companion (AI) | Prototype; not shipped | This is separate from the older desktop-pet/Companion demo. Live voice calls and game interaction have not been verified; do not present either as a released capability. |
 | Terminal, schedules, and integrations | Partial | Local surfaces and focused host tests exist; event dispatch, failure combinations, external-service states, and cross-platform coverage remain incomplete. |
 | Hosted model inference | Planned | It is not available in the checked-in release. Skai does not silently fall back from a local model to a hosted provider. |
 | Native macOS app and Coding sandbox | Not supported | No native macOS package or supported macOS Coding command sandbox is in the release acceptance matrix. |

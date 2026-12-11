@@ -9,7 +9,7 @@ is a short introduction.
 | Need | Start here |
 |---|---|
 | Understand the project, privacy boundary, or source setup | [README / Start Here](../README.md) |
-| Use Chat, projects, models, Images, Voice, and companions | [User Guide](USER_GUIDE.md) |
+| Use Chat, projects, models, Images, Voice, and desktop pets | [User Guide](USER_GUIDE.md) |
 | Understand the renderer, Electron, Agent Host, Core, and trust boundaries | [Architecture](ARCHITECTURE.md) |
 | Set up a development environment and select QA checks | [Development & QA](DEVELOPMENT_AND_QA.md) |
 | See tested, partial, planned, and release-gated work | [Roadmap & Status](ROADMAP_AND_STATUS.md) |
