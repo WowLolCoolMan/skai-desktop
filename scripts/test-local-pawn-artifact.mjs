@@ -42,6 +42,36 @@ assert.equal(glbArtifact.mediaType, "model/gltf-binary");
 assert.equal(glbBytes.length, 25248);
 assert.equal(createHash("sha256").update(glbBytes).digest("hex"), "1143a03e8305f7fbaa8bd20949d45540257c6938d7270d82fce2935ab92ca418");
 assert.deepEqual(validateLocalGlb(glbBytes), { vertexCount: 1026, triangleCount: 2048 });
+// Independently parse the downloaded GLB layout and its geometry without using
+// the production validator above.
+assert.equal(glbBytes.readUInt32LE(0), 0x46546c67);
+assert.equal(glbBytes.readUInt32LE(4), 2);
+assert.equal(glbBytes.readUInt32LE(8), glbBytes.length);
+const jsonLength = glbBytes.readUInt32LE(12);
+assert.equal(glbBytes.readUInt32LE(16), 0x4e4f534a);
+const documentStart = 20, binaryHeader = documentStart + jsonLength;
+const glbDocument = JSON.parse(glbBytes.subarray(documentStart, binaryHeader).toString("utf8").trim());
+assert.equal(glbBytes.readUInt32LE(binaryHeader + 4), 0x004e4942);
+const binaryStart = binaryHeader + 8;
+assert.equal(glbBytes.readUInt32LE(binaryHeader), glbBytes.length - binaryStart);
+const positionAccessor = glbDocument.accessors[glbDocument.meshes[0].primitives[0].attributes.POSITION];
+const indexAccessor = glbDocument.accessors[glbDocument.meshes[0].primitives[0].indices];
+const positionView = glbDocument.bufferViews[positionAccessor.bufferView];
+const indexView = glbDocument.bufferViews[indexAccessor.bufferView];
+const positionStart = binaryStart + (positionView.byteOffset ?? 0) + (positionAccessor.byteOffset ?? 0);
+const indexStart = binaryStart + (indexView.byteOffset ?? 0) + (indexAccessor.byteOffset ?? 0);
+const actualBounds = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+for (let vertex = 0; vertex < positionAccessor.count; vertex += 1) for (let axis = 0; axis < 3; axis += 1) {
+  const coordinate = glbBytes.readFloatLE(positionStart + vertex * 12 + axis * 4);
+  assert.ok(Number.isFinite(coordinate));
+  actualBounds[0][axis] = Math.min(actualBounds[0][axis], coordinate);
+  actualBounds[1][axis] = Math.max(actualBounds[1][axis], coordinate);
+}
+assert.deepEqual(positionAccessor.min, actualBounds[0]);
+assert.deepEqual(positionAccessor.max, actualBounds[1]);
+for (let index = 0; index < indexAccessor.count; index += 1) assert.ok(glbBytes.readUInt16LE(indexStart + index * 2) < positionAccessor.count);
+assert.equal(positionAccessor.count, 1026);
+assert.equal(indexAccessor.count / 3, 2048);
 for (const mutate of [
   (copy) => new DataView(copy.buffer).setUint32(8, copy.length - 4, true),
   (copy) => new DataView(copy.buffer).setUint32(4, 1, true),
@@ -50,4 +80,4 @@ for (const mutate of [
 ]) {
   const invalid = glbBytes.slice(); mutate(invalid); assert.throws(() => validateLocalGlb(invalid), /Invalid|Unsupported|GLB/);
 }
-console.log(JSON.stringify({ ok: true, intentRouting: "pass", independentObjParse: "pass", obj: { vertices: vertices.length, triangles: faces.length, closedEdges: edgeUse.size, bytes: bytes.length, sha256: artifact.sha256 }, glb: { vertices: 1026, triangles: 2048, bytes: glbBytes.length, sha256: glbArtifact.sha256, invalidCasesRejected: 4 } }, null, 2));
+console.log(JSON.stringify({ ok: true, intentRouting: "pass", independentObjParse: "pass", independentGlbParse: "pass", obj: { vertices: vertices.length, triangles: faces.length, closedEdges: edgeUse.size, bytes: bytes.length, sha256: artifact.sha256 }, glb: { vertices: positionAccessor.count, triangles: indexAccessor.count / 3, bytes: glbBytes.length, sha256: glbArtifact.sha256, invalidCasesRejected: 4 } }, null, 2));
