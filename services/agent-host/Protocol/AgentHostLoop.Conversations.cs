@@ -199,6 +199,7 @@ public static partial class AgentHostLoop
             ? messageValue.Deserialize<List<ChatMessage>>(JsonOptions)
             : throw new InvalidOperationException("conversation.save requires a messages array.");
         if (messages is null) throw new InvalidOperationException("conversation.save requires a messages array.");
+        foreach (var message in messages) ChatArtifactPolicy.Validate(message.Artifacts);
         var store = CreateConversationStore();
         var sessions = store.Load();
         var requestedId = OptionalString(request, "id");

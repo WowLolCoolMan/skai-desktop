@@ -14,8 +14,17 @@ public sealed record ChatMessage(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTimeOffset? CreatedAtUtc = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Model = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ModelDisplayName = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ModelProvider = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ModelProvider = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<ChatArtifact>? Artifacts = null)
 {
     /// <summary>Creates the provider payload version without local-only UI metadata.</summary>
     public ChatMessage ForModel(string content) => new(Role, content, Attachments?.ToList());
 }
+
+public sealed record ChatArtifact(
+    string Kind,
+    string FileName,
+    string MediaType,
+    string ContentBase64,
+    long SizeBytes,
+    string Sha256);

@@ -147,7 +147,7 @@ export type DesktopConversation = {
   personaIds?: string[];
   isPersonaGroup?: boolean;
   airLlmCompatible?: boolean;
-  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; createdAtUtc?: string }>;
+  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; artifacts?: ChatArtifact[]; createdAtUtc?: string }>;
   projectId?: string | null;
   projectName?: string | null;
   includeProjectFilesInChat?: boolean;
@@ -217,6 +217,7 @@ export type DesktopPersona = {
 };
 
 export type ChatAttachment = { fileName: string; content: string; mediaType?: string | null; ocr?: boolean; sizeBytes?: number };
+export type ChatArtifact = { kind: "download"; fileName: string; mediaType: string; contentBase64: string; sizeBytes: number; sha256: string };
 
 export type DesktopConversationSearchResult = DesktopConversation & {
   display: string;

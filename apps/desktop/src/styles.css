@@ -5630,6 +5630,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .coding-local-preview .skai-browser-guest { min-height: 100px; }
 .message-content-region.is-collapsed { max-height: min(440px, 52vh); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, var(--skai-color-mask-solid) 0%, var(--skai-color-mask-solid) 88%, transparent 100%); mask-image: linear-gradient(to bottom, var(--skai-color-mask-solid) 0%, var(--skai-color-mask-solid) 88%, transparent 100%); }
 .message-content-toggle { min-height: 28px; margin-top: 6px; padding-inline: 8px; font-size: var(--skai-text-xs); }
+.chat-artifact-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(100%, 520px); margin-top: 12px; padding: 12px 14px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); background: var(--skai-color-surface-soft); }
+.chat-artifact-card > div { display: grid; min-width: 0; gap: 4px; }
+.chat-artifact-card strong { overflow-wrap: anywhere; }
+.chat-artifact-card span { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+@media (max-width: 620px) { .chat-artifact-card { align-items: stretch; flex-direction: column; } .chat-artifact-card button { align-self: flex-start; } }
 .workspace-tab { position: relative; }
 .workspace-tab-select { width: 100%; padding-right: 30px; }
 .workspace-tab-close { position: absolute; z-index: 2; top: 1px; right: 3px; width: 23px; height: 23px; margin: 4px 0 0; opacity: 0; pointer-events: none; transition: opacity var(--skai-duration-fast) var(--skai-ease-standard); }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import type { Message, Model } from "../../app/types";
+import type { ChatArtifact, Message, Model } from "../../app/types";
 import type { ChatAttachment } from "../../../shared/contracts";
 import { Button } from "../../components/ui/Primitives";
 import { AttachmentList } from "./AttachmentList";
@@ -38,6 +38,22 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
   const messageModelLabel = message.modelDisplayName || message.model || "Model not recorded";
   const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && !isAirLlmModelId(item.model)), [airLlmReady, models]);
 
+  const downloadArtifact = async (artifact: ChatArtifact) => {
+    try {
+      if (artifact.kind !== "download" || artifact.fileName !== "chess-pawn.obj" || artifact.mediaType !== "model/obj"
+        || !Number.isSafeInteger(artifact.sizeBytes) || artifact.sizeBytes < 1 || artifact.sizeBytes > 250_000) throw new Error("unsupported artifact");
+      const binary = atob(artifact.contentBase64);
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      if (bytes.byteLength !== artifact.sizeBytes) throw new Error("size mismatch");
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      if (hash !== artifact.sha256) throw new Error("hash mismatch");
+      const url = URL.createObjectURL(new Blob([bytes], { type: artifact.mediaType }));
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = artifact.fileName; anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } catch { window.dispatchEvent(new CustomEvent("skai:toast", { detail: { message: `The local ${artifact.fileName} artifact failed its integrity check.` } })); }
+  };
+
   useEffect(() => {
     if (!editing) { setDraft(message.content); setEditAttachments(message.attachments ?? []); }
   }, [editing, message.content, message.attachments]);
@@ -63,6 +79,10 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
     </div></div>
     {editing ? <div className="message-edit-form"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={4} aria-label="Edit user message" autoFocus />{editAttachments.length > 0 && <><p className="message-edit-attachments-label">Included attachments</p><AttachmentList attachments={editAttachments} onRemove={(attachmentIndex) => setEditAttachments((current) => current.filter((_, itemIndex) => itemIndex !== attachmentIndex))} trustLabel="Included with edited message · retained locally" /></>}<p className="message-edit-hint">Existing attachments stay with this message unless you remove them above.</p><div className="message-edit-actions"><Button variant="ghost" type="button" disabled={saving} onClick={() => { setDraft(message.content); setEditAttachments(message.attachments ?? []); setEditing(false); }}>Cancel</Button><Button variant="primary" type="button" disabled={saving || !draft.trim()} onClick={() => void saveEdit()}>{saving ? "Regenerating…" : "Save & regenerate"}</Button></div></div> : <><div id={contentId} className={`message-content-region${hasLongContent && !expanded ? " is-collapsed" : ""}`}><MessageContent content={message.content} /></div>{hasLongContent && <Button className="message-content-toggle" variant="ghost" type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded((value) => !value)}>{expanded ? "Collapse response" : "Show full response"}</Button>}</>}
     <AttachmentList attachments={message.attachments ?? []} trustLabel="Conversation content · retained locally" />
+    {message.artifacts?.map((artifact) => <section className="chat-artifact-card" key={`${artifact.fileName}-${artifact.sha256}`} aria-label={`Generated file ${artifact.fileName}`}>
+      <div><strong>{artifact.fileName}</strong><span>{artifact.mediaType} · {artifact.sizeBytes.toLocaleString()} bytes · SHA-256 verified on download</span></div>
+      <Button type="button" variant="secondary" onClick={() => void downloadArtifact(artifact)}>Download {artifact.fileName.split(".").at(-1)?.toUpperCase()}</Button>
+    </section>)}
     {answerSources && <AnswerSources view={answerSources} />}
   </article>;
 }

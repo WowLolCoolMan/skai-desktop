@@ -50,6 +50,20 @@ internal static class ChatMessageTests
         Check(modelFacingReply.Model is null && modelFacingReply.ModelDisplayName is null && modelFacingReply.ModelProvider is null,
             "local assistant model attribution is stripped from provider-facing chat messages");
 
+        var objBytes = System.Text.Encoding.ASCII.GetBytes("# bounded fixture\n");
+        var objArtifact = new ChatArtifact("download", "fixture.obj", "model/obj", Convert.ToBase64String(objBytes), objBytes.Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(objBytes)));
+        ChatArtifactPolicy.Validate([objArtifact]);
+        var artifactMessage = new ChatMessage("assistant", "Generated locally", Artifacts: [objArtifact]);
+        var restoredArtifact = JsonSerializer.Deserialize<ChatMessage>(JsonSerializer.Serialize(artifactMessage, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Check(restoredArtifact?.Artifacts is [{ FileName: "fixture.obj" }] && restoredArtifact.ForModel(restoredArtifact.Content).Artifacts is null,
+            "download artifacts survive conversation reload but remain outside model context");
+        try
+        {
+            ChatArtifactPolicy.Validate([objArtifact with { Sha256 = new string('0', 64) }]);
+            throw new Exception("Expected a tampered local artifact to be rejected.");
+        }
+        catch (InvalidDataException) { Check(true, "conversation storage rejects artifact checksum mismatch"); }
+
         // Fixed model instruction text (moved from the former desktop shell into Core).
         Check(ModelInstructions.CodingAgent.StartsWith("You are the Coding Agent", StringComparison.Ordinal)
             && ModelInstructions.Chat.StartsWith("You are the Chat assistant", StringComparison.Ordinal)

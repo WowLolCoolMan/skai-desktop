@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentRequest } from "../../services/agentClient";
 import type { ChatAttachment, DesktopConversation, DesktopQueuedMessage } from "../../../shared/contracts";
-import type { Message, Model } from "../../app/types";
+import { classifyLocalArtifactIntent, createLocalPawnObj } from "./localPawnArtifact";
+import type { ChatArtifact, Message, Model } from "../../app/types";
 import { chatRunActivityScopeKey, reduceChatRunActivities, type ChatRunActivity, type ChatRunActivityAction } from "./chatRunActivity";
 import { currentSpeechGeneration, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
 import { isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../../services/localOnly";
@@ -312,7 +313,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const operationGeneration = ++chatGenerationRef.current;
     const operationConversationId = conversationId;
     const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
-    if (!isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return false; }
+    const localArtifactIntent = messageAttachments.length === 0 && !documentsOnly && !speakReply ? classifyLocalArtifactIntent(text) : null;
+    if (!localArtifactIntent && !isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return false; }
     stopNativeSpeech();
     const lastMessage = messages.at(-1);
     const existingAttachments = lastMessage?.attachments ?? [];
@@ -329,6 +331,39 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!temporary && !savedId) {
       if (isCurrentOperation()) setBusy(false);
       return false;
+    }
+    if (localArtifactIntent) {
+      try {
+        let content: string;
+        let artifacts: ChatArtifact[] | undefined;
+        if (localArtifactIntent.kind === "generate") {
+          const artifact = await createLocalPawnObj();
+          if (!isCurrentOperation()) return false;
+          content = "I created a procedural chess pawn as an OBJ file. The file is stored with this conversation and kept separate from model context.";
+          artifacts = [artifact];
+        } else if (localArtifactIntent.kind === "unsupported") {
+          content = localArtifactIntent.reason === "model"
+            ? `This local artifact prototype does not create a ${localArtifactIntent.format.toUpperCase()} for that subject. I did not generate a file.`
+            : "FBX export is not available yet. I can create this procedural chess pawn as an OBJ file; I did not create or convert an FBX.";
+        } else {
+          content = "Which file format would you like? OBJ is supported for this local chess pawn; FBX is not supported yet.";
+        }
+        const completed = [...next, { role: "assistant" as const, content, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", ...(artifacts ? { artifacts } : {}) }];
+        if (isCurrentOperation()) setMessages(completed);
+        if (!temporary && !await saveConversation(completed, savedId, undefined, {}, isCurrentOperation)) {
+          if (isCurrentOperation()) setBusy(false);
+          return false;
+        }
+        if (isCurrentOperation()) setBusy(false);
+        return true;
+      } catch (error) {
+        if (isCurrentOperation()) {
+          setMessages(next);
+          setBusy(false);
+          onError(error instanceof Error ? `The local OBJ could not be created: ${error.message}` : "The local OBJ could not be created.");
+        }
+        return false;
+      }
     }
     if (mode === "Coding Agent") {
       const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
