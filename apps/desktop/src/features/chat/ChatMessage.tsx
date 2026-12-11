@@ -8,6 +8,7 @@ import { AnswerSources } from "./AnswerSources";
 import { mapAnswerSources } from "./answerSourcesData";
 import { speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
 import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
+import { validateLocalGlb } from "./localPawnArtifact";
 
 type ChatMessageProps = {
   message: Message;
@@ -40,7 +41,9 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
 
   const downloadArtifact = async (artifact: ChatArtifact) => {
     try {
-      if (artifact.kind !== "download" || artifact.fileName !== "chess-pawn.obj" || artifact.mediaType !== "model/obj"
+      const supportedObj = artifact.fileName === "chess-pawn.obj" && artifact.mediaType === "model/obj";
+      const supportedGlb = artifact.fileName === "chess-pawn.glb" && artifact.mediaType === "model/gltf-binary";
+      if (artifact.kind !== "download" || (!supportedObj && !supportedGlb)
         || !Number.isSafeInteger(artifact.sizeBytes) || artifact.sizeBytes < 1 || artifact.sizeBytes > 250_000) throw new Error("unsupported artifact");
       const binary = atob(artifact.contentBase64);
       const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
@@ -48,6 +51,7 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
       const digest = await crypto.subtle.digest("SHA-256", bytes);
       const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
       if (hash !== artifact.sha256) throw new Error("hash mismatch");
+      if (supportedGlb) validateLocalGlb(bytes);
       const url = URL.createObjectURL(new Blob([bytes], { type: artifact.mediaType }));
       const anchor = document.createElement("a"); anchor.href = url; anchor.download = artifact.fileName; anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1_000);

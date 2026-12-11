@@ -5,6 +5,7 @@
 using SkaiDesktop.Core.Infrastructure;
 using SkaiDesktop.Core.Models;
 using SkaiDesktop.Core.Services;
+using System.Buffers.Binary;
 using System.Text.Json;
 using static TestSupport;
 
@@ -51,11 +52,11 @@ internal static class ChatMessageTests
             "local assistant model attribution is stripped from provider-facing chat messages");
 
         var objBytes = System.Text.Encoding.ASCII.GetBytes("# bounded fixture\n");
-        var objArtifact = new ChatArtifact("download", "fixture.obj", "model/obj", Convert.ToBase64String(objBytes), objBytes.Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(objBytes)));
+        var objArtifact = new ChatArtifact("download", "chess-pawn.obj", "model/obj", Convert.ToBase64String(objBytes), objBytes.Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(objBytes)));
         ChatArtifactPolicy.Validate([objArtifact]);
         var artifactMessage = new ChatMessage("assistant", "Generated locally", Artifacts: [objArtifact]);
         var restoredArtifact = JsonSerializer.Deserialize<ChatMessage>(JsonSerializer.Serialize(artifactMessage, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-        Check(restoredArtifact?.Artifacts is [{ FileName: "fixture.obj" }] && restoredArtifact.ForModel(restoredArtifact.Content).Artifacts is null,
+        Check(restoredArtifact?.Artifacts is [{ FileName: "chess-pawn.obj" }] && restoredArtifact.ForModel(restoredArtifact.Content).Artifacts is null,
             "download artifacts survive conversation reload but remain outside model context");
         try
         {
@@ -63,6 +64,21 @@ internal static class ChatMessageTests
             throw new Exception("Expected a tampered local artifact to be rejected.");
         }
         catch (InvalidDataException) { Check(true, "conversation storage rejects artifact checksum mismatch"); }
+        var glbBytes = CreateTriangleGlb();
+        var glbArtifact = new ChatArtifact("download", "chess-pawn.glb", "model/gltf-binary", Convert.ToBase64String(glbBytes), glbBytes.Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(glbBytes)));
+        ChatArtifactPolicy.Validate([glbArtifact]);
+        var restoredGlb = JsonSerializer.Deserialize<ChatMessage>(JsonSerializer.Serialize(new ChatMessage("assistant", "Generated locally", Artifacts: [glbArtifact]), new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Check(restoredGlb?.Artifacts is [{ FileName: "chess-pawn.glb" }] && restoredGlb.ForModel(restoredGlb.Content).Artifacts is null,
+            "binary GLB survives local conversation reload and remains out of model context");
+        var brokenGlb = glbBytes.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(brokenGlb.AsSpan(8), (uint)(brokenGlb.Length - 4));
+        var brokenGlbArtifact = glbArtifact with { ContentBase64 = Convert.ToBase64String(brokenGlb), Sha256 = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(brokenGlb)) };
+        try
+        {
+            ChatArtifactPolicy.Validate([brokenGlbArtifact]);
+            throw new Exception("Expected a structurally invalid GLB to be rejected.");
+        }
+        catch (InvalidDataException) { Check(true, "conversation storage rejects invalid GLB structure even with a matching hash"); }
 
         // Fixed model instruction text (moved from the former desktop shell into Core).
         Check(ModelInstructions.CodingAgent.StartsWith("You are the Coding Agent", StringComparison.Ordinal)
@@ -72,5 +88,37 @@ internal static class ChatMessageTests
             && ModelInstructions.DocumentsOnly.Contains("attached documents", StringComparison.Ordinal)
             && ModelInstructions.DocumentsOnly.Contains("outside knowledge", StringComparison.Ordinal),
             "model instructions keep the workspace prompts and untrusted-data warnings");
+    }
+
+    private static byte[] CreateTriangleGlb()
+    {
+        var binary = new byte[44];
+        var vertices = new[] { 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f };
+        for (var index = 0; index < vertices.Length; index++) BinaryPrimitives.WriteSingleLittleEndian(binary.AsSpan(index * 4), vertices[index]);
+        BinaryPrimitives.WriteUInt16LittleEndian(binary.AsSpan(36), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(binary.AsSpan(38), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(binary.AsSpan(40), 2);
+        var document = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            asset = new { version = "2.0" },
+            meshes = new[] { new { primitives = new[] { new { attributes = new { POSITION = 0 }, indices = 1 } } } },
+            buffers = new[] { new { byteLength = 42 } },
+            bufferViews = new[] { new { buffer = 0, byteOffset = 0, byteLength = 36, target = 34962 }, new { buffer = 0, byteOffset = 36, byteLength = 6, target = 34963 } },
+            accessors = new object[] { new { bufferView = 0, componentType = 5126, count = 3, type = "VEC3", min = new[] { 0f, 0f, 0f }, max = new[] { 1f, 1f, 0f } }, new { bufferView = 1, componentType = 5123, count = 3, type = "SCALAR" } },
+        });
+        var jsonLength = (document.Length + 3) & ~3;
+        var glb = new byte[12 + 8 + jsonLength + 8 + binary.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(0), 0x46546c67);
+        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(4), 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(8), (uint)glb.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(12), (uint)jsonLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(16), 0x4e4f534a);
+        glb.AsSpan(20, jsonLength).Fill(0x20);
+        document.CopyTo(glb.AsSpan(20));
+        var binaryOffset = 20 + jsonLength;
+        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(binaryOffset), (uint)binary.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(glb.AsSpan(binaryOffset + 4), 0x004e4942);
+        binary.CopyTo(glb.AsSpan(binaryOffset + 8));
+        return glb;
     }
 }

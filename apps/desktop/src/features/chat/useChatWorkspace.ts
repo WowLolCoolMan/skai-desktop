@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentRequest } from "../../services/agentClient";
 import type { ChatAttachment, DesktopConversation, DesktopQueuedMessage } from "../../../shared/contracts";
-import { classifyLocalArtifactIntent, createLocalPawnObj } from "./localPawnArtifact";
+import { classifyLocalArtifactIntent, createLocalPawnArtifact } from "./localPawnArtifact";
 import type { ChatArtifact, Message, Model } from "../../app/types";
 import { chatRunActivityScopeKey, reduceChatRunActivities, type ChatRunActivity, type ChatRunActivityAction } from "./chatRunActivity";
 import { currentSpeechGeneration, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
@@ -337,16 +337,16 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         let content: string;
         let artifacts: ChatArtifact[] | undefined;
         if (localArtifactIntent.kind === "generate") {
-          const artifact = await createLocalPawnObj();
+          const artifact = await createLocalPawnArtifact(localArtifactIntent.format);
           if (!isCurrentOperation()) return false;
-          content = "I created a procedural chess pawn as an OBJ file. The file is stored with this conversation and kept separate from model context.";
+          content = `I created a procedural chess pawn as a ${localArtifactIntent.format.toUpperCase()} file. The file is stored with this conversation and kept separate from model context.`;
           artifacts = [artifact];
         } else if (localArtifactIntent.kind === "unsupported") {
           content = localArtifactIntent.reason === "model"
-            ? `This local artifact prototype does not create a ${localArtifactIntent.format.toUpperCase()} for that subject. I did not generate a file.`
-            : "FBX export is not available yet. I can create this procedural chess pawn as an OBJ file; I did not create or convert an FBX.";
+            ? `This local artifact prototype does not create ${localArtifactIntent.format ? `a ${localArtifactIntent.format.toUpperCase()} file` : "that shape"}. It supports only a procedural chess pawn; I did not generate a file.`
+            : `${localArtifactIntent.format?.toUpperCase() ?? "That format"} export is not available for this local workflow. I did not create or convert the requested file.`;
         } else {
-          content = "Which file format would you like? OBJ is supported for this local chess pawn; FBX is not supported yet.";
+          content = "Which file format would you like? OBJ and binary GLB are supported for this local chess pawn. FBX and separate-resource glTF are not supported.";
         }
         const completed = [...next, { role: "assistant" as const, content, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", ...(artifacts ? { artifacts } : {}) }];
         if (isCurrentOperation()) setMessages(completed);
@@ -360,7 +360,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         if (isCurrentOperation()) {
           setMessages(next);
           setBusy(false);
-          onError(error instanceof Error ? `The local OBJ could not be created: ${error.message}` : "The local OBJ could not be created.");
+          onError(error instanceof Error ? `The local ${localArtifactIntent?.kind === "generate" ? localArtifactIntent.format.toUpperCase() : "artifact"} could not be created: ${error.message}` : "The local artifact could not be created.");
         }
         return false;
       }
