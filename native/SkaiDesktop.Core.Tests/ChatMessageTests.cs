@@ -54,10 +54,13 @@ internal static class ChatMessageTests
         var objBytes = System.Text.Encoding.ASCII.GetBytes("# bounded fixture\n");
         var objArtifact = new ChatArtifact("download", "chess-pawn.obj", "model/obj", Convert.ToBase64String(objBytes), objBytes.Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(objBytes)));
         ChatArtifactPolicy.Validate([objArtifact]);
-        var artifactMessage = new ChatMessage("assistant", "Generated locally", Artifacts: [objArtifact]);
+        var artifactMessage = new ChatMessage("assistant", "Generated locally", Artifacts: [objArtifact], ArtifactRunId: "artifact-fixture", ArtifactRunStatus: "completed");
         var restoredArtifact = JsonSerializer.Deserialize<ChatMessage>(JsonSerializer.Serialize(artifactMessage, new JsonSerializerOptions(JsonSerializerDefaults.Web)), new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Check(restoredArtifact?.Artifacts is [{ FileName: "chess-pawn.obj" }] && restoredArtifact.ForModel(restoredArtifact.Content).Artifacts is null,
             "download artifacts survive conversation reload but remain outside model context");
+        Check(restoredArtifact is { ArtifactRunId: "artifact-fixture", ArtifactRunStatus: "completed" }
+            && restoredArtifact.ForModel(restoredArtifact.Content).ArtifactRunId is null,
+            "local run identity and lifecycle persist in chat but never enter provider context");
         try
         {
             ChatArtifactPolicy.Validate([objArtifact with { Sha256 = new string('0', 64) }]);

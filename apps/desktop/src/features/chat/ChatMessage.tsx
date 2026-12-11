@@ -20,11 +20,12 @@ type ChatMessageProps = {
   models: Model[];
   airLlmReady?: boolean | null;
   onRetry: (index: number, model?: Model) => void;
+  onArtifactRetry: (index: number) => void;
   onFork: (index: number) => void;
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessage({ message, index, models, airLlmReady = null, busy, conversationId, copied, onCopy, onRetry, onFork, onEdit }: ChatMessageProps) {
+export function ChatMessage({ message, index, models, airLlmReady = null, busy, conversationId, copied, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
   const [editAttachments, setEditAttachments] = useState<ChatAttachment[]>(message.attachments ?? []);
@@ -78,9 +79,11 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
       {message.role === "user" && <Button variant="ghost" disabled={busy || !conversationId || saving} onClick={() => { setDraft(message.content); setEditAttachments(message.attachments ?? []); setEditing(true); }}>Edit</Button>}
       {message.role === "assistant" && <><Button variant="ghost" type="button" onClick={() => void speakNativeResponse(message.content, true)} aria-label="Read this reply aloud">Read aloud</Button><Button variant="ghost" type="button" onClick={stopNativeSpeech} aria-label="Stop reading this reply">Stop audio</Button></>}
       {message.role === "assistant" && <Button variant="ghost" disabled={busy} onClick={() => onRetry(index)}>Retry</Button>}
+      {message.role === "user" && message.artifactRunId && ["failed", "cancelled", "interrupted"].includes(message.artifactRunStatus ?? "") && <Button variant="ghost" type="button" disabled={busy} onClick={() => onArtifactRetry(index)}>Retry local file</Button>}
       {message.role === "assistant" && visibleModels.length > 0 && <select className="message-retry-model" aria-label="Retry this reply with another model" defaultValue="" disabled={busy} onChange={(event) => { const selected = visibleModels.find((item) => JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]) === event.target.value); event.currentTarget.value = ""; if (selected) onRetry(index, selected); }}><option value="">Retry with model…</option>{visibleModels.filter((item) => !message.model || item.model !== message.model).slice(0, 24).map((item) => { const key = JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]); return <option value={key} key={key}>{item.displayName || item.model}</option>; })}</select>}
       <Button variant="ghost" onClick={() => onFork(index)} disabled={!conversationId}>Fork from here</Button>
     </div></div>
+    {message.role === "user" && message.artifactRunId && message.artifactRunStatus && <p className={`chat-artifact-run-status is-${message.artifactRunStatus}`} role="status">Local file run · {message.artifactRunStatus === "interrupted" ? "Interrupted; choose Retry to continue." : message.artifactRunStatus}</p>}
     {editing ? <div className="message-edit-form"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} rows={4} aria-label="Edit user message" autoFocus />{editAttachments.length > 0 && <><p className="message-edit-attachments-label">Included attachments</p><AttachmentList attachments={editAttachments} onRemove={(attachmentIndex) => setEditAttachments((current) => current.filter((_, itemIndex) => itemIndex !== attachmentIndex))} trustLabel="Included with edited message · retained locally" /></>}<p className="message-edit-hint">Existing attachments stay with this message unless you remove them above.</p><div className="message-edit-actions"><Button variant="ghost" type="button" disabled={saving} onClick={() => { setDraft(message.content); setEditAttachments(message.attachments ?? []); setEditing(false); }}>Cancel</Button><Button variant="primary" type="button" disabled={saving || !draft.trim()} onClick={() => void saveEdit()}>{saving ? "Regenerating…" : "Save & regenerate"}</Button></div></div> : <><div id={contentId} className={`message-content-region${hasLongContent && !expanded ? " is-collapsed" : ""}`}><MessageContent content={message.content} /></div>{hasLongContent && <Button className="message-content-toggle" variant="ghost" type="button" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded((value) => !value)}>{expanded ? "Collapse response" : "Show full response"}</Button>}</>}
     <AttachmentList attachments={message.attachments ?? []} trustLabel="Conversation content · retained locally" />
     {message.artifacts?.map((artifact) => <section className="chat-artifact-card" key={`${artifact.fileName}-${artifact.sha256}`} aria-label={`Generated file ${artifact.fileName}`}>

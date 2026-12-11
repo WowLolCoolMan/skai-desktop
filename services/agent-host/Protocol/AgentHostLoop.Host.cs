@@ -24,7 +24,10 @@ public static partial class AgentHostLoop
         // the host as ready; never silently resume or re-run local work.
         var interruptedTasks = CreateTaskStore().ReconcileAfterRestart();
         lock (TaskJournalGate)
+        {
             foreach (var task in interruptedTasks) TaskJournal.Value.ReconcileRunAfterRestart(task.Id);
+            CreateLocalArtifactRunStore().ReconcileAfterRestart();
+        }
         var scheduledDispatcher = Task.Run(() => RunScheduledDispatcherAsync(hostCancellation.Token), hostCancellation.Token);
         CleanupExpiredPersonaConversations();
         CleanupExpiredWorkspaceData();

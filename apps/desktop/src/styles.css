@@ -5634,6 +5634,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .chat-artifact-card > div { display: grid; min-width: 0; gap: 4px; }
 .chat-artifact-card strong { overflow-wrap: anywhere; }
 .chat-artifact-card span { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.chat-artifact-run-status { margin: 8px 0 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.chat-artifact-run-status.is-failed, .chat-artifact-run-status.is-interrupted { color: var(--skai-color-warning, #d29922); }
+.chat-artifact-run-status.is-completed { color: var(--skai-color-success, #3fb950); }
 @media (max-width: 620px) { .chat-artifact-card { align-items: stretch; flex-direction: column; } .chat-artifact-card button { align-self: flex-start; } }
 .workspace-tab { position: relative; }
 .workspace-tab-select { width: 100%; padding-right: 30px; }

@@ -202,6 +202,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
   const chatGenerationRef = useRef(0);
+  const checkedArtifactRunsRef = useRef(new Set<string>());
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [conversations, setConversations] = useState<DesktopConversation[]>([]);
   const [conversationsLoaded, setConversationsLoaded] = useState(false);
@@ -302,6 +303,41 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     return savedId;
   };
 
+  useEffect(() => {
+    if (connection !== "ready" || !conversationId) return;
+    const pending = messages.flatMap((message) => message.role === "user" && message.artifactRunId ? [message.artifactRunId] : [])
+      .filter((runId) => !checkedArtifactRunsRef.current.has(`${conversationId}:${runId}`));
+    if (pending.length === 0) return;
+    let cancelled = false;
+    for (const runId of pending) checkedArtifactRunsRef.current.add(`${conversationId}:${runId}`);
+    void Promise.all(pending.map(async (runId) => {
+      const response = await request("artifact.local.status", { runId, conversationId });
+      return response.ok ? response.result as { runId: string; status: Message["artifactRunStatus"]; format: string; artifact?: ChatArtifact } : null;
+    })).then((runs) => {
+      if (cancelled || conversationIdRef.current !== conversationId) return;
+      const byId = new Map(runs.filter((run): run is NonNullable<typeof run> => Boolean(run)).map((run) => [run.runId, run]));
+      if (byId.size === 0) return;
+      let changed = false;
+      const recovered = messagesRef.current.map((message) => {
+        if (message.role !== "user" || !message.artifactRunId) return message;
+        const run = byId.get(message.artifactRunId);
+        if (!run || !run.status || run.status === message.artifactRunStatus) return message;
+        changed = true;
+        return { ...message, artifactRunStatus: run.status };
+      });
+      for (const run of byId.values()) {
+        if (run.status !== "completed" || !run.artifact || recovered.some((message) => message.role === "assistant" && message.artifactRunId === run.runId)) continue;
+        recovered.push({ role: "assistant", content: `I recovered the completed local ${run.format.toUpperCase()} artifact from this conversation.`, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", artifactRunId: run.runId, artifacts: [run.artifact] });
+        changed = true;
+      }
+      if (changed) {
+        setMessages(recovered);
+        void saveConversation(recovered, conversationId, undefined, {}, () => conversationIdRef.current === conversationId);
+      }
+    }).catch(() => { /* status remains available for a later explicit refresh/reopen */ });
+    return () => { cancelled = true; };
+  }, [connection, conversationId, messages, request]);
+
   const createConversation = async (options: ConversationSaveOverrides = {}) => saveConversation([], null, undefined, options);
 
   const updateRunActivity = (scopeKey: string, action: ChatRunActivityAction) => setRunActivitiesByThread((current) => {
@@ -323,7 +359,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       return attachment.fileName === retryAttachment.fileName && attachment.mediaType === retryAttachment.mediaType && attachment.content === retryAttachment.content;
     });
     const isRetryOfLastUserMessage = retryLastUserMessage && lastMessage?.role === "user" && lastMessage.content === (text || "Attached files") && sameRetryAttachments;
-    const next = isRetryOfLastUserMessage
+    let next = isRetryOfLastUserMessage
       ? messages
       : [...messages, { role: "user" as const, content: text || "Attached files", createdAtUtc: new Date().toISOString(), attachments: messageAttachments.length ? messageAttachments : undefined }];
     setMessages(next); setAttachments([]); setBusy(true); onError(null);
@@ -333,12 +369,34 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       return false;
     }
     if (localArtifactIntent) {
+      let artifactRunId: string | undefined;
       try {
         let content: string;
         let artifacts: ChatArtifact[] | undefined;
         if (localArtifactIntent.kind === "generate") {
-          const artifact = await createLocalPawnArtifact(localArtifactIntent.format);
-          if (!isCurrentOperation()) return false;
+          let artifact: ChatArtifact;
+          if (savedId) {
+            const operationKey = crypto.randomUUID().replaceAll("-", "");
+            const started = await request("artifact.local.start", { conversationId: savedId, operationKey, artifactType: "chess-pawn", format: localArtifactIntent.format });
+            if (!started.ok) throw new Error(started.error?.message ?? "The local artifact run could not be started.");
+            const run = started.result as { runId: string; status: Message["artifactRunStatus"] };
+            artifactRunId = run.runId;
+            const userIndex = next.map((item) => item.role).lastIndexOf("user");
+            if (userIndex >= 0) next = next.map((item, index) => index === userIndex ? { ...item, artifactRunId, artifactRunStatus: run.status ?? "running" } : item);
+            if (isCurrentOperation()) setMessages(next);
+            await saveConversation(next, savedId, undefined, {}, isCurrentOperation);
+
+            const generated = await createLocalPawnArtifact(localArtifactIntent.format);
+            const completedRun = await request("artifact.local.complete", { runId: artifactRunId, conversationId: savedId, artifact: generated });
+            if (!completedRun.ok) throw new Error(completedRun.error?.message ?? "The local artifact could not be saved.");
+            const snapshot = completedRun.result as { status: string; artifact?: ChatArtifact };
+            if (snapshot.status !== "completed" || !snapshot.artifact) throw new Error("The local artifact run did not produce a verified downloadable file.");
+            artifact = snapshot.artifact;
+            if (next.length > 0 && next.at(-1)?.role === "user" && next.at(-1)?.artifactRunId === artifactRunId)
+              next = next.map((item) => item.artifactRunId === artifactRunId ? { ...item, artifactRunStatus: "completed" } : item);
+          } else {
+            artifact = await createLocalPawnArtifact(localArtifactIntent.format);
+          }
           content = `I created a procedural chess pawn as a ${localArtifactIntent.format.toUpperCase()} file. The file is stored with this conversation and kept separate from model context.`;
           artifacts = [artifact];
         } else if (localArtifactIntent.kind === "unsupported") {
@@ -348,7 +406,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         } else {
           content = "Which file format would you like? OBJ and binary GLB are supported for this local chess pawn. FBX and separate-resource glTF are not supported.";
         }
-        const completed = [...next, { role: "assistant" as const, content, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", ...(artifacts ? { artifacts } : {}) }];
+        const completed = [...next, { role: "assistant" as const, content, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", ...(artifactRunId ? { artifactRunId } : {}), ...(artifacts ? { artifacts } : {}) }];
         if (isCurrentOperation()) setMessages(completed);
         if (!temporary && !await saveConversation(completed, savedId, undefined, {}, isCurrentOperation)) {
           if (isCurrentOperation()) setBusy(false);
@@ -357,6 +415,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
         if (isCurrentOperation()) setBusy(false);
         return true;
       } catch (error) {
+        if (savedId && artifactRunId) {
+            await request("artifact.local.fail", { runId: artifactRunId, conversationId: savedId, reason: error instanceof Error ? error.message.slice(0, 800) : "Local artifact generation failed." }).catch(() => undefined);
+            next = next.map((item) => item.artifactRunId === artifactRunId ? { ...item, artifactRunStatus: "failed" } : item);
+            await saveConversation(next, savedId, undefined, {}, isCurrentOperation);
+        }
         if (isCurrentOperation()) {
           setMessages(next);
           setBusy(false);
@@ -515,6 +578,46 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!response.ok) { onError(response.error?.message ?? "The local reply could not be stopped."); return false; }
     onError(null);
     return Boolean((response.result as { cancelled?: boolean } | undefined)?.cancelled);
+  };
+
+  const retryLocalArtifactRun = async (messageIndex: number) => {
+    const original = messagesRef.current[messageIndex];
+    const targetConversationId = conversationIdRef.current;
+    if (!original || original.role !== "user" || !original.artifactRunId || !targetConversationId || busy) return false;
+    const generation = ++chatGenerationRef.current;
+    const isCurrent = () => chatGenerationRef.current === generation && conversationIdRef.current === targetConversationId;
+    let activeRunId = original.artifactRunId;
+    setBusy(true);
+    try {
+      const retried = await request("artifact.local.retry", { runId: original.artifactRunId, conversationId: targetConversationId, operationKey: crypto.randomUUID().replaceAll("-", "") });
+      if (!retried.ok) throw new Error(retried.error?.message ?? "The local artifact run could not be retried.");
+      const run = retried.result as { runId: string; format: "obj" | "glb"; status: string };
+      if (run.status !== "running") throw new Error("The explicit retry did not start a new local run.");
+      activeRunId = run.runId;
+      let next = messagesRef.current.map((message, index) => index === messageIndex ? { ...message, artifactRunId: run.runId, artifactRunStatus: "running" as const } : message);
+      if (isCurrent()) setMessages(next);
+      await saveConversation(next, targetConversationId, undefined, {}, isCurrent);
+      const generated = await createLocalPawnArtifact(run.format);
+      const completed = await request("artifact.local.complete", { runId: run.runId, conversationId: targetConversationId, artifact: generated });
+      if (!completed.ok) throw new Error(completed.error?.message ?? "The local artifact could not be saved.");
+      const result = completed.result as { status: string; artifact?: ChatArtifact };
+      if (result.status !== "completed" || !result.artifact) throw new Error("The retry did not produce a verified downloadable file.");
+      next = next.map((message) => message.artifactRunId === run.runId ? { ...message, artifactRunStatus: "completed" as const } : message);
+      if (!next.some((message) => message.role === "assistant" && message.artifactRunId === run.runId))
+        next.push({ role: "assistant", content: `I created a procedural chess pawn as a ${run.format.toUpperCase()} file. The file is stored with this conversation and kept separate from model context.`, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", artifactRunId: run.runId, artifacts: [result.artifact] });
+      if (isCurrent()) setMessages(next);
+      await saveConversation(next, targetConversationId, undefined, {}, isCurrent);
+      return true;
+    } catch (error) {
+      if (activeRunId && isCurrent()) {
+        await request("artifact.local.fail", { runId: activeRunId, conversationId: targetConversationId, reason: error instanceof Error ? error.message.slice(0, 800) : "Local artifact retry failed." });
+        const failed = messagesRef.current.map((message, index) => index === messageIndex ? { ...message, artifactRunStatus: "failed" as const } : message);
+        setMessages(failed);
+        await saveConversation(failed, targetConversationId, undefined, {}, isCurrent);
+        onError(error instanceof Error ? error.message : "The local artifact retry failed.");
+      }
+      return false;
+    } finally { if (isCurrent()) setBusy(false); }
   };
 
   const rewritePrompt = async (draft: string): Promise<string | null> => {
@@ -835,6 +938,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   const selectConversation = (id: string) => {
     const selected = conversations.find((conversation) => conversation.id === id);
     if (!selected) return;
+    checkedArtifactRunsRef.current = new Set();
     chatGenerationRef.current += 1;
     setBusy(false);
     conversationIdRef.current = selected.id;
@@ -863,5 +967,5 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   };
   const activeConversation = conversations.find((conversation) => conversation.id === conversationId) ?? null;
 
-  return { messages, conversationId, attachments, conversations, conversationsLoaded, queuedMessages, busy, runActivitiesByThread, activeConversation, responseMode, setResponseMode, setAttachments, sendMessage, cancelMessage, rewritePrompt, retryMessage, editMessage, pickAttachments, importDroppedFiles, queueMessage, removeQueuedMessage, updateQueuedMessage, moveQueuedMessage, exportConversations, previewConversationImport, applyConversationImport, updateConversationMetadata, forkConversation, createConversation, startNewChat, restoreConversationMessages, selectConversation };
+  return { messages, conversationId, attachments, conversations, conversationsLoaded, queuedMessages, busy, runActivitiesByThread, activeConversation, responseMode, setResponseMode, setAttachments, sendMessage, cancelMessage, rewritePrompt, retryMessage, retryLocalArtifactRun, editMessage, pickAttachments, importDroppedFiles, queueMessage, removeQueuedMessage, updateQueuedMessage, moveQueuedMessage, exportConversations, previewConversationImport, applyConversationImport, updateConversationMetadata, forkConversation, createConversation, startNewChat, restoreConversationMessages, selectConversation };
 }

@@ -147,7 +147,7 @@ export type DesktopConversation = {
   personaIds?: string[];
   isPersonaGroup?: boolean;
   airLlmCompatible?: boolean;
-  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; artifacts?: ChatArtifact[]; createdAtUtc?: string }>;
+  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; artifacts?: ChatArtifact[]; artifactRunId?: string; artifactRunStatus?: "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"; createdAtUtc?: string }>;
   projectId?: string | null;
   projectName?: string | null;
   includeProjectFilesInChat?: boolean;
