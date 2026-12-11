@@ -40,7 +40,7 @@ export function mapAnswerSources(messageId: string, sources: readonly MessageSou
     // Identifiers and metadata never become a path or URL resolver input here.
     if (isLocal && (!projectId || source.projectId !== projectId || source.answerId !== messageId || !LOCAL_SOURCE_ID.test(source.sourceId ?? ""))) continue;
     const inert = isLocal || !/^https?:\/\//i.test(url);
-    const state = ["current", "deleted", "excluded", "changed", "unavailable"].includes(source?.state ?? "") ? source.state : undefined;
+    const state = ["current", "deleted", "excluded", "changed", "unavailable", "unknown"].includes(source?.state ?? "") ? source.state : (isLocal ? "unknown" : undefined);
     mapped.push({ title, url: isLocal ? "" : url, snippet, ...(isLocal ? { kind: "local" as const, sourceId: source.sourceId, projectId: source.projectId, answerId: source.answerId, state, revision: clean(source.revision, 80), line: Number.isSafeInteger(source.line) && Number(source.line) > 0 ? Number(source.line) : undefined } : { kind: "remote" as const }), capturedExcerpt: cleanExcerpt(source?.capturedExcerpt, MAX_EXCERPT), label: `Source ${mapped.length + 1}`, host: isLocal ? "Local project source" : sourceHost(url), inert });
   }
   return { messageId, projectId, sources: mapped };
@@ -65,9 +65,14 @@ export function buildAnswerMarkdown(answer: string, view: AnswerSourcesView, inc
   const local = view.sources.filter((source) => source.kind === "local");
   if (includeExcerpts) {
     for (const source of local) {
-      const historical = source.state && source.state !== "current";
       lines.push(indentLiteral(`Source: ${source.title}`));
-      lines.push(indentLiteral(`State: ${historical ? "Historical excerpt (original source unavailable)" : "Recorded current at last check; access was not revalidated for export"}`));
+      const stateText = source.state === "current" ? "Recorded current at last check; access was not revalidated for export"
+        : source.state === "deleted" ? "Historical excerpt; original document was deleted"
+          : source.state === "excluded" ? "Historical excerpt; project sources were excluded"
+            : source.state === "changed" ? "Historical excerpt; document changed since capture"
+              : source.state === "unavailable" ? "Historical excerpt; current document unavailable"
+                : "Historical excerpt; current document status unknown";
+      lines.push(indentLiteral(`State: ${stateText}`));
       if (Number.isSafeInteger(source.line) && Number(source.line) > 0) lines.push(indentLiteral(`Line: ${source.line}`));
       if (source.revision) lines.push(indentLiteral(`Captured revision: ${source.revision}`));
       if (source.capturedExcerpt) lines.push("", indentLiteral(source.capturedExcerpt));

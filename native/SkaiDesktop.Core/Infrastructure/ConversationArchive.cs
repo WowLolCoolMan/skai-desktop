@@ -155,7 +155,7 @@ public static class ConversationArchive
                                 !System.Text.RegularExpressions.Regex.IsMatch(source.SourceId, "^lp_[0-9a-f]{32}$") ||
                                 string.IsNullOrWhiteSpace(session.ProjectId) || source.ProjectId != session.ProjectId ||
                                 source.AnswerId is null || source.AnswerId.Length > 256 || !System.Text.RegularExpressions.Regex.IsMatch(source.AnswerId, "^chat-message-.+-[0-9]+$") ||
-                                source.State is not (null or "current" or "deleted" or "excluded" or "changed" or "unavailable") ||
+                                source.State is not (null or "current" or "deleted" or "excluded" or "changed" or "unavailable" or "unknown") ||
                                 source.Title.Length > 120 || source.Snippet.Length > 320 || (source.Revision?.Length ?? 0) > 80 ||
                                 (source.Line is not null && source.Line < 1) || (source.CapturedExcerpt?.Length ?? 0) > 1_200)
                                 throw new InvalidDataException("A local source is not scoped to this project and answer or exceeds its limits.");

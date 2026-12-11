@@ -24,7 +24,7 @@ assert.doesNotMatch(omitted.markdown, /A public summary\./, "remote excerpts are
 assert.doesNotMatch(omitted.markdown, /Station log|rev-2|do not run|untrusted\.invalid/, "local labels and excerpt data require explicit opt-in");
 
 const included = buildAnswerMarkdown("Answer body", mapped, true);
-assert.match(included.markdown, /Historical excerpt \(original source unavailable\)/);
+assert.match(included.markdown, /Historical excerpt; original document was deleted/);
 assert.match(included.markdown, /Captured revision: rev-2/);
 assert.match(included.markdown, /Preview: A public summary\./);
 assert.match(included.markdown, /Station log/);
@@ -34,4 +34,6 @@ assert.doesNotMatch(included.markdown, /file:\/\/C:/, "local file URLs are never
 
 const current = buildAnswerMarkdown("Answer", mapAnswerSources(answerId, [{ ...local, state: "current" }], "project-a"), true);
 assert.match(current.markdown, /Recorded current at last check; access was not revalidated/);
+const unknown = buildAnswerMarkdown("Answer", mapAnswerSources(answerId, [{ ...local, state: undefined }], "project-a"), true);
+assert.match(unknown.markdown, /Historical excerpt; current document status unknown/);
 console.log("Answer source export scope, opt-in, historical labels, inert content, and remote citations passed.");

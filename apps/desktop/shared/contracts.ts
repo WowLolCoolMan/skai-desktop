@@ -161,7 +161,7 @@ export type DesktopConversation = {
 export type MessageSource = {
   title: string; url: string; snippet: string;
   kind?: "remote" | "local"; sourceId?: string; projectId?: string; answerId?: string;
-  state?: "current" | "deleted" | "excluded" | "changed" | "unavailable";
+  state?: "current" | "deleted" | "excluded" | "changed" | "unavailable" | "unknown";
   revision?: string; line?: number; capturedExcerpt?: string;
 };
 
