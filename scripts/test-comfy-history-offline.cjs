@@ -12,7 +12,7 @@ assert.match(historySource, /data:image\/png;base64/);
 assert.match(historySource, /data:image\/jpeg;base64/);
 assert.ok(historySource.indexOf("data:image/png;base64") < historySource.indexOf("fetch(parsed)"), "offline data URLs must reopen without fetching ComfyUI");
 assert.match(preview, /image\.provider === "comfyui" && isLoopbackOutput\(image\.url\)/);
-assert.match(preview, /setTimeout\(\(\) => setUnavailable\(true\), 15_000\)/, "a pending local media request must not stay busy indefinitely");
+assert.match(preview, /setTimeout\(\(\) => \{ setUnavailable\(true\); onAvailabilityChange\?\.\(false\); \}, 15_000\)/, "a pending local media request must not stay busy indefinitely and must update edit availability");
 assert.match(preview, /onError=\{failed\}/);
 assert.match(preview, /Saved preview unavailable/);
 assert.match(preview, /Start ComfyUI at/);

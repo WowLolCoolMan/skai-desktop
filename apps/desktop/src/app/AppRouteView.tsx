@@ -105,7 +105,8 @@ export type AppRouteState = {
   imageBusy: boolean;
   imageCancelRequested: boolean;
   imageProgress: string[];
-  generatedImages: Array<{ url: string; fileName: string; mediaType?: "image" | "video" | "audio"; provider?: "comfyui" | "diffusers"; prompt?: string; createdAt?: string }>;
+  generatedImages: Array<{ url: string; fileName: string; mediaType?: "image" | "video" | "audio"; provider?: "comfyui" | "diffusers"; prompt?: string; createdAt?: string; operationId?: string; sha256?: string }>;
+  imageHistorySaveErrors: Record<string, string>;
   tasks: DesktopTask[];
   harnessAdapters: DesktopHarnessAdapter[];
   scheduledTasks: DesktopScheduledTask[];
@@ -189,6 +190,7 @@ export type AppRouteActions = {
   onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
   onSelectModel: (model: Model) => void;
   onGenerateImage: (source?: ChatAttachment, options?: { provider: "comfyui" | "diffusers"; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }) => Promise<{ status: "completed" } | { status: "cancelled" } | { status: "failed"; error?: string }>;
+  onRetryGeneratedMediaSave: (operationId: string) => Promise<boolean>;
   onCancelImageGeneration?: () => Promise<boolean>;
   onPickImageSource?: () => Promise<ChatAttachment | null>;
   onRetryWorkbench: () => void;
@@ -232,7 +234,7 @@ function AppRouteContent({ state, actions }: { state: AppRouteState; actions: Ap
   if (route === "pet-workshop") return <PetWorkshopPage onReturnToWork={() => actions.onNavigate("chat")} />;
   if (route === "voice-workbench") return <div className="feature-page voice-workbench-page"><VoiceWorkbench onBack={() => actions.onNavigate("marketplace")} /></div>;
   if (route === "models") return <ModelsPage models={state.models} capacity={state.capacity} onDiscover={actions.onDiscoverModels} onPull={actions.onPullModel} onCancelPull={actions.onCancelModelPull ?? (async () => false)} onSelect={actions.onSelectModel} onNavigate={(nextRoute) => actions.onNavigate(nextRoute)} />;
-  if (route === "images") return <ImagesPage provider={state.imageProvider} endpoint={state.imageEndpoint} prompt={state.imagePrompt} workflow={state.imageWorkflow} busy={state.imageBusy} cancelRequested={state.imageCancelRequested} progress={state.imageProgress} images={state.generatedImages} onChange={actions.onImageChange} onGenerate={actions.onGenerateImage} onCancel={actions.onCancelImageGeneration ?? (async () => false)} onImportWorkflow={actions.onImportWorkflow ?? (async () => null)} onPickSourceImage={actions.onPickImageSource ?? (async () => null)} />;
+  if (route === "images") return <ImagesPage provider={state.imageProvider} endpoint={state.imageEndpoint} prompt={state.imagePrompt} workflow={state.imageWorkflow} busy={state.imageBusy} cancelRequested={state.imageCancelRequested} progress={state.imageProgress} images={state.generatedImages} historySaveErrors={state.imageHistorySaveErrors} onRetryHistorySave={actions.onRetryGeneratedMediaSave} onChange={actions.onImageChange} onGenerate={actions.onGenerateImage} onCancel={actions.onCancelImageGeneration ?? (async () => false)} onImportWorkflow={actions.onImportWorkflow ?? (async () => null)} onPickSourceImage={actions.onPickImageSource ?? (async () => null)} />;
   if (route === "video") return <VideoPage />;
   // Marketplace is the unified capabilities catalog. Keep the legacy plugins
   // route as an alias so existing deep links continue to work, but render the
