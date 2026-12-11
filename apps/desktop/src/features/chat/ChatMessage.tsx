@@ -15,6 +15,7 @@ type ChatMessageProps = {
   index: number;
   busy: boolean;
   conversationId: string | null;
+  projectId?: string | null;
   copied: boolean;
   onCopy: (content: string, index: number) => void;
   models: Model[];
@@ -25,7 +26,7 @@ type ChatMessageProps = {
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessage({ message, index, models, airLlmReady = null, busy, conversationId, copied, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageProps) {
+export function ChatMessage({ message, index, models, airLlmReady = null, busy, conversationId, projectId = null, copied, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
   const [editAttachments, setEditAttachments] = useState<ChatAttachment[]>(message.attachments ?? []);
@@ -34,7 +35,7 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
   const [linkCopied, setLinkCopied] = useState(false);
   const contentId = `chat-message-content-${useId().replaceAll(":", "")}`;
   const messageId = `chat-message-${encodeURIComponent(conversationId ?? "new")}-${index}`;
-  const answerSources = message.role === "assistant" && message.sources?.length ? mapAnswerSources(messageId, message.sources) : null;
+  const answerSources = message.role === "assistant" && message.sources?.length ? mapAnswerSources(messageId, message.sources, projectId) : null;
   const hasLongContent = message.content.length > 6000;
   const messageTimestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? new Date(message.createdAtUtc) : null;
   const messageModelLabel = message.modelDisplayName || message.model || "Model not recorded";
@@ -93,6 +94,6 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
       <div><strong>{artifact.fileName}</strong><span>{artifact.mediaType} · {artifact.sizeBytes.toLocaleString()} bytes · SHA-256 verified on download</span></div>
       <Button type="button" variant="secondary" onClick={() => void downloadArtifact(artifact)}>Download {artifact.fileName.split(".").at(-1)?.toUpperCase()}</Button>
     </section>)}
-    {answerSources && <AnswerSources view={answerSources} />}
+    {answerSources && <AnswerSources view={answerSources} answer={message.content} />}
   </article>;
 }

@@ -5692,6 +5692,10 @@ html[data-text-scale="large"] .workspace-tab-select { padding-right: 40px; }
 .answer-sources li strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
 .answer-sources li small { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
 .answer-sources li p { margin: 3px 0 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.answer-source-export { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.answer-source-export label { display: inline-flex; align-items: center; gap: 7px; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.answer-source-export button { padding: 6px 10px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface-soft); color: var(--skai-color-text); font: inherit; cursor: pointer; }
+.answer-source-export button:hover, .answer-source-export button:focus-visible { border-color: var(--skai-color-accent); }
 .new-activity-divider { grid-column: 1 / -1; justify-self: center; padding: 4px 9px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); color: var(--skai-color-accent-text); background: var(--skai-color-surface); font-size: var(--skai-text-xs); font-weight: 600; }
 .message-actions .ui-button { min-height: 28px; }
 .message-actions { flex-wrap: wrap; align-items: center; }

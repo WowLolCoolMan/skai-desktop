@@ -27,6 +27,7 @@ function dayLabel(value: string) {
 
 type ChatMessageListProps = {
   conversationId: string | null;
+  projectId?: string | null;
   messages: Message[];
   busy: boolean;
   runActivities: ChatRunActivity[];
@@ -40,7 +41,7 @@ type ChatMessageListProps = {
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessageList({ conversationId, messages, busy, runActivities, models, airLlmReady = null, copiedMessage, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageListProps) {
+export function ChatMessageList({ conversationId, projectId = null, messages, busy, runActivities, models, airLlmReady = null, copiedMessage, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageListProps) {
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [newOutputCount, setNewOutputCount] = useState(0);
   const [newActivityStartIndex, setNewActivityStartIndex] = useState<number | null>(null);
@@ -193,7 +194,7 @@ export function ChatMessageList({ conversationId, messages, busy, runActivities,
       const timestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? message.createdAtUtc : null;
       const previousTimestamp = index > 0 ? messages[index - 1].createdAtUtc : null;
       const dayChanged = timestamp && (!previousTimestamp || !Number.isFinite(Date.parse(previousTimestamp)) || localDayKey(timestamp) !== localDayKey(previousTimestamp));
-      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage message={message} index={index} models={models} airLlmReady={airLlmReady} busy={busy} conversationId={conversationId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onArtifactRetry={onArtifactRetry} onFork={onFork} onEdit={onEdit} />{message.role === "user" && activitiesByUserIndex.get(index)?.map((activity) => <ChatRunActivityPanel activity={activity} key={activity.operationId} />)}</Fragment>;
+      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage message={message} index={index} models={models} airLlmReady={airLlmReady} busy={busy} conversationId={conversationId} projectId={projectId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onArtifactRetry={onArtifactRetry} onFork={onFork} onEdit={onEdit} />{message.role === "user" && activitiesByUserIndex.get(index)?.map((activity) => <ChatRunActivityPanel activity={activity} key={activity.operationId} />)}</Fragment>;
     })}{busy && !hasActiveActivity ? <p className="chat-run-activity-preparing" role="status">Preparing the local model request…</p> : null}</div>
     {showJumpToLatest && <div className="chat-latest-action"><Button variant="secondary" type="button" onClick={jumpToLatest}>{newOutputCount ? `${newOutputCount} new ${newOutputCount === 1 ? "message" : "messages"} · ` : ""}Jump to latest ↓</Button></div>}
   </>;

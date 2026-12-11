@@ -109,8 +109,9 @@ public static class ConversationArchive
             var messageGroups = new List<IReadOnlyList<ChatMessage>> { session.Messages, session.BaseMessages };
             messageGroups.AddRange(session.Branches);
             foreach (var messages in messageGroups)
-            foreach (var message in messages)
+            for (var messageIndex = 0; messageIndex < messages.Count; messageIndex++)
             {
+                var message = messages[messageIndex];
                 if (message is null || message.Role is not ("user" or "assistant") || message.Content is null)
                     throw new InvalidDataException("Archives may contain only user and assistant messages.");
                 contentCharacters += message.Content.Length;
@@ -141,12 +142,28 @@ public static class ConversationArchive
                         }
                         contentCharacters += attachment.Content.Length;
                     }
-                if (message.Sources is { Count: > 20 }) throw new InvalidDataException("An archived message contains too many web sources.");
+                if (message.Sources is { Count: > 20 }) throw new InvalidDataException("An archived message contains too many sources.");
+                if (message.Sources?.Count(source => source?.Kind == "local") > 8) throw new InvalidDataException("An archived message contains too many local sources.");
                 if (message.Sources is not null)
                     foreach (var source in message.Sources)
-                        if (source is null || source.Title is null || source.Snippet is null || source.Title.Length > 500 || source.Snippet.Length > 20_000 ||
-                            !Uri.TryCreate(source.Url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+                    {
+                        if (source is null || source.Title is null || source.Snippet is null || source.Title.Length > 500 || source.Snippet.Length > 20_000)
+                            throw new InvalidDataException("An archived source exceeds the supported text limits.");
+                        if (source.Kind == "local")
+                        {
+                            if (message.Role != "assistant" || !string.IsNullOrEmpty(source.Url) || source.SourceId is null ||
+                                !System.Text.RegularExpressions.Regex.IsMatch(source.SourceId, "^lp_[0-9a-f]{32}$") ||
+                                string.IsNullOrWhiteSpace(session.ProjectId) || source.ProjectId != session.ProjectId ||
+                                source.AnswerId is null || source.AnswerId.Length > 256 || !System.Text.RegularExpressions.Regex.IsMatch(source.AnswerId, "^chat-message-.+-[0-9]+$") ||
+                                source.State is not (null or "current" or "deleted" or "excluded" or "changed" or "unavailable") ||
+                                source.Title.Length > 120 || source.Snippet.Length > 320 || (source.Revision?.Length ?? 0) > 80 ||
+                                (source.Line is not null && source.Line < 1) || (source.CapturedExcerpt?.Length ?? 0) > 1_200)
+                                throw new InvalidDataException("A local source is not scoped to this project and answer or exceeds its limits.");
+                            contentCharacters += source.CapturedExcerpt?.Length ?? 0;
+                        }
+                        else if ((source.Kind is not null and not "remote") || !Uri.TryCreate(source.Url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                             throw new InvalidDataException("An archived web source contains an unsafe address.");
+                    }
             }
             if (contentCharacters > 5_000_000) throw new InvalidDataException("A conversation's saved content exceeds the 5 MB limit.");
         }

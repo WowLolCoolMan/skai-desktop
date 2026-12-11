@@ -24,6 +24,23 @@ internal static class ConversationArchiveTests
         };
         var portableArchive = ConversationArchive.Parse(ConversationArchive.Serialize([portableChat]));
         Check(portableArchive.Count == 1 && portableArchive[0].Mode == "Coding Agent" && portableArchive[0].ResponseMode == ChatResponseModes.Security && portableArchive[0].ProjectInstructions == "Keep changes focused." && portableArchive[0].Messages[0].Attachments?[0].Content == "A local note", "conversation archive round-trips response mode, local project context, and attachments");
+        var localSourceChat = new ChatSession
+        {
+            Id = "local-research-chat", ProjectId = "project-north", ProjectName = "North station",
+            Messages = [new ChatMessage("assistant", "The calibration check finished at 09:17.", Sources: [new ChatSource("Station log", "", "", "local", "lp_79a4021b8f5e4294b2fd167a4d680f01", "project-north", "chat-message-local-research-chat-0", "deleted", "sha256:fixture", 2, "Captured line.")])]
+        };
+        var localSourceRoundtrip = ConversationArchive.Parse(ConversationArchive.Serialize([localSourceChat])).Single();
+        Check(localSourceRoundtrip.Messages[0].Sources?.Single().State == "deleted" && localSourceRoundtrip.Messages[0].Sources?.Single().CapturedExcerpt == "Captured line.", "local source status and bounded excerpt persist with the exact project answer");
+        Check(localSourceRoundtrip.Messages[0].ForModel(localSourceRoundtrip.Messages[0].Content).Sources is null, "captured local source metadata and excerpt are never forwarded into model prompts");
+        var sourceMarkdown = ConversationMarkdownExporter.Serialize([localSourceRoundtrip]);
+        Check(sourceMarkdown.Contains("Local source labels and excerpts are omitted", StringComparison.Ordinal) && !sourceMarkdown.Contains("Captured line.", StringComparison.Ordinal), "whole-conversation Markdown keeps local excerpts opt-in through answer export");
+        try
+        {
+            localSourceChat.Messages[0] = localSourceChat.Messages[0] with { Sources = [new ChatSource("Station log", "", "", "local", "lp_79a4021b8f5e4294b2fd167a4d680f01", "project-south", "chat-message-local-research-chat-0", "deleted", null, 2, "Foreign excerpt.")] };
+            _ = ConversationArchive.Parse(ConversationArchive.Serialize([localSourceChat]));
+            throw new Exception("Expected a foreign project source to be rejected.");
+        }
+        catch (InvalidDataException) { Check(true, "conversation archive rejects local source state from another project"); }
         var markdown = ConversationMarkdownExporter.Serialize([portableChat]);
         Check(markdown.Contains("# Chat export", StringComparison.Ordinal) && markdown.Contains("## Portable conversation", StringComparison.Ordinal) && markdown.Contains("`notes.md`", StringComparison.Ordinal) && markdown.Contains("file content omitted from this Markdown export", StringComparison.Ordinal) && !markdown.Contains("A local note", StringComparison.Ordinal), "Markdown chat export includes message text and attachment names but omits attachment contents");
         var markdownFileName = ConversationMarkdownExporter.FileNameFor(new ChatSession { Id = "unsafe-id", Title = "Unsafe:/ title?" });

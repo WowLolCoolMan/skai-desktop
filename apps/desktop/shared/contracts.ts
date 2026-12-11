@@ -147,7 +147,7 @@ export type DesktopConversation = {
   personaIds?: string[];
   isPersonaGroup?: boolean;
   airLlmCompatible?: boolean;
-  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; artifacts?: ChatArtifact[]; artifactRunId?: string; artifactRunStatus?: "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"; createdAtUtc?: string; model?: string; modelDisplayName?: string; modelProvider?: string; requestedModel?: string; requestedModelProvider?: string; modelFallback?: boolean }>;
+  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; sources?: MessageSource[]; artifacts?: ChatArtifact[]; artifactRunId?: string; artifactRunStatus?: "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"; createdAtUtc?: string; model?: string; modelDisplayName?: string; modelProvider?: string; requestedModel?: string; requestedModelProvider?: string; modelFallback?: boolean }>;
   projectId?: string | null;
   projectName?: string | null;
   includeProjectFilesInChat?: boolean;
@@ -156,6 +156,13 @@ export type DesktopConversation = {
   archived: boolean;
   tags: string[];
   folderName?: string | null;
+};
+
+export type MessageSource = {
+  title: string; url: string; snippet: string;
+  kind?: "remote" | "local"; sourceId?: string; projectId?: string; answerId?: string;
+  state?: "current" | "deleted" | "excluded" | "changed" | "unavailable";
+  revision?: string; line?: number; capturedExcerpt?: string;
 };
 
 export type DesktopPersonaSource = {
