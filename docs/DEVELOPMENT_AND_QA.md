@@ -1,0 +1,123 @@
+# Development & QA
+
+This guide is the working entry point for contributors and coding agents. Read
+[Architecture](ARCHITECTURE.md) before changing bridge, provider, persistence,
+or command-isolation boundaries. Use [Roadmap & Status](ROADMAP_AND_STATUS.md)
+for the current product snapshot, and keep completed claims tied to evidence.
+
+## Prerequisites
+
+- Windows 10/11 x64 or Ubuntu 24.04 x64 for the checked desktop workflows.
+- Node.js 24, the CI baseline used by the Electron workflow.
+- .NET 10 SDK for Agent Host and Core build/test commands.
+- A local model runtime only when a workflow test needs model responses. Most
+  protocol and UI fixture tests use synthetic local data.
+
+Native macOS packaging and Coding command isolation are not currently verified.
+See [Release Readiness](operations/RELEASE_READINESS.md) before treating a
+platform as supported.
+
+## Install and run the desktop app
+
+From the repository root:
+
+```sh
+npm ci --prefix apps/desktop
+npm run desktop:dev
+```
+
+The desktop CI workflow uses the same locked dependency install. To build the
+renderer and open the built Electron shell:
+
+```sh
+npm run desktop:build
+npm run open:desktop
+```
+
+Do not commit generated output from `dist/`, `node_modules/`, or `.tmp/`.
+
+## Common checks
+
+Run focused checks for the change, then add broader gates when its risk
+requires them. Commands below are defined by the root `package.json`.
+
+```sh
+npm run check:syntax
+npm run check:hygiene
+npm run audit:electron-runtime
+npm run audit:local-only
+npm test
+npm run agent-host:build
+npm run desktop:typecheck
+npm run desktop:build
+```
+
+`npm test` runs the .NET Core test project. For a focused app-host smoke:
+
+```sh
+npm run smoke:agent-host
+npm run smoke:project-editor
+npm run smoke:project-terminal
+npm run smoke:chat-queue
+npm run smoke:personas
+```
+
+The packaged UI and release checks cover different boundaries:
+
+```sh
+npm run smoke:electron:ui-matrix
+npm run smoke:electron:overflow
+npm run smoke:electron:accessibility
+npm run smoke:electron:themes
+npm run smoke:electron:artifact
+npm run check:acceptance-evidence
+npm run check:release-readiness
+```
+
+For the model-backed Coding split, the UI matrix accepts
+`UI_MATRIX_EXERCISE_CODING=1` and `UI_MATRIX_EXERCISE_SIDE_CHAT=1`. Check the
+script comments and existing CI invocation before using optional flags; a
+fixture-only route smoke does not exercise a live local model.
+`npm run smoke:windows` is the staged Windows suite; it requires its documented
+Windows toolchain and fixtures. Release and update tests must use a disposable
+profile and exact staged artifacts.
+
+## Choose evidence for the behavior
+
+| Change | Starting checks |
+|---|---|
+| Renderer UI or responsive layout | `npm run desktop:typecheck`, `npm run desktop:build`, relevant UI matrix routes and viewport sizes, keyboard/accessibility smoke |
+| Agent Host or protocol | `npm run agent-host:build`, `npm run smoke:agent-host`, focused protocol tests |
+| Core safety or persistence | `npm test` and the focused Core or host fixture |
+| Electron IPC or runtime | `npm run check:syntax`, `npm run audit:electron-runtime`, bridge/runtime tests |
+| Local-only or provider behavior | `npm run audit:local-only` plus a fail-closed synthetic provider test |
+| Packaging, installer, or update | exact artifact fingerprint, artifact smoke, isolated install/update lifecycle, and release-readiness gate |
+| Documentation only | relative-link and heading-anchor audit, repository hygiene, `git diff --check` |
+
+## Acceptance rules
+
+- Record the exact source commit and, for packaged claims, the package or
+  renderer fingerprint. A source build does not prove a packaged release.
+- Label fixture, local-provider, hosted-service, and native-platform evidence
+  separately. Never describe a synthetic fixture as a live provider pass.
+- Use a disposable profile and synthetic project for UI, persistence, update,
+  and failure-injection work. Do not overwrite a user's profile or data.
+- Exercise both expected success and failure/recovery paths for behavior that
+  can fail, including retry, cancellation, unavailable providers, and restart.
+- For UI changes, record viewport, theme, navigation route, keyboard state, and
+  screenshot names. A DOM assertion alone does not prove a control is visible
+  or reachable.
+- Do not claim release readiness from typecheck, a development launch, or a
+  renderer-only smoke. Use [Release Readiness](operations/RELEASE_READINESS.md)
+  and the actual release workflow for release claims.
+
+## Evidence sources
+
+- [Capability Matrix](planning/CAPABILITY_MATRIX.md) — status and linked
+  evidence by user-facing area.
+- [Acceptance Evidence](operations/ACCEPTANCE_EVIDENCE.md) — required evidence
+  shape and preserved test records.
+- [Release Readiness](operations/RELEASE_READINESS.md) — exact-artifact gaps.
+- [Release Guide](operations/RELEASING.md) — versioning, packaging, update, and
+  publication checks.
+- [Contributing](../CONTRIBUTING.md) — license and pull-request requirements.

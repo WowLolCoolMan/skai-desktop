@@ -2,7 +2,7 @@
 
 These documents preserve historical implementation detail and audit evidence.
 They are not current product status or delivery plans. Use the
-[capability matrix](../planning/CAPABILITY_MATRIX.md), [To Do Next](../planning/TO_DO_NEXT.md),
+[capability matrix](../planning/CAPABILITY_MATRIX.md), [Roadmap & Status](../ROADMAP_AND_STATUS.md),
 and [future features](../planning/FUTURE_FEATURES.md) for current work.
 
 - [Asset de-bloat history](asset-debloat-history.md) — 2026 asset audit and

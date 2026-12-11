@@ -317,7 +317,7 @@ refresh-token lifecycle, clone conflict, cancellation, and retry, so those
 states remain open rather than implied. Bounded partial-clone cleanup now has
 deterministic native regression evidence, but still needs live-account
 confirmation. See the current acceptance notes in
-[the active queue](../../../planning/TO_DO_NEXT.md).
+[Roadmap & Status](../../../ROADMAP_AND_STATUS.md).
 
 ### Local model library and download review — references #18–19
 
@@ -527,7 +527,7 @@ environmental blockers are resolved. Local model-backed inference must be
 verified against an available local runtime; a rendered page is not inference
 evidence. See
 [UI evidence](../../../planning/SKAI_PREMIUM_UI_PROGRESS.md) and [the active
-queue](../../../planning/TO_DO_NEXT.md).
+status](../../../ROADMAP_AND_STATUS.md).
 
 ## Image index
 
@@ -571,7 +571,7 @@ queue](../../../planning/TO_DO_NEXT.md).
 - [UI_REFERENCE_GUIDE.md](../../../planning/UI_REFERENCE_GUIDE.md)
 - [CAPABILITY_MATRIX.md](../../../planning/CAPABILITY_MATRIX.md)
 - [FUTURE_FEATURES.md](../../../planning/FUTURE_FEATURES.md)
-- [TO_DO_NEXT.md](../../../planning/TO_DO_NEXT.md)
+- [ROADMAP_AND_STATUS.md](../../../ROADMAP_AND_STATUS.md)
 - [User-provided UI references](../../../ui-references/)
 
 The documentation corpus was inventoried and the current product, UI, capability, and future-feature guidance was reviewed for this pass. No app source files were changed during image generation.

@@ -17,7 +17,7 @@
 
 | Store | Role | Access layer | Key risk | Evidence |
 |---|---|---|---|---|
-| Local JSON profile files | Settings, chats, tasks, projects, memory, schedules | Agent Host/Core stores | Growth/recovery is not transactional | `docs/engineering/ARCHITECTURE.md`, `services/agent-host` |
+| Local JSON profile files | Settings, chats, tasks, projects, memory, schedules | Agent Host/Core stores | Growth/recovery is not transactional | `docs/ARCHITECTURE.md`, `services/agent-host` |
 | Local IndexedDB | Voice clips and generated media metadata | Renderer feature modules | Browser storage lifecycle and retention | `apps/desktop/src/features/catalog/VoiceWorkbench.tsx` |
 | Model/runtime directories | Downloaded models, voice/image runtimes | Core runtime installers | Disk use, checksum, cleanup, and licensing | `docs/guides/MODEL_LIBRARY.md`, `services/airllm` |
 
@@ -37,7 +37,7 @@
   method names; the current dispatcher and capability surfaces are reconciled.
 - Marketplace model downloads expose progress/cancel and ModelScope-managed resume; not every runtime-owned download is resumable (`docs/engineering/INTEGRATIONS.md`).
 - There is no uniform retry/backoff/circuit-breaker layer across all integrations. Provider health and resumable-download behavior remain partial.
-- Unsupported hosted routes and unavailable sandboxes fail closed rather than silently switching to another provider (`README.md`, `docs/engineering/ARCHITECTURE.md`).
+- Unsupported hosted routes and unavailable sandboxes fail closed rather than silently switching to another provider (`README.md`, `docs/ARCHITECTURE.md`).
 
 ## 5) Observability for Integrations
 
@@ -53,7 +53,7 @@ conversation linkage without requiring Ollama, GitHub, or hosted credentials.
 ## 6) Evidence
 
 - `docs/engineering/INTEGRATIONS.md`
-- `docs/engineering/ARCHITECTURE.md`
+- `docs/ARCHITECTURE.md`
 - `apps/desktop/electron/main.cjs`
 - `apps/desktop/electron/preload.cjs`
 - `services/agent-host/Protocol/AgentHostLoop.Dispatch.cs`

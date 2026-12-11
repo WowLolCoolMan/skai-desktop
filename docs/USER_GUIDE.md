@@ -1,0 +1,91 @@
+# Skai Desktop User Guide
+
+This guide covers the normal local-first workflow. For an individual feature's
+setup details, use the specialist guides linked below. For verified limits, see
+the [Capability Matrix](planning/CAPABILITY_MATRIX.md).
+
+## Start with a local model
+
+1. Install a local model runtime such as Ollama or LM Studio and start it.
+2. Open Skai Settings or Models and discover models exposed by that runtime.
+3. Select a model for Chat. The composer shows the selected model and whether
+   the request will use a local route.
+4. If no model is available, check the local runtime status and endpoint in
+   Settings. Skai does not silently send Chat prompts to a hosted model.
+
+Model compatibility depends on the runtime, model files, context size, and
+hardware. Use the [Model Library guide](guides/MODEL_LIBRARY.md) for install,
+compatibility, and fit details.
+
+## Chat
+
+- Select **New chat**, enter a prompt, then send.
+- Use **Add** to attach supported files. Review the displayed context before
+  sending when the prompt depends on attached documents.
+- Use the model picker to change the model for a turn. Local-only privacy
+  controls and selected model are visible in the composer.
+- Use conversation search, folders, tags, and the conversation menu to return
+  to saved work, export a chat, or import an archive.
+
+See [Conversation Import](guides/CONVERSATION_IMPORT.md) for archive preview,
+merge, collision, and duplicate behavior. The supported file types and
+limitations are in the [Capability Matrix](planning/CAPABILITY_MATRIX.md).
+
+## Work in a project
+
+1. Open **Projects** and connect a project folder you want Skai to use.
+2. Start a project-linked **Coding** thread and describe the outcome you want.
+3. Read the task plan and approve actions when Skai requests approval.
+4. Inspect changed files in **Files & Changes** and review the Git diff.
+5. Keep or undo file changes using the available review controls.
+
+Coding Agent commands run only where Skai can establish the supported OS
+isolation. A command refused for a missing sandbox is not retried as an
+unrestricted host shell. **Terminal** is a separately opened user shell. See
+[Architecture](ARCHITECTURE.md) for this security boundary and
+[Development & QA](DEVELOPMENT_AND_QA.md) for disposable test guidance.
+
+## Images, audio, voice, and companions
+
+- **Images:** select a configured local workflow and check its model,
+  checkpoint, custom-node, disk, and runtime requirements before generating.
+  Follow the [Local Image Generation guide](guides/LOCAL_IMAGE_GENERATION.md)
+  for Diffusers and ComfyUI setup.
+- **Dictation and Voice:** local speech support depends on installed runtimes
+  and operating-system speech components. If a component is missing, Skai
+  reports it unavailable instead of switching to a hosted speech service.
+- **Personas and companions:** review profile, grant, and activity controls
+  before using them. See [Pets and Companions](guides/PETS_AND_COMPANIONS.md)
+  for local asset and behavior setup.
+
+The [Voice Architecture reference](engineering/ELECTRON_CSHARP_VOICE_ARCHITECTURE.md)
+and [Capability Matrix](planning/CAPABILITY_MATRIX.md) distinguish working
+paths from features that still need live hardware or platform acceptance.
+
+## Privacy and network use
+
+Chat inference in the checked-in release model is local. The app does use the
+network for actions the user selects, such as web search, GitHub operations,
+catalog lookup, or model downloads. Those are separate integrations, not a
+hidden Chat fallback. The [Security policy](../SECURITY.md), [GitHub guide](guides/GITHUB_INTEGRATION.md),
+and in-app permission descriptions explain their scope.
+
+## Troubleshooting
+
+| Symptom | First check |
+|---|---|
+| No local model appears | Confirm the runtime is running, then refresh discovery in Models or Settings. |
+| A model will not load | Check its runtime compatibility, available memory, and requested context size. |
+| A Coding command is refused | Read the displayed sandbox requirement; Skai fails closed when isolation is unavailable. |
+| Image creation is unavailable | Check the local runtime, workflow, checkpoint, and node requirements in Images Settings. |
+| Dictation or Voice is unavailable | Check local speech component and OS permission status; no hosted fallback is used. |
+| A release or platform is unclear | Check [Roadmap & Status](ROADMAP_AND_STATUS.md) and the detailed [Release Readiness report](operations/RELEASE_READINESS.md). |
+
+## More detailed guides
+
+- [Conversation import](guides/CONVERSATION_IMPORT.md)
+- [GitHub integration](guides/GITHUB_INTEGRATION.md)
+- [Local image generation](guides/LOCAL_IMAGE_GENERATION.md)
+- [Model library](guides/MODEL_LIBRARY.md)
+- [Pets and companions](guides/PETS_AND_COMPANIONS.md)
+- [Theming](guides/THEMING.md)

@@ -1,95 +1,78 @@
-# Skai Desktop documentation
+# Skai Desktop Documentation
 
-Start with the [project overview](../README.md), then use this index to find
-current status, user guides, engineering references, release procedures, and
-historical research. The public [project site](https://wowlolcoolman.github.io/skai-desktop/)
-is a short introduction; this repository is the detailed source of truth.
+Start with one of the five primary guides below. The repository is the detailed
+source of truth; the [project site](https://wowlolcoolman.github.io/skai-desktop/)
+is a short introduction.
 
-## Start here
+## Five primary guides
 
-| If you want to… | Read… |
-| --- | --- |
-| Understand the app and run it | [Project overview](../README.md) |
-| See what works and what remains | [Capability matrix](planning/CAPABILITY_MATRIX.md) |
-| Pick up active contributor work | [To Do Next](planning/TO_DO_NEXT.md) |
-| Propose future product work | [Future features](planning/FUTURE_FEATURES.md) |
-| Contribute changes | [Contributor guide](../CONTRIBUTING.md) |
-| Report a security issue | [Security policy](../SECURITY.md) |
+| Need | Start here |
+|---|---|
+| Understand the project, privacy boundary, or source setup | [README / Start Here](../README.md) |
+| Use Chat, projects, models, Images, Voice, and companions | [User Guide](USER_GUIDE.md) |
+| Understand the renderer, Electron, Agent Host, Core, and trust boundaries | [Architecture](ARCHITECTURE.md) |
+| Set up a development environment and select QA checks | [Development & QA](DEVELOPMENT_AND_QA.md) |
+| See tested, partial, planned, and release-gated work | [Roadmap & Status](ROADMAP_AND_STATUS.md) |
 
-## Product planning and design
+## User and feature guides
 
-- [Capability matrix](planning/CAPABILITY_MATRIX.md) — current implementation
-  evidence and limits.
-- [To Do Next](planning/TO_DO_NEXT.md) — active assignments and handoff notes.
-- [Future features](planning/FUTURE_FEATURES.md) — longer-term proposals.
-- [Implementation plans](planning/implementation-plans/README.md) — bounded
-  technical approaches; current priority comes from To Do Next.
-- [UI evidence and progress](planning/SKAI_PREMIUM_UI_PROGRESS.md) — visual
-  acceptance notes and remaining review.
-- [UI reference guide](planning/UI_REFERENCE_GUIDE.md) — product direction and
-  the supplied reference screenshots.
-
-## User guides
-
-- [Conversation import](guides/CONVERSATION_IMPORT.md) — preview and safely
-  merge portable or legacy JSON chat archives.
-- [Model library](guides/MODEL_LIBRARY.md) — local model discovery, install,
-  selection, and compatibility.
-- [Local image generation](guides/LOCAL_IMAGE_GENERATION.md) — Diffusers and
-  ComfyUI setup, use, and acceptance limits.
-- [Pets and companions](guides/PETS_AND_COMPANIONS.md) — built-in companions,
-  animation, Workshop, and local concept generation.
-- [Theming](guides/THEMING.md) — themes, palettes, fonts, and appearance.
-- [GitHub integration](guides/GITHUB_INTEGRATION.md) — repository connection,
+- [Conversation Import](guides/CONVERSATION_IMPORT.md) — preview and merge
+  portable or legacy JSON chat archives.
+- [GitHub Integration](guides/GITHUB_INTEGRATION.md) — repository connection,
   credentials, and guarded Git workflows.
-- [Theme schema](theme.schema.json) — machine-readable format for custom themes.
+- [Local Image Generation](guides/LOCAL_IMAGE_GENERATION.md) — Diffusers and
+  ComfyUI setup, use, and acceptance limits.
+- [Model Library](guides/MODEL_LIBRARY.md) — local discovery, install,
+  selection, and compatibility.
+- [Pets and Companions](guides/PETS_AND_COMPANIONS.md) — built-in companions,
+  Workshop behavior, and local concept generation.
+- [Theming](guides/THEMING.md) — themes, palettes, fonts, and appearance.
+- [Theme schema](theme.schema.json) — machine-readable custom theme format.
+
+## Status and evidence
+
+- [Capability Matrix](planning/CAPABILITY_MATRIX.md) — current per-area status,
+  supporting checks, and limits.
+- [Acceptance Evidence](operations/ACCEPTANCE_EVIDENCE.md) — test record
+  structure and preserved workflow evidence.
+- [Release Readiness](operations/RELEASE_READINESS.md) — version-specific
+  release evidence and blockers.
+- [Release Guide](operations/RELEASING.md) — packaging, metadata, signing, and
+  publication process.
+- [Windows Installer](operations/WINDOWS_INSTALLER.md) and
+  [Rolling Updates](operations/ROLLING_UPDATES.md) — platform lifecycle details.
+- [Feature Backtest](operations/backtesting/feature-backtest.md) — environment
+  dependent acceptance cases.
 
 ## Engineering references
 
-- [Architecture](engineering/ARCHITECTURE.md) — Electron, renderer, preload,
-  Agent Host, and Core boundaries.
-- [Electron runtime](engineering/ELECTRON_DEFAULT_RUNTIME.md) — supported
-  desktop runtime, commands, and CI.
-- [Voice architecture](engineering/ELECTRON_CSHARP_VOICE_ARCHITECTURE.md) —
-  local dictation, speech output, and hands-free session boundaries.
-- [Integrations inventory](engineering/INTEGRATIONS.md) — local runtimes,
-  Marketplace sources, storage, and external connections.
-- [Agent Host guide](../services/agent-host/README.md) — protocol and host
-  development notes.
-- [AirLLM runtime guide](../services/airllm/README.md) — optional local runtime.
+- [Codebase Structure](codebase/STRUCTURE.md), [Technology Stack](codebase/STACK.md),
+  [Testing Patterns](codebase/TESTING.md), and [Conventions](codebase/CONVENTIONS.md).
+- [Electron default runtime](engineering/ELECTRON_DEFAULT_RUNTIME.md) — supported
+  desktop shell, commands, and CI.
+- [Electron/C# Voice Architecture](engineering/ELECTRON_CSHARP_VOICE_ARCHITECTURE.md)
+  — local speech and Voice Mode boundaries.
+- [Integrations inventory](engineering/INTEGRATIONS.md) and
+  [model/web capabilities](integrations/model-and-web-capabilities.md).
+- [Agent Host README](../services/agent-host/README.md) and
+  [optional AirLLM runtime](../services/airllm/README.md).
 
-## Operations and releases
+## Proposals, design, and history
 
-- [Release readiness](operations/RELEASE_READINESS.md) — current release
-  evidence and blockers.
-- [Production readiness gaps](operations/PRODUCTION_READINESS_GAPS.md) —
-  platform, accessibility, and operational gaps.
-- [Release guide](operations/RELEASING.md) — artifact, signing, and publication
-  process.
-- [In-app updates](operations/ROLLING_UPDATES.md) — update checks, downloads,
-  and verification behavior.
-- [Windows installer](operations/WINDOWS_INSTALLER.md) — installer setup and
-  lifecycle evidence.
-- [Feature backtest](operations/backtesting/feature-backtest.md) — workflow
-  acceptance evidence and environment-dependent checks.
-- [GitHub Pages](operations/GITHUB_PAGES.md) — public site maintenance and
-  deployment.
-- [Changelog](../CHANGELOG.md) — version history.
+- [Future Features](planning/FUTURE_FEATURES.md) and
+  [Skai Overhaul Opportunities](planning/SKAI_OVERHAUL_OPPORTUNITIES.md) are
+  proposals, not release commitments.
+- [Implementation Plans](planning/implementation-plans/README.md) contain
+  bounded technical approaches.
+- [UI Reference Guide](planning/UI_REFERENCE_GUIDE.md) and
+  [workflow collection](design-review/workflow-collection/README.md) contain
+  research and comparison material.
+- [Research registry](research/REFERENCE_IMPLEMENTATION_REGISTRY.md),
+  [super-app research](research/SUPER_APP_RESEARCH.md), and
+  [Open WebUI research](research/OPEN_WEBUI_RESEARCH.md) are reference notes.
+- [Archive index](archive/README.md) contains historical planning and prototypes.
 
-## Research and archive
-
-- [Super-app research](research/SUPER_APP_RESEARCH.md) — product landscape and
-  architecture notes; not a roadmap commitment.
-- [Open WebUI research](research/OPEN_WEBUI_RESEARCH.md) — design inspiration
-  and license boundary.
-- [Reference implementation registry](research/REFERENCE_IMPLEMENTATION_REGISTRY.md)
-  — patterns and licensing notes for engineering references.
-- [Historical ChatGPT/Codex comparison](archive/research/CHATGPT_CODEX_VS_SKAI_DIFFERENCES.md)
-  — dated comparison; use the capability matrix for current Skai status.
-- [Archived implementation notes](archive/README.md) — completed work logs,
-  superseded plans, and prototypes retained for history.
-
-## Project policies and licensing
+## Policies and licensing
 
 - [Code of Conduct](../CODE_OF_CONDUCT.md)
 - [Accessibility statement](../ACCESSIBILITY.md)
@@ -98,3 +81,19 @@ is a short introduction; this repository is the detailed source of truth.
 - [Modified MIT License](../LICENSE)
 - [Third-party notices](../THIRD_PARTY_NOTICES.md)
 - [Contributor License Agreement](../CONTRIBUTOR_LICENSE_AGREEMENT.md)
+- [Changelog](../CHANGELOG.md)
+
+## Consolidation record — 2026-12-11
+
+- The overlapping `docs/codebase/ARCHITECTURE.md` and
+  `docs/engineering/ARCHITECTURE.md` guides were consolidated into
+  [Architecture](ARCHITECTURE.md). Their implementation references were
+  migrated before the redundant copies were removed.
+- The verbose To Do Next completion ledger moved to
+  [TO_DO_NEXT-2026-12-11](planning/TO_DO_NEXT-2026-12-11.md); the original
+  [To Do Next path](planning/TO_DO_NEXT.md) remains as a short compatibility
+  index.
+- The older [Production Readiness Gaps](operations/PRODUCTION_READINESS_GAPS.md)
+  and [UI Progress](planning/SKAI_PREMIUM_UI_PROGRESS.md) documents are dated
+  evidence snapshots. Use Roadmap & Status and Release Readiness for current
+  status.

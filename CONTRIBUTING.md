@@ -5,9 +5,10 @@ issue or pull request.
 
 ## Before you start
 
-- Check [To Do Next](docs/planning/TO_DO_NEXT.md), the [capability
+- Check [Roadmap & Status](docs/ROADMAP_AND_STATUS.md), the [capability
   matrix](docs/planning/CAPABILITY_MATRIX.md), and [future features](docs/planning/FUTURE_FEATURES.md)
-  to see current plans and avoid duplicate work.
+  to see current plans and avoid duplicate work. Follow [Development & QA](docs/DEVELOPMENT_AND_QA.md)
+  for setup and verification commands.
 - For substantial changes, open an issue first to agree on scope and approach.
 - Keep Skai local-first. Current releases use local model inference. The
   approved provider-gateway plan adds optional user-connected remote routes;
@@ -37,26 +38,15 @@ maintain, and distribute contributions under the project's licensing terms.
 
 ## Development
 
-1. Install Node.js LTS and the .NET SDK version specified by the project files.
-2. Clone the repository and install dependencies with `npm ci`.
-3. Follow the local development instructions in the README.
+1. Install Node.js 24 and the .NET 10 SDK for the checked desktop workflows.
+2. Clone the repository and install desktop dependencies with
+   `npm ci --prefix apps/desktop`.
+3. Follow [Development & QA](docs/DEVELOPMENT_AND_QA.md) to run the desktop
+   and choose checks for your change.
 4. Make a focused change and add or update targeted automated coverage where it
    materially protects behavior.
 
-Run the checks relevant to your change. Common checks include:
-
-```powershell
-npm run check:syntax
-npm run desktop:typecheck
-npm run desktop:build
-```
-
-For native Core changes, run:
-
-```powershell
-dotnet run --project native/SkaiDesktop.Core.Tests/SkaiDesktop.Core.Tests.csproj
-```
-
+Run the checks relevant to your change as described in [Development & QA](docs/DEVELOPMENT_AND_QA.md).
 Do not claim a check passed unless you ran it. If a required runtime, device,
 or platform is unavailable, report that limitation.
 

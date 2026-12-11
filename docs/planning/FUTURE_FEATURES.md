@@ -1,7 +1,8 @@
 # Skai Desktop — Future Features
 
-Longer-term proposals live here. The [active queue](TO_DO_NEXT.md) owns near-term
-work; the [capability matrix](CAPABILITY_MATRIX.md) owns current status. Keep
+Longer-term proposals live here. [Roadmap & Status](../ROADMAP_AND_STATUS.md)
+owns current priorities; the [capability matrix](CAPABILITY_MATRIX.md) owns
+feature evidence and status. Keep
 entries outcome-oriented, split delivery into reviewable slices, and verify
 the user workflow before marking an item complete.
 
@@ -121,8 +122,8 @@ product decisions. A request-size limit does not prove 1M-token execution.
 - [x] Presets bundling prompts, tools, and knowledge. (Bounded local AI presets can bundle user-authored instructions, explicitly marked reference knowledge, and descriptive tool guidance; activation is explicit and tool guidance never grants permissions.)
 - [x] Dynamic variables such as `{{USER_NAME}}` and `{{DATE}}`.
 - [x] Lazy-loaded Markdown instruction-pack skills with `$` mentions. (Built-in and enabled local Markdown skills resolve only when explicitly mentioned in a chat request; instructions are bounded and never grant permissions.)
-- [x] Local model runner support for Ollama and LM Studio. (Loopback discovery, selection, model-library inventory, bounded install/load paths, and Ollama update/removal actions from Marketplace → Installed are implemented. `npm run smoke:marketplace-host` verifies exact curated-tag pull/delete requests through a disposable local runtime and rejects hosted removal; real model download/inference acceptance remains open in `TO_DO_NEXT.md`.)
-- [x] Marketplace model-fit and license guidance. (Model details compare package size with available RAM, report GPU memory only when telemetry exists, mark device fit as advisory, display published license metadata, and prompt users to review the source when license data is absent. Native Model Library acceptance covers license/context metadata, runtime inventory labels, bounded search/install, and resumable ModelScope transfers. Cross-hardware/offload accuracy remains open in `TO_DO_NEXT.md`.)
+- [x] Local model runner support for Ollama and LM Studio. (Loopback discovery, selection, model-library inventory, bounded install/load paths, and Ollama update/removal actions from Marketplace → Installed are implemented. `npm run smoke:marketplace-host` verifies exact curated-tag pull/delete requests through a disposable local runtime and rejects hosted removal; real model download/inference acceptance remains open in [Roadmap & Status](../ROADMAP_AND_STATUS.md).)
+- [x] Marketplace model-fit and license guidance. (Model details compare package size with available RAM, report GPU memory only when telemetry exists, mark device fit as advisory, display published license metadata, and prompt users to review the source when license data is absent. Native Model Library acceptance covers license/context metadata, runtime inventory labels, bounded search/install, and resumable ModelScope transfers. Cross-hardware/offload accuracy remains open in [Roadmap & Status](../ROADMAP_AND_STATUS.md).)
 - [ ] Offline-capable operation.
 - [x] OpenAI-compatible API for local servers. (Loopback-compatible local endpoints are supported. Cloud endpoints and hosted API keys remain unavailable until the provider gateway is implemented.)
 - [ ] Plugin and pipeline framework.

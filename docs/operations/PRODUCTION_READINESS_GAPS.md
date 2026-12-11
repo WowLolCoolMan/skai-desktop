@@ -1,8 +1,13 @@
 # Skai Desktop — Production Readiness Gaps
 
-This is the current release roadmap. It records what remains before Skai
-Desktop can be described as a production-ready Electron desktop application
-and a signed public release. Stable local data and credential identifiers
+> Historical readiness snapshot last updated 2026-12-03. Its release and
+> product status is specific to that audit and is not current. Use
+> [Roadmap & Status](../ROADMAP_AND_STATUS.md) for the checked-in product
+> snapshot and [Release Readiness](RELEASE_READINESS.md) for artifact gates.
+
+This snapshot recorded gaps remaining at the time of its audit before Skai
+Desktop could be described as a production-ready Electron desktop application
+and signed public release. Stable local data and credential identifiers
 remain unchanged across the product rename.
 
 The 2026-12-02 Windows evidence pass is green: 22 staged smoke checks,
@@ -64,7 +69,7 @@ The project is ready to publish only when every P0 item has attached evidence, a
 
 Authoritative detail and historical evidence:
 
-- [Architecture](../engineering/ARCHITECTURE.md)
+- [Architecture](../ARCHITECTURE.md)
 - [Capability matrix](../planning/CAPABILITY_MATRIX.md)
 - [UI reference progress](../planning/SKAI_PREMIUM_UI_PROGRESS.md)
 - [Rolling updates](ROLLING_UPDATES.md)

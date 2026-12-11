@@ -2,7 +2,7 @@
 
 These documents capture technical approaches and acceptance criteria for
 bounded work. They are supporting plans, not a second priority queue: use
-[To Do Next](../TO_DO_NEXT.md) for current assignments and the
+[Roadmap & Status](../../ROADMAP_AND_STATUS.md) for current priorities and the
 [capability matrix](../CAPABILITY_MATRIX.md) for current status. Update or
 archive a plan when scope or implementation changes.
 

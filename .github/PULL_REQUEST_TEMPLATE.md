@@ -4,7 +4,7 @@ Describe the user-visible outcome.
 
 ## Plan and scope
 
-- Related issue or [To Do Next](../docs/planning/TO_DO_NEXT.md) item:
+- Related issue or [Roadmap & Status](../docs/ROADMAP_AND_STATUS.md) item:
 - Agreed approach:
 - Out of scope:
 

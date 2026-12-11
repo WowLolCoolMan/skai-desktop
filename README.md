@@ -13,7 +13,7 @@
 
 Skai Desktop is built for people who want AI to fit their work, instead of reshaping their work around a single chat box. Start with a question, a codebase, a document, or a creative idea. Choose a model, bring in context, work through the task, and stay in control of the result.
 
-> **Try the 0.1.6 testing release:** [Download from GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases/latest). The Windows release is unsigned; production code signing is deferred while the app is in active development. See [release readiness](docs/operations/RELEASE_READINESS.md) for verified status and remaining limits.
+> **Check the latest testing release:** [Open GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases/latest) and review [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) and [Release Readiness](docs/operations/RELEASE_READINESS.md) before installing. The checked-in release evidence is version-specific and may lag the public release page.
 
 ## Why switch to Skai?
 
@@ -42,14 +42,10 @@ See the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) for what has bee
 
 ## What we want to build next
 
-The long-term goal is an AI desktop that can grow with what people want to do: bring their own models, tools, context, and ideas, then move from the first question to a finished result. We are prioritizing useful workflows and trustworthy foundations over feature checklists.
-
-- **Talk to your AI naturally:** improve real-time voice, interruption, local speech, and workflows that combine text, images, audio, and video.
-- **Build and create in one flow:** bring project planning, implementation, checks, previews, and change review together, with useful browser and Python tools as they are ready.
-- **Get more from local models:** broaden runtime support, improve hardware-aware scheduling, and explore local model training and fine-tuning.
-- **Make the workspace yours:** expand reusable personas, voice choices, skills, integrations, and creative workflows while keeping model and tool choices in the user's hands.
-
-These are goals, not release-date promises. Some work is underway; other ideas need design, engineering, and real-world testing. The [future features list](docs/planning/FUTURE_FEATURES.md) tracks proposals, and the [active work queue](docs/planning/TO_DO_NEXT.md) shows near-term work and evidence.
+The [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) page separates current
+capabilities, release gates, and proposals. The [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md)
+tracks evidence and limits; the [future features list](docs/planning/FUTURE_FEATURES.md)
+holds longer-term proposals. Plans are not release-date promises.
 
 ## Help build the AI desktop you want
 
@@ -57,7 +53,7 @@ The best way to back Skai is to try it and tell us what feels useful, confusing,
 
 - [Try the latest release](https://github.com/WowLolCoolMan/skai-desktop/releases/latest)
 - [See current capabilities and gaps](docs/planning/CAPABILITY_MATRIX.md)
-- [Find active work](docs/planning/TO_DO_NEXT.md)
+- [See current status and next gates](docs/ROADMAP_AND_STATUS.md)
 - [Read the contributor guide](CONTRIBUTING.md)
 
 ## License and reference use
@@ -105,7 +101,7 @@ To build and run Skai from source, install:
 - Ollama, LM Studio, or another supported local model runtime for AI responses (optional for interface work)
 
 ```sh
-npm run desktop:install
+npm ci --prefix apps/desktop
 npm run desktop:dev
 ```
 
@@ -142,8 +138,11 @@ docs/                      Guides, plans, release evidence, and research
 ## Documentation
 
 - [Documentation index](docs/README.md) — guides, engineering notes, operations, and research
-- [Capability matrix](docs/planning/CAPABILITY_MATRIX.md) — current features and limits
-- [To Do Next](docs/planning/TO_DO_NEXT.md) — active contributor work
+- [User Guide](docs/USER_GUIDE.md) — Chat, projects, models, and media workflows
+- [Architecture](docs/ARCHITECTURE.md) — application layers and trust boundaries
+- [Development & QA](docs/DEVELOPMENT_AND_QA.md) — setup and verification commands
+- [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) — tested paths, limits, and next gates
+- [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md) — feature evidence and limits
 - [Future features](docs/planning/FUTURE_FEATURES.md) — longer-term proposals
 - [Local model library](docs/guides/MODEL_LIBRARY.md) — supported runtimes and model installation
 - [Local image generation](docs/guides/LOCAL_IMAGE_GENERATION.md) — setup and acceptance boundaries
@@ -160,14 +159,6 @@ contribution terms.
 
 ## Development checks
 
-Run the checks that match your change before opening a pull request:
-
-```sh
-npm run check:syntax
-npm run check:hygiene
-npm run audit:electron-runtime
-npm run audit:local-only
-npm test
-npm run desktop:typecheck
-npm run desktop:build
-```
+Run checks that match your change before opening a pull request. The
+[Development & QA guide](docs/DEVELOPMENT_AND_QA.md) has the verified setup,
+focused smoke commands, and evidence rules.
