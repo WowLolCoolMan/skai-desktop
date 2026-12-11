@@ -161,7 +161,16 @@ export function ChatMessageList({ conversationId, messages, busy, runActivities,
       return;
     }
     if (!stickToLatestRef.current) return;
-    window.requestAnimationFrame(() => { if (messageListRef.current) messageListRef.current.scrollTo({ top: messageListRef.current.scrollHeight, behavior: "smooth" }); });
+    const latestHasDownload = Boolean(messages.at(-1)?.artifacts?.some((artifact) => artifact.kind === "download"));
+    window.requestAnimationFrame(() => {
+      const list = messageListRef.current;
+      if (!list || !stickToLatestRef.current) return;
+      // A compact Coding composer consumes more of the viewport than ordinary
+      // Chat. Snap only for a completed downloadable artifact so its control
+      // clears the composer; preserve manual scroll when the reader moved away.
+      if (latestHasDownload) list.scrollTop = list.scrollHeight;
+      else list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+    });
   }, [conversationId, latestContent, messages.length, busy]);
 
   const jumpToLatest = () => {

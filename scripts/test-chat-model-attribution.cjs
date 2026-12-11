@@ -15,12 +15,18 @@ const requestStart = hook.indexOf('response = await request("chat.complete"', at
 assert.ok(sendStart >= 0 && attributionStart > sendStart && requestStart > attributionStart, "reply attribution is snapshotted before the asynchronous request");
 assert.match(hook.slice(attributionStart, requestStart), /model: responseModel/);
 assert.match(hook, /content: streamedText, createdAtUtc: assistantCreatedAtUtc, \.\.\.responseAttribution/);
-assert.match(hook, /content: \(response\.result as \{ content: string \}\)\.content, createdAtUtc: assistantCreatedAtUtc, \.\.\.responseAttribution/);
+assert.match(hook, /responseRouteAttribution\(responseResult, responseModel, provider/);
+assert.match(hook, /requestedModelProvider: requestedProvider/);
+assert.match(hook, /modelFallback = response\.fallback === true/);
 assert.match(bubble, /message\.modelDisplayName \|\| message\.model \|\| "Model not recorded"/);
+assert.match(bubble, /Used \{message\.modelProvider/);
+assert.match(bubble, /requested \{message\.requestedModelProvider/);
 assert.match(bubble, /visibleModels\.filter\(\(item\) => !message\.model \|\| item\.model !== message\.model\)/, "legacy messages without attribution should not imply the selected model");
-assert.match(chatPage, /snapshotMessages = messages\.map\(\(message\) => \(\{ role: message\.role, content: message\.content, createdAtUtc: message\.createdAtUtc, model: message\.model, modelDisplayName: message\.modelDisplayName, modelProvider: message\.modelProvider \}\)\)/, "conversation checkpoints preserve the reply attribution");
+assert.match(chatPage, /snapshotMessages = messages\.map\(\(message\) => \(\{[\s\S]*modelProvider: message\.modelProvider[\s\S]*\}\)\)/, "conversation checkpoints preserve the reply attribution despite optional payload fields");
 assert.match(hook, /originalModel: originalResponse\.model \?\? model/, "retry branches preserve the source reply's model");
 assert.match(messageModel, /ModelDisplayName/);
+assert.match(messageModel, /RequestedModelProvider/);
+assert.match(messageModel, /ModelFallback/);
 assert.match(messageModel, /new\(Role, content, Attachments\?\.ToList\(\)\)/, "local attribution must not be sent as model context");
 
 // Failed-send recovery belongs to the concrete thread, not merely the
@@ -91,7 +97,7 @@ assert.ok(forkStart >= 0 && newChatStart > forkStart, "fork operation source is 
 assert.match(forkSource, /const operationGeneration = \+\+chatGenerationRef\.current;/);
 assert.match(forkSource, /const operationConversationId = conversationId;/);
 assert.match(forkSource, /const isCurrentOperation = \(\) => chatGenerationRef\.current === operationGeneration && conversationId === operationConversationId;/);
-assert.match(forkSource, /if \(isCurrentOperation\(\)\) \{\s*setConversationId\(result\.id\);/);
+assert.match(forkSource, /if \(isCurrentOperation\(\)\) \{\s*conversationIdRef\.current = result\.id;\s*setConversationId\(result\.id\);/);
 assert.match(forkSource, /else if \(isCurrentOperation\(\)\) onError/);
 
 // Checkpoint restore is asynchronous too. If the user selects another thread
@@ -126,14 +132,17 @@ assert.match(modeSource, /if \(isCurrentOperation\(\)\) onError/);
 // change the attribution captured for the already-running response.
 let selectedModel = "local/old";
 const sentModel = selectedModel;
-const responseAttribution = Object.freeze({ model: sentModel, modelDisplayName: "Old Local Model", modelProvider: "Ollama" });
+const responseAttribution = Object.freeze({ model: sentModel, modelDisplayName: "AirLLM · local/old", modelProvider: "AirLLM", requestedModel: sentModel, requestedModelProvider: "Ollama", modelFallback: true });
 const requestFinishedLater = new Promise((resolve) => setTimeout(() => resolve({ content: "old-model response" }), 0));
 selectedModel = "cloud/new";
 requestFinishedLater.then((result) => {
   const renderedReply = { ...result, ...responseAttribution };
   assert.equal(selectedModel, "cloud/new");
   assert.equal(renderedReply.model, "local/old");
-  assert.equal(renderedReply.modelDisplayName, "Old Local Model");
+  assert.equal(renderedReply.modelDisplayName, "AirLLM · local/old");
+  assert.equal(renderedReply.modelProvider, "AirLLM");
+  assert.equal(renderedReply.requestedModelProvider, "Ollama");
+  assert.equal(renderedReply.modelFallback, true);
   const legacyMessage = {};
   assert.equal(legacyMessage.modelDisplayName || legacyMessage.model || "Model not recorded", "Model not recorded");
   console.log("Chat running-request model attribution contract passed.");

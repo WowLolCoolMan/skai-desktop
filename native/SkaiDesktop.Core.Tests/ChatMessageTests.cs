@@ -42,6 +42,16 @@ internal static class ChatMessageTests
         var modelTextMessage = new ChatMessage("user", "Review this", [new ChatAttachment("notes.md", "private note")], [new ChatSource("Docs", "https://example.org", "A snippet")]).ForModel("Review this");
         Check(modelTextMessage.Attachments is [{ IsImage: false }] && modelTextMessage.Sources is null,
             "model messages preserve content attachments for provider prompt construction while stripping web source metadata");
+        var fallbackMessage = new ChatMessage("assistant", "Fallback reply", CreatedAtUtc: DateTimeOffset.UtcNow,
+            Model: "local/model-a", ModelDisplayName: "AirLLM · local/model-a", ModelProvider: "AirLLM",
+            RequestedModel: "local/model-a", RequestedModelProvider: "Ollama", ModelFallback: true);
+        var jsonOptions = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        var persistedFallback = System.Text.Json.JsonSerializer.Deserialize<ChatMessage>(System.Text.Json.JsonSerializer.Serialize(fallbackMessage, jsonOptions), jsonOptions);
+        Check(persistedFallback?.ModelProvider == "AirLLM" && persistedFallback.RequestedModelProvider == "Ollama" && persistedFallback.ModelFallback,
+            "conversation serialization preserves actual and requested model routes for fallback replies");
+        var fallbackForModel = persistedFallback!.ForModel(persistedFallback.Content);
+        Check(fallbackForModel.Model is null && fallbackForModel.ModelProvider is null && fallbackForModel.RequestedModelProvider is null,
+            "actual and requested route metadata stays out of provider context");
         var attributedReply = new ChatMessage("assistant", "Reply from the original model", Model: "local/old", ModelDisplayName: "Old Local Model", ModelProvider: "Ollama");
         var serializedReply = JsonSerializer.Serialize(attributedReply, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         var restoredReply = JsonSerializer.Deserialize<ChatMessage>(serializedReply, new JsonSerializerOptions(JsonSerializerDefaults.Web));

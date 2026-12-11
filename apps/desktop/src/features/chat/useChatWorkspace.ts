@@ -49,6 +49,23 @@ type ChatWorkspaceOptions = {
 };
 
 export type ChatResponseMode = "think" | "coding" | "security";
+
+function responseRouteAttribution(result: unknown, requestedModel: string, requestedProvider: string, requestedDisplayName: string | null | undefined) {
+  const response = result && typeof result === "object" ? result as { model?: unknown; provider?: unknown; fallback?: unknown } : {};
+  const actualModel = typeof response.model === "string" && response.model.trim().length > 0 && response.model.length <= 256 ? response.model.trim() : requestedModel;
+  const actualProvider = typeof response.provider === "string" && response.provider.trim().length > 0 && response.provider.length <= 128 ? response.provider.trim() : requestedProvider;
+  const modelFallback = response.fallback === true;
+  const routeChanged = modelFallback || actualModel !== requestedModel || actualProvider.toLowerCase() !== requestedProvider.toLowerCase();
+  return {
+    model: actualModel,
+    modelDisplayName: actualProvider.toLowerCase() !== requestedProvider.toLowerCase() ? `${actualProvider} · ${actualModel}` : requestedDisplayName || actualModel,
+    modelProvider: actualProvider,
+    requestedModel,
+    requestedModelProvider: requestedProvider,
+    ...(routeChanged ? { modelFallback } : {}),
+  };
+}
+
 export type ConversationImportPreview = {
   fileName: string;
   content: string;
@@ -545,7 +562,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       if (isCurrentOperation()) setBusy(false);
       return false;
     }
-    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: assistantCreatedAtUtc, ...responseAttribution }];
+    const responseResult = response.result as { content: string; model?: string; provider?: string; fallback?: boolean };
+    const completed = [...next, { role: "assistant" as const, content: responseResult.content, createdAtUtc: assistantCreatedAtUtc, ...responseRouteAttribution(responseResult, responseModel, provider, responseModel === model ? modelMetadata?.displayName : responseModel) }];
     updateRunActivity(activityScope, { type: "finish", operationId, status: "completed" });
     if (isCurrentOperation()) setMessages(completed);
     else if (conversationIdRef.current === operationConversationId && messagesRef.current.length === next.length && messagesRef.current.every((message, index) => message === next[index])) setMessages(completed);
@@ -707,7 +725,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       }
       return;
     }
-    const completed = [...prefix, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model: retryModel, modelDisplayName: modelOverride?.displayName || (retryModel === model ? modelMetadata?.displayName : null) || retryModel, modelProvider: retryProvider }];
+    const retryResult = response.result as { content: string; model?: string; provider?: string; fallback?: boolean };
+    const completed = [...prefix, { role: "assistant" as const, content: retryResult.content, createdAtUtc: new Date().toISOString(), ...responseRouteAttribution(retryResult, retryModel, retryProvider, modelOverride?.displayName || (retryModel === model ? modelMetadata?.displayName : undefined)) }];
     const savedConversationId = await saveConversation(completed, operationConversationId, retryModel, { modelProvider: retryProvider, modelSizeBytes: modelOverride?.sizeBytes ?? modelMetadata?.sizeBytes, modelContextLength: retryContextLength }, isCurrentOperation);
     if (isCurrentOperation()) {
       setMessages(completed);
@@ -758,7 +777,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       }
       return false;
     }
-    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model, modelDisplayName: modelMetadata?.displayName || model, modelProvider: provider }];
+    const editResult = response.result as { content: string; model?: string; provider?: string; fallback?: boolean };
+    const completed = [...next, { role: "assistant" as const, content: editResult.content, createdAtUtc: new Date().toISOString(), ...responseRouteAttribution(editResult, model, provider, modelMetadata?.displayName) }];
     await saveConversation(completed, operationConversationId, undefined, {}, isCurrentOperation);
     if (isCurrentOperation()) {
       setMessages(completed);

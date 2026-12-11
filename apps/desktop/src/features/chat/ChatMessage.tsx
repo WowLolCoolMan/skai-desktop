@@ -38,6 +38,9 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
   const hasLongContent = message.content.length > 6000;
   const messageTimestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? new Date(message.createdAtUtc) : null;
   const messageModelLabel = message.modelDisplayName || message.model || "Model not recorded";
+  const routeChanged = message.role === "assistant" && (message.modelFallback === true
+    || Boolean(message.modelProvider && message.requestedModelProvider && message.modelProvider.toLowerCase() !== message.requestedModelProvider.toLowerCase())
+    || Boolean(message.model && message.requestedModel && message.model !== message.requestedModel));
   const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && !isAirLlmModelId(item.model)), [airLlmReady, models]);
 
   const downloadArtifact = async (artifact: ChatArtifact) => {
@@ -73,7 +76,7 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
   };
 
   return <article id={messageId} className={`message-bubble chat-message ${message.role}`}>
-    <div className="message-meta"><span>{message.role === "user" ? "You" : messageModelLabel}</span>{messageTimestamp && <time className="message-timestamp" dateTime={message.createdAtUtc} title={messageTimestamp.toLocaleString()}>{messageTimestamp.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}<div className="message-actions">
+    <div className="message-meta"><span>{message.role === "user" ? "You" : messageModelLabel}</span>{routeChanged && <small className="message-route-attribution">Used {message.modelProvider || "provider not reported"}{message.modelFallback ? " fallback" : ""} · requested {message.requestedModelProvider || "previous route"}{message.requestedModel ? ` / ${message.requestedModel}` : ""}</small>}{messageTimestamp && <time className="message-timestamp" dateTime={message.createdAtUtc} title={messageTimestamp.toLocaleString()}>{messageTimestamp.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}<div className="message-actions">
       <Button variant="ghost" onClick={() => onCopy(message.content, index)}>{copied ? "Copied" : "Copy"}</Button>
       <Button variant="ghost" type="button" title="Copy link to this message" onClick={() => { const url = new URL(window.location.href); url.hash = messageId; const copy = navigator.clipboard?.writeText; if (!copy) { window.location.hash = messageId; return; } void copy.call(navigator.clipboard, url.toString()).then(() => { setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 1500); }).catch(() => { window.location.hash = messageId; }); }}>{linkCopied ? "Link copied" : "Copy link"}</Button>
       {message.role === "user" && <Button variant="ghost" disabled={busy || !conversationId || saving} onClick={() => { setDraft(message.content); setEditAttachments(message.attachments ?? []); setEditing(true); }}>Edit</Button>}

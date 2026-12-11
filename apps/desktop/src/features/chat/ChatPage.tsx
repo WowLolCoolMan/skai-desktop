@@ -375,7 +375,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
   };
   const createCheckpoint = () => {
     if (!conversationId || messages.length === 0) return;
-    const snapshotMessages = messages.map((message) => ({ role: message.role, content: message.content, attachments: message.attachments, artifacts: message.artifacts, createdAtUtc: message.createdAtUtc, model: message.model, modelDisplayName: message.modelDisplayName, modelProvider: message.modelProvider }));
+    const snapshotMessages = messages.map((message) => ({ role: message.role, content: message.content, attachments: message.attachments, artifacts: message.artifacts, createdAtUtc: message.createdAtUtc, model: message.model, modelDisplayName: message.modelDisplayName, modelProvider: message.modelProvider, requestedModel: message.requestedModel, requestedModelProvider: message.requestedModelProvider, modelFallback: message.modelFallback }));
     const checkpoint: ConversationCheckpoint = {
       id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
       label: checkpointLabelDraft.trim().slice(0, 120) || "Before next change",
