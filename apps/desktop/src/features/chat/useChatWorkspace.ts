@@ -386,7 +386,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const handleSpeechStopped = () => { speechCancelled = true; };
     if (speakReply) window.addEventListener("skai:voice-playback-stopped", handleSpeechStopped);
     const unsubscribe = window.skaiAgent.onProgress?.(({ channel, delta, reset, activityType, text: activityText }) => {
-      if (channel !== progressChannel) return;
+      if (channel !== progressChannel || !isCurrentOperation()) return;
       if (reset) {
         streamedText = "";
         speechBuffer = "";
@@ -419,6 +419,13 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     } finally {
       unsubscribe?.();
       if (activeChatOperationId.current?.id === operationId) activeChatOperationId.current = null;
+    }
+    // A stop or thread change invalidates this operation. A provider can race
+    // cancellation and still return a final success; never let that stale
+    // response overwrite the stopped activity or append into a newer turn.
+    if (!isCurrentOperation()) {
+      if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
+      return false;
     }
     if (!response.ok) {
       const message = formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
@@ -463,11 +470,14 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const activeOperation = activeChatOperationId.current;
     if (!activeOperation || activeOperation.generation !== chatGenerationRef.current) return false;
     const operationId = activeOperation.id;
+    const cancelGeneration = ++chatGenerationRef.current;
+    activeChatOperationId.current = null;
+    setBusy(false);
     updateRunActivity(activeOperation.activityScope, { type: "finish", operationId, status: "stopped" });
     stopNativeSpeech();
     const response = await request("chat.cancel", { operationId });
+    if (chatGenerationRef.current !== cancelGeneration) return false;
     if (!response.ok) { onError(response.error?.message ?? "The local reply could not be stopped."); return false; }
-    setBusy(false);
     onError(null);
     return Boolean((response.result as { cancelled?: boolean } | undefined)?.cancelled);
   };
