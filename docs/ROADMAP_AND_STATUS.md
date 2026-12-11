@@ -33,7 +33,7 @@ listed checks and environments.
 | Electron shell, navigation, settings | Working | Packaged route, accessibility, overflow, and theme matrices exist; manual visual review and native Linux acceptance remain incomplete. |
 | Local Chat and model discovery | Working | Local conversations, model discovery, and several attachment paths have focused evidence. Some audio, OCR, multimodal timestamp, and broader hardware cases remain open. |
 | Projects and Coding Agent | Partial | Project-linked threads, editor, review, undo, and guarded commands exist. External harnesses, some GitHub states, compact/platform acceptance, and parallel capacity remain limited. |
-| Images and local media | Partial | Local workflows, saved history, cancellation, and missing-runtime recovery are covered. Live ComfyUI, more hardware, and other runtime-specific paths remain to be accepted. |
+| Images and local media | Partial | Local workflows, saved history, cancellation, and missing-runtime recovery are covered. Optional 3D GLB generation and SkinTokens rigging require separately configured local runtimes and assets; live ComfyUI, 3D, and broader hardware acceptance remain open. |
 | Voice and personas | Partial | Local voice engines, speech input/output paths, personas, and Companion surfaces exist. Live device, speech quality, call, and platform behavior still need acceptance. |
 | Terminal, schedules, and integrations | Partial | Local surfaces and focused host tests exist; event dispatch, failure combinations, external-service states, and cross-platform coverage remain incomplete. |
 | Hosted model inference | Planned | It is not available in the checked-in release. Skai does not silently fall back from a local model to a hosted provider. |
@@ -77,6 +77,7 @@ for feature status, and exact acceptance records for tested behavior.
 - [Changelog](../CHANGELOG.md) records versioned changes; an entry alone does
   not prove publication.
 
-The large historical work ledger now lives at
-[TO_DO_NEXT-2026-12-11](planning/TO_DO_NEXT-2026-12-11.md). The short
-[To Do Next index](planning/TO_DO_NEXT.md) points here for current status.
+There is no separate live task queue in this snapshot. Use this page for
+current priorities and release gates, the [Capability Matrix](planning/CAPABILITY_MATRIX.md)
+for feature evidence, and [Future Features](planning/FUTURE_FEATURES.md) for
+longer-term proposals. Earlier task-ledger contents remain in Git history.

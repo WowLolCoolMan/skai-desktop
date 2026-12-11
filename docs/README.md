@@ -89,10 +89,10 @@ is a short introduction.
   `docs/engineering/ARCHITECTURE.md` guides were consolidated into
   [Architecture](ARCHITECTURE.md). Their implementation references were
   migrated before the redundant copies were removed.
-- The verbose To Do Next completion ledger moved to
-  [TO_DO_NEXT-2026-12-11](planning/TO_DO_NEXT-2026-12-11.md); the original
-  [To Do Next path](planning/TO_DO_NEXT.md) remains as a short compatibility
-  index.
+- The long To Do Next ledger and short compatibility file were removed from
+  the current documentation tree. Their history remains in Git; use
+  [Roadmap & Status](ROADMAP_AND_STATUS.md) for current priorities and the
+  [Capability Matrix](planning/CAPABILITY_MATRIX.md) for feature evidence.
 - The older [Production Readiness Gaps](operations/PRODUCTION_READINESS_GAPS.md)
   and [UI Progress](planning/SKAI_PREMIUM_UI_PROGRESS.md) documents are dated
   evidence snapshots. Use Roadmap & Status and Release Readiness for current
