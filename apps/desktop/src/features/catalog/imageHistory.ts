@@ -1,4 +1,5 @@
 export type ImageHistoryEntry = {
+  id?: string;
   url: string;
   fileName: string;
   createdAt: string;
@@ -15,6 +16,8 @@ export type ImageHistoryEntry = {
   operationId?: string;
   /** Digest of generated inline media, verified whenever it is reopened. */
   sha256?: string;
+  availability?: "available" | "unavailable";
+  unavailableReason?: string;
 };
 
 const databaseName = "skai-image-history";
@@ -25,12 +28,17 @@ const maxStoredCharacters = 32 * 1024 * 1024;
 const maxImageCharacters = 7_500_000;
 
 function decodeGeneratedMedia(entry: ImageHistoryEntry): Uint8Array | null {
-  if (!entry.operationId) return null;
-  if (entry.operationId.length > 128 || entry.operationId.trim() !== entry.operationId || /[\u0000-\u001f\u007f]/.test(entry.operationId))
+  if (entry.operationId && (entry.operationId.length > 128 || entry.operationId.trim() !== entry.operationId || /[\u0000-\u001f\u007f]/.test(entry.operationId)))
     throw new Error("The generated media operation ID is invalid.");
   // Audio history remains compatible with existing inline outputs; this bounded
   // durability check is specifically for the image/video outputs from ComfyUI.
   if (entry.mediaType === "audio") return null;
+  if (!entry.operationId) {
+    try {
+      const parsed = new URL(entry.url);
+      if (entry.provider === "comfyui" && ["127.0.0.1", "localhost", "[::1]"].includes(parsed.hostname)) return null;
+    } catch { /* Embedded historical output is validated below. */ }
+  }
   const match = /^data:(image\/(?:png|jpeg)|video\/(?:mp4|webm|quicktime));base64,([A-Za-z0-9+/]*={0,2})$/i.exec(entry.url);
   if (!match) throw new Error("Generated media must be embedded locally before it can be saved to history.");
   const declaredType = match[1].toLowerCase();
@@ -53,11 +61,33 @@ function decodeGeneratedMedia(entry: ImageHistoryEntry): Uint8Array | null {
 
 async function verifyGeneratedMedia(entry: ImageHistoryEntry): Promise<ImageHistoryEntry> {
   const bytes = decodeGeneratedMedia(entry);
-  if (!bytes) return entry;
+  if (!bytes) return { ...entry, availability: "available", unavailableReason: undefined };
   const digest = await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes).buffer as ArrayBuffer);
   const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   if (entry.sha256 && entry.sha256.toLowerCase() !== sha256) throw new Error(`The saved ${entry.fileName} content failed its SHA-256 check.`);
-  return { ...entry, sha256 };
+  return { ...entry, sha256, availability: "available", unavailableReason: undefined };
+}
+
+function unavailableHistoryRecord(value: unknown, index: number): ImageHistoryEntry & { id: string } {
+  const record = value && typeof value === "object" ? value as Partial<ImageHistoryEntry> : {};
+  const fileName = typeof record.fileName === "string" && record.fileName.trim() ? record.fileName.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 260) : "Unavailable generated output";
+  const createdAt = typeof record.createdAt === "string" && Number.isFinite(Date.parse(record.createdAt)) ? record.createdAt.slice(0, 40) : new Date(0).toISOString();
+  const provider = record.provider === "diffusers" ? "diffusers" : "comfyui";
+  const mediaType = record.mediaType === "video" || record.mediaType === "audio" ? record.mediaType : "image";
+  const id = typeof record.id === "string" && record.id.length <= 256 ? record.id : `unavailable-history-${index}`;
+  return {
+    id,
+    url: "",
+    fileName,
+    createdAt,
+    provider,
+    prompt: typeof record.prompt === "string" ? record.prompt.slice(0, 2_000) : "",
+    mediaType,
+    operationId: typeof record.operationId === "string" && record.operationId.length <= 128 ? record.operationId : undefined,
+    sha256: typeof record.sha256 === "string" && /^[0-9a-f]{64}$/i.test(record.sha256) ? record.sha256.toLowerCase() : undefined,
+    availability: "unavailable",
+    unavailableReason: "This saved output failed its integrity or format check. It is kept in history without a preview.",
+  };
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -82,7 +112,7 @@ function readAll(store: IDBObjectStore): Promise<Array<ImageHistoryEntry & { id:
   });
 }
 
-/** Read the newest bounded local image history. Broken or unavailable storage is non-fatal. */
+/** Read bounded local history, retaining invalid records as safe, visible unavailable entries. */
 export async function loadImageHistory(): Promise<ImageHistoryEntry[]> {
   try {
     const database = await openDatabase();
@@ -90,8 +120,10 @@ export async function loadImageHistory(): Promise<ImageHistoryEntry[]> {
       const transaction = database.transaction(storeName, "readonly");
       const records = await readAll(transaction.objectStore(storeName));
       const verified: Array<ImageHistoryEntry & { id: string }> = [];
-      for (const record of records) {
-        try { verified.push({ ...await verifyGeneratedMedia(record), id: record.id }); } catch { /* Do not reopen corrupted generated media. */ }
+      for (let index = 0; index < records.length; index++) {
+        const record = records[index];
+        try { verified.push({ ...await verifyGeneratedMedia(record), id: record.id }); }
+        catch { verified.push(unavailableHistoryRecord(record, index)); }
       }
       return verified.sort((left, right) => right.createdAt.localeCompare(left.createdAt)).slice(0, maxEntries);
     } finally {
@@ -166,9 +198,18 @@ export async function saveImageHistory(entries: ImageHistoryEntry[]): Promise<vo
       request.onerror = () => reject(request.error ?? new Error("Generated media history could not be read."));
       request.onsuccess = () => {
         const unique = new Map<string, ImageHistoryEntry & { id: string }>();
-        for (const entry of [...(request.result as Array<ImageHistoryEntry & { id: string }>), ...prepared]) {
-          if (!entry.url || entry.url.length > maxImageCharacters || !entry.fileName || !entry.createdAt || (entry.workflow?.length ?? 0) > 1_000_000) continue;
-          const id = entry.operationId ? `${entry.operationId}:${entry.fileName}` : `${entry.createdAt}:${entry.fileName}`;
+        const existing = request.result as Array<ImageHistoryEntry & { id: string }>;
+        for (let index = 0; index < existing.length + prepared.length; index++) {
+          const isExisting = index < existing.length;
+          let entry = isExisting ? existing[index] : prepared[index - existing.length];
+          if (!entry || entry.url.length > maxImageCharacters || !entry.fileName || !entry.createdAt || (entry.workflow?.length ?? 0) > 1_000_000) {
+            if (!isExisting) continue;
+            entry = unavailableHistoryRecord(entry, index);
+          } else if (!entry.url && entry.availability !== "unavailable") {
+            if (!isExisting) continue;
+            entry = unavailableHistoryRecord(entry, index);
+          }
+          const id = entry.id || (entry.operationId ? `${entry.operationId}:${entry.fileName}` : `${entry.createdAt}:${entry.fileName}`);
           unique.set(id, { ...entry, id });
         }
 

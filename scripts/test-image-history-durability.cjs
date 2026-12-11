@@ -57,7 +57,7 @@ async function startBrowser() {
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
   await cdp("Runtime.enable");
   await waitFor(() => evaluate("Boolean(document.body)"), "renderer document");
-  await evaluate("(async () => { window.__imageHistory = await import('/src/features/catalog/imageHistory.ts'); return true; })()");
+  await evaluate("(async () => { window.__imageHistory = await import(new URL('/src/features/catalog/imageHistory.ts',location.origin).href); return true; })()");
 }
 async function stopBrowser() {
   if (!browser) return;
@@ -127,7 +127,20 @@ async function main() {
   assert.ok(reopened.videoWidth > 0 && reopened.videoHeight > 0 && reopened.videoDuration > 0, "saved MP4 must have playable media metadata");
   assert.deepEqual(reopened.records.map((entry) => entry.id).sort(), first.saved.map((entry) => entry.id).sort());
   assert.deepEqual(reopened.records.map((entry) => entry.sha256).sort(), expectedDigests);
-    console.log(JSON.stringify({ status: "PASS", fixtureOnly: true, retryRegenerated: false, providerRequests: 0, saved: first.saved.map(({ id, operationId, fileName, sha256 }) => ({ id, operationId, fileName, sha256 })), reopened }, null, 2));
+  const corruptRecovery = await evaluate(`(async()=>{
+    const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('skai-image-history',1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)});
+    await new Promise((resolve,reject)=>{const tx=db.transaction('outputs','readwrite'),store=tx.objectStore('outputs'),request=store.get('fixture-comfy-op-01:durable.png');request.onsuccess=()=>{const row=request.result;row.url='data:image/png;base64,AAAA';store.put(row)};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});
+    const recovery=await window.__imageHistory.loadImageHistory();const broken=recovery.find(item=>item.fileName==='durable.png');
+    if(!broken||broken.availability!=='unavailable'||broken.url!==''||!broken.unavailableReason)throw new Error('corrupt media was not retained as a safe unavailable record');
+    await window.__imageHistory.saveImageHistory([{operationId:'fixture-comfy-op-03',url:${JSON.stringify(fixtures.png)},fileName:'after-corruption.png',createdAt:new Date().toISOString(),provider:'comfyui',prompt:'valid output after corruption',mediaType:'image'}]);
+    const afterSave=await window.__imageHistory.loadImageHistory();const retained=afterSave.find(item=>item.fileName==='durable.png');
+    if(!retained||retained.availability!=='unavailable'||retained.url!=='')throw new Error('a later history save discarded or exposed the corrupt record');
+    db.close();return{entries:afterSave.map(item=>({fileName:item.fileName,availability:item.availability??'available',hasPreview:Boolean(item.url)})),corruptPreviewUrl:retained.url,keptAcrossNextSave:true};
+  })()`);
+  assert.equal(corruptRecovery.corruptPreviewUrl, "", "corrupt media must never retain a preview URL");
+  assert.equal(corruptRecovery.keptAcrossNextSave, true, "subsequent saves must not silently delete corrupt history records");
+  assert.equal(corruptRecovery.entries.filter((entry) => entry.availability === "unavailable").length, 1);
+  console.log(JSON.stringify({ status: "PASS", fixtureOnly: true, retryRegenerated: false, providerRequests: 0, saved: first.saved.map(({ id, operationId, fileName, sha256 }) => ({ id, operationId, fileName, sha256 })), reopened, corruptRecovery }, null, 2));
   await stopBrowser();
 }
 

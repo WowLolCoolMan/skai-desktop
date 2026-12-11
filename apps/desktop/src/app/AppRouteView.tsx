@@ -105,7 +105,7 @@ export type AppRouteState = {
   imageBusy: boolean;
   imageCancelRequested: boolean;
   imageProgress: string[];
-  generatedImages: Array<{ url: string; fileName: string; mediaType?: "image" | "video" | "audio"; provider?: "comfyui" | "diffusers"; prompt?: string; createdAt?: string; operationId?: string; sha256?: string }>;
+  generatedImages: Array<{ id?: string; url: string; fileName: string; mediaType?: "image" | "video" | "audio"; provider?: "comfyui" | "diffusers"; prompt?: string; createdAt?: string; operationId?: string; sha256?: string; availability?: "available" | "unavailable"; unavailableReason?: string }>;
   imageHistorySaveErrors: Record<string, string>;
   tasks: DesktopTask[];
   harnessAdapters: DesktopHarnessAdapter[];

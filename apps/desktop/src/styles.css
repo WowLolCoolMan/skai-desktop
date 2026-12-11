@@ -3857,11 +3857,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .visuals-audio-output > .nav-icon { width: 42px; height: 42px; color: var(--skai-color-accent); }
 .visuals-audio-output strong { max-width: 100%; overflow-wrap: anywhere; }
 .visuals-audio-output audio { width: 100%; }
-.visuals-output-caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(100%, 900px); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+.visuals-output-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: min(100%, 900px); color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
 .visuals-output-caption > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .visuals-output-caption > div { display: flex; flex: 0 0 auto; gap: 6px; }
 .visuals-output-caption .visuals-history-save-error { flex: 1 1 100%; align-items: center; flex-wrap: wrap; color: var(--skai-color-danger); gap: 8px; }
 .visuals-output-caption .visuals-history-save-error > span { max-width: min(100%, 420px); white-space: normal; overflow-wrap: anywhere; }
+.visuals-output-caption .visuals-history-save-error { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; align-self: stretch; }
+.visuals-output-caption .visuals-history-save-error > button { flex: 0 0 auto; min-width: 100px; max-width: 100%; white-space: nowrap; }
 .visuals-result-details { flex: 0 0 100%; color: var(--skai-color-text-muted); }
 .visuals-result-details > summary { width: fit-content; cursor: pointer; }
 .visuals-result-details dl { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 0; }
