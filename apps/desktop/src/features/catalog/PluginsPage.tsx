@@ -248,7 +248,15 @@ export function PluginsPage({
     setCatalogSection(next);
     setView(next === "Discover" ? "discover" : next === "Models" ? "models" : next === "Image models" ? "imageModels" : next === "Image workflows" ? "imageWorkflows" : next === "Installed" || next === "Updates" ? "updates" : next === "Voices" ? "voices" : "catalog");
     if (!["Installed", "Staff Picks"].includes(next)) {
-      setQuery(nextQuery ?? localStorage.getItem(`skai.marketplace.query.${next.toLowerCase()}`) ?? "");
+      const savedQuery = localStorage.getItem(`skai.marketplace.query.${next.toLowerCase()}`);
+      let restoredQuery = savedQuery ?? "";
+      if (savedQuery !== null) {
+        try {
+          const decoded: unknown = JSON.parse(savedQuery);
+          if (typeof decoded === "string") restoredQuery = decoded;
+        } catch { /* Earlier versions stored plain query text. */ }
+      }
+      setQuery(nextQuery ?? restoredQuery);
       setSelectedId(null);
     }
   };
