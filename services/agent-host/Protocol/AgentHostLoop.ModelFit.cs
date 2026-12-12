@@ -1,7 +1,7 @@
 using System.Text.Json;
 using SkaiDesktop.Core.Services;
 
-namespace ServerRock.AgentHost.Protocol;
+namespace SkaiDesktop.AgentHost.Protocol;
 
 public static partial class AgentHostLoop
 {

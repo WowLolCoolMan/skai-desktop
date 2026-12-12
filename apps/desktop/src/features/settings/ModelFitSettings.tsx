@@ -124,13 +124,13 @@ export function ModelFitSettings(props: Props) {
   const [releasedText, setReleasedText] = useState("");
 
   const refreshQueue = async () => {
-    const response = await window.serverRockAgent?.request("model.fit.queue.list");
+    const response = await window.skaiAgent?.request("model.fit.queue.list");
     if (response?.ok) setQueue((response.result as ModelFitQueueItem[]) ?? []);
     else if (response?.error?.message) setMessage(response.error.message);
   };
 
   const checkFit = async (): Promise<ModelFitPlan | null> => {
-    const response = await window.serverRockAgent?.request("model.fit.capacity");
+    const response = await window.skaiAgent?.request("model.fit.capacity");
     if (!response?.ok) {
       setMessage(response?.error?.message ?? "Local capacity could not be read.");
       return null;
@@ -175,7 +175,7 @@ export function ModelFitSettings(props: Props) {
           reasons: plan.reasons,
         },
       };
-      const response = await window.serverRockAgent?.request("model.fit.queue.enqueue", request as unknown as Record<string, unknown>);
+      const response = await window.skaiAgent?.request("model.fit.queue.enqueue", request as unknown as Record<string, unknown>);
       if (!response?.ok) throw new Error(response?.error?.message ?? "The local queue could not save this work.");
       setTitle("");
       setPayload("");
@@ -189,7 +189,7 @@ export function ModelFitSettings(props: Props) {
   };
 
   const cancel = async (id: string) => {
-    const response = await window.serverRockAgent?.request("model.fit.queue.cancel", { id });
+    const response = await window.skaiAgent?.request("model.fit.queue.cancel", { id });
     if (!response?.ok) setMessage(response?.error?.message ?? "The queued work could not be cancelled.");
     else {
       setMessage("Queued work cancelled.");
@@ -205,7 +205,7 @@ export function ModelFitSettings(props: Props) {
         setMessage("The latest local check is still " + (fresh ? stateLabel(fresh).toLowerCase() : "unavailable") + ". The work remains queued.");
         return;
       }
-      const response = await window.serverRockAgent?.request("model.fit.queue.release", {
+      const response = await window.skaiAgent?.request("model.fit.queue.release", {
         id: item.id,
         fitState: fresh.state,
         endpoint: item.endpoint,
