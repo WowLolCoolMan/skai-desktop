@@ -4,6 +4,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const source = fs.readFileSync(path.join(root, "apps/desktop/src/app/useDesktopWorkspace.ts"), "utf8");
+const requestHelper = fs.readFileSync(path.join(root, "apps/desktop/src/app/modelDiscoveryRequest.ts"), "utf8");
 
 assert.match(source, /const endpointRef = useRef\(endpoint\)/);
 assert.match(source, /const providerRef = useRef\(provider\)/);
@@ -25,7 +26,12 @@ assert.match(block, /const requestId = \+\+modelDiscoveryRequestRef\.current/);
 assert.match(block, /modelDiscoveryRequestRef\.current === requestId/);
 assert.match(block, /providerRef\.current === requestedProvider/);
 assert.match(block, /endpointRef\.current === requestedEndpoint/);
-assert.match(block, /if \(!isCurrentRequest\(\)\) return false/);
+assert.match(block, /if \(!isLocalEndpoint\(endpoint\)\)/);
+assert.match(block, /request: \(\) => request\("models\.list", \{ provider: requestedProvider, endpoint: requestedEndpoint \}\)/);
+assert.match(block, /isCurrent: isCurrentRequest/);
 assert.match(block, /models\.list/);
+assert.match(requestHelper, /if \(!isCurrent\(\)\) return true/);
+assert.match(requestHelper, /catch \(error\)/);
+assert.match(requestHelper, /if \(!isCurrent\(\)\) return true;[\s\S]*onError\(/);
 
 console.log("Model discovery scope contract passed.");

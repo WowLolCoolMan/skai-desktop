@@ -244,7 +244,7 @@ public static partial class AgentHostLoop
             OllamaContextWindowTokens = storedSettings.OllamaContextWindowTokens,
             Temperature = OptionalDouble(request, "temperature") ?? 0.7,
             ResponseJsonSchema = OptionalResponseSchema(request),
-            AirLlmAutoFallbackEnabled = storedSettings.AirLlmAutoFallbackEnabled,
+            AirLlmAutoFallbackEnabled = !BenchmarkExecutionPolicy.Enabled && storedSettings.AirLlmAutoFallbackEnabled,
             AirLlmAllowRemoteCode = storedSettings.AirLlmAllowRemoteCode,
             AirLlmPythonPath = storedSettings.AirLlmPythonPath,
             AirLlmCachePath = storedSettings.AirLlmCachePath,
@@ -257,7 +257,7 @@ public static partial class AgentHostLoop
             settings.OllamaContextWindowTokens,
             OptionalInt(request, "modelContextLength"));
         if (contextMismatch is not null) throw new InvalidOperationException(contextMismatch);
-        if (!documentsOnly && CreateSettingsStore().Load().MemoryInjectionEnabled)
+        if (!BenchmarkExecutionPolicy.Enabled && !documentsOnly && CreateSettingsStore().Load().MemoryInjectionEnabled)
         {
             var memoryContext = MemoryPromptContext.Build(CreateMemoryStore().Load(), true, projectName);
             if (!string.IsNullOrWhiteSpace(memoryContext)) messages.Insert(0, new ChatMessage("system", memoryContext));

@@ -43,7 +43,9 @@ public static partial class AgentHostLoop
     private static readonly object McpClientsGate = new();
     private static readonly object TaskJournalGate = new();
     private static readonly Lazy<OperationJournal> TaskJournal = new(CreateTaskOperationJournal);
-    private static readonly CloudVoiceCredentialStore VoiceCredentials = new();
+    // Credential storage derives a platform profile path in its constructor. Keep it lazy so
+    // the disposable benchmark Host never even resolves the user's credential location.
+    private static readonly Lazy<CloudVoiceCredentialStore> VoiceCredentials = new(() => new());
     private static readonly Dictionary<string, CancellationTokenSource> ActiveChatCancellations = new(StringComparer.Ordinal);
     private static readonly object ActiveChatCancellationsGate = new();
     private static readonly Dictionary<string, GitHubDeviceAuthorization> GitHubDeviceAuthorizations = new(StringComparer.Ordinal);

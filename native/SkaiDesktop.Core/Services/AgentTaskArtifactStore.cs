@@ -53,7 +53,7 @@ public sealed class AgentTaskArtifactStore
         var task = new AgentTaskArtifact
         {
             Title = Normalize(title, MaxTitleCharacters, "task title"),
-            Instruction = Normalize(instruction, MaxInstructionCharacters, "task instruction"),
+            Instruction = NormalizeMultiline(instruction, MaxInstructionCharacters, "task instruction"),
             ResponseMode = ChatResponseModes.IsValid(responseMode) ? responseMode : throw new ArgumentException("The response mode is invalid.", nameof(responseMode)),
             Environment = NormalizeEnvironment(environment),
             Model = NormalizeOptional(model, 512, "model"),
@@ -476,7 +476,7 @@ public sealed class AgentTaskArtifactStore
         foreach (var task in tasks)
         {
             Normalize(task.Title, MaxTitleCharacters, "task title");
-            Normalize(task.Instruction, MaxInstructionCharacters, "task instruction");
+            NormalizeMultiline(task.Instruction, MaxInstructionCharacters, "task instruction");
             task.FollowUpInstructions ??= [];
             if (task.FollowUpInstructions.Count > MaxFollowUpInstructions) throw new InvalidDataException("The agent task has too many follow-up instructions.");
             task.FollowUpInstructions = task.FollowUpInstructions.Select(NormalizeFollowUpInstruction).ToList();
@@ -517,6 +517,13 @@ public sealed class AgentTaskArtifactStore
     private static string Normalize(string value, int maxLength, string label)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > maxLength || value.Any(char.IsControl)) throw new ArgumentException($"The {label} is invalid.", label);
+        return value.Trim();
+    }
+
+    private static string NormalizeMultiline(string value, int maxLength, string label)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > maxLength || value.Any(character => char.IsControl(character) && character is not ('\r' or '\n' or '\t')))
+            throw new ArgumentException($"The {label} is invalid.", label);
         return value.Trim();
     }
 

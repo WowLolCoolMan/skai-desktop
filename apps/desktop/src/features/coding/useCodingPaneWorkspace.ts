@@ -53,6 +53,14 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
   const [splitLoadedProjectId, setSplitLoadedProjectId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (window.skaiAgent?.benchmark?.mode) {
+      setPages([{ id: "coding-activity", panel: "activity" }, { id: "coding-preview", panel: "preview" }]);
+      setActivePageId("coding-preview");
+      setIsSplitOpen(true);
+      setLoadedProjectId(paneScopeId);
+      setSplitLoadedProjectId(paneScopeId);
+      return;
+    }
     let restoredPages = DEFAULT_PAGES;
     let legacyEditorPageIds: string[] = [];
     let storedVersion = 0;

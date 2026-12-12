@@ -240,6 +240,60 @@ internal static class ChatProviderTests
             Check(toolRequest.RootElement.GetProperty("think").ValueKind == JsonValueKind.False
                 && toolRequest.RootElement.GetProperty("tools").GetArrayLength() == 1,
                 "Qwen3 native tool requests disable thinking and include bounded tool schemas");
+            Check(!toolRequest.RootElement.GetProperty("options").TryGetProperty("num_ctx", out _),
+                "Ollama native tool requests omit an unset context window instead of sending num_ctx=0");
+        }
+
+        string? qwen4ToolPayload = null;
+        var qwen4ToolProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>
+        {
+            qwen4ToolPayload = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"message\":{\"content\":\"\",\"tool_calls\":[{\"id\":\"call_write\",\"function\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"index.html\",\"content\":\"<!doctype html>\"}}}]}}", Encoding.UTF8, "application/json")
+            };
+        })));
+        var qwen4ToolReply = await qwen4ToolProvider.CompleteOllamaToolChatAsync(
+            new AppSettings { Endpoint = "http://localhost:11434/v1", Model = "hf.co/mradermacher/Qwen4-35B-A3B-heretic-uncensored-i1-GGUF:IQ2_XXS", ModelProvider = "Ollama" },
+            [new OllamaToolChatMessage("system", "Use the provided coding action."), new OllamaToolChatMessage("user", "Create the file.")],
+            [new { type = "function", function = new { name = "write_file", parameters = new { type = "object" } } }],
+            CancellationToken.None,
+            maxTokens: 8192);
+        using (var qwen4ToolRequest = JsonDocument.Parse(qwen4ToolPayload!))
+        {
+            Check(qwen4ToolRequest.RootElement.GetProperty("think").ValueKind == JsonValueKind.False
+                && qwen4ToolRequest.RootElement.GetProperty("options").GetProperty("num_predict").GetInt32() == 8192
+                && !qwen4ToolRequest.RootElement.GetProperty("options").TryGetProperty("num_ctx", out _)
+                && qwen4ToolReply.ToolCalls is [{ Name: "write_file", Id: "call_write" }],
+                "Qwen4 Ollama Coding requests suppress private thinking, preserve the runtime context default, and parse its native file action");
+        }
+        Check(OpenAiCompatibleProvider.IsNativeToolCallFormatFailure(new HttpRequestException(
+                "Ollama returned 500 Internal Server Error. {\"error\":\"llama-server returned invalid tool call arguments for \\\"write_file\\\": unexpected end of JSON input\"}",
+                null,
+                HttpStatusCode.InternalServerError))
+            && !OpenAiCompatibleProvider.IsNativeToolCallFormatFailure(new HttpRequestException("Ollama returned 500 Internal Server Error: model not found", null, HttpStatusCode.InternalServerError))
+            && !OpenAiCompatibleProvider.IsNativeToolCallFormatFailure(new HttpRequestException("Ollama returned 400 Bad Request: invalid tool call arguments", null, HttpStatusCode.BadRequest)),
+            "only Ollama's native tool-argument parser error qualifies for same-model JSON-action fallback");
+
+        string? defaultContextStreamPayload = null;
+        var defaultContextStream = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>
+        {
+            Check(request.RequestUri?.AbsolutePath == "/v1/chat/completions", "Ollama chat without a configured context uses the compatible route");
+            defaultContextStreamPayload = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("data: {\"choices\":[{\"delta\":{\"content\":\"ready\"}}]}\n\ndata: [DONE]\n\n", Encoding.UTF8, "text/event-stream")
+            };
+        })));
+        await defaultContextStream.StreamChatAsync(
+            new AppSettings { Endpoint = "http://localhost:11434", Model = "qwen4-local", ModelProvider = "Ollama" },
+            [new ChatMessage("user", "Check the default context behavior")], _ => { }, CancellationToken.None, maxTokens: 8192);
+        using (var defaultContextRequest = JsonDocument.Parse(defaultContextStreamPayload!))
+        {
+            Check(!defaultContextRequest.RootElement.TryGetProperty("options", out _),
+                "Ollama chat without an explicit context uses compatible routing without a zero context option");
+            Check(defaultContextRequest.RootElement.GetProperty("max_tokens").GetInt32() == 8192,
+                "bounded Ollama coding output budgets remain intact on the JSON-action fallback route");
         }
 
         string? qwenPayload = null;

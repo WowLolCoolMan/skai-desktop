@@ -9,7 +9,13 @@ using SkaiDesktop.Core.Infrastructure;
 
 namespace SkaiDesktop.Core.Services;
 
-public sealed record ComfyGeneratedImage(Uri Url, string FileName, string MediaType = "image", byte[]? Content = null);
+public sealed record ComfyGeneratedImage(Uri Url, string FileName, string MediaType = "image", byte[]? Content = null, string? ContentType = null)
+{
+    /// <summary>Returns a bounded, self-contained preview when one was captured; otherwise the loopback ComfyUI URL.</summary>
+    public string PreviewUrl => Content is not null && ContentType is not null
+        ? $"data:{ContentType};base64,{Convert.ToBase64String(Content)}"
+        : Url.ToString();
+}
 
 /// <summary>Queues an explicitly configured workflow on a local ComfyUI server.</summary>
 public sealed class ComfyImageProvider(HttpClient? httpClient = null)
@@ -17,6 +23,9 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
     private const int MaxWorkflowCharacters = 1_000_000;
     private const int MaxPromptCharacters = 8_000;
     private const int MaxGlbBytes = 100 * 1024 * 1024;
+    // Keep base64 previews comfortably below ImageHistory's per-entry 7.5M-character limit.
+    private const int MaxEmbeddedPreviewBytes = 5 * 1024 * 1024;
+    private const int MaxTotalEmbeddedPreviewBytes = 20 * 1024 * 1024;
     private readonly HttpClient _http = httpClient ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
 
     public async Task<IReadOnlyList<string>> DiscoverCheckpointsAsync(string endpoint, CancellationToken cancellationToken = default)
@@ -47,7 +56,7 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<ComfyGeneratedImage>> GenerateAsync(string endpoint, string workflowTemplate, string prompt, Action<string>? progress = null, CancellationToken cancellationToken = default, string? sourceImageName = null, byte[]? sourceImage = null, bool modelOutputOnly = false)
+    public async Task<IReadOnlyList<ComfyGeneratedImage>> GenerateAsync(string endpoint, string workflowTemplate, string prompt, Action<string>? progress = null, CancellationToken cancellationToken = default, string? sourceImageName = null, byte[]? sourceImage = null, bool modelOutputOnly = false, bool embedPngOutputs = false)
     {
         var root = ValidateEndpoint(endpoint);
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > MaxPromptCharacters)
@@ -112,6 +121,8 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
                 using var history = await BoundedHttpContent.ReadJsonAsync(historyResponse.Content, cancellationToken, "ComfyUI history").ConfigureAwait(false);
                 if (!history.RootElement.TryGetProperty(promptId, out var job) || !job.TryGetProperty("outputs", out var outputs)) continue;
                 var media = new List<ComfyGeneratedImage>();
+                var embeddedPreviewBytes = 0;
+                var unavailableTemporaryOutput = false;
                 foreach (var output in outputs.EnumerateObject())
                 {
                     if (output.Value.ValueKind != JsonValueKind.Object) continue;
@@ -132,11 +143,28 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
                             var query = $"view?filename={Uri.EscapeDataString(file)}&subfolder={Uri.EscapeDataString(subfolder)}&type={Uri.EscapeDataString(type)}";
                             var outputUri = new Uri(root, query);
                             var content = modelOutputOnly ? await ReadValidGlbAsync(outputUri, cancellationToken).ConfigureAwait(false) : null;
-                            media.Add(new ComfyGeneratedImage(outputUri, file, mediaType, content));
+                            var contentType = (string?)null;
+                            var isPngOutput = Path.GetExtension(file).Equals(".png", StringComparison.OrdinalIgnoreCase);
+                            var shouldEmbedPreview = !modelOutputOnly && mediaType is ("image" or "video")
+                                && (type == "temp" || embedPngOutputs && type == "output" && mediaType == "image" && isPngOutput);
+                            if (shouldEmbedPreview)
+                            {
+                                var remainingPreviewBytes = Math.Min(MaxEmbeddedPreviewBytes, MaxTotalEmbeddedPreviewBytes - embeddedPreviewBytes);
+                                (content, contentType) = await TryReadPreviewAsync(outputUri, file, remainingPreviewBytes, cancellationToken).ConfigureAwait(false);
+                                if (content is null && type == "temp")
+                                {
+                                    unavailableTemporaryOutput = true;
+                                    continue;
+                                }
+                                if (content is not null) embeddedPreviewBytes += content.Length;
+                            }
+                            media.Add(new ComfyGeneratedImage(outputUri, file, mediaType, content, contentType));
                         }
                     }
                 }
                 if (media.Count > 0) return media;
+                if (unavailableTemporaryOutput)
+                    throw new InvalidDataException("ComfyUI completed, but its temporary outputs could not be saved as durable previews (unavailable, invalid, larger than 5 MB per-file, or beyond the 20 MB per-job preview limit). Configure the workflow to save outputs permanently or reduce their size.");
                 throw new InvalidOperationException("ComfyUI finished without a supported image, video, or audio output.");
             }
         }
@@ -181,6 +209,54 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
             && BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..12]) == bytes.Length))
             throw new InvalidDataException("ComfyUI returned a GLB file with an invalid header or declared length.");
         return result;
+    }
+
+    private async Task<(byte[]? Content, string? ContentType)> TryReadPreviewAsync(Uri uri, string fileName, int maxBytes, CancellationToken cancellationToken)
+    {
+        if (maxBytes <= 0) return (null, null);
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        var contentType = extension switch
+        {
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webm" => "video/webm",
+            _ => null,
+        };
+        if (contentType is null) return (null, null);
+
+        try
+        {
+            using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength is long length && length > maxBytes) return (null, null);
+            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[32 * 1024];
+            while (true)
+            {
+                var read = await source.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
+                if (read == 0) break;
+                if (buffer.Length + read > maxBytes) return (null, null);
+                buffer.Write(chunk, 0, read);
+            }
+            var bytes = buffer.ToArray();
+            var valid = contentType switch
+            {
+                "image/png" => ChatAttachmentPolicy.HasValidImageSignature(contentType, bytes),
+                "image/jpeg" => ChatAttachmentPolicy.HasValidImageSignature(contentType, bytes),
+                // EBML header magic used by WebM containers.
+                "video/webm" => bytes.Length >= 4 && bytes.AsSpan(0, 4).SequenceEqual(new byte[] { 0x1A, 0x45, 0xDF, 0xA3 }),
+                _ => false,
+            };
+            return valid ? (bytes, contentType) : (null, null);
+        }
+        catch (HttpRequestException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (null, null);
+        }
+        catch (IOException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (null, null);
+        }
     }
 
     private async Task CancelQueuedPromptAsync(Uri root, string promptId)

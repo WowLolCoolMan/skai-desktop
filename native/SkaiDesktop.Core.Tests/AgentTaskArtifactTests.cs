@@ -13,6 +13,10 @@ internal static class AgentTaskArtifactTests
         try
         {
             var store = new AgentTaskArtifactStore(Path.Combine(root, "agent-tasks.json"));
+            var multilineInstruction = "Line one of the task.\nLine two has\ttab spacing.";
+            var multilineTask = store.Create("Multiline task brief", multilineInstruction);
+            Check(multilineTask.Instruction == multilineInstruction && new AgentTaskArtifactStore(Path.Combine(root, "agent-tasks.json")).Get(multilineTask.Id).Instruction == multilineInstruction,
+                "agent task briefs preserve ordinary line breaks and tabs across persistence");
             var first = store.Create("Inspect provider routing", "Review capability preflight evidence.", "researcher", "run-1", responseMode: ChatResponseModes.Security, model: "org/model-8b", modelProvider: "AirLLM", modelSizeBytes: 8L << 30, modelContextLength: 131072, airLlmCompatible: true, gitHubIssueUrl: "https://github.com/skai/example/issues/42/", acceptanceCriteria: "The issue context survives reload.");
             var second = store.Create("Verify the routing change", "Check the result against the first task.", "verifier", dependsOn: [first.Id]);
             var isolated = store.Create("Isolated task", "Keep the main checkout unchanged.", environment: "worktree");

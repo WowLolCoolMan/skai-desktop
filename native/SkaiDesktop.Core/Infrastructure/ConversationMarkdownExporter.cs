@@ -54,14 +54,16 @@ public static class ConversationMarkdownExporter
                     output.AppendLine();
                     output.AppendLine("Attachments:");
                     foreach (var attachment in message.Attachments)
-                        output.Append("- `").Append(attachment.FileName).AppendLine("` (content included in the JSON archive)");
+                        output.Append("- `").Append(attachment.FileName).AppendLine("` (file content omitted from this Markdown export)");
                 }
                 if (message.Sources is { Count: > 0 })
                 {
                     output.AppendLine();
                     output.AppendLine("Sources:");
-                    foreach (var source in message.Sources)
+                    foreach (var source in message.Sources.Where(source => source.Kind != "local"))
                         output.Append("- [").Append(EscapeLinkText(source.Title)).Append("](").Append(source.Url).Append(") — ").AppendLine(source.Snippet);
+                    if (message.Sources.Any(source => source.Kind == "local"))
+                        output.AppendLine("- Local source labels and excerpts are omitted here. Use the individual answer export to opt in to captured excerpts.");
                 }
                 output.AppendLine();
             }

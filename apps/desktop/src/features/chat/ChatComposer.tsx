@@ -41,7 +41,9 @@ type ChatComposerProps = {
   queuedMessages: DesktopQueuedMessage[];
   onDraftChange: (draft: string) => void;
   onSubmit: (selectedToolIds?: string[]) => void;
-  onStop: () => Promise<boolean>;
+  onStop: (stopButton?: HTMLButtonElement) => Promise<boolean>;
+  stopFocusScope?: string | null;
+  stopFocusEpoch?: number;
   onQueueRemove: (index: number) => void;
   onUpdateQueued: (index: number, text: string) => Promise<boolean>;
   onMoveQueued: (fromIndex: number, toIndex: number) => Promise<boolean>;
@@ -109,7 +111,7 @@ function parsePlannedComputerAction(value: Record<string, unknown>): PlannedComp
 
 
 
-export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, airLlmReady = null, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
+export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, stopFocusScope = null, stopFocusEpoch = 0, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, airLlmReady = null, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
   const [commandIndex, setCommandIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [editingQueueIndex, setEditingQueueIndex] = useState<number | null>(null);
@@ -162,6 +164,8 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   const computerStopRef = useRef(false);
   const computerApprovalResolver = useRef<((approved: boolean) => void) | null>(null);
   const draftTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const currentStopFocusScopeRef = useRef({ scope: stopFocusScope, epoch: stopFocusEpoch });
+  currentStopFocusScopeRef.current = { scope: stopFocusScope, epoch: stopFocusEpoch };
   const draftSelectionRef = useRef({ start: draft.length, end: draft.length });
   const attachmentCountRef = useRef(attachments.length);
   const addMenuRef = useRef<HTMLDivElement>(null);
@@ -213,6 +217,29 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     });
   }, [attachments.length]);
   const rememberDraftSelection = (textarea: HTMLTextAreaElement) => { draftSelectionRef.current = { start: textarea.selectionStart, end: textarea.selectionEnd }; };
+  const stopFromComposer = async (stopButton: HTMLButtonElement) => {
+    const originatingScope = currentStopFocusScopeRef.current;
+    let focusMoved = false;
+    const trackFocus = (event: FocusEvent) => {
+      if (event.target !== stopButton && event.target !== document.body && event.target !== document.documentElement) focusMoved = true;
+    };
+    document.addEventListener("focusin", trackFocus, true);
+    let stopped = false;
+    try { stopped = await onStop(stopButton); }
+    finally { document.removeEventListener("focusin", trackFocus, true); }
+    const currentScope = currentStopFocusScopeRef.current;
+    if (!stopped || taskMode || !originatingScope.scope || currentScope.scope !== originatingScope.scope || currentScope.epoch !== originatingScope.epoch || focusMoved) return stopped;
+    const activeElement = document.activeElement;
+    const focusStayedAtStop = activeElement === stopButton || (!stopButton.isConnected && (activeElement === document.body || activeElement === document.documentElement));
+    if (!focusStayedAtStop) return stopped;
+    const openDialog = [...document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]')].some((dialog) => {
+      const style = getComputedStyle(dialog);
+      const rect = dialog.getBoundingClientRect();
+      return !dialog.hidden && style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+    });
+    if (!openDialog) draftTextareaRef.current?.focus({ preventScroll: true });
+    return stopped;
+  };
   const commandMatches = useMemo(() => commandQuery === null ? [] : [...composerCommands, ...workflowPreferences.savedPrompts.map((prompt) => ({ id: prompt.id, label: prompt.name, detail: prompt.prompt.slice(0, 100) || "Saved prompt template", shortcut: `/${prompt.alias}`, prompt: prompt.prompt }))].filter((command) => `${command.label} ${command.detail} ${command.shortcut}`.toLowerCase().includes(commandQuery.toLowerCase())), [commandQuery, workflowPreferences.savedPrompts]);
   const contextMatches = useMemo(() => {
     if (contextQuery === null) return [];
@@ -770,7 +797,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
       </div>
       <div className="composer-action-right">
         {modelControl}
-        {busy && modeLabel !== "Coding" && <button className="composer-tool-button composer-stop-button" type="button" onClick={() => void onStop()} aria-label="Stop local response" title="Stop the active local response"><NavIcon name="stop" /><span className="composer-toolbar-label">Stop</span></button>}
+        {busy && modeLabel !== "Coding" && <button className="composer-tool-button composer-stop-button" type="button" onClick={(event) => void stopFromComposer(event.currentTarget)} aria-label="Stop local response" title="Stop the active local response"><NavIcon name="stop" /><span className="composer-toolbar-label">Stop</span></button>}
         <button className={`composer-tool-button composer-microphone-button${voiceListening ? " is-active" : ""}`} type="button" onClick={toggleVoiceInput} disabled={rewriteBusy || handsFreeActive || audioTranscribing} aria-pressed={voiceListening} aria-label={voiceListening ? "Stop dictation" : "Dictate a message"} title={voiceListening ? "Stop dictation" : "Dictate a message on this device"}><NavIcon name={voiceListening ? "stop" : "microphone"} /><span className="composer-toolbar-label">{voiceListening ? "Stop" : "Dictate"}</span></button>
         {!hasMessageContent ? <button className={`composer-send-button composer-voice-mode-button${handsFreeActive ? " is-active" : ""}`} type="button" disabled={rewriteBusy || (busy && !handsFreeActive) || (voiceListening && !handsFreeActive) || audioTranscribing} onClick={toggleHandsFree} aria-pressed={handsFreeActive} aria-keyshortcuts="Control+Alt+V Meta+Alt+V" aria-label={handsFreeActive ? "End voice mode" : "Start voice mode"} title={handsFreeActive ? "End voice conversation · Ctrl+Alt+V" : busy ? "Voice Mode is available after the response finishes" : "Start a hands-free voice conversation · Ctrl+Alt+V"}><NavIcon name={handsFreeActive ? "stop" : "microphone"} /><span className="composer-toolbar-label">{handsFreeActive ? "End voice" : "Voice"}</span></button> : <button className="composer-send-button" type="button" disabled={rewriteBusy || attachmentProcessingCount > 0 || (documentsOnly && attachments.length === 0)} onClick={() => { onSubmit(selectedToolIds); setOneTurnToolIds([]); }} aria-label={rewriteBusy ? "Rewriting message" : busy ? "Queue message" : "Send message"} title={`${attachmentProcessingCount > 0 ? "Processing attachment…" : rewriteBusy ? "Rewriting…" : busy ? "Queue message" : "Send message"} · ${workflowPreferences.sendBehavior === "enter-sends" ? "Enter" : "Shift+Enter"}`}>{rewriteBusy ? <NavIcon name="stop" /> : <span aria-hidden="true">↑</span>}</button>}
       </div>

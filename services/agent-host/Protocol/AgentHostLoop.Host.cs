@@ -14,6 +14,7 @@ public static partial class AgentHostLoop
     public static async Task RunAsync(Stream input, Stream output, CancellationToken cancellationToken = default)
     {
         using var hostCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        BenchmarkExecutionPolicy.ValidateStartup();
         if (!bool.TryParse(Environment.GetEnvironmentVariable("SKAI_SKIP_LEGACY_DATA_MIGRATION"), out var skipLegacyMigration) || !skipLegacyMigration)
             LegacyDataMigration.MigrateLocalData();
         using var reader = new StreamReader(input);
@@ -24,7 +25,10 @@ public static partial class AgentHostLoop
         // the host as ready; never silently resume or re-run local work.
         var interruptedTasks = CreateTaskStore().ReconcileAfterRestart();
         lock (TaskJournalGate)
+        {
             foreach (var task in interruptedTasks) TaskJournal.Value.ReconcileRunAfterRestart(task.Id);
+            CreateLocalArtifactRunStore().ReconcileAfterRestart();
+        }
         var scheduledDispatcher = Task.Run(() => RunScheduledDispatcherAsync(hostCancellation.Token), hostCancellation.Token);
         CleanupExpiredPersonaConversations();
         CleanupExpiredWorkspaceData();

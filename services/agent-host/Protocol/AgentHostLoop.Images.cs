@@ -91,12 +91,12 @@ public static partial class AgentHostLoop
             sourceImageName = mediaType == "image/png" ? "source.png" : "source.jpg";
         }
         cancellationToken.ThrowIfCancellationRequested();
-        var images = await new ComfyImageProvider().GenerateAsync(endpoint, workflow, prompt, message => { progress = message; reportProgress?.Invoke(message); }, cancellationToken, sourceImageName, sourceImage);
+        var images = await new ComfyImageProvider().GenerateAsync(endpoint, workflow, prompt, message => { progress = message; reportProgress?.Invoke(message); }, cancellationToken, sourceImageName, sourceImage, embedPngOutputs: OptionalBoolean(request, "embedPngOutputs"));
         return new(ProtocolVersion, request.Id, true, new
         {
             prompt,
             progress,
-            images = images.Select(image => new { url = image.Url.ToString(), fileName = image.FileName, mediaType = image.MediaType }).ToArray(),
+            images = images.Select(image => new { url = image.PreviewUrl, fileName = image.FileName, mediaType = image.MediaType }).ToArray(),
         });
     }
 

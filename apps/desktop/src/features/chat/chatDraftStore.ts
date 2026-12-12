@@ -1,6 +1,7 @@
 import type { ChatAttachment } from "../../../shared/contracts";
 
 export type ChatDraftRecord = { tabId: string; conversationId: string | null; draft: string; attachments: ChatAttachment[]; updatedAt: number };
+export type LoadedChatDraft = ChatDraftRecord & { migrationSourceKey?: string };
 
 const databaseName = "skai-chat-drafts";
 const databaseVersion = 1;
@@ -32,7 +33,7 @@ function validate(record: ChatDraftRecord): boolean {
     && record.attachments.reduce((total, item) => total + item.content.length, 0) <= maxAttachmentCharacters;
 }
 
-export async function loadChatDraft(tabId: string, conversationId: string | null): Promise<ChatDraftRecord | null> {
+export async function loadChatDraft(tabId: string, conversationId: string | null): Promise<LoadedChatDraft | null> {
   try {
     const database = await openDatabase();
     try {
@@ -52,24 +53,42 @@ export async function loadChatDraft(tabId: string, conversationId: string | null
             legacyRequest.onsuccess = () => resolve(legacyRequest.result as ChatDraftRecord | undefined);
             legacyRequest.onerror = () => reject(legacyRequest.error);
           } else {
-            resolve(undefined);
+            const allRequest = store.getAll();
+            allRequest.onsuccess = () => {
+              const candidates = (allRequest.result as ChatDraftRecord[]).filter((candidate) =>
+                candidate.conversationId === conversationId
+                && typeof candidate.tabId === "string"
+                && candidate.tabId !== draftStorageKey(tabId, conversationId)
+                && validate(candidate));
+              // Workspace tab IDs can be regenerated during session restore.
+              // Rehome a draft only when one prior record proves ownership of
+              // this exact conversation; multiple matches are ambiguous.
+              resolve(candidates.length === 1 ? candidates[0] : undefined);
+            };
+            allRequest.onerror = () => reject(allRequest.error);
           }
         };
         request.onerror = () => reject(request.error);
       });
-      return record && validate(record) ? { ...record, tabId, conversationId } : null;
+      if (!record || !validate(record)) return null;
+      const currentKey = draftStorageKey(tabId, conversationId);
+      const migrationSourceKey = conversationId !== null && record.tabId !== currentKey ? record.tabId : undefined;
+      return { ...record, tabId, conversationId, ...(migrationSourceKey ? { migrationSourceKey } : {}) };
     } finally { /* Keep the connection open for responsive composer saves. */ }
   } catch { return null; }
 }
 
-export async function saveChatDraft(record: ChatDraftRecord): Promise<boolean> {
+export async function saveChatDraft(record: ChatDraftRecord, migrationSourceKey?: string): Promise<boolean> {
   if (!record.tabId || !validate(record)) return false;
   try {
     const database = await openDatabase();
     try {
       await new Promise<void>((resolve, reject) => {
         const transaction = database.transaction(storeName, "readwrite");
-        transaction.objectStore(storeName).put({ ...record, tabId: draftStorageKey(record.tabId, record.conversationId) });
+        const store = transaction.objectStore(storeName);
+        const currentKey = draftStorageKey(record.tabId, record.conversationId);
+        store.put({ ...record, tabId: currentKey });
+        if (migrationSourceKey && migrationSourceKey !== currentKey) store.delete(migrationSourceKey);
         transaction.oncomplete = () => resolve();
         transaction.onerror = () => reject(transaction.error);
         transaction.onabort = () => reject(transaction.error);

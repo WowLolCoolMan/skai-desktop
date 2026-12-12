@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentRequest } from "../../services/agentClient";
 import type { ChatAttachment, DesktopConversation, DesktopQueuedMessage } from "../../../shared/contracts";
-import type { Message, Model } from "../../app/types";
+import { classifyLocalArtifactIntent, createLocalPawnArtifact } from "./localPawnArtifact";
+import type { ChatArtifact, Message, Model } from "../../app/types";
 import { chatRunActivityScopeKey, reduceChatRunActivities, type ChatRunActivity, type ChatRunActivityAction } from "./chatRunActivity";
 import { currentSpeechGeneration, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
 import { isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../../services/localOnly";
 import { extractVideoFrameAttachments, isVideoAttachment, videoMediaType } from "./videoFrameExtractor";
+import { classifyLocalImageIntent, inspectLocalTextToImageWorkflow } from "./localImageIntent";
+import { saveImageHistory } from "../catalog/imageHistory";
 
 function redactProviderError(value: string) {
   return value
@@ -39,6 +42,9 @@ type ChatWorkspaceOptions = {
   connection: "checking" | "ready" | "error";
   provider: string;
   endpoint: string;
+  imageProvider: string;
+  imageEndpoint: string;
+  imageWorkflow: string;
   model: string;
   modelMetadata?: Model;
   mode: "ChatBot" | "Coding Agent";
@@ -48,6 +54,23 @@ type ChatWorkspaceOptions = {
 };
 
 export type ChatResponseMode = "think" | "coding" | "security";
+
+function responseRouteAttribution(result: unknown, requestedModel: string, requestedProvider: string, requestedDisplayName: string | null | undefined) {
+  const response = result && typeof result === "object" ? result as { model?: unknown; provider?: unknown; fallback?: unknown } : {};
+  const actualModel = typeof response.model === "string" && response.model.trim().length > 0 && response.model.length <= 256 ? response.model.trim() : requestedModel;
+  const actualProvider = typeof response.provider === "string" && response.provider.trim().length > 0 && response.provider.length <= 128 ? response.provider.trim() : requestedProvider;
+  const modelFallback = response.fallback === true;
+  const routeChanged = modelFallback || actualModel !== requestedModel || actualProvider.toLowerCase() !== requestedProvider.toLowerCase();
+  return {
+    model: actualModel,
+    modelDisplayName: actualProvider.toLowerCase() !== requestedProvider.toLowerCase() ? `${actualProvider} · ${actualModel}` : requestedDisplayName || actualModel,
+    modelProvider: actualProvider,
+    requestedModel,
+    requestedModelProvider: requestedProvider,
+    ...(routeChanged ? { modelFallback } : {}),
+  };
+}
+
 export type ConversationImportPreview = {
   fileName: string;
   content: string;
@@ -191,19 +214,25 @@ function takeSpeakableText(buffer: string, flush = false) {
   return { chunks, remaining };
 }
 
-export function useChatWorkspace({ request, connection, provider, endpoint, model, modelMetadata, mode, project, onConversationModelRestore, onError }: ChatWorkspaceOptions) {
+export function useChatWorkspace({ request, connection, provider, endpoint, imageProvider, imageEndpoint, imageWorkflow, model, modelMetadata, mode, project, onConversationModelRestore, onError }: ChatWorkspaceOptions) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [messages, setMessages] = useState<Message[]>([]);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
   const chatGenerationRef = useRef(0);
+  const checkedArtifactRunsRef = useRef(new Set<string>());
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const [conversations, setConversations] = useState<DesktopConversation[]>([]);
   const [conversationsLoaded, setConversationsLoaded] = useState(false);
   const [queuedMessages, setQueuedMessages] = useState<DesktopQueuedMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [runActivitiesByThread, setRunActivitiesByThread] = useState<Record<string, ChatRunActivity[]>>({});
-  const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string } | null>(null);
+  const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string; activityId?: string; kind: "chat" | "image"; pending?: boolean } | null>(null);
+  const cancelledImageOperationIds = useRef(new Set<string>());
   const [responseMode, setResponseModeState] = useState<ChatResponseMode>(() => normalizeResponseMode(localStorage.getItem("skai.chat.responseMode")));
 
   useEffect(() => {
@@ -224,12 +253,14 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
           const first = loaded.find((conversation) => conversation.id === savedConversationId) ?? loaded.find((conversation) => (conversation.mode ?? "ChatBot") === modeRef.current);
           if (first) {
             onConversationModelRestore?.(first.model, first.modelProvider);
+            conversationIdRef.current = first.id;
             setConversationId(first.id);
             localStorage.setItem("skai.conversation.active", first.id);
             setMessages(first.messages.filter((item) => item.role !== "system") as Message[]);
             setResponseModeState(normalizeResponseMode(first.responseMode));
             localStorage.setItem("skai.chat.responseMode", normalizeResponseMode(first.responseMode));
           } else {
+            conversationIdRef.current = null;
             setConversationId(null);
             localStorage.removeItem("skai.conversation.active");
             setMessages([]);
@@ -266,6 +297,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!response.ok) { if (shouldActivate()) onError(response.error?.message ?? "Conversation could not be saved."); return null; }
     const savedId = (response.result as { id: string }).id;
     if (shouldActivate()) {
+      conversationIdRef.current = savedId;
       setConversationId(savedId);
       localStorage.setItem("skai.conversation.active", savedId);
     }
@@ -294,18 +326,61 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     return savedId;
   };
 
+  useEffect(() => {
+    if (connection !== "ready" || !conversationId) return;
+    const pending = messages.flatMap((message) => message.role === "user" && message.artifactRunId ? [message.artifactRunId] : [])
+      .filter((runId) => !checkedArtifactRunsRef.current.has(`${conversationId}:${runId}`));
+    if (pending.length === 0) return;
+    let cancelled = false;
+    for (const runId of pending) checkedArtifactRunsRef.current.add(`${conversationId}:${runId}`);
+    void Promise.all(pending.map(async (runId) => {
+      const response = await request("artifact.local.status", { runId, conversationId });
+      return response.ok ? response.result as { runId: string; status: Message["artifactRunStatus"]; format: string; artifact?: ChatArtifact } : null;
+    })).then((runs) => {
+      if (cancelled || conversationIdRef.current !== conversationId) return;
+      const byId = new Map(runs.filter((run): run is NonNullable<typeof run> => Boolean(run)).map((run) => [run.runId, run]));
+      if (byId.size === 0) return;
+      let changed = false;
+      const recovered = messagesRef.current.map((message) => {
+        if (message.role !== "user" || !message.artifactRunId) return message;
+        const run = byId.get(message.artifactRunId);
+        if (!run || !run.status || run.status === message.artifactRunStatus) return message;
+        changed = true;
+        return { ...message, artifactRunStatus: run.status };
+      });
+      for (const run of byId.values()) {
+        if (run.status !== "completed" || !run.artifact || recovered.some((message) => message.role === "assistant" && message.artifactRunId === run.runId)) continue;
+        recovered.push({ role: "assistant", content: `I recovered the completed local ${run.format.toUpperCase()} artifact from this conversation.`, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", artifactRunId: run.runId, artifacts: [run.artifact] });
+        changed = true;
+      }
+      if (changed) {
+        setMessages(recovered);
+        void saveConversation(recovered, conversationId, undefined, {}, () => conversationIdRef.current === conversationId);
+      }
+    }).catch(() => { /* status remains available for a later explicit refresh/reopen */ });
+    return () => { cancelled = true; };
+  }, [connection, conversationId, messages, request]);
+
   const createConversation = async (options: ConversationSaveOverrides = {}) => saveConversation([], null, undefined, options);
 
   const updateRunActivity = (scopeKey: string, action: ChatRunActivityAction) => setRunActivitiesByThread((current) => {
     const next = reduceChatRunActivities(current[scopeKey] ?? [], action);
     return { ...current, [scopeKey]: next };
   });
+  const cancelImageOperation = async (id: string): Promise<Awaited<ReturnType<AgentRequest>> | null> => {
+    if (cancelledImageOperationIds.current.has(id)) return null;
+    cancelledImageOperationIds.current.add(id);
+    while (cancelledImageOperationIds.current.size > 64) cancelledImageOperationIds.current.delete(cancelledImageOperationIds.current.values().next().value!);
+    return request("image.generate.cancel", { id });
+  };
 
   const sendMessage = async (text: string, messageAttachments: ChatAttachment[], documentsOnly = false, speakReply = false, temporary = false, selectedToolIds: string[] = [], retryLastUserMessage = false, workspaceTabId = "workspace") => {
     const operationGeneration = ++chatGenerationRef.current;
     const operationConversationId = conversationId;
     const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
-    if (!isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return false; }
+    const localImageIntent = messageAttachments.length === 0 && !documentsOnly && !speakReply ? classifyLocalImageIntent(text) : null;
+    const localArtifactIntent = messageAttachments.length === 0 && !documentsOnly && !speakReply ? classifyLocalArtifactIntent(text) : null;
+    if (!localArtifactIntent && !isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return false; }
     stopNativeSpeech();
     const lastMessage = messages.at(-1);
     const existingAttachments = lastMessage?.attachments ?? [];
@@ -314,7 +389,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       return attachment.fileName === retryAttachment.fileName && attachment.mediaType === retryAttachment.mediaType && attachment.content === retryAttachment.content;
     });
     const isRetryOfLastUserMessage = retryLastUserMessage && lastMessage?.role === "user" && lastMessage.content === (text || "Attached files") && sameRetryAttachments;
-    const next = isRetryOfLastUserMessage
+    let next = isRetryOfLastUserMessage
       ? messages
       : [...messages, { role: "user" as const, content: text || "Attached files", createdAtUtc: new Date().toISOString(), attachments: messageAttachments.length ? messageAttachments : undefined }];
     setMessages(next); setAttachments([]); setBusy(true); onError(null);
@@ -322,6 +397,146 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!temporary && !savedId) {
       if (isCurrentOperation()) setBusy(false);
       return false;
+    }
+    if (localImageIntent) {
+      const workflowCapability = inspectLocalTextToImageWorkflow(imageWorkflow);
+      const operationId = crypto.randomUUID();
+      const activityScope = chatRunActivityScopeKey(workspaceTabId, savedId);
+      const workflowModel = workflowCapability?.model ?? "Local ComfyUI workflow";
+      const activityProvider = "ComfyUI";
+      const assistantCreatedAtUtc = new Date().toISOString();
+      const current = () => isCurrentOperation();
+      const finish = (status: "completed" | "stopped" | "failed", error?: string) => updateRunActivity(activityScope, { type: "finish", operationId, status, ...(error ? { error } : {}) });
+      updateRunActivity(activityScope, { type: "start", activity: { operationId, userMessageIndex: next.length - 1, provider: activityProvider, model: workflowModel, startedAt: assistantCreatedAtUtc, status: "waiting", events: [{ id: `status-${operationId}`, kind: "status", text: "Checking local ComfyUI workflow" }] } });
+      const appendLocalReply = async (content: string, artifacts?: ChatArtifact[]) => {
+        const completed = [...next, { role: "assistant" as const, content, createdAtUtc: assistantCreatedAtUtc, model: workflowModel, modelDisplayName: `ComfyUI · ${workflowModel}`, modelProvider: "Local ComfyUI", ...(artifacts ? { artifacts } : {}) }];
+        if (current()) setMessages(completed);
+        if (!temporary && !await saveConversation(completed, savedId, undefined, {}, current)) throw new Error("The generated image could not be attached to this conversation.");
+      };
+      try {
+        if (!savedId) throw new Error("Open a saved chat before generating an image so the PNG can be kept with this conversation.");
+        if (imageProvider !== "comfyui") throw new Error("Set the Visuals provider to ComfyUI to use local image generation from chat. No chat model was called.");
+        if (!isLocalEndpoint(imageEndpoint)) throw new Error(LOCAL_ENDPOINT_ERROR);
+        if (!workflowCapability) throw new Error("Select a supported built-in text-to-image workflow in Visuals → Workflow settings. Custom-node workflows remain available in Visuals and are not auto-run from chat.");
+        if (imageWorkflow.includes("{{image}}")) throw new Error("The selected workflow requires a source image. Choose a text-to-image workflow in Visuals.");
+        updateRunActivity(activityScope, { type: "progress", operationId, activityType: "status", text: `Using local ComfyUI · ${workflowModel}` });
+        activeChatOperationId.current = { id: `pending-${operationId}`, generation: operationGeneration, activityScope, activityId: operationId, kind: "image", pending: true };
+        const started = await request("image.generate.start", { provider: "comfyui", endpoint: imageEndpoint, workflow: imageWorkflow, prompt: localImageIntent.prompt, embedPngOutputs: true });
+        if (!started.ok) throw new Error(started.error?.message ?? "Local ComfyUI could not start the image workflow.");
+        const hostOperationId = (started.result as { id?: unknown } | undefined)?.id;
+        if (typeof hostOperationId !== "string" || !hostOperationId) throw new Error("Local ComfyUI did not return an operation ID.");
+        if (!current()) { await cancelImageOperation(hostOperationId).catch(() => undefined); finish("stopped"); return false; }
+        activeChatOperationId.current = { id: hostOperationId, generation: operationGeneration, activityScope, activityId: operationId, kind: "image" };
+        updateRunActivity(activityScope, { type: "progress", operationId, activityType: "status", text: "Queued on local ComfyUI" });
+        let run: { status: string; progress?: string[]; images?: Array<{ url?: unknown; fileName?: unknown; mediaType?: unknown }>; error?: string } = { status: "running" };
+        const seenProgress = new Set<string>();
+        for (let attempt = 0; attempt < 3_600 && run.status === "running"; attempt += 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 500));
+          if (!current()) { await cancelImageOperation(hostOperationId).catch(() => undefined); finish("stopped"); return false; }
+          const polled = await request("image.generate.status", { id: hostOperationId });
+          if (!current()) { await cancelImageOperation(hostOperationId).catch(() => undefined); finish("stopped"); return false; }
+          if (!polled.ok) throw new Error(polled.error?.message ?? "Local ComfyUI progress is unavailable.");
+          run = polled.result as typeof run;
+          for (const detail of run.progress ?? []) if (typeof detail === "string" && detail.trim() && !seenProgress.has(detail)) {
+            seenProgress.add(detail);
+            updateRunActivity(activityScope, { type: "progress", operationId, activityType: "status", text: detail });
+          }
+        }
+        if (run.status === "cancelled") { finish("stopped"); return false; }
+        if (run.status === "failed") throw new Error(run.error ?? "Local ComfyUI image generation failed.");
+        if (run.status !== "completed") throw new Error("Local ComfyUI image generation timed out.");
+        const output = run.images?.find((item) => typeof item.url === "string" && item.url.startsWith("data:image/png;base64,") && (item.mediaType === "image" || item.mediaType === undefined));
+        if (!output || typeof output.url !== "string" || typeof output.fileName !== "string") throw new Error("The workflow completed without a durable embedded PNG. Use a supported PNG text-to-image workflow and retry.");
+        const base64 = output.url.slice("data:image/png;base64,".length);
+        if (!base64 || base64.length > 7_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw new Error("ComfyUI returned an invalid or oversized PNG preview.");
+        const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+        if (bytes.length < 8 || ![137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)) throw new Error("ComfyUI output did not pass the PNG signature check.");
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        const sha256 = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+        const safeName = output.fileName.replace(/[\\/\u0000-\u001f\u007f]/g, "-").replace(/\.png$/i, "").slice(0, 180) || "skai-image";
+        const artifact: ChatArtifact = { kind: "download", fileName: `${safeName}.png`, mediaType: "image/png", contentBase64: base64, sizeBytes: bytes.length, sha256 };
+        let historyWarning = false;
+        try {
+          await saveImageHistory([{ url: output.url, fileName: artifact.fileName, createdAt: new Date().toISOString(), provider: "comfyui", prompt: localImageIntent.prompt, mediaType: "image", model: workflowModel, workflow: imageWorkflow, origin: "generated", operationId: hostOperationId }]);
+          window.dispatchEvent(new Event("skai:image-history-updated"));
+        } catch { historyWarning = true; }
+
+        await appendLocalReply("Generated with the local ComfyUI workflow. The PNG is saved with this conversation; it was not sent to the chat model.", [artifact]);
+        if (historyWarning) updateRunActivity(activityScope, { type: "progress", operationId, activityType: "status", text: "PNG is saved in this chat; Visuals history could not be updated." });
+        finish("completed");
+        if (current()) setBusy(false);
+        return true;
+      } catch (error) {
+        const message = redactProviderError(error instanceof Error ? error.message : "Local image generation failed.");
+        if (current()) {
+          finish("failed", message);
+          setBusy(false);
+          onError(message);
+        } else finish("stopped");
+        return false;
+      } finally {
+        if (activeChatOperationId.current?.generation === operationGeneration) activeChatOperationId.current = null;
+      }
+    }
+    if (localArtifactIntent) {
+      let artifactRunId: string | undefined;
+      try {
+        let content: string;
+        let artifacts: ChatArtifact[] | undefined;
+        if (localArtifactIntent.kind === "generate") {
+          let artifact: ChatArtifact;
+          if (savedId) {
+            const operationKey = crypto.randomUUID().replaceAll("-", "");
+            const started = await request("artifact.local.start", { conversationId: savedId, operationKey, artifactType: "chess-pawn", format: localArtifactIntent.format });
+            if (!started.ok) throw new Error(started.error?.message ?? "The local artifact run could not be started.");
+            const run = started.result as { runId: string; status: Message["artifactRunStatus"] };
+            artifactRunId = run.runId;
+            const userIndex = next.map((item) => item.role).lastIndexOf("user");
+            if (userIndex >= 0) next = next.map((item, index) => index === userIndex ? { ...item, artifactRunId, artifactRunStatus: run.status ?? "running" } : item);
+            if (isCurrentOperation()) setMessages(next);
+            await saveConversation(next, savedId, undefined, {}, isCurrentOperation);
+
+            const generated = await createLocalPawnArtifact(localArtifactIntent.format);
+            const completedRun = await request("artifact.local.complete", { runId: artifactRunId, conversationId: savedId, artifact: generated });
+            if (!completedRun.ok) throw new Error(completedRun.error?.message ?? "The local artifact could not be saved.");
+            const snapshot = completedRun.result as { status: string; artifact?: ChatArtifact };
+            if (snapshot.status !== "completed" || !snapshot.artifact) throw new Error("The local artifact run did not produce a verified downloadable file.");
+            artifact = snapshot.artifact;
+            if (next.length > 0 && next.at(-1)?.role === "user" && next.at(-1)?.artifactRunId === artifactRunId)
+              next = next.map((item) => item.artifactRunId === artifactRunId ? { ...item, artifactRunStatus: "completed" } : item);
+          } else {
+            artifact = await createLocalPawnArtifact(localArtifactIntent.format);
+          }
+          content = `I created a procedural chess pawn as a ${localArtifactIntent.format.toUpperCase()} file. The file is stored with this conversation and kept separate from model context.`;
+          artifacts = [artifact];
+        } else if (localArtifactIntent.kind === "unsupported") {
+          content = localArtifactIntent.reason === "model"
+            ? `This local artifact prototype does not create ${localArtifactIntent.format ? `a ${localArtifactIntent.format.toUpperCase()} file` : "that shape"}. It supports only a procedural chess pawn; I did not generate a file.`
+            : `${localArtifactIntent.format?.toUpperCase() ?? "That format"} export is not available for this local workflow. I did not create or convert the requested file.`;
+        } else {
+          content = "Which file format would you like? OBJ and binary GLB are supported for this local chess pawn. FBX and separate-resource glTF are not supported.";
+        }
+        const completed = [...next, { role: "assistant" as const, content, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", ...(artifactRunId ? { artifactRunId } : {}), ...(artifacts ? { artifacts } : {}) }];
+        if (isCurrentOperation()) setMessages(completed);
+        if (!temporary && !await saveConversation(completed, savedId, undefined, {}, isCurrentOperation)) {
+          if (isCurrentOperation()) setBusy(false);
+          return false;
+        }
+        if (isCurrentOperation()) setBusy(false);
+        return true;
+      } catch (error) {
+        if (savedId && artifactRunId) {
+            await request("artifact.local.fail", { runId: artifactRunId, conversationId: savedId, reason: error instanceof Error ? error.message.slice(0, 800) : "Local artifact generation failed." }).catch(() => undefined);
+            next = next.map((item) => item.artifactRunId === artifactRunId ? { ...item, artifactRunStatus: "failed" } : item);
+            await saveConversation(next, savedId, undefined, {}, isCurrentOperation);
+        }
+        if (isCurrentOperation()) {
+          setMessages(next);
+          setBusy(false);
+          onError(error instanceof Error ? `The local ${localArtifactIntent?.kind === "generate" ? localArtifactIntent.format.toUpperCase() : "artifact"} could not be created: ${error.message}` : "The local artifact could not be created.");
+        }
+        return false;
+      }
     }
     if (mode === "Coding Agent") {
       const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
@@ -363,7 +578,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const assistantCreatedAtUtc = new Date().toISOString();
     const activityScope = chatRunActivityScopeKey(workspaceTabId, savedId);
     updateRunActivity(activityScope, { type: "start", activity: { operationId, userMessageIndex: next.length - 1, provider, model: responseModel, startedAt: assistantCreatedAtUtc, status: "waiting", events: [{ id: `status-${operationId}`, kind: "status", text: `Waiting for ${provider} to respond` }] } });
-    activeChatOperationId.current = { id: operationId, generation: operationGeneration, activityScope };
+    activeChatOperationId.current = { id: operationId, generation: operationGeneration, activityScope, activityId: operationId, kind: "chat" };
     const voiceExpressiveness = speakReply ? selectedVoiceSettings().expressiveness : undefined;
     let streamedText = "";
     let speechBuffer = "";
@@ -379,7 +594,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const handleSpeechStopped = () => { speechCancelled = true; };
     if (speakReply) window.addEventListener("skai:voice-playback-stopped", handleSpeechStopped);
     const unsubscribe = window.skaiAgent.onProgress?.(({ channel, delta, reset, activityType, text: activityText }) => {
-      if (channel !== progressChannel) return;
+      if (channel !== progressChannel || !isCurrentOperation()) return;
       if (reset) {
         streamedText = "";
         speechBuffer = "";
@@ -401,7 +616,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     });
     let response: Awaited<ReturnType<typeof request>>;
     try {
-      response = await request("chat.complete", { provider, endpoint, model: responseModel, ...(typeof modelMetadata?.contextLength === "number" ? { modelContextLength: modelMetadata.contextLength } : {}), messages: next, responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
+      response = await request("chat.complete", { provider, endpoint, model: responseModel, ...(typeof modelMetadata?.contextLength === "number" ? { modelContextLength: modelMetadata.contextLength } : {}), messages: next.map((message) => { const modelMessage = { ...message }; delete modelMessage.artifacts; return modelMessage; }), responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
     } catch (error) {
       const message = formatModelConnectionError(error, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
       updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: message });
@@ -412,6 +627,13 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     } finally {
       unsubscribe?.();
       if (activeChatOperationId.current?.id === operationId) activeChatOperationId.current = null;
+    }
+    // A stop or thread change invalidates this operation. A provider can race
+    // cancellation and still return a final success; never let that stale
+    // response overwrite the stopped activity or append into a newer turn.
+    if (!isCurrentOperation()) {
+      if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
+      return false;
     }
     if (!response.ok) {
       const message = formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
@@ -433,9 +655,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       if (isCurrentOperation()) setBusy(false);
       return false;
     }
-    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: assistantCreatedAtUtc, ...responseAttribution }];
+    const responseResult = response.result as { content: string; model?: string; provider?: string; fallback?: boolean };
+    const completed = [...next, { role: "assistant" as const, content: responseResult.content, createdAtUtc: assistantCreatedAtUtc, ...responseRouteAttribution(responseResult, responseModel, provider, responseModel === model ? modelMetadata?.displayName : responseModel) }];
     updateRunActivity(activityScope, { type: "finish", operationId, status: "completed" });
     if (isCurrentOperation()) setMessages(completed);
+    else if (conversationIdRef.current === operationConversationId && messagesRef.current.length === next.length && messagesRef.current.every((message, index) => message === next[index])) setMessages(completed);
     if (!temporary && !await saveConversation(completed, savedId, undefined, {}, isCurrentOperation)) {
       if (isCurrentOperation()) setBusy(false);
       return false;
@@ -455,13 +679,60 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     const activeOperation = activeChatOperationId.current;
     if (!activeOperation || activeOperation.generation !== chatGenerationRef.current) return false;
     const operationId = activeOperation.id;
-    updateRunActivity(activeOperation.activityScope, { type: "finish", operationId, status: "stopped" });
-    stopNativeSpeech();
-    const response = await request("chat.cancel", { operationId });
-    if (!response.ok) { onError(response.error?.message ?? "The local reply could not be stopped."); return false; }
+    const cancelGeneration = ++chatGenerationRef.current;
+    activeChatOperationId.current = null;
     setBusy(false);
+    updateRunActivity(activeOperation.activityScope, { type: "finish", operationId: activeOperation.activityId ?? operationId, status: "stopped" });
+    stopNativeSpeech();
+    if (activeOperation.kind === "image" && activeOperation.pending) { onError(null); return true; }
+    const response = activeOperation.kind === "image"
+      ? await cancelImageOperation(operationId)
+      : await request("chat.cancel", { operationId });
+    if (chatGenerationRef.current !== cancelGeneration) return false;
+    if (!response) { onError(null); return true; }
+    if (!response.ok) { onError(response.error?.message ?? (activeOperation.kind === "image" ? "The local image workflow could not be stopped." : "The local reply could not be stopped.")); return false; }
     onError(null);
     return Boolean((response.result as { cancelled?: boolean } | undefined)?.cancelled);
+  };
+
+  const retryLocalArtifactRun = async (messageIndex: number) => {
+    const original = messagesRef.current[messageIndex];
+    const targetConversationId = conversationIdRef.current;
+    if (!original || original.role !== "user" || !original.artifactRunId || !targetConversationId || busy) return false;
+    const generation = ++chatGenerationRef.current;
+    const isCurrent = () => chatGenerationRef.current === generation && conversationIdRef.current === targetConversationId;
+    let activeRunId = original.artifactRunId;
+    setBusy(true);
+    try {
+      const retried = await request("artifact.local.retry", { runId: original.artifactRunId, conversationId: targetConversationId, operationKey: crypto.randomUUID().replaceAll("-", "") });
+      if (!retried.ok) throw new Error(retried.error?.message ?? "The local artifact run could not be retried.");
+      const run = retried.result as { runId: string; format: "obj" | "glb"; status: string };
+      if (run.status !== "running") throw new Error("The explicit retry did not start a new local run.");
+      activeRunId = run.runId;
+      let next = messagesRef.current.map((message, index) => index === messageIndex ? { ...message, artifactRunId: run.runId, artifactRunStatus: "running" as const } : message);
+      if (isCurrent()) setMessages(next);
+      await saveConversation(next, targetConversationId, undefined, {}, isCurrent);
+      const generated = await createLocalPawnArtifact(run.format);
+      const completed = await request("artifact.local.complete", { runId: run.runId, conversationId: targetConversationId, artifact: generated });
+      if (!completed.ok) throw new Error(completed.error?.message ?? "The local artifact could not be saved.");
+      const result = completed.result as { status: string; artifact?: ChatArtifact };
+      if (result.status !== "completed" || !result.artifact) throw new Error("The retry did not produce a verified downloadable file.");
+      next = next.map((message) => message.artifactRunId === run.runId ? { ...message, artifactRunStatus: "completed" as const } : message);
+      if (!next.some((message) => message.role === "assistant" && message.artifactRunId === run.runId))
+        next.push({ role: "assistant", content: `I created a procedural chess pawn as a ${run.format.toUpperCase()} file. The file is stored with this conversation and kept separate from model context.`, createdAtUtc: new Date().toISOString(), model: "Skai local artifact", modelDisplayName: "Skai · Local artifact", modelProvider: "Local", artifactRunId: run.runId, artifacts: [result.artifact] });
+      if (isCurrent()) setMessages(next);
+      await saveConversation(next, targetConversationId, undefined, {}, isCurrent);
+      return true;
+    } catch (error) {
+      if (activeRunId && isCurrent()) {
+        await request("artifact.local.fail", { runId: activeRunId, conversationId: targetConversationId, reason: error instanceof Error ? error.message.slice(0, 800) : "Local artifact retry failed." });
+        const failed = messagesRef.current.map((message, index) => index === messageIndex ? { ...message, artifactRunStatus: "failed" as const } : message);
+        setMessages(failed);
+        await saveConversation(failed, targetConversationId, undefined, {}, isCurrent);
+        onError(error instanceof Error ? error.message : "The local artifact retry failed.");
+      }
+      return false;
+    } finally { if (isCurrent()) setBusy(false); }
   };
 
   const rewritePrompt = async (draft: string): Promise<string | null> => {
@@ -551,7 +822,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       }
       return;
     }
-    const completed = [...prefix, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model: retryModel, modelDisplayName: modelOverride?.displayName || (retryModel === model ? modelMetadata?.displayName : null) || retryModel, modelProvider: retryProvider }];
+    const retryResult = response.result as { content: string; model?: string; provider?: string; fallback?: boolean };
+    const completed = [...prefix, { role: "assistant" as const, content: retryResult.content, createdAtUtc: new Date().toISOString(), ...responseRouteAttribution(retryResult, retryModel, retryProvider, modelOverride?.displayName || (retryModel === model ? modelMetadata?.displayName : undefined)) }];
     const savedConversationId = await saveConversation(completed, operationConversationId, retryModel, { modelProvider: retryProvider, modelSizeBytes: modelOverride?.sizeBytes ?? modelMetadata?.sizeBytes, modelContextLength: retryContextLength }, isCurrentOperation);
     if (isCurrentOperation()) {
       setMessages(completed);
@@ -602,7 +874,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
       }
       return false;
     }
-    const completed = [...next, { role: "assistant" as const, content: (response.result as { content: string }).content, createdAtUtc: new Date().toISOString(), model, modelDisplayName: modelMetadata?.displayName || model, modelProvider: provider }];
+    const editResult = response.result as { content: string; model?: string; provider?: string; fallback?: boolean };
+    const completed = [...next, { role: "assistant" as const, content: editResult.content, createdAtUtc: new Date().toISOString(), ...responseRouteAttribution(editResult, model, provider, modelMetadata?.displayName) }];
     await saveConversation(completed, operationConversationId, undefined, {}, isCurrentOperation);
     if (isCurrentOperation()) {
       setMessages(completed);
@@ -757,6 +1030,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     if (!response.ok) { if (isCurrentOperation()) onError(response.error?.message ?? "Conversation could not be forked."); return; }
     const result = response.result as { id: string };
     if (isCurrentOperation()) {
+      conversationIdRef.current = result.id;
       setConversationId(result.id);
       if (throughIndex !== undefined) setMessages((current) => current.slice(0, throughIndex + 1));
     }
@@ -765,7 +1039,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
     else if (isCurrentOperation()) onError(refreshed.error?.message ?? "Conversations could not be refreshed.");
   };
 
-  const startNewChat = (workspaceTabId = "workspace") => { chatGenerationRef.current += 1; setBusy(false); setConversationId(null); localStorage.removeItem("skai.conversation.active"); setMessages([]); setAttachments([]); setRunActivitiesByThread((current) => { const key = chatRunActivityScopeKey(workspaceTabId, null); if (!(key in current)) return current; const next = { ...current }; delete next[key]; return next; }); onError(null); };
+  const startNewChat = (workspaceTabId = "workspace") => { chatGenerationRef.current += 1; setBusy(false); conversationIdRef.current = null; setConversationId(null); localStorage.removeItem("skai.conversation.active"); setMessages([]); setAttachments([]); setRunActivitiesByThread((current) => { const key = chatRunActivityScopeKey(workspaceTabId, null); if (!(key in current)) return current; const next = { ...current }; delete next[key]; return next; }); onError(null); };
   const restoreConversationMessages = async (nextMessages: Message[]) => {
     if (!conversationId || busy) return false;
     const operationGeneration = ++chatGenerationRef.current;
@@ -781,8 +1055,10 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   const selectConversation = (id: string) => {
     const selected = conversations.find((conversation) => conversation.id === id);
     if (!selected) return;
+    checkedArtifactRunsRef.current = new Set();
     chatGenerationRef.current += 1;
     setBusy(false);
+    conversationIdRef.current = selected.id;
     setConversationId(selected.id);
     onConversationModelRestore?.(selected.model, selected.modelProvider);
     localStorage.setItem("skai.conversation.active", selected.id);
@@ -808,5 +1084,5 @@ export function useChatWorkspace({ request, connection, provider, endpoint, mode
   };
   const activeConversation = conversations.find((conversation) => conversation.id === conversationId) ?? null;
 
-  return { messages, conversationId, attachments, conversations, conversationsLoaded, queuedMessages, busy, runActivitiesByThread, activeConversation, responseMode, setResponseMode, setAttachments, sendMessage, cancelMessage, rewritePrompt, retryMessage, editMessage, pickAttachments, importDroppedFiles, queueMessage, removeQueuedMessage, updateQueuedMessage, moveQueuedMessage, exportConversations, previewConversationImport, applyConversationImport, updateConversationMetadata, forkConversation, createConversation, startNewChat, restoreConversationMessages, selectConversation };
+  return { messages, conversationId, attachments, conversations, conversationsLoaded, queuedMessages, busy, runActivitiesByThread, activeConversation, responseMode, setResponseMode, setAttachments, sendMessage, cancelMessage, rewritePrompt, retryMessage, retryLocalArtifactRun, editMessage, pickAttachments, importDroppedFiles, queueMessage, removeQueuedMessage, updateQueuedMessage, moveQueuedMessage, exportConversations, previewConversationImport, applyConversationImport, updateConversationMetadata, forkConversation, createConversation, startNewChat, restoreConversationMessages, selectConversation };
 }
