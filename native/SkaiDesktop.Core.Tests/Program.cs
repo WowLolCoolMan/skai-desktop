@@ -114,4 +114,7 @@ await AgentTaskArtifactTests.RunAsync();
 ProjectVerificationTests.Run();
 StartupRecoveryTests.Run();
 
+ModelFitQueueTests.Run();
+await ModelFitCapacityProbeTests.RunAsync();
+await ModelFitCapacityAdapterTests.RunAsync();
 Console.WriteLine("Native core checks passed.");
