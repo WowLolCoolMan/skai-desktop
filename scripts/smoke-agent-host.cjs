@@ -373,7 +373,7 @@ async function run() {
   const memoryAfterSandbox = await request("persona.memory.list", { id: personaId });
   await new Promise(resolve => individualModelServer.close(resolve));
   pendingSmokeServers.delete(individualModelServer);
-  if (!individualReply.ok || individualReply.result?.content !== "individual persona smoke reply" || individualModelRequests.length !== 2 || !individualModelRequests[0].messages.some(message => message.role === "system" && message.content.includes("AI simulation of Workshop persona")))
+  if (!individualReply.ok || individualReply.result?.content !== "individual persona smoke reply" || individualModelRequests.length !== 2 || !individualModelRequests[0].messages.some(message => message.role === "system" && message.content.includes("conversational simulation of Workshop persona")))
     throw new Error(`chat.complete did not use the selected persona profile: ${JSON.stringify(individualReply)}`);
   if (!memoryBeforeSandbox.ok || !sandboxReply.ok || !memoryAfterSandbox.ok || sandboxReply.result?.content !== "individual persona smoke reply" || memoryBeforeSandbox.result?.turns?.length !== memoryAfterSandbox.result?.turns?.length || individualModelRequests.length !== 2)
     throw new Error("The persona test sandbox did not preview the profile without saving memory or a conversation.");
@@ -398,7 +398,7 @@ async function run() {
   const groupReply = await request("persona.group.complete", { personaIds: [personaId, secondPersona.result.persona.id], messages: [{ role: "user", content: "What should we make together?" }], provider: "Local API", endpoint: `http://127.0.0.1:${groupPort}/v1`, model: "persona-group-smoke-model" });
   await new Promise(resolve => groupModelServer.close(resolve));
   pendingSmokeServers.delete(groupModelServer);
-  if (!groupReply.ok || groupReply.result?.turns?.length !== 2 || groupReply.result.turns.some(turn => turn.content !== "Persona group smoke reply — let us make a small, useful plan together.") || groupReply.result.memoryScope !== "group-only" || groupModelRequests.length !== 2 || groupModelRequests.some(modelRequest => !modelRequest.messages.some(message => message.role === "system" && message.content.includes("AI simulation of"))))
+  if (!groupReply.ok || groupReply.result?.turns?.length !== 2 || groupReply.result.turns.some(turn => turn.content !== "Persona group smoke reply — let us make a small, useful plan together.") || groupReply.result.memoryScope !== "group-only" || groupModelRequests.length !== 2 || groupModelRequests.some(modelRequest => !modelRequest.messages.some(message => message.role === "system" && message.content.includes("conversational simulation of"))))
     throw new Error(`persona.group.complete did not produce isolated, labeled replies for each selected persona: ${JSON.stringify(groupReply)}`);
   const standardChats = await request("conversations.list");
   const personaChats = await request("conversations.list", { scope: "persona" });

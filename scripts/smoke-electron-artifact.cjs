@@ -172,12 +172,11 @@ if (process.platform === "win32") {
     microphoneFixtureReady = Buffer.isBuffer(oneUtterance);
     if (microphoneFixtureReady) microphoneSpeechFixtureBase64 = oneUtterance.toString("base64");
   }
-  if (!microphoneFixtureReady && synthesis.error) console.warn(`Speech fixture unavailable; microphone smoke will use the active device: ${synthesis.error.message}`);
+  if (!microphoneFixtureReady && synthesis.error) console.warn(`Speech fixture unavailable; microphone smoke will use Chromium's synthetic input: ${synthesis.error.message}`);
 }
-const microphoneFixtureArgs = microphoneFixtureReady
-  ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${microphoneFixturePath}`]
-  : [];
-console.log(`Packaged microphone fixture: ${microphoneFixtureReady ? "repeating Windows System.Speech phrase with silence gaps through Chromium's microphone device" : "no deterministic speech fixture; using the active microphone device"}`);
+const microphoneFixtureArgs = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
+if (microphoneFixtureReady) microphoneFixtureArgs.push(`--use-file-for-fake-audio-capture=${microphoneFixturePath}`);
+console.log(`Packaged microphone fixture: ${microphoneFixtureReady ? "repeating Windows System.Speech phrase with silence gaps through Chromium's fake microphone device" : "no deterministic speech fixture; using Chromium synthetic input (real devices disabled)"}`);
 if (forceAirLlmUnavailable) console.log("Packaged AirLLM clean-install branch: forcing the optional Python dependency probe to fail");
 const smokeEnv = {
   ...process.env,

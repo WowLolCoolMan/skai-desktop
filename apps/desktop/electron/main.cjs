@@ -1086,8 +1086,6 @@ const petDisplayRecovery = createPetDisplayRecovery({
   onRecovered: () => { if (petWindow?.isVisible()) schedulePetWander(); },
   canPosition: windowPositioningAvailable,
 });
-petDisplayRecovery.start();
-
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow();
@@ -1458,6 +1456,7 @@ function applyProductionContentSecurityPolicy() {
 
 app.whenReady().then(async () => {
   if (relaunchingForDisplayBackend || !hasSingleInstanceLock) return;
+  petDisplayRecovery.start();
   if (benchmarkLaunch.enabled) {
     benchmarkPreviewServer = createBenchmarkPreviewServer({ projectRoot: benchmarkLaunch.grantedProjectRoot });
     benchmarkPreview = await benchmarkPreviewServer.listen();
