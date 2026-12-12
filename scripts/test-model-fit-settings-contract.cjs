@@ -1,0 +1,30 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const page = fs.readFileSync(path.join(root, "apps/desktop/src/features/settings/SettingsPage.tsx"), "utf8");
+const ui = fs.readFileSync(path.join(root, "apps/desktop/src/features/settings/ModelFitSettings.tsx"), "utf8");
+const planner = fs.readFileSync(path.join(root, "apps/desktop/src/features/settings/model-fit-planner.mjs"), "utf8");
+const host = fs.readFileSync(path.join(root, "services/agent-host/Protocol/AgentHostLoop.cs"), "utf8");
+const queue = fs.readFileSync(path.join(root, "native/SkaiDesktop.Core/Services/ModelFitQueueStore.cs"), "utf8");
+
+assert.match(page, /activeCategory === "Advanced"/);
+assert.match(page, /<ModelFitSettings /);
+assert.match(ui, /model\.fit\.capacity/);
+assert.match(ui, /model\.fit\.queue\.enqueue/);
+assert.match(ui, /model\.fit\.queue\.cancel/);
+assert.match(ui, /model\.fit\.queue\.release/);
+assert.match(ui, /model-fit-role-list/);
+assert.match(ui, /mode: "unknown"/);
+assert.match(ui, /snapshot\.evidence\.modelPlacement/);
+assert.match(ui, /role\.state === "unknown"/);
+assert.match(ui, /Missing inputs stay unknown/);
+assert.match(ui, /never starts work automatically/);
+assert.match(ui, /does not contact cloud services/);
+assert.match(planner, /weightsCountedOnce/);
+assert.match(planner, /contextCachePerSession/);
+assert.match(host, /model\.fit\.capacity/);
+assert.match(queue, /LocalEndpoint\.IsLocal/);
+assert.match(queue, /State = "waiting"/);
+console.log("PASS Model Fit is surfaced only in Advanced settings, reuses the planner, and shows per-role evidence and keeps queue actions local/manual.");

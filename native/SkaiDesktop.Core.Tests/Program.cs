@@ -1,6 +1,19 @@
 // Core test runner. Each area lives in its own *Tests.cs file; they run in this order
 // and the run stops at the first failed Check (see TestSupport.cs).
 
+if (args.Contains("--model-fit-adapter-only", StringComparer.Ordinal))
+{
+    await ModelFitCapacityAdapterTests.RunAsync();
+    Console.WriteLine("Selected fixture-only Model Fit adapter checks passed.");
+    return;
+}
+if (args.Contains("--model-fit-only", StringComparer.Ordinal))
+{
+    ModelFitQueueTests.Run();
+    await ModelFitCapacityProbeTests.RunAsync();
+    Console.WriteLine("Model Fit native checks passed.");
+    return;
+}
 await DiagnosticsTests.RunAsync();
 ProductIdentityTests.Run();
 VoiceModelTests.Run();
@@ -52,4 +65,7 @@ MemoryPromptContextTests.Run();
 await AgentTaskArtifactTests.RunAsync();
 StartupRecoveryTests.Run();
 
+ModelFitQueueTests.Run();
+await ModelFitCapacityProbeTests.RunAsync();
+await ModelFitCapacityAdapterTests.RunAsync();
 Console.WriteLine("Native core checks passed.");
