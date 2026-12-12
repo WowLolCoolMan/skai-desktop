@@ -56,6 +56,28 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
             .ToArray();
     }
 
+    public async Task<IReadOnlyList<string>> DiscoverModelFilesAsync(string endpoint, string folder, CancellationToken cancellationToken = default)
+    {
+        if (folder is not ("diffusion_models" or "vae" or "clip_vision" or "background_removal"))
+            throw new ArgumentException("Choose a supported ComfyUI model folder.", nameof(folder));
+        var root = ValidateEndpoint(endpoint);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        using var response = await _http.GetAsync(new Uri(root, "models/" + folder), timeout.Token).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Local ComfyUI could not list its {folder} models ({(int)response.StatusCode}).");
+        using var json = await BoundedHttpContent.ReadJsonAsync(response.Content, timeout.Token, "ComfyUI model list").ConfigureAwait(false);
+        if (json.RootElement.ValueKind != JsonValueKind.Array) return [];
+        return json.RootElement.EnumerateArray()
+            .Where(value => value.ValueKind == JsonValueKind.String)
+            .Select(value => value.GetString())
+            .Where(value => !string.IsNullOrWhiteSpace(value) && value!.Length <= 512 && !value.Any(char.IsControl))
+            .Select(value => value!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(1_000)
+            .ToArray();
+    }
+
     public async Task<IReadOnlyList<ComfyGeneratedImage>> GenerateAsync(string endpoint, string workflowTemplate, string prompt, Action<string>? progress = null, CancellationToken cancellationToken = default, string? sourceImageName = null, byte[]? sourceImage = null, bool modelOutputOnly = false, bool embedPngOutputs = false)
     {
         var root = ValidateEndpoint(endpoint);

@@ -24,6 +24,25 @@ internal static class ImageGenerationTests
         Check(DiffusersImageProvider.SummarizeWorkerError("RuntimeError: device out of memory\nTraceback: details") == "RuntimeError: device out of memory",
             "other image worker failures keep their concise first-line diagnostic");
 
+        var discoveryPaths = new List<string>();
+        var modelDiscovery = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>
+        {
+            discoveryPaths.Add(request.RequestUri!.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("[\"trellis.safetensors\",\"VAE.safetensors\",\"vae.safetensors\",\"\",42,\"bad\\nname\"]", Encoding.UTF8, "application/json"),
+            });
+        })));
+        var discoveredModels = await modelDiscovery.DiscoverModelFilesAsync("http://127.0.0.1:8188", "diffusion_models");
+        Check(discoveryPaths.SequenceEqual(["/models/diffusion_models"])
+            && discoveredModels.SequenceEqual(["trellis.safetensors", "VAE.safetensors"]),
+            "ComfyUI model discovery uses an allowlisted local route and filters malformed or duplicate entries");
+        var invalidModelFolderRejected = false;
+        try { await modelDiscovery.DiscoverModelFilesAsync("http://127.0.0.1:8188", "../secrets"); }
+        catch (ArgumentException) { invalidModelFolderRejected = true; }
+        Check(invalidModelFolderRejected && discoveryPaths.Count == 1,
+            "ComfyUI model discovery rejects unsupported folders before issuing another request");
+
         var comfyRequests = 0;
         var validPng = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQaPj/HwAEwgKP3LagKAAAAABJRU5ErkJggg==");
         var comfy = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>

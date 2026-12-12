@@ -10,6 +10,11 @@ namespace SkaiDesktop.AgentHost.Protocol;
 
 public static partial class AgentHostLoop
 {
+    private static readonly HttpClient SupportLoopbackHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
+    {
+        Timeout = Timeout.InfiniteTimeSpan,
+    };
+
     private static async Task<AgentResponse> BenchmarkModelAsync(AgentRequest request)
     {
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);

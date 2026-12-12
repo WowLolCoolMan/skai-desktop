@@ -92,7 +92,7 @@ internal static class ChatterboxVoiceRuntime
         }
     }
 
-    public static async Task<string> SynthesizeDataUrlAsync(string text, double rate, int expressiveness)
+    public static async Task<string> SynthesizeDataUrlAsync(string text, double rate, int expressiveness, string? referenceAudioBase64 = null)
     {
         if (!IsInstalled) throw new InvalidOperationException("Install Chatterbox Nano from Marketplace before selecting it for speech.");
         await WorkerGate.WaitAsync().ConfigureAwait(false);
@@ -112,7 +112,7 @@ internal static class ChatterboxVoiceRuntime
                 await File.WriteAllBytesAsync(referencePath, referenceBytes).ConfigureAwait(false);
             }
             var activeWorker = await EnsureWorkerAsync().ConfigureAwait(false);
-            var message = JsonSerializer.Serialize(new { text = text[..Math.Min(text.Length, 4_000)], expressiveness = Math.Clamp(expressiveness, 0, 100) });
+            var message = JsonSerializer.Serialize(new { text = text[..Math.Min(text.Length, 4_000)], audioPromptPath = referencePath, expressiveness = Math.Clamp(expressiveness, 0, 100) });
             await activeWorker.StandardInput.WriteLineAsync(message).ConfigureAwait(false);
             await activeWorker.StandardInput.FlushAsync().ConfigureAwait(false);
             string? line;
