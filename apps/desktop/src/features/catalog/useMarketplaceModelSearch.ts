@@ -51,6 +51,14 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
   const [localCapacity, setLocalCapacity] = useState<LocalCapacity | null>(null);
 
   useEffect(() => {
+    if (capacityLoadStartedRef.current) return;
+    capacityLoadStartedRef.current = true;
+    void request("system.capacity").then((response) => {
+      if (response.ok) setLocalCapacity(response.result as LocalCapacity);
+    }).catch(() => undefined);
+  }, [request]);
+
+  useEffect(() => {
     localStorage.setItem("skai.marketplace.models.provider", JSON.stringify(provider));
     localStorage.setItem("skai.marketplace.models.size", JSON.stringify(size));
     localStorage.setItem("skai.marketplace.models.task", JSON.stringify(taskFilter));
@@ -73,12 +81,6 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
 
   useEffect(() => {
     if (section !== "Models") return;
-    if (!capacityLoadStartedRef.current) {
-      capacityLoadStartedRef.current = true;
-      void request("system.capacity").then((response) => {
-        if (response.ok) setLocalCapacity(response.result as LocalCapacity);
-      }).catch(() => undefined);
-    }
     if (!initialModelSearchStartedRef.current) {
       initialModelSearchStartedRef.current = true;
       void searchModels(query, uncensored, provider, provider === "Ollama" && !query.trim());
