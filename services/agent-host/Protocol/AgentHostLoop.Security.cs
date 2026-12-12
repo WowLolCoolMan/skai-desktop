@@ -34,6 +34,7 @@ public static partial class AgentHostLoop
             : OperatingSystem.IsLinux()
                 ? "Coding Agent commands require Bubblewrap and systemd cgroups: the selected project is writable, system paths are read-only, temporary files are isolated, network access is disabled, and process count, CPU, and memory are bounded. Commands fail closed if Skai cannot establish this sandbox. SSH commands run on the remote host."
                 : "Coding Agent shell commands are disabled on this platform because Skai cannot establish its required operating-system sandbox. SSH commands run on the remote host.";
+        var codingCommands = OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
 
         return new(ProtocolVersion, request.Id, true, new
         {
@@ -48,6 +49,14 @@ public static partial class AgentHostLoop
                 duration = "Until the folder is removed or access is revoked.",
             }).ToArray(),
             audit,
+            effectiveCapabilities = new[]
+            {
+                new { id = "project-files", label = "Project files", state = projects.Any(project => project.FolderPaths.Count > 0) ? "available" : "unavailable", reason = projects.Any(project => project.FolderPaths.Count > 0) ? "Uses only explicitly selected project folder roots." : "Select a project folder before file access is available." },
+                new { id = "coding-commands", label = "Coding Agent commands", state = codingCommands ? "approval-gated" : "unavailable", reason = codingCommands ? "Available only inside the platform sandbox for a reviewed task." : "This platform cannot establish the required command sandbox." },
+                new { id = "mcp-tools", label = "MCP tools", state = "approval-gated", reason = "Requires a connected server, a named tool, and a separate per-call review." },
+                new { id = "scheduled-tasks", label = "Scheduled tasks", state = "available", reason = "Scheduled prompts have no project files, shell, MCP tools, or automatic project writes." },
+                new { id = "global-tools", label = "Global unattended tools", state = "unavailable", reason = "Reusable global grants and unattended high-risk tool mode are disabled." },
+            },
             grants = new[]
             {
                 new { area = "Project folders", scope = "Selected folder roots only", duration = "Project-level until revoked", behavior = "File reads use selected roots; saves, Coding Agent commands, and the integrated terminal use the first selected root." },

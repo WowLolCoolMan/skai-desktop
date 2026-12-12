@@ -94,7 +94,7 @@ public sealed class McpConnectionRegistry
         return _connections.TryGetValue(connectionId, out var connection) ? connection : throw new KeyNotFoundException("The MCP connection does not exist.");
     }
 
-    private static McpConnection Copy(McpConnection source) => new() { ConnectionId = source.ConnectionId, ServerId = source.ServerId, Transport = source.Transport, State = source.State, ManifestDigest = source.ManifestDigest, LastError = source.LastError, UpdatedAtUtc = source.UpdatedAtUtc };
+    private static McpConnection Copy(McpConnection source) => new() { ConnectionId = source.ConnectionId, ServerId = source.ServerId, Transport = source.Transport, State = source.State, ManifestDigest = source.ManifestDigest, PackageVersion = source.PackageVersion, PackageSource = source.PackageSource, PackageIntegrity = source.PackageIntegrity, PackageSizeBytes = source.PackageSizeBytes, LastError = source.LastError, UpdatedAtUtc = source.UpdatedAtUtc };
 
     private static void ValidateIdentity(string value, string label)
     {

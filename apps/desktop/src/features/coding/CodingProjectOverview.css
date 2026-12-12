@@ -10,6 +10,11 @@
 .coding-project-metrics strong { font-size:var(--skai-text-xl); }
 .coding-project-metrics span { font-size:var(--skai-text-sm); font-weight:650; }
 .coding-project-metrics small { overflow:hidden; color:var(--skai-color-text-muted); text-overflow:ellipsis; white-space:nowrap; }
+.coding-project-readiness { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px; border:1px solid var(--skai-color-border); border-radius:var(--skai-radius-md); background:color-mix(in srgb, var(--skai-color-surface-soft) 80%, transparent); }
+.coding-project-readiness > div { display:grid; gap:3px; min-width:0; }
+.coding-project-readiness strong { font-size:var(--skai-text-sm); }
+.coding-project-readiness small,.coding-project-readiness-detail { color:var(--skai-color-text-muted); font-size:var(--skai-text-xs); }
+.coding-project-readiness-detail { display:grid; gap:4px; padding:0 12px 4px; }
 .coding-project-agent-roster { display:grid; gap:8px; }
 .coding-project-agent-roster > div { display:flex; flex-wrap:wrap; gap:8px; }
 .coding-project-agent-chip { display:grid; gap:2px; min-width:150px; padding:8px 10px; border:1px solid var(--skai-color-border); border-radius:var(--skai-radius-md); background:color-mix(in srgb, var(--skai-color-surface-soft) 80%, transparent); }

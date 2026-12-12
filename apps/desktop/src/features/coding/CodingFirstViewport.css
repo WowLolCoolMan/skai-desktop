@@ -396,7 +396,6 @@ body .app-content-coding .coding-page-active .coding-session-grid.is-chat .codin
   overscroll-behavior: contain;
 }
 
-body:has(.coding-session-grid.is-split-open) .app-content-coding .coding-project-overview-disclosure,
 body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-project-overview-disclosure {
   display: none !important;
 }

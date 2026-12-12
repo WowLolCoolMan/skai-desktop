@@ -9,6 +9,7 @@ type SecurityOverview = {
   sandbox: string;
   projects: ProjectGrant[];
   audit: PermissionEvent[];
+  effectiveCapabilities: Array<{ id: string; label: string; state: "available" | "approval-gated" | "unavailable"; reason: string }>;
   grants: Array<{ area: string; scope: string; duration: string; behavior: string }>;
   limits: { codingActionsPerTask: number; commandsPerTask: number; commandTimeoutSeconds: number; commandCharacters: number; commandOutputCharacters: number; editableFileCharacters: number; diskGrowthBytes: number | null; diskGrowthEnforced: boolean };
   auditStorage: string;
@@ -64,6 +65,11 @@ export function PermissionCenter() {
     {notice && <p className="permission-center-notice" role="status">{notice}</p>}
     {loading && !overview ? <p className="settings-help" role="status">Loading local permission state…</p> : overview && <>
       <div className="permission-center-grid">
+        <article className="permission-center-card permission-center-span">
+          <p className="section-kicker">EFFECTIVE CAPABILITIES</p><h3>What is available right now</h3>
+          <p className="permission-center-muted">This is an explanation of current access boundaries, not an authorization. Prompts and imported content cannot change these states.</p>
+          <div className="permission-center-grants">{overview.effectiveCapabilities.map((capability) => <div className="permission-center-grant" key={capability.id}><div><strong>{capability.label}</strong><StatusBadge tone={capability.state === "available" ? "success" : capability.state === "approval-gated" ? "warning" : "neutral"}>{capability.state === "approval-gated" ? "Review required" : capability.state}</StatusBadge></div><p>{capability.reason}</p></div>)}</div>
+        </article>
         <article className="permission-center-card permission-center-span">
           <div className="permission-center-card-heading"><div><p className="section-kicker">PROJECT FOLDERS</p><h3>Selected folder access</h3></div><StatusBadge tone="neutral">{overview.projects.reduce((sum, project) => sum + project.folderPaths.length, 0)} roots</StatusBadge></div>
           <p className="permission-center-muted">Selected roots grant project access. File reads can use all selected roots; saves, sandboxed Coding Agent commands, and the integrated terminal use the first root. Revoking removes every root, cancels active tasks and commands, and closes project terminals.</p>

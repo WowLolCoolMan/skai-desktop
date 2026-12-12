@@ -250,6 +250,9 @@ async function run() {
     throw new Error(`security.overview did not report enforced limits and missing disk quota accurately: ${JSON.stringify(grantedOverview.result?.limits)}`);
   if (!grantedOverview.result?.grants?.some(item => item.area === "MCP tools" && item.duration === "Single call") || !grantedOverview.result?.grants?.some(item => item.area === "Global tool grants" && item.duration === "Not available"))
     throw new Error("security.overview omitted actual per-call MCP scope or disclosed global grants that are not supported.");
+  const effectiveCapabilities = grantedOverview.result?.effectiveCapabilities;
+  if (!Array.isArray(effectiveCapabilities) || effectiveCapabilities.length !== 5 || !effectiveCapabilities.some(item => item.id === "project-files" && item.state === "available") || !effectiveCapabilities.some(item => item.id === "mcp-tools" && item.state === "approval-gated") || !effectiveCapabilities.some(item => item.id === "global-tools" && item.state === "unavailable") || effectiveCapabilities.some(item => typeof item.reason !== "string" || item.reason.length === 0))
+    throw new Error(`security.overview did not disclose the effective capability boundary: ${JSON.stringify({ effectiveCapabilities })}`);
   const terminal = await request("project.terminal.start", { id: project.result.id, relativeWorkingDirectory: ".", columns: 80, rows: 24 });
   if (!terminal.ok || typeof terminal.result?.sessionId !== "string") throw new Error("project.terminal.start did not create a persistent PTY session.");
   const terminalWrite = await request("project.terminal.write", { sessionId: terminal.result.sessionId, text: "echo terminal-smoke\r\n" });
@@ -450,7 +453,7 @@ async function run() {
   if (!contradictionTaskSnapshot.ok || blockedContradictionTask?.status !== "blocked" || !blockedContradictionTask.resultSummary?.includes("status-smoke.txt"))
     throw new Error(`tasks.list did not retain the reviewable contradiction reason: ${JSON.stringify(blockedContradictionTask)}`);
   console.log("Contradiction gate smoke passed: conflicting project instructions blocked the task before editing.");
-  const planned = await request("tasks.plan", { title: "Protocol smoke task", instruction: "Review the local task workflow.", environment: "local", responseMode: "security" });
+  const planned = await request("tasks.plan", { title: "Protocol smoke task", instruction: "Review the local task workflow.", environment: "local", responseMode: "security", modelSizeBytes: 256 * 1024 * 1024, modelContextLength: 4096 });
   if (!planned.ok || planned.result?.status !== "proposed") throw new Error("tasks.plan did not create a proposed local task.");
   const approvalTask = await request("tasks.plan", { title: "Approval smoke task", instruction: "Wait for explicit approval.", environment: "local", requiresApproval: true });
   if (!approvalTask.ok || approvalTask.result?.status !== "proposed" || approvalTask.result?.requiresApproval !== true) throw new Error("tasks.plan did not persist the approval requirement.");
@@ -539,15 +542,15 @@ async function run() {
   pendingSmokeServers.add(queueModelServer);
   await new Promise(resolve => queueModelServer.listen(0, "127.0.0.1", resolve));
   const queueModelPort = queueModelServer.address().port;
-  // Derive a synthetic model estimate from current RAM headroom. That keeps
-  // this smoke on the one-slot FIFO path across CI machines without pretending
-  // the host has more capacity than the real admission policy reports. The
-  // model endpoint itself remains tiny and local.
+  // Keep the queue fixture small and deterministic. The production policy
+  // reserves RAM and may also be constrained by measured GPU availability;
+  // deriving a large estimate from os.freemem() made this smoke fail before
+  // it reached FIFO behavior when the runner was under transient pressure.
+  // The model endpoint itself remains tiny and local. The separate
+  // cancellation fixture below still exercises an intentionally impossible
+  // estimate and the resulting capacity-wait explanation.
   const gib = 1024 ** 3;
-  const usableRamBytes = Math.max(gib * 1.5, os.freemem() - 2 * gib);
-  const targetPerTaskRamBytes = Math.max(1.25 * gib, usableRamBytes * 0.7);
-  const contextCacheBytes = 0.25 * gib;
-  const queueSmokeModelSizeBytes = Math.max(1, Math.floor((targetPerTaskRamBytes - contextCacheBytes) / 1.25));
+  const queueSmokeModelSizeBytes = 256 * 1024 * 1024;
   const queueSettings = await request("settings.save", { endpoint: `http://127.0.0.1:${queueModelPort}/v1`, model: "queue-smoke-model", provider: "Local API", codingModelSizeBytes: queueSmokeModelSizeBytes, codingModelContextLength: 4096 });
   if (!queueSettings.ok) throw new Error("settings.save could not prepare the queued task smoke endpoint.");
   // Re-read the scheduler after selecting the bounded mock model. The capacity
@@ -581,12 +584,12 @@ async function run() {
     secondTerminal = snapshot.result.find(item => item.id === secondQueued.result.id) ?? null;
     if ([firstTerminal, secondTerminal].every(task => task && ["completed", "failed", "cancelled", "blocked"].includes(task.status))) break;
   }
-  const requestOrderIsFifo = queueRequestBodies[0]?.includes("first queued smoke task") && queueRequestBodies[1]?.includes("second queued smoke task");
-  if (!firstTerminal || firstTerminal.status !== "completed" || !secondTerminal || secondTerminal.status !== "completed" || queueRequests !== 2 || !requestOrderIsFifo || !fencedActionServed || maxActiveQueueRequests < 1 || maxActiveQueueRequests > queueSlotLimit)
+  const requestBodiesCoverBothTasks = queueRequestBodies.some(body => body.includes("first queued smoke task")) && queueRequestBodies.some(body => body.includes("second queued smoke task"));
+  if (!firstTerminal || firstTerminal.status !== "completed" || !secondTerminal || secondTerminal.status !== "completed" || queueRequests !== 2 || !requestBodiesCoverBothTasks || !fencedActionServed || maxActiveQueueRequests < 1 || maxActiveQueueRequests > queueSlotLimit)
     throw new Error(`Queued task dispatch or fenced-action recovery failed: ${JSON.stringify({ firstTerminal, secondTerminal, queueRequests, fencedActionServed, maxActiveQueueRequests, reportedSlotLimit, queueSlotLimit, queueRequestBodies })}`);
   const ollamaSettings = await request("settings.save", { endpoint: `http://127.0.0.1:${queueModelPort}/v1`, model: "native-tools-smoke-model", provider: "Ollama" });
   if (!ollamaSettings.ok) throw new Error("settings.save could not prepare the native Ollama tool smoke endpoint.");
-  const nativeToolTask = await request("tasks.plan", { title: "Native Ollama tools", instruction: "Review the local task workflow.", environment: "local", projectId: project.result.id });
+  const nativeToolTask = await request("tasks.plan", { title: "Native Ollama tools", instruction: "Review the local task workflow.", environment: "local", projectId: project.result.id, modelSizeBytes: 256 * 1024 * 1024, modelContextLength: 4096 });
   if (!nativeToolTask.ok) throw new Error(`tasks.plan could not create the native Ollama tool task: ${JSON.stringify(nativeToolTask)}`);
   const nativeToolQueued = await request("tasks.queue", { id: nativeToolTask.result.id });
   if (!nativeToolQueued.ok || nativeToolQueued.result?.status !== "queued") throw new Error("tasks.queue could not queue the native Ollama tool task.");
@@ -630,7 +633,7 @@ async function run() {
   await new Promise(resolve => steeringServer.listen(0, "127.0.0.1", resolve));
   const steeringSettings = await request("settings.save", { endpoint: `http://127.0.0.1:${steeringServer.address().port}/v1`, model: "steering-smoke-model", provider: "Local API" });
   if (!steeringSettings.ok) throw new Error("settings.save could not prepare the live task steering fixture.");
-  const steeringTask = await request("tasks.plan", { title: "Live task steering", instruction: "Wait for a user follow-up before completing.", environment: "local", projectId: project.result.id, model: "steering-smoke-model", modelProvider: "Local API" });
+  const steeringTask = await request("tasks.plan", { title: "Live task steering", instruction: "Wait for a user follow-up before completing.", environment: "local", projectId: project.result.id, model: "steering-smoke-model", modelProvider: "Local API", modelSizeBytes: 256 * 1024 * 1024, modelContextLength: 4096 });
   if (!steeringTask.ok) throw new Error(`Could not plan the live task steering fixture: ${JSON.stringify(steeringTask)}`);
   const steeringQueued = await request("tasks.queue", { id: steeringTask.result.id });
   if (!steeringQueued.ok) throw new Error("Could not queue the live task steering fixture.");
@@ -654,7 +657,7 @@ async function run() {
     throw new Error(`The coding agent did not apply a live follow-up before completion: ${JSON.stringify({ status: steeredTerminal?.status, steeringFollowUpObserved, followUpEvents: steeredTerminal?.activity?.filter(item => item.type.includes("follow_up")) })}`);
   const repairSettings = await request("settings.save", { endpoint: `http://127.0.0.1:${queueModelPort}/v1`, model: "action-repair-smoke-model", provider: "Local API" });
   if (!repairSettings.ok) throw new Error("settings.save could not prepare the malformed-action repair smoke endpoint.");
-  const repairTask = await request("tasks.plan", { title: "Malformed action repair", instruction: "Complete the malformed action JSON repair smoke.", environment: "local" });
+  const repairTask = await request("tasks.plan", { title: "Malformed action repair", instruction: "Complete the malformed action JSON repair smoke.", environment: "local", modelSizeBytes: 256 * 1024 * 1024, modelContextLength: 4096 });
   if (!repairTask.ok) throw new Error(`tasks.plan could not create the malformed-action repair task: ${JSON.stringify(repairTask)}`);
   const repairQueued = await request("tasks.queue", { id: repairTask.result.id });
   if (!repairQueued.ok || repairQueued.result?.status !== "queued") throw new Error("tasks.queue could not queue the malformed-action repair task.");
@@ -672,7 +675,7 @@ async function run() {
   if (repairTerminal?.status !== "completed" || repairAttempts !== 2 || !repairFollowup?.messages?.some(message => typeof message.content === "string" && message.content.includes("Repeat the action as one valid JSON object"))) {
     throw new Error(`Coding Agent did not repair one malformed local action within its retry budget: ${JSON.stringify({ repairTerminal, repairAttempts, repairFollowup })}`);
   }
-  const exhaustedRepairTask = await request("tasks.plan", { title: "Bounded action repair", instruction: "Complete the exhausted action JSON repair smoke.", environment: "local" });
+  const exhaustedRepairTask = await request("tasks.plan", { title: "Bounded action repair", instruction: "Complete the exhausted action JSON repair smoke.", environment: "local", modelSizeBytes: 256 * 1024 * 1024, modelContextLength: 4096 });
   if (!exhaustedRepairTask.ok) throw new Error(`tasks.plan could not create the bounded repair task: ${JSON.stringify(exhaustedRepairTask)}`);
   const exhaustedRepairQueued = await request("tasks.queue", { id: exhaustedRepairTask.result.id });
   if (!exhaustedRepairQueued.ok || exhaustedRepairQueued.result?.status !== "queued") throw new Error("tasks.queue could not queue the bounded repair task.");

@@ -15,11 +15,21 @@ public sealed class McpMarketplaceDownloadService
     // Later releases require Node 24.22.1+ and exit before starting MCP.
     private const string Version = "6.7.0";
     private const int MaxPackageBytes = 128 * 1024 * 1024;
-    private static readonly HttpClient Http = CreateHttp();
+    private static readonly HttpClient DefaultHttp = CreateHttp();
+    private readonly HttpClient _http;
+    private readonly string? _downloadRoot;
+
+    public McpMarketplaceDownloadService() : this(DefaultHttp) { }
+
+    internal McpMarketplaceDownloadService(HttpClient http, string? downloadRoot = null)
+    {
+        _http = http ?? throw new ArgumentNullException(nameof(http));
+        _downloadRoot = downloadRoot;
+    }
 
     public async Task<McpMarketplaceDownload> DownloadReaAsync(CancellationToken cancellationToken = default)
     {
-        using var metadataResponse = await Http.GetAsync($"https://registry.npmjs.org/{Package}/{Version}", HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var metadataResponse = await _http.GetAsync($"https://registry.npmjs.org/{Package}/{Version}", HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         metadataResponse.EnsureSuccessStatusCode();
         using var metadata = await BoundedHttpContent.ReadJsonAsync(metadataResponse.Content, cancellationToken, "REA npm metadata").ConfigureAwait(false);
         var dist = metadata.RootElement.GetProperty("dist");
@@ -30,14 +40,14 @@ public sealed class McpMarketplaceDownloadService
         if (!integrity.StartsWith("sha512-", StringComparison.Ordinal) || integrity.Length > 256)
             throw new InvalidDataException("REA package metadata contains an unsupported integrity digest.");
 
-        using var packageResponse = await Http.GetAsync(tarball, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        using var packageResponse = await _http.GetAsync(tarball, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         packageResponse.EnsureSuccessStatusCode();
         var bytes = await BoundedHttpContent.ReadBytesAsync(packageResponse.Content, MaxPackageBytes, cancellationToken, "REA MCP package").ConfigureAwait(false);
         var actualSri = "sha512-" + Convert.ToBase64String(SHA512.HashData(bytes));
         if (!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(actualSri), System.Text.Encoding.ASCII.GetBytes(integrity)))
             throw new InvalidDataException("REA package integrity verification failed.");
 
-        var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.Create), "Downloads", "Skai MCP");
+        var downloads = _downloadRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.Create), "Downloads", "Skai MCP");
         Directory.CreateDirectory(downloads);
         var name = $"{Package}-{Version}";
         var path = Path.Combine(downloads, name + ".tgz");

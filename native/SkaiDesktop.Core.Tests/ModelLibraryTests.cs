@@ -307,6 +307,20 @@ internal static class ModelLibraryTests
         }
         finally { if (Directory.Exists(importRetryDirectory)) Directory.Delete(importRetryDirectory, recursive: true); }
 
+        var runtimeProgress = new List<string>();
+        var runtimeService = new ModelLibraryService(new HttpClient(new StubHandler((request, _) =>
+        {
+            if (request.RequestUri?.AbsolutePath.EndsWith("/api/pull", StringComparison.Ordinal) == true)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"status\":\"pulling manifest\"}\n{\"status\":\"success\"}\n") });
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        })));
+        await runtimeService.PullOllamaAsync("http://127.0.0.1:11434", "fixture-model", runtimeProgress.Add);
+        Check(runtimeProgress.Count == 2 && runtimeProgress[0].Contains("pulling", StringComparison.OrdinalIgnoreCase) && runtimeProgress[1].Contains("success", StringComparison.OrdinalIgnoreCase), "Ollama runtime-owned pull reports bounded progress without claiming Skai resume state");
+
+        var failedRuntime = new ModelLibraryService(new HttpClient(new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"error\":\"fixture failure\"}\n") }))));
+        try { await failedRuntime.PullOllamaAsync("http://127.0.0.1:11434", "fixture-model"); throw new Exception("Expected runtime-owned pull failure."); }
+        catch (InvalidOperationException error) { Check(error.Message == "Ollama: fixture failure", "Ollama runtime-owned pull surfaces a concise provider failure without a false resume claim"); }
+
         var cancelDirectory = Path.Combine(Path.GetTempPath(), "skai-modelscope-cancel-test-" + Guid.NewGuid().ToString("N"));
         var cancelStream = new CancellablePrefixStream(ggufBytes, 4);
         var cancellableImport = new ModelLibraryService(new HttpClient(new StubHandler((request, _) =>

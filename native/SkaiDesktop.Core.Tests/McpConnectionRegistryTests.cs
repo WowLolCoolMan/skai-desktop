@@ -12,6 +12,14 @@ internal static class McpConnectionRegistryTests
         var registry = new McpConnectionRegistry(new McpConnectionStore(path));
         var configured = registry.Configure("connection-1", "test-server", "stdio", "sha256:manifest");
         Check(configured.State == McpConnectionStates.Configured, "MCP connection starts configured");
+        configured.PackageVersion = "6.7.0";
+        configured.PackageSource = "https://registry.npmjs.org/rea-agents";
+        configured.PackageIntegrity = "sha512-synthetic";
+        configured.PackageSizeBytes = 42;
+        new McpConnectionStore(path).Save([configured]);
+        var packageMetadata = new McpConnectionStore(path).Load().Single();
+        Check(packageMetadata.PackageVersion == "6.7.0" && packageMetadata.PackageSource.Contains("rea-agents", StringComparison.Ordinal) && packageMetadata.PackageIntegrity.StartsWith("sha512-", StringComparison.Ordinal) && packageMetadata.PackageSizeBytes == 42, "reviewed MCP package metadata survives store reload");
+        registry = new McpConnectionRegistry(new McpConnectionStore(path));
         registry.MarkHealthy("connection-1");
         var descriptor = new McpToolDescriptor { ServerId = "test-server", ToolName = "list-files", Description = "Lists files.", InputSchemaJson = "{}", RequiredCapabilities = [McpCapabilities.InvokeRead] };
         registry.Authorize(descriptor, new McpToolGrant { ServerId = "test-server", ToolName = "list-files", ConnectionId = "connection-1", ApprovalId = "approval-1", Capabilities = [McpCapabilities.InvokeRead] });
