@@ -60,15 +60,17 @@ function run(command, args) {
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}.`);
 }
 
-function resolveInstalledPackage(packageName, sourceNodeModules) {
+function resolveInstalledPackage(packageName, sourceNodeModules, optional = false) {
   let searchDirectory = sourceNodeModules;
   while (true) {
     const candidate = path.join(searchDirectory, packageName);
     if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
-    const parent = path.dirname(searchDirectory);
-    if (parent === searchDirectory) break;
-    searchDirectory = path.join(parent, "node_modules");
+    const parent = path.dirname(path.dirname(searchDirectory));
+    const nextDirectory = path.join(parent, "node_modules");
+    if (nextDirectory === searchDirectory) break;
+    searchDirectory = nextDirectory;
   }
+  if (optional) return null;
   throw new Error(`Offline packaging could not find installed dependency ${packageName}.`);
 }
 
@@ -76,14 +78,19 @@ function stageOfflineProductionDependencies() {
   const sourceNodeModules = path.join(desktopRoot, "node_modules");
   const destinationNodeModules = path.join(appRoot, "node_modules");
   if (!fs.existsSync(sourceNodeModules)) throw new Error("Offline packaging requires apps/desktop/node_modules.");
-  const pending = Object.keys(desktopPackage.dependencies ?? {});
+  const pending = Object.keys(desktopPackage.dependencies ?? {}).map((name) => ({ name, optional: false }));
+  for (const name of Object.keys(desktopPackage.optionalDependencies ?? {})) {
+    if (!Object.hasOwn(desktopPackage.dependencies ?? {}, name)) pending.push({ name, optional: true });
+  }
   const copied = new Set();
   fs.mkdirSync(destinationNodeModules, { recursive: true });
 
   while (pending.length > 0) {
-    const packageName = pending.pop();
+    const dependency = pending.pop();
+    const packageName = dependency?.name;
     if (!packageName || copied.has(packageName)) continue;
-    const sourcePackage = resolveInstalledPackage(packageName, sourceNodeModules);
+    const sourcePackage = resolveInstalledPackage(packageName, sourceNodeModules, dependency.optional);
+    if (!sourcePackage) continue;
     const manifest = JSON.parse(fs.readFileSync(path.join(sourcePackage, "package.json"), "utf8"));
     const destinationPackage = path.join(destinationNodeModules, packageName);
     fs.mkdirSync(path.dirname(destinationPackage), { recursive: true });
@@ -93,7 +100,12 @@ function stageOfflineProductionDependencies() {
       filter: (source) => path.basename(source) !== "node_modules",
     });
     copied.add(packageName);
-    for (const dependency of Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies })) pending.push(dependency);
+    const requiredDependencies = manifest.dependencies ?? {};
+    const optionalDependencies = manifest.optionalDependencies ?? {};
+    for (const name of Object.keys(requiredDependencies)) pending.push({ name, optional: false });
+    for (const name of Object.keys(optionalDependencies)) {
+      if (!Object.hasOwn(requiredDependencies, name)) pending.push({ name, optional: true });
+    }
   }
   console.warn(`Offline dependency staging used the existing installed production graph (${copied.size} packages).`);
 }
