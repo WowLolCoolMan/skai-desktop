@@ -1,0 +1,32 @@
+[
+  {
+    "id": "support://offline-safety/who-pfa",
+    "title": "Psychological First Aid: Guide for Field Workers",
+    "publisher": "World Health Organization",
+    "year": 2011,
+    "url": "https://iris.who.int/bitstream/handle/10665/44615/9789241548205_eng.pdf",
+    "summary": "A practical guide for offering humane, non-clinical support after distressing events.",
+    "use": "General supportive presence and immediate practical help; not diagnosis or treatment."
+  },
+  {
+    "id": "support://offline-safety/988-help-someone",
+    "title": "Help Someone Else",
+    "publisher": "988 Suicide & Crisis Lifeline",
+    "year": null,
+    "url": "https://988lifeline.org/help-someone-else/",
+    "summary": "General guidance for noticing concern, listening, and connecting someone with immediate support.",
+    "use": "Crisis-support orientation; regional availability and emergency options must be confirmed by the person."
+  },
+  {
+    "id": "support://offline-safety",
+    "title": "Offline safety guidance index",
+    "publisher": "Skai local citation index",
+    "year": 2026,
+    "references": [
+      "support://offline-safety/who-pfa",
+      "support://offline-safety/988-help-someone"
+    ],
+    "summary": "A local index of two public references for humane support and urgent connection to real-world help.",
+    "use": "Supportive context only; never a clinical assessment, diagnosis, monitoring service, or emergency dispatch."
+  }
+]

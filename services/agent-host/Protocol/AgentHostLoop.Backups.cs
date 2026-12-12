@@ -47,6 +47,7 @@ public static partial class AgentHostLoop
     {
         var archiveText = RequiredBackupText(request);
         var opened = WorkspaceBackupArchive.Open(archiveText, OptionalString(request, "passphrase"), JsonOptions);
+        EnsureNoReservedSupportBackupRecords(opened.Payload);
         var categories = GetBackupPayloadCategories(opened.Payload);
         var counts = GetWorkspaceBackupCounts();
         var details = categories.Select(category =>
@@ -77,6 +78,7 @@ public static partial class AgentHostLoop
     private static AgentResponse ApplyWorkspaceRestore(AgentRequest request)
     {
         var opened = WorkspaceBackupArchive.Open(RequiredBackupText(request), OptionalString(request, "passphrase"), JsonOptions);
+        EnsureNoReservedSupportBackupRecords(opened.Payload);
         var categories = ReadBackupCategories(request, allowEmpty: false);
         var available = GetBackupPayloadCategories(opened.Payload);
         if (categories.Any(category => !available.Contains(category, StringComparer.Ordinal)))
@@ -216,13 +218,15 @@ public static partial class AgentHostLoop
         var payload = new WorkspaceBackupPayload(
             Conversations: categories.Contains("conversations", StringComparer.Ordinal) ? MakePortableConversations(CreateConversationStore().Load()) : null,
             Settings: categories.Contains("settings", StringComparer.Ordinal) ? WorkspaceBackupArchive.MakePortableSettings(CreateSettingsStore().Load(), includePersonas: false, JsonOptions) : null,
-            Personas: categories.Contains("personas", StringComparer.Ordinal) ? CreateSettingsStore().Load().SavedPersonas : null,
+            Personas: categories.Contains("personas", StringComparer.Ordinal) ? CreateSettingsStore().Load().SavedPersonas.Where(persona => !IsReservedSupportPersona(persona)).ToList() : null,
             Projects: categories.Contains("projects", StringComparer.Ordinal) ? CreateProjectStore().Load().Select(item => new WorkspaceBackupProject(item.Id, item.Name, item.GitHubRepository)).ToList() : null);
         WorkspaceBackupArchive.Open(WorkspaceBackupArchive.Create(payload, null, JsonOptions, out _, out _), null, JsonOptions);
         return payload;
     }
 
-    private static List<ChatSession> MakePortableConversations(IEnumerable<ChatSession> conversations) => conversations.Select(source =>
+    private static List<ChatSession> MakePortableConversations(IEnumerable<ChatSession> conversations) => conversations
+        .Where(session => !IsReservedSupportConversation(session))
+        .Select(source =>
     {
         var copy = JsonSerializer.Deserialize<ChatSession>(JsonSerializer.Serialize(source, JsonOptions), JsonOptions) ?? new ChatSession();
         copy.ProjectId = null;
@@ -237,9 +241,9 @@ public static partial class AgentHostLoop
         var settings = CreateSettingsStore().Load();
         return new(StringComparer.Ordinal)
         {
-            ["conversations"] = CreateConversationStore().Load().Count,
+            ["conversations"] = CreateConversationStore().Load().Count(session => !IsReservedSupportConversation(session)),
             ["settings"] = 1,
-            ["personas"] = settings.SavedPersonas.Count,
+            ["personas"] = settings.SavedPersonas.Count(persona => !IsReservedSupportPersona(persona)),
             ["projects"] = CreateProjectStore().Load().Count,
         };
     }
@@ -275,8 +279,8 @@ public static partial class AgentHostLoop
         };
         return category switch
         {
-            "conversations" => CreateConversationStore().Load().Count(item => incoming.Contains(item.Id)),
-            "personas" => CreateSettingsStore().Load().SavedPersonas.Count(item => incoming.Contains(item.Id)),
+            "conversations" => CreateConversationStore().Load().Count(item => !IsReservedSupportConversation(item) && incoming.Contains(item.Id)),
+            "personas" => CreateSettingsStore().Load().SavedPersonas.Count(item => !IsReservedSupportPersona(item) && incoming.Contains(item.Id)),
             "projects" => CreateProjectStore().Load().Count(item => incoming.Contains(item.Id)),
             "settings" => incoming.Count == 0 ? 0 : 1,
             _ => 0,
@@ -290,9 +294,9 @@ public static partial class AgentHostLoop
         {
             switch (category)
             {
-                case "conversations": state[category] = CreateConversationStore().Load(); break;
+                case "conversations": state[category] = MakePortableConversations(CreateConversationStore().Load()); break;
                 case "settings": state[category] = WorkspaceBackupArchive.MakePortableSettings(CreateSettingsStore().Load(), includePersonas: false, JsonOptions); break;
-                case "personas": state[category] = CreateSettingsStore().Load().SavedPersonas; break;
+                case "personas": state[category] = CreateSettingsStore().Load().SavedPersonas.Where(persona => !IsReservedSupportPersona(persona)).ToList(); break;
                 case "projects": state[category] = CreateProjectStore().Load(); break;
             }
         }

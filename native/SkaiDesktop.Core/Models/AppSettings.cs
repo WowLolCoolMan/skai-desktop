@@ -96,6 +96,8 @@ public sealed class AppSettings
     public List<PromptSnippet> PromptSnippets { get; set; } = [];
     /// <summary>Bounded local reusable AI roles/personas.</summary>
     public List<SavedPersona> SavedPersonas { get; set; } = [];
+    /// <summary>When true, the built-in local Support persona stays removed until the user explicitly restores it.</summary>
+    public bool LocalSupportPersonaRemoved { get; set; }
     public string? ActivePersonaId { get; set; }
     /// <summary>Bounded local reusable bundles of instructions, knowledge, and tool guidance.</summary>
     public List<SavedPreset> SavedPresets { get; set; } = [];

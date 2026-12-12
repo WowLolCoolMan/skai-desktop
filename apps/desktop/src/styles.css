@@ -282,6 +282,19 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .persona-library-profile-actions { display: flex; grid-column: 1 / -1; gap: 8px; align-items: center; justify-self: end; }
 .persona-library-effective-scope { display: grid; gap: 5px; padding: 12px 14px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface-soft); }
 .persona-library-effective-scope span, .persona-library-effective-scope small { color: var(--skai-color-text-muted); line-height: 1.5; }
+.persona-support-disclosure { display: grid; gap: 8px; padding: 14px; border: 1px solid color-mix(in srgb, var(--skai-color-accent) 45%, var(--skai-color-border)); border-radius: var(--skai-radius-md); background: color-mix(in srgb, var(--skai-color-accent) 8%, var(--skai-color-surface-soft)); }
+.persona-support-disclosure p { margin: 0; color: var(--skai-color-text-muted); line-height: 1.5; }
+.persona-support-disclosure .ui-button { justify-self: start; }
+.persona-support-voice-call { display: grid; gap: 12px; margin-top: 16px; padding: 16px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface-soft); }
+.persona-support-voice-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.persona-support-voice-heading h3 { margin: 2px 0 4px; }
+.persona-support-voice-heading p { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.persona-support-voice-status { margin: 0; color: var(--skai-color-text); line-height: 1.45; }
+.persona-support-voice-unavailable { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--skai-color-warning) 45%, var(--skai-color-border)); border-radius: var(--skai-radius-sm); }
+.persona-support-voice-unavailable span, .persona-support-voice-footnote { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); line-height: 1.45; }
+.persona-support-voice-unavailable .ui-button { justify-self: start; margin-top: 4px; }
+.persona-support-voice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.persona-support-voice-actions .ui-button[aria-pressed="true"] { border-color: var(--skai-color-warning); color: var(--skai-color-warning); }
 .persona-library-import-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .persona-import-button { position: relative; overflow: hidden; }
 .persona-import-button input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -3391,11 +3404,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
    composer to jump when switching between workshop pages. */
 .app-content-persona {
   display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
   padding: 0;
 }
-.app-content-persona > .persona-workshop-page {
+.app-content-persona .persona-workshop-page {
   width: 100%;
   max-width: none;
   min-height: 0;
@@ -3449,7 +3463,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 @media (max-width: 760px) {
   .app-content-persona { overflow: auto; }
-  .app-content-persona > .persona-workshop-page { min-height: 100%; }
+  .app-content-persona .persona-workshop-page { min-height: 100%; }
   .app-content-persona .persona-workshop-content { width: 100%; padding: 18px 16px 28px; }
   .app-content-persona .persona-chat-content { height: auto; overflow: visible; }
   .app-content-persona .persona-chat-content > .persona-chat-transcript { max-height: none; }

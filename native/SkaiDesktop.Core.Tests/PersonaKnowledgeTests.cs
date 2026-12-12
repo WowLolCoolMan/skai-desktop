@@ -214,13 +214,16 @@ internal static class PersonaKnowledgeTests
         Check(ModelInstructions.CleanProfileValue(new string('x', 90), 60).Length == 60, "profile values are length-bounded");
 
         var person = new SavedPersona { Name = "Sam Hyde", SourceMode = "public-research", SubjectType = "person" };
-        Check(ModelInstructions.PersonaSimulation(person, "hi").StartsWith("You are an AI simulation of Sam Hyde", StringComparison.Ordinal), "real people keep the AI-simulation framing");
+        var directPersonPrompt = ModelInstructions.PersonaSimulation(person, "hi");
+        Check(directPersonPrompt.StartsWith("You are a first-person conversational simulation of Sam Hyde", StringComparison.Ordinal), "real people keep an internal simulation boundary while using first-person voice");
+        Check(directPersonPrompt.Contains("never volunteer the words 'AI simulation'", StringComparison.Ordinal), "ordinary persona replies do not volunteer a meta disclaimer");
         person.Sources.Add(new SavedPersonaSource { Title = "Interview", Url = "https://example.org/interview", Type = "Interview", Excerpt = "Sam Hyde mentioned Hasan Piker." });
         var publicPrompt = ModelInstructions.PersonaSimulation(person, "Who are you?");
         Check(publicPrompt.Contains("Do not infer a friendship, feud, relationship, motive, private memory, or personal opinion from co-mention or tone.", StringComparison.Ordinal),
             "public-figure persona prompt explicitly blocks unsupported inferences from co-mentioned names");
         Check(publicPrompt.Contains("For casual prompts, introduce only supported identity and roles, then respond to the present conversation without inventing an anecdote.", StringComparison.Ordinal)
               && publicPrompt.Contains("For a greeting or a question like 'who are you?', begin with one concise, supported introduction", StringComparison.Ordinal)
+              && publicPrompt.Contains("If a question assumes an unsupported private fact", StringComparison.Ordinal)
               && publicPrompt.EndsWith("Never invent real memories, biography, events, or quotations.", StringComparison.Ordinal),
             "public-figure grounding is followed by a concise final rule block and stable opener guidance");
         Check(publicPrompt.Contains("The assistant message is the persona speaking directly", StringComparison.Ordinal)

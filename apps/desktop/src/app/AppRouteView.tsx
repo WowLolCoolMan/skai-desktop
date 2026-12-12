@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { ChatAttachment, DesktopConversation, DesktopGitDiff, DesktopGitStatus, DesktopHarnessAdapter, DesktopPersona, DesktopProject, DesktopProjectActivityEvent, DesktopProjectCheck, DesktopProjectFile, DesktopProjectPreflight, DesktopProjectPreview, DesktopQueuedMessage, DesktopScheduledTask, DesktopTask, DesktopTaskWorkerDraft, LocalCapacitySnapshot, RuntimeHealth, ScheduledTaskDraft, TaskEnvironment } from "../../shared/contracts";
 import type { ChatResponseMode, ConversationImportPreview } from "../features/chat/useChatWorkspace";
 import type { CorpusDocument, MemoryEntry, Message, Model, Route, ThemeMode } from "./types";
@@ -17,6 +17,7 @@ const PluginsPage = lazy(() => import("../features/catalog/PluginsPage").then((m
 const VoiceWorkbench = lazy(() => import("../features/catalog/VoiceWorkbench").then((module) => ({ default: module.VoiceWorkbench })));
 const PetWorkshopPage = lazy(() => import("../features/pets/PetWorkshopPage").then((module) => ({ default: module.PetWorkshopPage })));
 const PersonaWorkshopPage = lazy(() => import("../features/personas/PersonaWorkshopPage").then((module) => ({ default: module.PersonaWorkshopPage })));
+const CompanionPage = lazy(() => import("../features/companion/CompanionPage").then((module) => ({ default: module.CompanionPage })));
 const ScheduledPage = lazy(() => import("../features/tasks/ScheduledPage").then((module) => ({ default: module.ScheduledPage })));
 const VideoPage = lazy(() => import("../features/video/VideoPage").then((module) => ({ default: module.VideoPage })));
 const OnboardingPage = lazy(() => import("../features/onboarding/OnboardingPage").then((module) => ({ default: module.OnboardingPage })));
@@ -237,8 +238,21 @@ function AppRouteContent({ state, actions }: { state: AppRouteState; actions: Ap
   if (route === "marketplace") return <PluginsPage onNavigate={(nextRoute) => actions.onNavigate(nextRoute)} onSelectAirLlmModel={actions.onSelectModel} onImageChange={(key, value) => actions.onImageChange(key, value)} onImportWorkflow={actions.onImportWorkflow} />;
   if (route === "memory") return <MemoryPage projects={state.projects} entries={state.memoryEntries} busy={state.memoryBusy} loading={state.memoryLoading} error={state.memoryError} onRetry={actions.onRetryMemory} onSearch={actions.onSearchMemory} onSave={actions.onSaveMemory} onToggle={actions.onToggleMemory} onRemove={actions.onRemoveMemory} onExport={actions.onExportMemory} corpusDocuments={state.corpusDocuments} corpusLoading={state.corpusLoading} corpusError={state.corpusError} onSearchCorpus={actions.onSearchCorpus ?? (() => undefined)} onSaveCorpus={actions.onSaveCorpus ?? (async () => false)} onRemoveCorpus={actions.onRemoveCorpus ?? (async () => false)} onImportCorpus={actions.onImportCorpus ?? (() => undefined)} />;
   if (route === "usage") return <UsagePage conversations={state.conversations} projects={state.projects} tasks={state.tasks} scheduledTasks={state.scheduledTasks} memoryCount={state.memoryEntries.length} corpusCount={state.corpusDocuments.length} savedImageCount={state.generatedImages.length} provider={state.provider} model={state.model} capacity={state.capacity} onTransitionTask={actions.onTransitionTask} onExecuteTask={actions.onExecuteTask} onOpenProject={actions.onOpenProject} onOpenConversation={(id) => { actions.onSelectConversation(id); actions.onNavigate("chat"); }} />;
-  if (route === "persona-workshop" || route === "personas" || route === "persona-groups") return <PersonaWorkshopPage personas={state.personas ?? []} endpoint={state.endpoint} model={state.model} provider={state.provider} />;
+  if (route === "persona-workshop" || route === "personas" || route === "persona-groups") return <PersonaArea state={state} />;
   return <TerminalPage projects={state.projects} initialProjectId={state.selectedProject?.id} projectFiles={state.projectFiles} gitStatus={state.gitStatus} busy={state.terminalBusy} output={state.terminalOutput} exitCode={state.terminalExitCode} sessionId={state.terminalSessionId ?? null} screen={state.terminalScreen ?? null} onRun={actions.onRunProjectCommand} onRunPreflight={actions.onRunProjectPreflight} onRefreshGit={actions.onRefreshGitStatus} onOpenFile={(path) => { actions.onOpenFile(path); actions.onNavigate("coding"); }} onSelectProject={actions.onSelectProject} onStartSession={actions.onStartTerminalSession ?? (async () => false)} onWriteSession={actions.onWriteTerminalSession ?? (async () => false)} onRefreshSession={actions.onRefreshTerminalSession ?? (async () => false)} onCloseSession={actions.onCloseTerminalSession ?? (async () => true)} onOpenCoding={() => actions.onNavigate("coding")} />;
+}
+
+function PersonaArea({ state }: { state: AppRouteState }) {
+  const [companionOpen, setCompanionOpen] = useState(false);
+  return <div className="persona-area">
+    <div className="persona-area-switch" role="group" aria-label="Persona workspace">
+      <button type="button" aria-pressed={!companionOpen} onClick={() => setCompanionOpen(false)}>Personas</button>
+      <button type="button" aria-pressed={companionOpen} onClick={() => setCompanionOpen(true)}>Skai Companion</button>
+    </div>
+    {companionOpen
+      ? <CompanionPage projects={state.projects} tasks={state.tasks} models={state.models} />
+      : <PersonaWorkshopPage personas={state.personas ?? []} endpoint={state.endpoint} model={state.model} provider={state.provider} />}
+  </div>;
 }
 
 export function AppRouteView(props: { state: AppRouteState; actions: AppRouteActions }) {

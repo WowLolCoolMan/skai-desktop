@@ -12,7 +12,7 @@ using SkaiDesktop.Core.Models;
 namespace SkaiDesktop.Core.Services;
 
 /// <summary>Transport for local and compatible chat-completions servers.</summary>
-public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
+public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool includeChatErrorDetails = true)
 {
     private const int MaxMessages = 500;
     private const int MaxMessageCharacters = 1_000_000;
@@ -178,6 +178,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
+            if (!includeChatErrorDetails) throw RedactedChatHttpError(response);
             var body = await BoundedHttpContent.ReadTextAsync(response.Content, timeout.Token, "Model server error", BoundedHttpContent.MaxTextBytes);
             throw new HttpRequestException(
                 $"The model server returned {(int)response.StatusCode} {response.ReasonPhrase}. {body}",
@@ -286,6 +287,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
+            if (!includeChatErrorDetails) throw RedactedChatHttpError(response);
             var body = await BoundedHttpContent.ReadTextAsync(response.Content, timeout.Token, "Ollama error", BoundedHttpContent.MaxTextBytes).ConfigureAwait(false);
             throw new HttpRequestException($"Ollama returned {(int)response.StatusCode} {response.ReasonPhrase}. {body}", null, response.StatusCode);
         }
@@ -300,7 +302,9 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
             if (string.IsNullOrWhiteSpace(line)) continue;
             using var chunk = JsonDocument.Parse(line);
             if (chunk.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
-                throw new InvalidOperationException($"Ollama could not run this context window: {error.GetString()}");
+                throw new InvalidOperationException(includeChatErrorDetails
+                    ? $"Ollama could not run this context window: {error.GetString()}"
+                    : "The local model reported a streaming error. Try again or check the local model service.");
             if (!chunk.RootElement.TryGetProperty("message", out var message) || !message.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.String) continue;
             var text = content.GetString();
             if (string.IsNullOrEmpty(text)) continue;
@@ -312,6 +316,10 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         }
         if (!receivedContent) throw new InvalidOperationException("Ollama closed the stream without returning a response.");
     }
+
+    private static HttpRequestException RedactedChatHttpError(HttpResponseMessage response) =>
+        new($"The local model server returned HTTP {(int)response.StatusCode}. Try again or check the local model service.",
+            null, response.StatusCode);
 
     private static string SerializeOllamaNativeRequest(AppSettings settings, IReadOnlyList<ChatMessage> messages, int? maxTokens)
     {
