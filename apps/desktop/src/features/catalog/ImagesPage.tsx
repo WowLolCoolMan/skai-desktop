@@ -86,6 +86,7 @@ export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelR
     const stored = localStorage.getItem("skai.visuals.tool");
     return visualTools.some((item) => item.id === stored && !item.comingSoon) ? stored as VisualTool : "image";
   });
+  const [gallerySearch, setGallerySearch] = useState("");
   const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
   const [toolWorkflows, setToolWorkflows] = useState<Record<string, string>>(() => {
     try {
@@ -168,6 +169,10 @@ export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelR
     onChange("workflow", value);
   };
   const mediaTypeOf = (image: ImageResult) => image.mediaType ?? "image";
+  const visibleImages = images.filter((image) => {
+    const query = gallerySearch.trim().toLocaleLowerCase();
+    return !query || image.fileName.toLocaleLowerCase().includes(query) || (image.prompt ?? "").toLocaleLowerCase().includes(query);
+  });
   const renderMedia = (image: ImageResult, inGallery = false) => mediaTypeOf(image) === "video"
     ? <video className={inGallery ? "visuals-gallery-media" : "visuals-output-media"} src={image.url} muted={inGallery} controls={!inGallery} playsInline preload={inGallery ? "metadata" : "auto"} aria-label={image.fileName} />
     : mediaTypeOf(image) === "audio"
@@ -186,7 +191,11 @@ export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelR
           {selectedImage ? <div className={`visuals-output visuals-output-${mediaTypeOf(selectedImage)}`}>{renderMedia(selectedImage)}<div className="visuals-output-caption"><span>{selectedImage.prompt || selectedImage.fileName}</span><div><a className="ui-button ui-button-secondary" href={selectedImage.url} download={selectedImage.fileName}>Download</a>{mediaTypeOf(selectedImage) === "image" && <Button variant="secondary" type="button" disabled={reopeningImage} onClick={() => void useHistoryImageForEdit()}>{reopeningImage ? "Opening…" : "Use for edit"}</Button>}</div></div></div> : busy ? <div className="visuals-generation-state"><span className="visuals-generation-spinner" aria-hidden="true" /><h2>{cancelRequested ? "Stopping safely" : `Creating ${activeToolDetails.label.toLowerCase()}`}</h2><p>{progress.at(-1) ?? "Waiting for the local runtime…"}</p>{progress.length > 1 && <small>{progress.at(-2)}</small>}</div> : <div className="visuals-empty-state"><span className="visuals-empty-mark"><NavIcon name={activeToolDetails.icon} /></span><h2>{activeTool === "video" ? "Describe a scene to animate" : activeTool === "music" ? "Describe the sound you want to make" : `${activeToolDetails.label} something new`}</h2><p>{activeToolDetails.note}</p><div className="visuals-suggestions">{(activeTool === "video" ? ["a wave breaking on rocks in slow motion, cinematic", "timelapse of clouds over a mountain range"] : activeTool === "music" ? ["warm ambient piano with soft tape texture", "upbeat electronic track with a deep bass line"] : promptRecipes.map((recipe) => recipe.prompt)).map((suggestion) => <button type="button" key={suggestion} onClick={() => onChange("prompt", suggestion)}>{suggestion}</button>)}</div></div>}
         </section>
       </main>
-      <aside className="visuals-gallery" aria-label="Generated media gallery"><div className="visuals-gallery-heading"><NavIcon name="image" /><strong>Gallery</strong><span>{images.length}</span></div><div className="visuals-gallery-items">{images.length ? images.map((image) => <button key={`${image.createdAt ?? ""}:${image.url}`} type="button" className={`visuals-gallery-item${selectedImage?.url === image.url ? " is-selected" : ""}`} aria-label={`Open ${mediaTypeOf(image)} ${image.fileName}`} aria-pressed={selectedImage?.url === image.url} onClick={() => setSelectedImage(image)}>{renderMedia(image, true)}<small>{mediaTypeOf(image)}</small></button>) : <p className="visuals-gallery-empty">Your generated work appears here.</p>}</div></aside>
+      <aside className="visuals-gallery" aria-label="Generated media gallery">
+        <div className="visuals-gallery-heading"><NavIcon name="image" /><strong>Gallery</strong><span>{gallerySearch.trim() ? `${visibleImages.length} of ${images.length}` : images.length}</span></div>
+        {images.length > 0 && <label className="visuals-gallery-search"><span className="sr-only">Search generated results</span><input type="search" value={gallerySearch} onChange={(event) => setGallerySearch(event.target.value)} placeholder="Find a result…" /></label>}
+        <div className="visuals-gallery-items">{images.length === 0 ? <p className="visuals-gallery-empty">Your generated work appears here.</p> : visibleImages.length === 0 ? <p className="visuals-gallery-empty">No results match “{gallerySearch.trim()}”. Try a filename or prompt phrase.</p> : visibleImages.map((image) => <button key={`${image.createdAt ?? ""}:${image.url}`} type="button" className={`visuals-gallery-item${selectedImage?.url === image.url ? " is-selected" : ""}`} aria-label={`Open ${mediaTypeOf(image)} ${image.fileName}: ${image.prompt ?? "No prompt saved"}`} aria-pressed={selectedImage?.url === image.url} title={`${image.fileName} · ${image.prompt ?? "No prompt saved"}`} onClick={() => setSelectedImage(image)}>{renderMedia(image, true)}<span className="visuals-gallery-item-details"><strong>{image.fileName}</strong><small>{mediaTypeOf(image)}{image.prompt ? ` · ${image.prompt}` : ""}</small></span></button>)}</div>
+      </aside>
     </div>
     <section className="visuals-controls" aria-label="Generation controls">
       <div className="visuals-control-summary"><span>{activeToolDetails.note}</span>{usesBuiltInImageEngine ? <label>Image engine<select value={selectedProvider} onChange={(event) => onChange("provider", event.target.value)}><option value="diffusers">Stable Diffusion Turbo</option><option value="comfyui">ComfyUI workflow</option></select></label> : <StatusBadge tone="neutral">Local ComfyUI workflow</StatusBadge>}</div>

@@ -31,6 +31,7 @@ public static partial class AgentHostLoop
                 supportsVoiceCloning = model.SupportsVoiceCloning,
                 supportsEmotion = model.SupportsEmotion,
                 supportsAudioEffects = model.SupportsAudioEffects,
+                supportedSpeechCues = model.SupportedSpeechCues,
                 availabilityNote = (model.Id is "pocket-tts" or "pocket-tts-low-resource") && !PocketTtsRuntime.IsSupported
                     ? "Skai's verified Pocket TTS adapter currently supports Windows x64 only."
                     : model.Id == "qwen3-tts" && !Qwen3TtsVoiceRuntime.IsSupported
@@ -95,7 +96,8 @@ public static partial class AgentHostLoop
         }
         if (selectedModelId?.Equals("chatterbox", StringComparison.OrdinalIgnoreCase) == true)
         {
-            var audio = ChatterboxVoiceRuntime.SynthesizeDataUrlAsync(text, rate).GetAwaiter().GetResult();
+            var referenceAudioBase64 = OptionalString(request, "referenceAudioBase64");
+            var audio = ChatterboxVoiceRuntime.SynthesizeDataUrlAsync(text, rate, referenceAudioBase64).GetAwaiter().GetResult();
             return new(ProtocolVersion, request.Id, true, new { spoken = true, engine = "chatterbox-nano-local", interruptible = true, audioDataUrl = audio });
         }
         if (selectedModelId is not null && (selectedModelId.Equals("pocket-tts", StringComparison.OrdinalIgnoreCase) || selectedModelId.Equals("pocket-tts-low-resource", StringComparison.OrdinalIgnoreCase)))

@@ -9,6 +9,7 @@ export type VoiceProfile = {
 export type VoiceCapabilities = {
   supportsAudioEffects?: boolean;
   supportsEmotion?: boolean;
+  supportedSpeechCues?: SpeechCue[];
 };
 
 export type VoiceSource = "local" | "cloud";
@@ -25,7 +26,11 @@ const speechCuePattern = /\[(laugh|cough|clear[- ]?throat|breath|sigh)(?::[^\]]+
 
 export function removeUnsupportedSpeechCues(text: string, capabilities: VoiceCapabilities = {}) {
   if (capabilities.supportsAudioEffects) return text;
-  return text.replace(speechCuePattern, "").replace(/[ \t]{2,}/g, " ").trim();
+  const supported = new Set((capabilities.supportedSpeechCues ?? []).map((cue) => cue.toLowerCase()));
+  return text.replace(speechCuePattern, (cue) => {
+    const name = cue.slice(1, cue.indexOf("]")).split(":", 1)[0].trim().toLowerCase().replaceAll(" ", "-");
+    return supported.has(name) ? cue : "";
+  }).replace(/[ \t]{2,}/g, " ").trim();
 }
 
 export const voiceProfiles: VoiceProfile[] = [
@@ -35,13 +40,13 @@ export const voiceProfiles: VoiceProfile[] = [
   { id: "skai-calm", name: "Skai Calm", description: "Slower pacing for focused listening.", rate: 0.88, pitch: 0.98 },
 ];
 
-export type InstalledVoiceModel = { id: string; name: string; detail: string; size: string; installed: boolean; lowResource: boolean; supportsAudioEffects?: boolean; supportsEmotion?: boolean };
+export type InstalledVoiceModel = { id: string; name: string; detail: string; size: string; installed: boolean; lowResource: boolean; supportsAudioEffects?: boolean; supportsEmotion?: boolean; supportedSpeechCues?: SpeechCue[] };
 
 export const voiceModels: InstalledVoiceModel[] = [
   { id: "os-native", name: "OS-native speech", detail: "Windows and Linux system voices", size: "No model", installed: true, lowResource: true },
   { id: "kokoro-82m-onnx", name: "Kokoro 82M ONNX", detail: "English offline local speech", size: "~136 MB INT8 model + voices", installed: false, lowResource: false },
   { id: "piper", name: "Piper English", detail: "Compact offline English speech", size: "~64 MB voice model", installed: false, lowResource: true },
-  { id: "chatterbox", name: "Chatterbox Nano", detail: "English local speech; CPU-only runtime with resident model worker", size: "~1.9 GB weights + CPU runtime", installed: false, lowResource: false },
+  { id: "chatterbox", name: "Chatterbox Nano", detail: "English local speech with built-in or WAV reference voice", size: "~1.9 GB weights + CPU runtime", installed: false, lowResource: false, supportedSpeechCues: ["laugh"] },
   { id: "qwen3-tts", name: "Qwen3-TTS 0.6B CustomVoice", detail: "Offline multilingual speech · 9 preset speakers · style control", size: "~2.5 GB model + runtime", installed: false, lowResource: false },
   { id: "omnivoice", name: "OmniVoice", detail: "Omnilingual zero-shot local speech", size: "Model-dependent", installed: false, lowResource: false },
   { id: "higgs-audio-v2", name: "Higgs Audio v2", detail: "Expressive local multi-speaker audio generation", size: "3B model", installed: false, lowResource: false },
@@ -58,6 +63,53 @@ export const cloudVoiceProviders = [
 // The Agent Host is authoritative: a persisted browser flag can outlive an
 // uninstall or point at a runtime that is unavailable on this host.
 export const installedVoiceModels: InstalledVoiceModel[] = [];
+
+const voiceClipDatabaseName = "skai-voice-workbench";
+const voiceClipStoreName = "clips";
+const chatterboxVoiceProfileKey = "skai.voice.chatterboxProfile";
+
+export type ChatterboxVoiceProfile = { id: string; name: string; clipNames: string[]; engineId: string };
+
+export function availableChatterboxVoices(): ChatterboxVoiceProfile[] {
+  try {
+    const value = JSON.parse(localStorage.getItem("skai.voice.workbench.profiles") ?? "[]") as unknown;
+    if (!Array.isArray(value)) return [];
+    return value.filter((item): item is ChatterboxVoiceProfile => Boolean(
+      item && typeof item === "object"
+      && typeof (item as ChatterboxVoiceProfile).id === "string"
+      && typeof (item as ChatterboxVoiceProfile).name === "string"
+      && (item as ChatterboxVoiceProfile).engineId === "chatterbox"
+      && Array.isArray((item as ChatterboxVoiceProfile).clipNames)
+      && (item as ChatterboxVoiceProfile).clipNames.some((name) => typeof name === "string" && name.toLowerCase().endsWith(".wav")),
+    ));
+  } catch { return []; }
+}
+
+async function getChatterboxReferenceAudio(profileId: string): Promise<string | null> {
+  if (typeof indexedDB === "undefined") return null;
+  const database = await new Promise<IDBDatabase | null>((resolve) => {
+    const open = indexedDB.open(voiceClipDatabaseName, 1);
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => resolve(null);
+  });
+  if (!database) return null;
+  try {
+    const clip = await new Promise<{ name?: string; profileId?: string; blob?: Blob } | null>((resolve) => {
+      const transaction = database.transaction(voiceClipStoreName, "readonly");
+      const query = transaction.objectStore(voiceClipStoreName).getAll();
+      query.onsuccess = () => resolve((query.result as Array<{ name?: string; profileId?: string; blob?: Blob }>)
+        .find((item) => item.profileId === profileId && item.name?.toLowerCase().endsWith(".wav") && item.blob instanceof Blob) ?? null);
+      query.onerror = () => resolve(null);
+      transaction.onabort = () => resolve(null);
+    });
+    if (!clip?.blob || clip.blob.size > 8 * 1024 * 1024) return null;
+    const bytes = new Uint8Array(await clip.blob.arrayBuffer());
+    if (bytes.length < 44 || String.fromCharCode(...bytes.subarray(0, 4)) !== "RIFF" || String.fromCharCode(...bytes.subarray(8, 12)) !== "WAVE") return null;
+    let binary = "";
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    return btoa(binary);
+  } finally { database.close(); }
+}
 
 export async function refreshInstalledVoiceModels() {
   try {
@@ -124,11 +176,12 @@ export function selectedVoiceSettings() {
     cloudModelId: localStorage.getItem(cloudModelIdKey) ?? selectedProvider.model,
     cloudVoiceId: localStorage.getItem(cloudVoiceIdKey) ?? selectedProvider.defaultVoiceId,
     qwenSpeaker: localStorage.getItem(qwenSpeakerKey) ?? "Ryan",
+    chatterboxVoiceProfileId: localStorage.getItem(chatterboxVoiceProfileKey) ?? "",
   };
 }
 
-export function saveVoiceSetting(key: "profileId" | "primaryModelId" | "lowResourceModelId" | "lowResourceMode" | "voiceOutputEnabled" | "source" | "cloudProvider" | "cloudModelId" | "cloudVoiceId" | "qwenSpeaker", value: string | boolean) {
-  const storageKey = { profileId: selectedProfileKey, primaryModelId: primaryModelKey, lowResourceModelId: lowResourceModelKey, lowResourceMode: lowResourceModeKey, voiceOutputEnabled: voiceOutputKey, source: voiceSourceKey, cloudProvider: cloudProviderKey, cloudModelId: cloudModelIdKey, cloudVoiceId: cloudVoiceIdKey, qwenSpeaker: qwenSpeakerKey }[key];
+export function saveVoiceSetting(key: "profileId" | "primaryModelId" | "lowResourceModelId" | "lowResourceMode" | "voiceOutputEnabled" | "source" | "cloudProvider" | "cloudModelId" | "cloudVoiceId" | "qwenSpeaker" | "chatterboxVoiceProfileId", value: string | boolean) {
+  const storageKey = { profileId: selectedProfileKey, primaryModelId: primaryModelKey, lowResourceModelId: lowResourceModelKey, lowResourceMode: lowResourceModeKey, voiceOutputEnabled: voiceOutputKey, source: voiceSourceKey, cloudProvider: cloudProviderKey, cloudModelId: cloudModelIdKey, cloudVoiceId: cloudVoiceIdKey, qwenSpeaker: qwenSpeakerKey, chatterboxVoiceProfileId: chatterboxVoiceProfileKey }[key];
   const safeValue = key === "primaryModelId" ? resolveInstalledVoiceModel(String(value)) : key === "lowResourceModelId" ? resolveInstalledVoiceModel(String(value), true) : value;
   localStorage.setItem(storageKey, String(safeValue));
 }
@@ -158,15 +211,48 @@ export async function waitForLocalSpeechToFinish(maxWaitMs = 120_000) {
     }
     const browserSpeaking = "speechSynthesis" in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
     const cloudSpeaking = Boolean(activeCloudAudio && !activeCloudAudio.paused && !activeCloudAudio.ended);
-    if (!nativeSpeaking && !browserSpeaking && !cloudSpeaking) return;
+    if (!nativeSpeaking && !browserSpeaking && !cloudSpeaking) return true;
     await new Promise((resolve) => window.setTimeout(resolve, 250));
   }
+  return false;
+}
+
+function playAudioDataUrl(audio: HTMLAudioElement, generation: number) {
+  return new Promise<boolean>((resolve, reject) => {
+    let started = false;
+    let settled = false;
+    const timeout = window.setTimeout(() => finish(new Error("Audio playback did not finish.")), 180_000);
+    const finish = (error?: Error, interrupted = false) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      audio.removeEventListener("playing", onPlaying);
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("error", onError);
+      if (error) reject(error);
+      else resolve(started && !interrupted && generation === speechGeneration);
+    };
+    const onPlaying = () => { started = true; setVoicePlaybackActive(true); };
+    const onEnded = () => finish();
+    const onPause = () => { if (!audio.ended) finish(undefined, true); };
+    const onError = () => finish(new Error("The selected voice audio could not be played."));
+    audio.addEventListener("playing", onPlaying);
+    audio.addEventListener("ended", onEnded);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("error", onError);
+    void audio.play().catch((error: unknown) => finish(error instanceof Error ? error : new Error("Audio playback was blocked.")));
+  });
 }
 
 export async function speakNativeResponse(text: string, force = false, profileId?: string) {
   if (!text.trim()) return false;
-  const settings = selectedVoiceSettings();
+  let settings = selectedVoiceSettings();
   if (!force && !settings.voiceOutputEnabled) return false;
+  if (settings.source === "local" && installedVoiceModels.length === 0) {
+    await refreshInstalledVoiceModels();
+    settings = selectedVoiceSettings();
+  }
   const profile = voiceProfiles.find((item) => item.id === (profileId || settings.profileId)) ?? voiceProfiles[0];
   const generation = speechGeneration;
   const runtimeId = settings.lowResourceMode ? settings.lowResourceModelId : settings.primaryModelId;
@@ -177,9 +263,14 @@ export async function speakNativeResponse(text: string, force = false, profileId
   // browser's native fallback; local model runtimes do not expose pitch control.
   const fallbackPitch = settings.source === "local" && runtimeId === "os-native" ? profile.pitch : 1;
   try {
+    const referenceAudioBase64 = settings.source === "local" && runtimeId === "chatterbox" && settings.chatterboxVoiceProfileId
+      ? await getChatterboxReferenceAudio(settings.chatterboxVoiceProfileId)
+      : null;
+    if (settings.source === "local" && runtimeId === "chatterbox" && settings.chatterboxVoiceProfileId && !referenceAudioBase64)
+      throw new Error("The selected Chatterbox voice has no usable local WAV reference clip. Select another voice or add a WAV clip in Voice Workbench.");
     const speech = settings.source === "cloud"
       ? await window.skaiAgent?.request("voice.speak", { text: safeText, profileId: profile.id, rate: profile.rate, provider: settings.cloudProvider, modelId: settings.cloudModelId, voiceId: settings.cloudVoiceId })
-      : await window.skaiAgent?.request("voice.speak", { text: safeText, profileId: profile.id, rate: profile.rate, modelId: runtimeId, speaker: runtimeId === "qwen3-tts" ? settings.qwenSpeaker : undefined });
+      : await window.skaiAgent?.request("voice.speak", { text: safeText, profileId: profile.id, rate: profile.rate, modelId: runtimeId, speaker: runtimeId === "qwen3-tts" ? settings.qwenSpeaker : undefined, ...(referenceAudioBase64 ? { referenceAudioBase64 } : {}) });
     if (speech?.ok) {
       if (generation !== speechGeneration) return false;
       const audioDataUrl = (speech.result as { audioDataUrl?: unknown } | undefined)?.audioDataUrl;
@@ -187,28 +278,24 @@ export async function speakNativeResponse(text: string, force = false, profileId
         activeCloudAudio?.pause();
         activeCloudAudio = new Audio(audioDataUrl);
         const audio = activeCloudAudio;
-        let finishPlayback!: () => void;
-        const playbackFinished = new Promise<void>((resolve) => { finishPlayback = resolve; });
-        const playbackEnded = () => {
-          if (activeCloudAudio === audio) activeCloudAudio = null;
-          setVoicePlaybackActive(false);
-          finishPlayback();
-        };
-        audio.addEventListener("playing", () => setVoicePlaybackActive(true), { once: true });
-        audio.addEventListener("ended", playbackEnded, { once: true });
-        audio.addEventListener("pause", playbackEnded, { once: true });
-        audio.addEventListener("error", playbackEnded, { once: true });
         if (["chatterbox-nano-local", "pocket-tts-local", "qwen3-tts-local"].includes((speech.result as { engine?: unknown }).engine as string)) {
           audio.preservesPitch = true;
           audio.playbackRate = profile.rate;
         }
-        await audio.play();
-        await playbackFinished;
+        try {
+          const played = await playAudioDataUrl(audio, generation);
+          if (!played && generation === speechGeneration) throw new Error("The selected voice produced no playable audio.");
+          return played;
+        } finally {
+          if (activeCloudAudio === audio) activeCloudAudio = null;
+          setVoicePlaybackActive(false);
+        }
       } else {
         setVoicePlaybackActive(true);
-        await waitForLocalSpeechToFinish().finally(() => setVoicePlaybackActive(false));
+        const finished = await waitForLocalSpeechToFinish().finally(() => setVoicePlaybackActive(false));
+        if (!finished && generation === speechGeneration) throw new Error("The selected voice did not finish speaking.");
       }
-      return true;
+      return generation === speechGeneration;
     }
     window.dispatchEvent(new CustomEvent("skai:voice-fallback", { detail: { message: "The selected voice model failed to load. Using the native fallback voice." } }));
   } catch {
@@ -227,11 +314,25 @@ export async function speakNativeResponse(text: string, force = false, profileId
   utterance.rate = profile.rate;
   utterance.pitch = fallbackPitch;
   utterance.onstart = () => setVoicePlaybackActive(true);
-  const browserPlaybackFinished = new Promise<void>((resolve) => {
-    utterance.onend = () => { setVoicePlaybackActive(false); resolve(); };
-    utterance.onerror = () => { setVoicePlaybackActive(false); resolve(); };
-  });
-  window.speechSynthesis.speak(utterance);
-  await browserPlaybackFinished;
-  return true;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let started = false;
+      const timer = window.setTimeout(() => reject(new Error("The native voice did not start speaking.")), 12_000);
+      utterance.onstart = () => { started = true; window.clearTimeout(timer); setVoicePlaybackActive(true); };
+      utterance.onend = () => { window.clearTimeout(timer); setVoicePlaybackActive(false); resolve(); };
+      utterance.onerror = (event) => {
+        window.clearTimeout(timer);
+        setVoicePlaybackActive(false);
+        if (generation !== speechGeneration) resolve();
+        else reject(new Error(`Native voice playback failed${event.error ? ` (${event.error})` : ""}.`));
+      };
+      window.speechSynthesis.speak(utterance);
+      if (started) window.clearTimeout(timer);
+    });
+    return generation === speechGeneration;
+  } catch (error) {
+    setVoicePlaybackActive(false);
+    window.dispatchEvent(new CustomEvent("skai:voice-fallback", { detail: { message: error instanceof Error ? error.message : "Native voice playback failed. Check the selected system voice and audio output." } }));
+    return false;
+  }
 }

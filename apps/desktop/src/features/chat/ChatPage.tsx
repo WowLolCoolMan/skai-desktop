@@ -12,6 +12,7 @@ import { ChatSchedulesPanel } from "./ChatSchedulesPanel";
 import type { ChatResponseMode, ConversationImportPreview } from "./useChatWorkspace";
 import { loadChatDraft, saveChatDraft } from "./chatDraftStore";
 import { ChatCapacityPopover } from "./ChatCapacityPopover";
+import { speakNativeResponse } from "../../services/nativeTts";
 
 const SKAI_WOLF_ICON = new URL("../../../../../assets/branding/skaiwolficon.png", import.meta.url).href;
 const CHAT_SCROLL_KEY_PREFIX = "skai.chat.scroll.";
@@ -118,9 +119,26 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
   const stickToLatestRef = useRef(true);
   const draftTabRef = useRef(workspaceTabId);
   const draftHydrationRef = useRef("");
+  const voiceModeActiveRef = useRef(false);
+  const previousTaskStatusesRef = useRef(new Map<string, string>());
   const latestAttachmentsRef = useRef(attachments);
   latestAttachmentsRef.current = attachments;
   const threadTasks = tasks.filter((task) => task.conversationId === conversationId);
+  useEffect(() => {
+    const onVoiceModeState = (event: Event) => { voiceModeActiveRef.current = (event as CustomEvent<boolean>).detail === true; };
+    window.addEventListener("skai:voice-mode-state", onVoiceModeState);
+    return () => window.removeEventListener("skai:voice-mode-state", onVoiceModeState);
+  }, []);
+  useEffect(() => {
+    for (const task of threadTasks) {
+      const previous = previousTaskStatusesRef.current.get(task.id);
+      if (voiceModeActiveRef.current && previous && previous !== task.status && task.status === "completed") {
+        const summary = task.resultSummary?.trim() || `${task.title} is complete.`;
+        void speakNativeResponse(summary.slice(0, 4_000), true);
+      }
+      previousTaskStatusesRef.current.set(task.id, task.status);
+    }
+  }, [threadTasks]);
   useEffect(() => {
     if (draftTabRef.current !== workspaceTabId) {
       draftTabRef.current = workspaceTabId;

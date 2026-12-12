@@ -58,6 +58,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   const [dragActive, setDragActive] = useState(false);
   const [voiceListening, setVoiceListening] = useState(false);
   const [handsFreeActive, setHandsFreeActive] = useState(false);
+  const [voiceMicMuted, setVoiceMicMuted] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceFallbackNotice, setVoiceFallbackNotice] = useState<string | null>(null);
   const [voicePackNeeded, setVoicePackNeeded] = useState(false);
@@ -86,6 +87,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   const handsFreeAbortRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const handsFreeRef = useRef(false);
+  const voiceMicMutedRef = useRef(false);
   const awaitingResponseRef = useRef(false);
   const pendingBargeInTranscriptRef = useRef<string | null>(null);
   const voicePlaybackActiveRef = useRef(false);
@@ -108,6 +110,8 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   }, [activeCommandId, commandMatches.length, commandQuery]);
   useEffect(() => () => {
     handsFreeRef.current = false;
+    window.dispatchEvent(new CustomEvent("skai:voice-mode-state", { detail: false }));
+    stopNativeSpeech();
     audioAbortRef.current?.abort();
     handsFreeAbortRef.current?.abort();
     pendingBargeInTranscriptRef.current = null;
@@ -270,6 +274,11 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
       sawBusyRef.current = false;
       pendingBargeInTranscriptRef.current = null;
       setHandsFreeActive(false);
+      window.dispatchEvent(new CustomEvent("skai:voice-mode-state", { detail: false }));
+      setVoiceListening(false);
+      setVoiceTurnTranscribing(false);
+      voiceMicMutedRef.current = false;
+      setVoiceMicMuted(false);
       stopNativeSpeech();
       if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
       recognitionRef.current?.stop();
@@ -278,11 +287,18 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
       setVoiceTurnTranscribing(false);
       return;
     }
-    if (busyRef.current || voiceListening) return;
+    if (voiceListening) return;
     handsFreeRef.current = true;
-    awaitingResponseRef.current = false;
+    voiceMicMutedRef.current = false;
+    setVoiceMicMuted(false);
+    awaitingResponseRef.current = busyRef.current || voicePlaybackActiveRef.current;
+    sawBusyRef.current = busyRef.current;
+    setVoiceError(null);
+    setVoiceFallbackNotice(null);
     setHandsFreeActive(true);
-    void startHandsFreeListening();
+    window.dispatchEvent(new CustomEvent("skai:voice-mode-state", { detail: true }));
+    if (voicePlaybackActiveRef.current) void startHandsFreeListeningRef.current(true);
+    else if (!busyRef.current) void startHandsFreeListening();
   };
 
   const endVoiceMode = () => {
@@ -291,18 +307,46 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     sawBusyRef.current = false;
     pendingBargeInTranscriptRef.current = null;
     setHandsFreeActive(false);
+    window.dispatchEvent(new CustomEvent("skai:voice-mode-state", { detail: false }));
+    setVoiceListening(false);
+    setVoiceTurnTranscribing(false);
+    voiceMicMutedRef.current = false;
+    setVoiceMicMuted(false);
     stopNativeSpeech();
     if (restartTimerRef.current !== null) window.clearTimeout(restartTimerRef.current);
     recognitionRef.current?.stop();
     handsFreeAbortRef.current?.abort();
+    handsFreeAbortRef.current = null;
     stopHandsFreeCapture(false);
-    setVoiceTurnTranscribing(false);
+    recognitionRef.current = null;
+  };
+
+  const toggleVoiceMicrophone = () => {
+    if (!handsFreeRef.current) return;
+    const mute = !voiceMicMutedRef.current;
+    voiceMicMutedRef.current = mute;
+    setVoiceMicMuted(mute);
+    setVoiceError(null);
+    if (mute) {
+      pendingBargeInTranscriptRef.current = null;
+      if (!busyRef.current && !voicePlaybackActiveRef.current) awaitingResponseRef.current = false;
+      handsFreeAbortRef.current?.abort();
+      handsFreeAbortRef.current = null;
+      recognitionRef.current?.stop();
+      stopHandsFreeCapture(false);
+      setVoiceTurnTranscribing(false);
+      setVoiceListening(false);
+      return;
+    }
+    if (voicePlaybackActiveRef.current) void startHandsFreeListeningRef.current(true);
+    else if (!busyRef.current && !awaitingResponseRef.current) void startHandsFreeListeningRef.current();
   };
 
   const stopHandsFreeCapture = (finishUtterance: boolean) => {
     const capture = handsFreeCaptureRef.current;
     if (!capture) return;
     handsFreeCaptureRef.current = null;
+    setVoiceListening(false);
     window.clearInterval(capture.frame);
     capture.stream.getTracks().forEach((track) => track.stop());
     void capture.context.close().catch(() => {});
@@ -313,7 +357,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   };
 
   const startHandsFreeListening = async (monitorDuringPlayback = false) => {
-    if (!handsFreeRef.current || (!monitorDuringPlayback && (busyRef.current || awaitingResponseRef.current)) || (monitorDuringPlayback && !voicePlaybackActiveRef.current) || handsFreeCaptureRef.current || handsFreeAbortRef.current) return;
+    if (!handsFreeRef.current || voiceMicMutedRef.current || (!monitorDuringPlayback && (busyRef.current || awaitingResponseRef.current)) || (monitorDuringPlayback && !voicePlaybackActiveRef.current) || handsFreeCaptureRef.current || handsFreeAbortRef.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined" || typeof AudioContext === "undefined") {
       setVoiceError("This desktop runtime cannot capture local Voice Mode audio.");
       endVoiceMode();
@@ -323,17 +367,17 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     let pendingContext: AudioContext | null = null;
     try {
       const whisper = await window.skaiAgent?.request("voice.whisper.install.status");
-      if (!handsFreeRef.current) return;
+      if (!handsFreeRef.current || voiceMicMutedRef.current) return;
       if (!whisper?.ok || !(whisper.result as { installed?: boolean } | undefined)?.installed) {
         setVoiceError("Install the local Whisper voice runtime before starting hands-free Voice Mode. Speech is never sent to a remote service.");
         endVoiceMode();
         return;
       }
       const stream = pendingStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (!handsFreeRef.current || (monitorDuringPlayback && !voicePlaybackActiveRef.current)) { stream.getTracks().forEach((track) => track.stop()); return; }
+      if (!handsFreeRef.current || voiceMicMutedRef.current || (monitorDuringPlayback && !voicePlaybackActiveRef.current)) { stream.getTracks().forEach((track) => track.stop()); return; }
       const context = pendingContext = new AudioContext();
       await context.resume();
-      if (!handsFreeRef.current || (monitorDuringPlayback && !voicePlaybackActiveRef.current)) {
+      if (!handsFreeRef.current || voiceMicMutedRef.current || (monitorDuringPlayback && !voicePlaybackActiveRef.current)) {
         stream.getTracks().forEach((track) => track.stop());
         await context.close().catch(() => {});
         pendingStream = null;
@@ -514,11 +558,20 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
       voicePlaybackActiveRef.current = active;
       setVoicePlaybackActive(active);
       const capture = handsFreeCaptureRef.current;
-      if (active && handsFreeRef.current && awaitingResponseRef.current) {
+      if (active && handsFreeRef.current) {
+        awaitingResponseRef.current = true;
+        if (capture && !capture.monitorDuringPlayback) {
+          setVoiceListening(false);
+          stopHandsFreeCapture(false);
+        }
         void startHandsFreeListeningRef.current(true);
       } else if (!active && capture?.monitorDuringPlayback && !capture.bargeInTriggered) {
         setVoiceListening(false);
         stopHandsFreeCapture(false);
+        if (handsFreeRef.current) {
+          awaitingResponseRef.current = busyRef.current;
+          if (!busyRef.current) restartTimerRef.current = window.setTimeout(() => void startHandsFreeListeningRef.current(), 350);
+        }
       }
     };
     window.addEventListener("skai:voice-playback", onPlayback);
@@ -695,7 +748,11 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
 
   const hasMessageContent = draft.trim().length > 0 || attachments.length > 0;
   useEffect(() => {
-    const handleFallback = (event: Event) => setVoiceFallbackNotice((event as CustomEvent<{ message?: string }>).detail?.message ?? "The selected voice model failed to load. Using the native fallback voice.");
+  const handleFallback = (event: Event) => {
+      const message = (event as CustomEvent<{ message?: string }>).detail?.message ?? "The selected voice model failed to load. Using the native fallback voice.";
+      setVoiceFallbackNotice(message);
+      if (handsFreeRef.current) setVoiceError(message);
+    };
     window.addEventListener("skai:voice-fallback", handleFallback);
     return () => window.removeEventListener("skai:voice-fallback", handleFallback);
   }, []);
@@ -711,10 +768,10 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     {audioTranscribing && <p className="composer-hint" role="status">Transcribing audio with local Whisper on this device…</p>}
     {audioTranscriptReady && <p className="composer-hint" role="status">Local transcript added to the draft. Review it before sending.</p>}
     {voiceError && <div className="composer-voice-status"><p className="composer-voice-error" role="status">{voiceError}</p>{voicePackNeeded && <div className="composer-voice-install"><Button variant="secondary" type="button" disabled={voicePackInstalling} onClick={() => void installLocalSpeechPack()}>{voicePackInstalling ? "Installing local pack…" : "Install local speech pack"}</Button><span>The pack downloads once; dictation is processed on this device.</span></div>}</div>}
-    {voiceFallbackNotice && <p className="composer-hint" role="status" onClick={() => setVoiceFallbackNotice(null)}>{voiceFallbackNotice}</p>}
-    <div className="composer-actions"><Button variant={documentsOnly ? "secondary" : "ghost"} type="button" onClick={onToggleDocumentsOnly} disabled={busy || rewriteBusy} aria-pressed={documentsOnly} aria-label={documentsOnly ? "Documents only is on" : "Use documents only"} title={documentsOnly ? "Documents only: on" : "Use only attached documents as evidence"}><NavIcon name="document" /></Button><Button variant="ghost" type="button" onClick={() => setOmniOpen(true)} disabled={rewriteBusy || (attachments.length >= 5 && !audioTranscribing)} aria-haspopup="dialog" aria-expanded={omniOpen} aria-label="Add files or audio" aria-describedby="attachment-help" title="Add files, folders, or audio"><NavIcon name="plus" /></Button><Button variant={audioTranscribing ? "secondary" : "ghost"} type="button" onClick={() => audioAbortRef.current ? audioAbortRef.current.abort() : audioPickerRef.current?.click()} disabled={busy || rewriteBusy || voiceListening || handsFreeActive} aria-label={audioTranscribing ? "Stop audio transcription" : "Transcribe an audio file"} title={audioTranscribing ? "Stop audio transcription" : "Transcribe MP3, M4A, OGG, WAV, or WebM locally"}><NavIcon name={audioTranscribing ? "stop" : "audio"} /></Button>{!hasMessageContent && <Button variant={voiceListening ? "secondary" : "ghost"} type="button" onClick={toggleVoiceInput} disabled={rewriteBusy || handsFreeActive || audioTranscribing} aria-pressed={voiceListening} aria-label={voiceListening ? "Stop voice input" : "Start voice input"} title={voiceListening ? "Stop voice input and transcribe locally" : "Record a local Whisper dictation"}><NavIcon name={voiceListening && !handsFreeActive ? "stop" : "microphone"} /></Button>}{!hasMessageContent && <Button variant={handsFreeActive ? "secondary" : "ghost"} type="button" onClick={toggleHandsFree} disabled={rewriteBusy || (voiceListening && !handsFreeActive) || audioTranscribing} aria-pressed={handsFreeActive} aria-label={handsFreeActive ? "End voice mode" : "Start voice mode"} title="Start a local turn-based voice conversation"><NavIcon name={handsFreeActive ? "stop" : "headset"} /></Button>}<div><span id="attachment-help" className="composer-hint">{documentsOnly ? "Answers use only the documents attached to this message · " : ""}{attachments.length}/5 attached · Enter to {busy ? "queue" : "send"} · Shift+Enter for a new line · / for commands · $skill-id for a local skill · drop files here</span>{hasMessageContent && <Button variant={busy ? "secondary" : "primary"} disabled={rewriteBusy || (documentsOnly && attachments.length === 0)} onClick={onSubmit}>{rewriteBusy ? "Rewriting…" : busy ? "Queue ↗" : "Send ↗"}</Button>}</div></div>
+    {voiceFallbackNotice && !handsFreeActive && voiceFallbackNotice !== voiceError && <p className="composer-hint" role="status" onClick={() => setVoiceFallbackNotice(null)}>{voiceFallbackNotice}</p>}
+    <div className="composer-actions"><Button variant={documentsOnly ? "secondary" : "ghost"} type="button" onClick={onToggleDocumentsOnly} disabled={busy || rewriteBusy} aria-pressed={documentsOnly} aria-label={documentsOnly ? "Documents only is on" : "Use documents only"} title={documentsOnly ? "Documents only: on" : "Use only attached documents as evidence"}><NavIcon name="document" /></Button><Button variant="ghost" type="button" onClick={() => setOmniOpen(true)} disabled={rewriteBusy || (attachments.length >= 5 && !audioTranscribing)} aria-haspopup="dialog" aria-expanded={omniOpen} aria-label="Add files or audio" aria-describedby="attachment-help" title="Add files, folders, or audio"><NavIcon name="plus" /></Button><Button variant={audioTranscribing ? "secondary" : "ghost"} type="button" onClick={() => audioAbortRef.current ? audioAbortRef.current.abort() : audioPickerRef.current?.click()} disabled={busy || rewriteBusy || voiceListening || handsFreeActive} aria-label={audioTranscribing ? "Stop audio transcription" : "Transcribe an audio file"} title={audioTranscribing ? "Stop audio transcription" : "Transcribe MP3, M4A, OGG, WAV, or WebM locally"}><NavIcon name={audioTranscribing ? "stop" : "audio"} /></Button>{!hasMessageContent && <Button variant={handsFreeActive ? "secondary" : "ghost"} type="button" onClick={toggleHandsFree} disabled={rewriteBusy || voiceListening || audioTranscribing} aria-pressed={handsFreeActive} aria-label={handsFreeActive ? "End voice mode" : "Start voice mode"} title="Start a hands-free voice conversation"><NavIcon name={handsFreeActive ? "stop" : "headset"} /></Button>}<div><span id="attachment-help" className="composer-hint">{documentsOnly ? "Answers use only the documents attached to this message · " : ""}{attachments.length}/5 attached · Enter to {busy ? "queue" : "send"} · Shift+Enter for a new line · / for commands · $skill-id for a local skill · drop files here</span>{hasMessageContent && <Button variant={busy ? "secondary" : "primary"} disabled={rewriteBusy || (documentsOnly && attachments.length === 0)} onClick={onSubmit}>{rewriteBusy ? "Rewriting…" : busy ? "Queue ↗" : "Send ↗"}</Button>}</div></div>
     <ModalDialog open={omniOpen} onClose={() => setOmniOpen(false)} titleId="omni-input-title" className="ui-dialog omni-input-dialog"><div className="dialog-heading"><div><p className="section-kicker">ADD TO THIS MESSAGE</p><h3 id="omni-input-title">Choose an input</h3><p>Attach local media or start a private voice turn. You can review attachments before sending.</p></div><button type="button" onClick={() => setOmniOpen(false)} aria-label="Close input menu">×</button></div><div className="omni-input-options"><button type="button" onClick={openFilePickerFromOmni} disabled={attachments.length >= 5}><strong>Files and folders</strong><span>Images, documents, PDFs, and videos</span><small>{attachments.length}/5 attachments</small></button><button type="button" onClick={openAudioPickerFromOmni} disabled={busy || voiceListening || handsFreeActive}><strong>Audio file</strong><span>Transcribe MP3, M4A, OGG, or WAV on this device</span><small>No raw audio is sent</small></button><button type="button" onClick={startVoiceFromOmni} disabled={rewriteBusy || handsFreeActive || audioTranscribing}><strong>Voice input</strong><span>Dictate one message into the composer</span><small>On-device speech recognition</small></button><button type="button" onClick={startHandsFreeFromOmni} disabled={rewriteBusy || voiceListening || audioTranscribing}><strong>Voice Mode</strong><span>Have a turn-based hands-free conversation</span><small>End anytime</small></button><button type="button" onClick={() => { setOmniOpen(false); setComputerOpen(true); void captureComputerScreens(); }}><strong>Computer use</strong><span>View a screen, attach it for model context, or send direct mouse and keyboard input</span><small>Local display capture · Windows input</small></button></div><div className="dialog-actions"><Button variant="ghost" type="button" onClick={() => setOmniOpen(false)}>Cancel</Button></div></ModalDialog>
     <ModalDialog open={computerOpen} onClose={() => { if (computerBusy) stopComputerTask(); setComputerOpen(false); }} titleId="computer-use-title" className="ui-dialog computer-use-dialog"><div className="dialog-heading"><div><p className="section-kicker">LOCAL COMPUTER CONTROL</p><h3 id="computer-use-title">Computer use</h3><p>Ask the local vision model to act on this display, or use the direct controls. Each action is shown below; stop ends the session after the current model response.</p></div><button type="button" onClick={() => { if (computerBusy) stopComputerTask(); setComputerOpen(false); }} aria-label="Close computer use">×</button></div>{computerScreens.length > 1 && <label className="computer-screen-picker">Display<select value={computerScreenId} onChange={(event) => { setComputerScreenId(event.target.value); setComputerPoint(null); }} aria-label="Select display">{computerScreens.map((screen) => <option value={screen.id} key={screen.id}>{screen.name}</option>)}</select></label>}{selectedComputerScreen && <button type="button" className="computer-screen-preview" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); const imageRatio = selectedComputerScreen.previewWidth / selectedComputerScreen.previewHeight; const boxRatio = rect.width / rect.height; const imageWidth = boxRatio > imageRatio ? rect.height * imageRatio : rect.width; const imageHeight = boxRatio > imageRatio ? rect.height : rect.width / imageRatio; const offsetX = (rect.width - imageWidth) / 2; const offsetY = (rect.height - imageHeight) / 2; setComputerPoint({ x: Math.max(0, Math.min(1, (event.clientX - rect.left - offsetX) / imageWidth)), y: Math.max(0, Math.min(1, (event.clientY - rect.top - offsetY) / imageHeight)) }); }} aria-label="Choose a point on the captured display"><img src={`data:image/png;base64,${selectedComputerScreen.content}`} alt={`Captured display: ${selectedComputerScreen.name}`} />{computerPoint && <span className="computer-point-marker" style={{ left: `${computerPoint.x * 100}%`, top: `${computerPoint.y * 100}%` }} />}</button>}{!selectedComputerScreen && <p className="settings-help">Capture a display to begin.</p>}<div className="computer-use-controls computer-use-agent"><input value={computerTask} onChange={(event) => setComputerTask(event.target.value)} maxLength={2000} placeholder="Describe what you want the local model to do…" aria-label="Computer-use task" /><Button variant={computerBusy ? "secondary" : "primary"} type="button" disabled={!selectedComputerScreen || !computerTask.trim()} onClick={() => computerBusy ? stopComputerTask() : void startComputerTask()}>{computerBusy ? "Stop session" : "Start session"}</Button><Button variant="secondary" type="button" disabled={computerBusy} onClick={() => void captureComputerScreens()}>Refresh screen</Button><Button variant="secondary" type="button" disabled={!selectedComputerScreen || attachments.length >= 5 || computerBusy} onClick={attachComputerScreenshot}>Attach screenshot</Button></div><div className="computer-use-controls"><Button variant="secondary" type="button" disabled={!selectedComputerScreen || !computerPoint || computerBusy} onClick={() => void runComputerAction({ action: "click", ...computerPoint, button: "left" })}>Click point</Button><Button variant="ghost" type="button" disabled={!selectedComputerScreen || !computerPoint || computerBusy} onClick={() => void runComputerAction({ action: "click", ...computerPoint, button: "right" })}>Right click</Button><input value={computerText} onChange={(event) => setComputerText(event.target.value)} maxLength={2000} placeholder="Text to type into the selected app" aria-label="Text to type" /><Button variant="secondary" type="button" disabled={!selectedComputerScreen || !computerText || computerBusy} onClick={() => void runComputerAction({ action: "type", text: computerText })}>Type text</Button><select value={computerKey} onChange={(event) => setComputerKey(event.target.value)} aria-label="Key to press">{["Enter", "Tab", "Escape", "Backspace", "Delete", "Up", "Down", "Left", "Right", "Home", "End", "PageUp", "PageDown", "Space"].map((key) => <option key={key}>{key}</option>)}</select><Button variant="secondary" type="button" disabled={!selectedComputerScreen || computerBusy} onClick={() => void runComputerAction({ action: "key", key: computerKey })}>Press key</Button><Button variant="ghost" type="button" disabled={!selectedComputerScreen || !computerPoint || computerBusy} onClick={() => void runComputerAction({ action: "scroll", ...computerPoint!, delta: 480 })}>Scroll up</Button><Button variant="ghost" type="button" disabled={!selectedComputerScreen || !computerPoint || computerBusy} onClick={() => void runComputerAction({ action: "scroll", ...computerPoint!, delta: -480 })}>Scroll down</Button></div>{computerSteps.length > 0 && <ol className="computer-use-steps" aria-label="Computer-use actions">{computerSteps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol>}{computerStatus && <p className="computer-use-status" role="status">{computerBusy ? "Working… " : ""}{computerStatus}</p>}<div className="dialog-actions"><Button variant="ghost" type="button" onClick={() => setComputerOpen(false)}>Close</Button></div></ModalDialog>
-    <ModalDialog open={handsFreeActive} onClose={endVoiceMode} titleId="voice-mode-title" className="ui-dialog voice-mode-dialog"><div className="voice-mode-session"><div className={`voice-mode-orb ${voiceListening ? "is-listening" : busy || voicePlaybackActive ? "is-speaking" : "is-preparing"}`} aria-hidden="true"><span /><span /><span /></div><p className="section-kicker">LOCAL VOICE MODE</p><h3 id="voice-mode-title">Voice conversation</h3><p className="voice-mode-state">{voiceTurnTranscribing ? "Transcribing on this device" : voiceListening && voicePlaybackActive ? "Listening for an interruption" : voiceListening ? "Listening on this device" : voicePlaybackActive ? "Skai is speaking" : busy ? "Skai is responding" : "Preparing the next turn"}</p><p className="voice-mode-detail">{voiceTurnTranscribing ? "Your microphone is paused while local Whisper transcribes this turn." : voiceListening && voicePlaybackActive ? "Start speaking to interrupt Skai. Your speech stays on this device." : voiceListening ? "Speak naturally, then pause. Local Whisper transcribes your words before they are sent." : voicePlaybackActive ? "Speak at any time to interrupt the spoken reply." : busy ? "The microphone will listen once the spoken reply starts." : "The next listening turn will start after local speech finishes."}</p>{voiceError && <p className="composer-voice-error" role="status">{voiceError}</p>}<div className="voice-mode-session-actions">{(busy || voicePlaybackActive) && <Button variant="ghost" type="button" onClick={stopNativeSpeech}>Stop speaking</Button>}<Button variant="secondary" type="button" onClick={endVoiceMode}>End voice mode</Button></div></div></ModalDialog>
+    <ModalDialog open={handsFreeActive} onClose={endVoiceMode} titleId="voice-mode-title" className="ui-dialog voice-mode-dialog"><div className="voice-mode-session"><div className={`voice-mode-orb ${voiceMicMuted ? "is-muted" : voiceListening ? "is-listening" : busy || voicePlaybackActive ? "is-speaking" : "is-preparing"}`} aria-hidden="true"><span /><span /><span /></div><p className="section-kicker">VOICE MODE</p><h3 id="voice-mode-title">Voice conversation</h3><p className="voice-mode-state">{voiceMicMuted ? "Microphone muted" : voiceTurnTranscribing ? "Transcribing on this device" : voiceListening && voicePlaybackActive ? "Listening for an interruption" : voiceListening ? "Listening on this device" : voicePlaybackActive ? "Skai is speaking" : busy ? "Skai is responding" : "Ready to listen"}</p><p className="voice-mode-detail">{voiceMicMuted ? "The microphone is off. Skai can finish speaking; unmute whenever you’re ready." : voiceTurnTranscribing ? "Your microphone is paused while local Whisper transcribes this turn." : voiceListening && voicePlaybackActive ? "Start speaking to interrupt Skai. Your speech stays on this device." : voiceListening ? "Speak naturally, then pause. Local Whisper transcribes your words before they are sent." : voicePlaybackActive ? "Speak at any time to interrupt the spoken reply." : busy ? "The microphone will listen once the spoken reply starts." : "Listening will resume automatically for your next turn."}</p>{voiceError && <p className="composer-voice-error" role="status">{voiceError}</p>}{voiceFallbackNotice && voiceFallbackNotice !== voiceError && <p className="composer-voice-error" role="status">{voiceFallbackNotice}</p>}<div className="voice-mode-session-actions"><Button variant={voiceMicMuted ? "primary" : "secondary"} type="button" aria-pressed={voiceMicMuted} onClick={toggleVoiceMicrophone}><NavIcon name={voiceMicMuted ? "microphone-off" : "microphone"} />{voiceMicMuted ? "Unmute" : "Mute"}</Button>{(busy || voicePlaybackActive) && <Button variant="ghost" type="button" onClick={stopNativeSpeech}>Stop speaking</Button>}<Button variant="secondary" type="button" onClick={endVoiceMode}>End voice mode</Button></div></div></ModalDialog>
   </section>;
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card } from "../../components/ui/Primitives";
 import { NavIcon } from "../../components/ui/NavIcon";
 import "./pluginsMcpHealth.css";
-import { installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech, voiceProfiles } from "../../services/nativeTts";
+import { availableChatterboxVoices, installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech, voiceProfiles } from "../../services/nativeTts";
 import { request } from "./marketplaceRequest";
 
 type WorkbenchVoiceProfile = {
@@ -175,7 +175,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
   const hasOptionalLowResourceRuntime = installedVoiceModels.some((voice) => voice.lowResource && voice.id !== settings.primaryModelId);
   const update = (
     key:
-      "profileId" | "primaryModelId" | "lowResourceMode" | "voiceOutputEnabled",
+      "profileId" | "primaryModelId" | "lowResourceMode" | "voiceOutputEnabled" | "chatterboxVoiceProfileId",
     value: string | boolean,
   ) => {
     saveVoiceSetting(key, value);
@@ -190,6 +190,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
     const created: WorkbenchVoiceProfile = { id: `voice-${crypto.randomUUID()}`, name, engineId: settings.primaryModelId, clipNames: [], status: "Changes pending", updatedAt: new Date().toISOString() };
     const next = [...workbenchProfiles, created];
     setWorkbenchProfiles(next); saveWorkbenchProfiles(next); setActiveWorkbenchId(created.id); setNewProfileName("");
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
   };
   const addClips = async (files: FileList | null) => {
     if (!activeWorkbench || !files?.length) return;
@@ -218,6 +219,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
     setClipStorageNotice(saved.length === selected.length
       ? `Saved ${saved.length} clip${saved.length === 1 ? "" : "s"} locally. No audio was uploaded.`
       : `Saved ${saved.length} of ${selected.length} clips. The remaining files could not be written to local storage.`);
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
   };
   const removeClip = async (clip: PreviewableVoiceClip) => {
     if (!activeWorkbench || !(await deleteVoiceClip(clip.key))) {
@@ -236,6 +238,14 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
       return updated;
     });
     setClipStorageNotice(`Removed ${clip.name} from this voice profile.`);
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
+  };
+  const setProfileEngine = (engineId: string) => {
+    if (!activeWorkbench) return;
+    const next = workbenchProfiles.map((item) => item.id === activeWorkbench.id ? { ...item, engineId, status: "Changes pending" as const } : item);
+    setWorkbenchProfiles(next);
+    saveWorkbenchProfiles(next);
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
   };
   const acknowledgeRightsNotice = () => { localStorage.setItem(WORKBENCH_NOTICE_KEY, "true"); setRightsNoticeOpen(false); };
   return (
@@ -265,6 +275,8 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
           <h3>{profile.name}</h3>
           <p>{profile.description}</p>
           <p className="marketplace-muted">This profile adjusts pacing for {activeRuntime?.name ?? "the available local runtime"}; voice characteristics depend on that runtime.</p>
+          {activeWorkbench && <label className="marketplace-field">Profile voice engine<select value={activeWorkbench.engineId} onChange={(event) => setProfileEngine(event.target.value)}>{installedVoiceModels.map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}</select><small>Chatterbox profiles use the first local WAV clip as a reference voice.</small></label>}
+          {activeRuntimeId === "chatterbox" && <label className="marketplace-field">Chatterbox voice<select value={settings.chatterboxVoiceProfileId} onChange={(event) => update("chatterboxVoiceProfileId", event.target.value)}><option value="">Built-in Chatterbox voice</option>{availableChatterboxVoices().map((voice) => <option key={voice.id} value={voice.id}>{voice.name} · reference clip</option>)}</select><small>Choose a saved voice profile to synthesize with its first local WAV clip.</small></label>}
           <label className="marketplace-field">
             Profile
             <select
@@ -346,7 +358,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
         <Card>
           <p className="section-kicker">CLIPS</p>
           <h3>{activeWorkbench?.name ?? "Choose a profile"}</h3>
-          {activeWorkbench ? <><p className="marketplace-muted">Add recordings over time. Clips stay on this device and can be previewed or removed here. Voice cloning is unavailable until a compatible engine is installed.</p><label className="voice-workbench-add-clips">Add audio clips<input type="file" accept=".wav,.mp3,.m4a,.ogg,.flac,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/flac" multiple onChange={(event) => { void addClips(event.target.files); event.currentTarget.value = ""; }} aria-label="Add voice clips" /></label><p className="settings-help">{storedClips.length} of {MAX_CLIPS_PER_PROFILE} clips · Up to 12 at once · 50 MB per clip</p><div className="voice-workbench-clip-list" aria-live="polite">{clipsLoading ? <p className="settings-help">Loading saved clips…</p> : storedClips.length === 0 ? <p className="settings-help">No clips attached.</p> : storedClips.map((clip) => <div className="voice-workbench-clip" key={clip.key}><div className="voice-workbench-clip-heading"><strong>{clip.name}</strong><span>{(clip.blob.size / (1024 * 1024)).toFixed(1)} MB</span><Button variant="ghost" type="button" onClick={() => void removeClip(clip)} aria-label={`Remove ${clip.name}`}>Remove</Button></div><audio controls preload="none" src={clip.previewUrl} aria-label={`Preview ${clip.name}`} /></div>)}</div>{clipStorageNotice && <p className="settings-help" role="status">{clipStorageNotice}</p>}<div className="voice-workbench-status" role="status"><strong>{storedClips.length > 0 ? "Changes pending" : activeWorkbench.status}</strong><small>{storedClips.length > 0 ? "Clips are saved locally. Clone building will be enabled when a compatible adapter is available." : "Profile metadata is stored locally on this device."}</small></div></> : <p className="settings-help">Create or choose a profile to add clips.</p>}
+          {activeWorkbench ? <><p className="marketplace-muted">Add recordings over time. Clips stay on this device and can be previewed or removed here. Chatterbox uses the first WAV clip in this profile as its reference voice.</p><label className="voice-workbench-add-clips">Add audio clips<input type="file" accept=".wav,.mp3,.m4a,.ogg,.flac,audio/wav,audio/mpeg,audio/mp4,audio/ogg,audio/flac" multiple onChange={(event) => { void addClips(event.target.files); event.currentTarget.value = ""; }} aria-label="Add voice clips" /></label><p className="settings-help">{storedClips.length} of {MAX_CLIPS_PER_PROFILE} clips · Up to 12 at once · 50 MB per clip · Chatterbox reference must be WAV and 8 MB or smaller</p><div className="voice-workbench-clip-list" aria-live="polite">{clipsLoading ? <p className="settings-help">Loading saved clips…</p> : storedClips.length === 0 ? <p className="settings-help">No clips attached.</p> : storedClips.map((clip) => <div className="voice-workbench-clip" key={clip.key}><div className="voice-workbench-clip-heading"><strong>{clip.name}</strong><span>{(clip.blob.size / (1024 * 1024)).toFixed(1)} MB</span><Button variant="ghost" type="button" onClick={() => void removeClip(clip)} aria-label={`Remove ${clip.name}`}>Remove</Button></div><audio controls preload="none" src={clip.previewUrl} aria-label={`Preview ${clip.name}`} /></div>)}</div>{clipStorageNotice && <p className="settings-help" role="status">{clipStorageNotice}</p>}<div className="voice-workbench-status" role="status"><strong>{storedClips.length > 0 ? "Changes pending" : activeWorkbench.status}</strong><small>{storedClips.length > 0 ? "Clips are saved locally and immediately usable as a Chatterbox reference voice." : "Profile metadata is stored locally on this device."}</small></div></> : <p className="settings-help">Create or choose a profile to add clips.</p>}
         </Card>
       </div>
     </div>
