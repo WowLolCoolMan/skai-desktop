@@ -1161,6 +1161,8 @@ const allowedMethods = new Set([
     "voice.kokoro.install.status", "voice.chatterbox.install.start", "voice.chatterbox.install.status", "voice.chatterbox.remove", "voice.piper.install.start", "voice.piper.install.status",
     "voice.pocket.install.start", "voice.pocket.install.status", "voice.qwen3.install.start", "voice.qwen3.install.status", "voice.qwen3.remove", "voice.whisper.install.start",
     "voice.whisper.install.status", "voice.whisper.transcribe", "voice.whisper.transcribe.cancel", "workspace.pickFolder", "model.transformers.list", "model.transformers.plan", "model.transformers.start", "model.transformers.status", "model.transformers.cancel", "marketplace.internet.search",
+    "model.benchmark", "artifact.local.start", "artifact.local.complete", "artifact.local.status", "artifact.local.fail", "artifact.local.retry",
+    "model.fit.capacity", "model.fit.queue.list", "model.fit.queue.enqueue", "model.fit.queue.cancel", "model.fit.queue.release", "support.notes.status",
     "workspace.pickFolder",
   ]);
 allowedMethods.add("chat.cancel");
