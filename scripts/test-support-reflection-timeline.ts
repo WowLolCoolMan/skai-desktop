@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { forgetReflection, updateReflection, type SupportReflection } from "../supportReflectionModel.ts";
 
-const source = fs.readFileSync(path.resolve("SupportReflectionTimeline.tsx"), "utf8");
+const source = fs.readFileSync(path.resolve("apps/desktop/src/features/personas/SupportReflectionTimeline.tsx"), "utf8");
 for (const marker of ["aria-expanded={open}", "aria-controls={panelId}", "change.key === \"Escape\"", "change.ctrlKey || change.metaKey", "Apply correction", "Add entry", "Forget", "Reflections are session-only", "memoryStatus?: SupportReflectionMemoryStatus", "rows={compact ? 2 : 3}"]) {
   assert.ok(source.includes(marker), `reflection timeline interaction marker missing: ${marker}`);
 }

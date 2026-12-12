@@ -6,7 +6,7 @@ import { voiceProfiles, speakNativeResponse, waitForLocalSpeechToFinish, selecte
 import { isLocalEndpoint } from "../../services/localOnly";
 import { PersonasPage } from "./PersonasPage";
 import { SupportVoiceCallSurface } from "./SupportVoiceCallSurface";
-import { SupportReflectionTimeline, type SupportReflectionMemoryStatus } from "../../../../../SupportReflectionTimeline";
+import { SupportReflectionTimeline, type SupportReflectionMemoryStatus } from "./SupportReflectionTimeline";
 import type { SupportReflection } from "../../../../../supportReflectionModel";
 import supportOfflineSources from "../../../../../supportOfflineSources.json";
 

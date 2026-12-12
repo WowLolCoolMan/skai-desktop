@@ -9,7 +9,7 @@ import {
   validateReflectionText,
   type ReflectionKind,
   type SupportReflection,
-} from "./supportReflectionModel";
+} from "../../../../../supportReflectionModel";
 
 export type SupportReflectionTimelineProps = {
   events: SupportReflection[];
