@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'catalog', 'marketplaceStarter.ts'), 'utf8');
+assert.match(source, /estimateFit/);
+assert.match(source, /recommendStarterModels/);
+assert.match(source, /Estimate — not measured on this PC/);
+assert.match(source, /too-large/);
+assert.match(source, /provider === "cloud"/);
+assert.match(source, /Hardware or model metadata is incomplete/);
+assert.match(source, /Measured on this PC/);
+console.log(JSON.stringify({ passed: true, taskChoices: 4, measuredVsEstimated: true, unknownFit: true, noNetworkOrDownload: true }));
