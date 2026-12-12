@@ -39,6 +39,7 @@ NavigationHistoryTests.Run();
 ModelComparisonPolicyTests.Run();
 ModelCouncilPolicyTests.Run();
 SkillPackageInstallerTests.Run();
+SkillReviewPreviewExport.Run();
 McpToolPermissionGateTests.Run();
 await McpStdioClientTests.RunAsync();
 McpConnectionRegistryTests.Run();
