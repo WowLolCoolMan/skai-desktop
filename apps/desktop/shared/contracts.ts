@@ -463,6 +463,7 @@ export interface AppearanceBridge {
 }
 
 export interface AgentBridge {
+  benchmark?: { mode: true; previewUrl: string; shutdown(): Promise<boolean> };
   request(method: string, params?: Record<string, unknown>): Promise<AgentResponse>;
   browserPreview?: {
     onRequest(handler: (parameters: { projectId?: string; url?: string | null } | undefined) => unknown | Promise<unknown>): () => void;

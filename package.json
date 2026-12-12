@@ -27,6 +27,7 @@
     "test:themes": "node scripts/test-theme-files.cjs",
     "test:chat-model-attribution": "node scripts/test-chat-model-attribution.cjs",
     "test:local-pawn-artifact": "node --experimental-strip-types scripts/test-local-pawn-artifact.mjs",
+    "test:chat-local-image-intent": "node --experimental-strip-types scripts/test-chat-local-image-intent.mjs",
     "smoke:local-artifact-host": "node scripts/smoke-local-artifact-host.cjs",
     "smoke:local-artifact-renderer": "node scripts/smoke-local-artifact-renderer.cjs",
     "test:coding-terminal-scope": "node scripts/test-coding-terminal-scope.cjs",

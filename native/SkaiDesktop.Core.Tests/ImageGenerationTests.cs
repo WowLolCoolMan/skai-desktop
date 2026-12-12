@@ -79,6 +79,21 @@ internal static class ImageGenerationTests
         Check(permanentResults.Count == 1 && permanentResults[0].FileName == "saved.png" && permanentResults[0].Content is null && permanentResults[0].PreviewUrl.Contains("type=output", StringComparison.Ordinal) && permanentViewRequests == 0,
             "a missing temporary output does not discard a valid permanent output URI");
 
+        var embeddedPermanentRequests = new List<string>();
+        var embeddedPermanent = new ComfyImageProvider(new HttpClient(new StubHandler((request, _) =>
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path == "/prompt") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"prompt_id\":\"embedded-permanent-job\"}", Encoding.UTF8, "application/json") });
+            if (path == "/history/embedded-permanent-job") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"embedded-permanent-job\":{\"outputs\":{\"1\":{\"images\":[{\"filename\":\"chat-output.png\",\"type\":\"output\"}]}}}}", Encoding.UTF8, "application/json") });
+            embeddedPermanentRequests.Add(request.RequestUri.Query);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(validPng) });
+        })));
+        var embeddedPermanentResults = await embeddedPermanent.GenerateAsync("http://127.0.0.1:8188", "{\"1\":{\"inputs\":{\"text\":\"{{prompt}}\"}}}", "persistent chat image", embedPngOutputs: true);
+        Check(embeddedPermanentResults.Count == 1 && embeddedPermanentResults[0].Content is not null
+            && embeddedPermanentResults[0].ContentType == "image/png" && embeddedPermanentResults[0].PreviewUrl.StartsWith("data:image/png;base64,", StringComparison.Ordinal)
+            && embeddedPermanentRequests.Count == 1 && embeddedPermanentRequests[0].Contains("type=output", StringComparison.Ordinal),
+            "an explicit Chat image request embeds one bounded permanent Comfy PNG for durable conversation attachment");
+
         var previewPng = new byte[5 * 1024 * 1024];
         Buffer.BlockCopy(validPng, 0, previewPng, 0, validPng.Length);
         var boundedPreviewRequests = 0;

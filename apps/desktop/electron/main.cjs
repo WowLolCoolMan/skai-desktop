@@ -3,6 +3,10 @@ const { spawn } = require("node:child_process");
 const fsSync = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { initializeBenchmarkLaunch, runStartupService } = require("./benchmark-launch.cjs");
+// Apply the explicit disposable app-data override before any profile path,
+// instance lease, tray, updater, or Agent Host is resolved.
+const benchmarkLaunch = initializeBenchmarkLaunch({ app, env: process.env, pathApi: path, fsApi: fsSync });
 const { createHash, randomUUID } = require("node:crypto");
 const { autoUpdater } = require("electron-updater");
 const { CancellationToken } = require("builder-util-runtime");
@@ -30,10 +34,13 @@ const { createPetWindowController } = require("./pet-window.cjs");
 const { createSingleInstanceLease } = require("./single-instance-lease.cjs");
 const { readWindowState, restoreWindowBounds, writeWindowState } = require("./window-state.cjs");
 
+const { createBenchmarkHostEnvironment } = require("./benchmark-host-environment.cjs");
+const { createBenchmarkPreviewServer } = require("./benchmark-preview-server.cjs");
+
 // Packaged smoke tests need an isolated cross-build instance lease as well as an
 // isolated Chromium profile, so they never collide with the user's open app.
 const smokeAppDataPath = app.commandLine.getSwitchValue("skai-isolated-smoke-app-data");
-if (process.env.SKAI_ELECTRON_SMOKE === "true" && smokeAppDataPath) {
+if (!benchmarkLaunch.enabled && process.env.SKAI_ELECTRON_SMOKE === "true" && smokeAppDataPath) {
   app.setPath("appData", path.resolve(smokeAppDataPath));
 }
 
@@ -61,7 +68,7 @@ if (!electronSingleInstanceLock) {
   if (!hasSingleInstanceLock) {
     app.quit();
   } else {
-    app.on("second-instance", () => showMainWindow());
+    if (!benchmarkLaunch.enabled) app.on("second-instance", () => showMainWindow());
     process.once("exit", () => instanceLease.release());
   }
 }
@@ -96,6 +103,8 @@ const rendererRoot = packagedRuntime ? runtimeRoot : path.join(runtimeRoot, "app
 const globalLauncherAccelerator = "CommandOrControl+Alt+Space";
 let isQuitting = false;
 let mainWindow;
+let benchmarkPreviewServer;
+let benchmarkPreview;
 let petWindow;
 let petReady = false;
 let petDragOffset = null;
@@ -162,6 +171,9 @@ ipcMain.on("browser-preview:response", (event, response) => {
 });
 
 function requestBrowserPreview(parameters) {
+  if (benchmarkLaunch.enabled && (!benchmarkPreview || parameters?.projectId !== benchmarkLaunch.projectId
+    || (parameters?.url != null && parameters.url !== benchmarkPreview.url)))
+    return Promise.resolve({ error: "Benchmark preview is limited to the private index.html URL for the granted project." });
   if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed())
     return Promise.resolve({ error: "Open the Coding workspace to use its in-app browser preview." });
   const id = `browser-preview-${randomUUID()}`;
@@ -1128,7 +1140,7 @@ function createTray() { return trayController.createTray(); }
 const allowedMethods = new Set([
     "runtime.health", "github.status", "github.repositories.list", "github.auth.begin", "github.auth.poll", "github.auth.cancel", "github.repositories.clone.start", "github.repositories.clone.status", "github.repositories.clone.cancel", "harness.adapters.list", "security.overview", "security.project.revoke", "support.bundle.preview", "support.bundle.export", "workspace.backup.preview", "workspace.backup.export", "workspace.backup.restore.preview", "workspace.backup.restore.apply", "workspace.storage.overview", "models.list", "models.runtime.status", "models.pull.start", "models.pull.status", "models.pull.cancel", "projects.list", "project.save", "project.files",
     "project.file.read", "project.preview.read", "project.activity.list", "tasks.list", "scheduled.list", "scheduled.create", "scheduled.pause", "scheduled.resume", "scheduled.cancel", "scheduled.runNow",
-    "tasks.plan", "tasks.delegate", "tasks.queue", "tasks.execute", "tasks.cancel", "tasks.retry", "tasks.steer", "tasks.worktree.release", "project.preflight", "project.checks.list", "project.check.run", "asset.generate3d", "image.generate.start",
+    "tasks.plan", "tasks.delegate", "tasks.queue", "tasks.approve", "tasks.deny", "tasks.execute", "tasks.cancel", "tasks.retry", "tasks.steer", "tasks.worktree.release", "project.preflight", "project.checks.list", "project.check.run", "asset.generate3d", "image.generate.start",
     "image.generate.status", "image.generate.cancel", "project.terminal.start", "project.terminal.read", "project.terminal.write", "project.terminal.close", "project.git.status",
     "project.git.diff", "project.git.commit", "project.git.push", "project.git.pullRequest", "conversations.list", "conversations.search", "conversation.save",
     "conversation.metadata.save", "conversations.export", "conversations.import.preview", "conversations.import.apply", "conversation.fork", "memory.list", "memory.search",
@@ -1169,6 +1181,7 @@ const agentHostClient = createAgentHostClient({
       ? requestMcpToolApproval(parameters)
       : { error: "That host-to-desktop operation is not supported." },
   spawn,
+  getHostEnvironment: () => createBenchmarkHostEnvironment({ policy: benchmarkLaunch, previewUrl: benchmarkPreview?.url, app, fsApi: fsSync, pathApi: path }),
   longRequestTimeouts: {
     "chat.complete": 5 * 60_000,
     "persona.group.complete": 15 * 60_000,
@@ -1287,10 +1300,18 @@ function createWindow() {
     webPreferences.webviewTag = false;
   });
   mainWindow.webContents.on("did-attach-webview", (_event, guest) => {
-    const enforcePreviewOrigin = (event, url) => { if (!isAllowedPreviewUrl(url)) event.preventDefault(); };
+    const enforcePreviewOrigin = (event, url) => {
+      const allowed = benchmarkLaunch.enabled ? url === benchmarkPreview?.url : isAllowedPreviewUrl(url);
+      if (!allowed) event.preventDefault();
+    };
     guest.on("will-navigate", enforcePreviewOrigin);
     guest.on("will-redirect", enforcePreviewOrigin);
     guest.setWindowOpenHandler(() => ({ action: "deny" }));
+    if (benchmarkLaunch.enabled) {
+      guest.session.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
+        callback({ cancel: details.url !== benchmarkPreview?.url });
+      });
+    }
   });
 
   const devUrl = process.env.SKAI_DESKTOP_RENDERER_URL;
@@ -1298,7 +1319,7 @@ function createWindow() {
   else mainWindow.loadFile(path.join(rendererRoot, "dist", "index.html"));
   mainWindow.once("ready-to-show", () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.show();
+    if (benchmarkLaunch.showInitialWindow !== false) mainWindow.show();
     console.log(`[startup] Main workspace window ready (${devUrl ? `dev server ${devUrl}` : "built renderer"}).`);
   });
   mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
@@ -1429,10 +1450,20 @@ function applyProductionContentSecurityPolicy() {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (relaunchingForDisplayBackend || !hasSingleInstanceLock) return;
+  if (benchmarkLaunch.enabled) {
+    benchmarkPreviewServer = createBenchmarkPreviewServer({ projectRoot: benchmarkLaunch.grantedProjectRoot });
+    benchmarkPreview = await benchmarkPreviewServer.listen();
+    process.env.SKAI_BENCHMARK_PREVIEW_URL = benchmarkPreview.url;
+  }
   Menu.setApplicationMenu(null);
-  startAgentHost();
+  runStartupService(benchmarkLaunch, "agentHost", startAgentHost);
+  if (benchmarkLaunch.enabled) ipcMain.handle("benchmark:shutdown", (event) => {
+    if (!BrowserWindow.fromWebContents(event.sender)) return false;
+    app.quit();
+    return true;
+  });
   registerLocalMediaIpc({ ipcMain, app, fs, fsSync, path, pathToFileURL, randomUUID, isMp4, isWebm, isAudioSignature });
   registerClipboardIpc({ ipcMain, clipboard, getMainWindow: () => mainWindow });
   registerComputerUseIpc({ ipcMain, desktopCapturer, screen, process, getMainWindow: () => mainWindow });
@@ -1520,11 +1551,13 @@ app.whenReady().then(() => {
     },
   });
   createWindow();
-  registerGlobalLauncher();
-  void resolvePetSurface().finally(createPetWindow);
-  createTray();
-  updateManager.configureAutoUpdater();
-  void updateManager.readUpdatePreference().then(() => updateManager.scheduleUpdateCheck());
+  runStartupService(benchmarkLaunch, "globalLauncher", registerGlobalLauncher);
+  runStartupService(benchmarkLaunch, "pet", () => { void resolvePetSurface().finally(createPetWindow); });
+  runStartupService(benchmarkLaunch, "tray", createTray);
+  runStartupService(benchmarkLaunch, "updater", () => {
+    updateManager.configureAutoUpdater();
+    void updateManager.readUpdatePreference().then(() => updateManager.scheduleUpdateCheck());
+  });
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -1543,4 +1576,5 @@ app.on("before-quit", () => {
   stopPetBehavior(false);
   if (petWindow && !petWindow.isDestroyed()) petWindow.destroy();
   stopAgentHost();
+  if (benchmarkPreviewServer) void benchmarkPreviewServer.close();
 });

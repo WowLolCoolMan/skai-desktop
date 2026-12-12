@@ -14,6 +14,7 @@ public static partial class AgentHostLoop
     public static async Task RunAsync(Stream input, Stream output, CancellationToken cancellationToken = default)
     {
         using var hostCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        BenchmarkExecutionPolicy.ValidateStartup();
         if (!bool.TryParse(Environment.GetEnvironmentVariable("SKAI_SKIP_LEGACY_DATA_MIGRATION"), out var skipLegacyMigration) || !skipLegacyMigration)
             LegacyDataMigration.MigrateLocalData();
         using var reader = new StreamReader(input);

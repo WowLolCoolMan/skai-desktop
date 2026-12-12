@@ -164,6 +164,24 @@ public static partial class AgentHostLoop
             // other installed runtimes or the local Hugging Face cache.
             profiles = Array.Empty<ProviderModelDescriptor>();
         }
+        if (BenchmarkExecutionPolicy.Enabled)
+            return new(ProtocolVersion, request.Id, true, profiles.Select(model =>
+            {
+                var route = ModelRuntimeRouter.Route("Ollama", model.Model, capabilities: model.Capabilities);
+                return new
+                {
+                    model = model.Model,
+                    displayName = model.Model,
+                    vision = model.Vision.ToString(),
+                    capabilities = model.Capabilities,
+                    format = route.Format.ToString(),
+                    task = route.Task.ToString(),
+                    runtime = "Ollama",
+                    routingEvidence = route.Evidence,
+                    provider = "Ollama",
+                    endpoint,
+                };
+            }).ToArray());
         var settings = CreateSettingsStore().Load();
         var providerId = OptionalString(request, "provider")?.Trim();
         if (string.IsNullOrWhiteSpace(providerId)) providerId = settings.ModelProvider;

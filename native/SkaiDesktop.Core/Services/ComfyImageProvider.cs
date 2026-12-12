@@ -56,7 +56,7 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
             .ToArray();
     }
 
-    public async Task<IReadOnlyList<ComfyGeneratedImage>> GenerateAsync(string endpoint, string workflowTemplate, string prompt, Action<string>? progress = null, CancellationToken cancellationToken = default, string? sourceImageName = null, byte[]? sourceImage = null, bool modelOutputOnly = false)
+    public async Task<IReadOnlyList<ComfyGeneratedImage>> GenerateAsync(string endpoint, string workflowTemplate, string prompt, Action<string>? progress = null, CancellationToken cancellationToken = default, string? sourceImageName = null, byte[]? sourceImage = null, bool modelOutputOnly = false, bool embedPngOutputs = false)
     {
         var root = ValidateEndpoint(endpoint);
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > MaxPromptCharacters)
@@ -144,16 +144,19 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
                             var outputUri = new Uri(root, query);
                             var content = modelOutputOnly ? await ReadValidGlbAsync(outputUri, cancellationToken).ConfigureAwait(false) : null;
                             var contentType = (string?)null;
-                            if (!modelOutputOnly && type == "temp" && mediaType is ("image" or "video"))
+                            var isPngOutput = Path.GetExtension(file).Equals(".png", StringComparison.OrdinalIgnoreCase);
+                            var shouldEmbedPreview = !modelOutputOnly && mediaType is ("image" or "video")
+                                && (type == "temp" || embedPngOutputs && type == "output" && mediaType == "image" && isPngOutput);
+                            if (shouldEmbedPreview)
                             {
                                 var remainingPreviewBytes = Math.Min(MaxEmbeddedPreviewBytes, MaxTotalEmbeddedPreviewBytes - embeddedPreviewBytes);
                                 (content, contentType) = await TryReadPreviewAsync(outputUri, file, remainingPreviewBytes, cancellationToken).ConfigureAwait(false);
-                                if (content is null)
+                                if (content is null && type == "temp")
                                 {
                                     unavailableTemporaryOutput = true;
                                     continue;
                                 }
-                                embeddedPreviewBytes += content.Length;
+                                if (content is not null) embeddedPreviewBytes += content.Length;
                             }
                             media.Add(new ComfyGeneratedImage(outputUri, file, mediaType, content, contentType));
                         }

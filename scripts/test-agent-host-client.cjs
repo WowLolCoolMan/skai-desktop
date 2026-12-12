@@ -8,7 +8,7 @@ const requests = [];
 const messages = [];
 const launches = [];
 let host;
-const fakeProcess = { env: { PATH: "original" }, platform: "linux", stdout: new EventEmitter(), stderr: new EventEmitter() };
+const fakeProcess = { env: { PATH: "original", SKAI_BENCHMARK_MODE: "true" }, platform: "linux", stdout: new EventEmitter(), stderr: new EventEmitter() };
 const logErrors = [];
 let loggerThrowsBrokenPipe = false;
 
@@ -43,6 +43,7 @@ const client = createAgentHostClient({
   process: fakeProcess,
   repoRoot: "repo",
   sendPetMessage: (...args) => messages.push(args),
+  getHostEnvironment: () => ({ SKAI_BENCHMARK_MODE: "true", APPDATA: "C:/disposable/appdata" }),
   logError: (...args) => {
     if (loggerThrowsBrokenPipe) throw Object.assign(new Error("simulated closed logger pipe"), { code: "EPIPE" });
     logErrors.push(args);
@@ -61,9 +62,11 @@ async function run() {
 
   client.start();
   assert.equal(launches[0].command, "dotnet");
-  assert.deepEqual(launches[0].args, ["run", "--project", "repo/Host.csproj", "--no-launch-profile", "--", "--stdio"]);
+  assert.deepEqual(launches[0].args, ["run", "--no-restore", "--project", "repo/Host.csproj", "--no-launch-profile", "--", "--stdio"]);
   assert.equal(launches[0].options.env.PATH, "augmented");
   assert.equal(launches[0].options.env.SKAI_PLUGIN_DOWNLOADS, path.join("C:/Downloads", "Skai Plugins"));
+  assert.equal(launches[0].options.env.SKAI_BENCHMARK_MODE, "true");
+  assert.equal(launches[0].options.env.APPDATA, "C:/disposable/appdata", "the scoped benchmark environment reaches the spawned Host");
 
   const deltas = [];
   let didReset = false;

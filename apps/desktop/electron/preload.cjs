@@ -1,6 +1,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("skaiAgent", {
+  ...(process.env.SKAI_BENCHMARK_MODE === "true" && typeof process.env.SKAI_BENCHMARK_PREVIEW_URL === "string"
+    ? { benchmark: Object.freeze({ mode: true, previewUrl: process.env.SKAI_BENCHMARK_PREVIEW_URL, shutdown: () => ipcRenderer.invoke("benchmark:shutdown") }) }
+    : {}),
   request: (method, params) => ipcRenderer.invoke("agent:request", method, params),
   browserPreview: {
     onRequest: (handler) => {

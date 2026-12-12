@@ -168,10 +168,12 @@ export function useDesktopWorkspace(): DesktopWorkspace {
 
   useEffect(() => {
     let active = true;
-    void loadImageHistory().then((images) => {
+    const refresh = () => { void loadImageHistory().then((images) => {
       if (active) setGeneratedImages(images);
-    });
-    return () => { active = false; };
+    }); };
+    refresh();
+    window.addEventListener("skai:image-history-updated", refresh);
+    return () => { active = false; window.removeEventListener("skai:image-history-updated", refresh); };
   }, []);
 
   const onNavigate = useCallback((nextRoute: Route) => {
@@ -186,7 +188,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const goBack = useCallback(() => { if (navigation.index > 0) window.history.back(); }, [navigation.index]);
   const goForward = useCallback(() => { if (navigation.index < navigation.length - 1) window.history.forward(); }, [navigation.index, navigation.length]);
   const coding = useCodingWorkspace({ request, connection, onError: setError, onNavigate, route });
-  const chat = useChatWorkspace({ request, connection, provider, endpoint, model, modelMetadata: models.find((entry) => entry.model === model && (!entry.provider || localProviderOrFallback(entry.provider) === provider) && (!entry.endpoint || entry.endpoint === endpoint)) ?? models.find((entry) => entry.model === model), mode: agentMode, project: route === "coding" ? coding.selectedProject : null, onConversationModelRestore: (savedModel, savedProvider) => { if ((savedProvider && isAirLlmProvider(savedProvider)) || requestedProviderRef.current === "AirLLM") { setRequestedProvider("AirLLM"); setRequestedModel(savedModel || null); setModel(""); } else { setRequestedModel(null); if (savedModel) setModel(savedModel); if (savedProvider) applyProvider(savedProvider); } }, onError: setError });
+  const chat = useChatWorkspace({ request, connection, provider, endpoint, model, imageProvider, imageEndpoint, imageWorkflow, modelMetadata: models.find((entry) => entry.model === model && (!entry.provider || localProviderOrFallback(entry.provider) === provider) && (!entry.endpoint || entry.endpoint === endpoint)) ?? models.find((entry) => entry.model === model), mode: agentMode, project: route === "coding" ? coding.selectedProject : null, onConversationModelRestore: (savedModel, savedProvider) => { if ((savedProvider && isAirLlmProvider(savedProvider)) || requestedProviderRef.current === "AirLLM") { setRequestedProvider("AirLLM"); setRequestedModel(savedModel || null); setModel(""); } else { setRequestedModel(null); if (savedModel) setModel(savedModel); if (savedProvider) applyProvider(savedProvider); } }, onError: setError });
   const workspaceSession = useWorkspaceSessionTabs({ chat, coding, route, connection, onNavigate, agentMode, setAgentModeState, setModel, setProvider: applyProvider, setEndpoint, setError });
   const { workspaceTabs, activeWorkspaceTabId, canRestoreWorkspaceTab, openNewWorkspaceTab, openNewProjectThread, openSideChat, sideChatRequest, startNewChat, selectConversation, selectWorkspaceTab, closeWorkspaceTab, closeWorkspaceTabs, reorderWorkspaceTab, restoreWorkspaceTab, openProjectTab } = workspaceSession;
   const openCommandPalette = useCallback(() => setCommandOpen(true), []);

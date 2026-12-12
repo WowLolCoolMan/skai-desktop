@@ -73,7 +73,7 @@ public static partial class AgentHostLoop
                 throw new InvalidOperationException("Voice API keys must be saved in secure voice settings, not sent with speech requests.");
             var definition = VoiceModelCatalog.CloudProviders.FirstOrDefault(item => item.Id.Equals(provider, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException("That cloud voice provider is not supported by this build.");
-            var apiKey = VoiceCredentials.ReadAsync(definition.Id).GetAwaiter().GetResult()
+            var apiKey = VoiceCredentials.Value.ReadAsync(definition.Id).GetAwaiter().GetResult()
                 ?? throw new InvalidOperationException("Save this provider's API key in Voice settings before using cloud voice.");
             var requestedVoice = OptionalString(request, "voiceId");
             var requestedModel = OptionalString(request, "modelId");
@@ -118,21 +118,21 @@ public static partial class AgentHostLoop
     {
         var provider = RequiredBoundedString(request, "provider", 32);
         var apiKey = RequiredBoundedString(request, "apiKey", 512);
-        VoiceCredentials.SaveAsync(provider, apiKey).GetAwaiter().GetResult();
+        VoiceCredentials.Value.SaveAsync(provider, apiKey).GetAwaiter().GetResult();
         return new(ProtocolVersion, request.Id, true, new { saved = true, configured = true });
     }
 
     private static AgentResponse GetVoiceCredentialStatus(AgentRequest request)
     {
         var provider = RequiredBoundedString(request, "provider", 32);
-        var configured = VoiceCredentials.HasAsync(provider).GetAwaiter().GetResult();
-        return new(ProtocolVersion, request.Id, true, new { available = VoiceCredentials.IsAvailable, configured });
+        var configured = VoiceCredentials.Value.HasAsync(provider).GetAwaiter().GetResult();
+        return new(ProtocolVersion, request.Id, true, new { available = VoiceCredentials.Value.IsAvailable, configured });
     }
 
     private static AgentResponse RemoveVoiceCredential(AgentRequest request)
     {
         var provider = RequiredBoundedString(request, "provider", 32);
-        VoiceCredentials.DeleteAsync(provider).GetAwaiter().GetResult();
+        VoiceCredentials.Value.DeleteAsync(provider).GetAwaiter().GetResult();
         return new(ProtocolVersion, request.Id, true, new { removed = true, configured = false });
     }
 

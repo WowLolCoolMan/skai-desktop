@@ -48,11 +48,13 @@ export function ChatMessage({ message, index, models, airLlmReady = null, busy, 
     try {
       const supportedObj = artifact.fileName === "chess-pawn.obj" && artifact.mediaType === "model/obj";
       const supportedGlb = artifact.fileName === "chess-pawn.glb" && artifact.mediaType === "model/gltf-binary";
-      if (artifact.kind !== "download" || (!supportedObj && !supportedGlb)
-        || !Number.isSafeInteger(artifact.sizeBytes) || artifact.sizeBytes < 1 || artifact.sizeBytes > 250_000) throw new Error("unsupported artifact");
+      const supportedPng = artifact.mediaType === "image/png" && artifact.fileName.toLowerCase().endsWith(".png");
+      if (artifact.kind !== "download" || (!supportedObj && !supportedGlb && !supportedPng)
+        || !Number.isSafeInteger(artifact.sizeBytes) || artifact.sizeBytes < 1 || artifact.sizeBytes > (supportedPng ? 5 * 1024 * 1024 : 250_000)) throw new Error("unsupported artifact");
       const binary = atob(artifact.contentBase64);
       const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
       if (bytes.byteLength !== artifact.sizeBytes) throw new Error("size mismatch");
+      if (supportedPng && (bytes.length < 8 || ![137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte))) throw new Error("invalid PNG signature");
       const digest = await crypto.subtle.digest("SHA-256", bytes);
       const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
       if (hash !== artifact.sha256) throw new Error("hash mismatch");
