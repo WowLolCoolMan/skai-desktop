@@ -52,6 +52,11 @@ class FakeDocumentVisibility {
 
 const storage = new FakeStorage();
 assert.equal(readPetVisibilityPreference(storage), false, 'clean renderer profile starts hidden');
+assert.equal(storage.getItem('skai.pet.visible.version'), '2', 'new renderer preference is versioned');
+const legacyStorage = new FakeStorage(new Map([['skai.pet.visible', 'true']]));
+assert.equal(readPetVisibilityPreference(legacyStorage), false, 'legacy default-visible renderer preference migrates hidden');
+assert.equal(legacyStorage.getItem('skai.pet.visible'), 'false');
+assert.equal(legacyStorage.getItem('skai.pet.visible.version'), '2');
 let settingsToggle = readPetVisibilityPreference(storage);
 let workshopToggle = readPetVisibilityPreference(storage);
 const ipcCalls = [];
@@ -111,7 +116,7 @@ const nativeVisibility = createPetVisibilityController({
   startEntrance: () => false,
   stopEntrance: () => {}, stopBehavior: () => {}, stopWander: () => {},
   scheduleWander: () => {}, scheduleBehaviorAttack: () => {}, flushMessages: () => {},
-  persistState: () => { nativePetState = { ...nativePetState, visible: nativePetVisible }; },
+  persistState: () => { nativePetState = { ...nativePetState, visible: nativePetVisible, visibilityVersion: 2 }; },
   sendVisibility: () => {}, refreshTrayMenu: async () => {},
 });
 function openPreferenceInstance() {

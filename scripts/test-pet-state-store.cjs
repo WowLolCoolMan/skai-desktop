@@ -13,12 +13,14 @@ const preferencesSource = fsSync.readFileSync(path.join(root, "apps/desktop/src/
 assert.match(mainSource, /if \(shouldShowPetOnStartup\(savedState\)\)/, "Electron startup applies the explicit opt-in decision");
 assert.match(workspaceSource, /readPetVisibilityPreference\(localStorage\)/, "Settings defaults through the shared pet visibility preference");
 assert.match(workshopSource, /readPetVisibilityPreference\(localStorage\)/, "Pet Workshop agrees with the Settings visibility default");
-assert.match(preferencesSource, /stored === null \? fallback : stored === "true"/, "unset visibility uses an explicit hidden fallback");
+assert.match(preferencesSource, /PET_VISIBLE_VERSION_KEY/, "renderer visibility preferences are versioned during migration");
+assert.match(mainSource, /state\.visibilityVersion = 2/, "native visibility changes persist the current preference version");
 
 async function main() {
   assert.equal(shouldShowPetOnStartup({}), false, "a first launch should not display a pet before the user opts in");
   assert.equal(shouldShowPetOnStartup({ visible: false }), false, "a hidden pet remains hidden after restart");
-  assert.equal(shouldShowPetOnStartup({ visible: true }), true, "an enabled pet remains enabled after restart");
+  assert.equal(shouldShowPetOnStartup({ visible: true }), false, "legacy default-visible profiles do not become an implicit opt-in");
+  assert.equal(shouldShowPetOnStartup({ visible: true, visibilityVersion: 2 }), true, "a current explicit opt-in remains enabled after restart");
   assert.equal(shouldShowPetOnStartup(null), false, "invalid or missing state defaults to opt-out");
 
   const directory = await mkdtemp(path.join(os.tmpdir(), "skai-pet-state-"));
@@ -26,8 +28,10 @@ async function main() {
     const store = createPetStateStore({ app: { getPath: () => directory }, fs: require("node:fs/promises"), fsSync, path });
     assert.equal(shouldShowPetOnStartup(store.read()), false, "a clean profile starts with pets hidden");
     await store.write({ visible: true, bounds: { x: 100, y: 120 } });
+    assert.equal(shouldShowPetOnStartup(store.read()), false, "legacy visible state remains hidden until explicit opt-in");
+    await store.write({ ...store.read(), visible: true, visibilityVersion: 2 });
     assert.equal(shouldShowPetOnStartup(store.read()), true, "enabling the pet survives restart");
-    await store.write({ ...store.read(), visible: false });
+    await store.write({ ...store.read(), visible: false, visibilityVersion: 2 });
     assert.equal(shouldShowPetOnStartup(store.read()), false, "disabling the pet survives restart");
     assert.deepEqual(store.read().bounds, { x: 100, y: 120 }, "visibility changes preserve the pet position");
   } finally {

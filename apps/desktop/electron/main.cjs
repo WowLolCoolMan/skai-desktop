@@ -839,6 +839,7 @@ function persistPetState() {
   if (!petWindow || petWindow.isDestroyed()) return;
   const state = petStateStore.read();
   state.visible = petWindow.isVisible();
+  state.visibilityVersion = 2;
   // getBounds() reports 0,0 on native Wayland; keep the last real position.
   if (windowPositioningAvailable && !petEntranceMoving) state.bounds = petWindow.getBounds();
   void petStateStore.write(state).catch(() => {});

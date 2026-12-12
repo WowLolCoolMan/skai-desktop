@@ -1,11 +1,20 @@
 const BUILT_IN_PET_IDS = ["percy", "byte", "ember", "blaze", "nova", "rocky", "sprout"] as const;
 const PET_VISIBLE_KEY = "skai.pet.visible";
+const PET_VISIBLE_VERSION_KEY = "skai.pet.visible.version";
+const PET_VISIBLE_VERSION = "2";
 const PET_CHARACTER_KEY = "skai.pet.character";
 
 type PetStorage = Pick<Storage, "getItem" | "setItem">;
 type PetVisibilityBridge = { setVisible: (visible: boolean) => void };
 
-export function readPetVisibilityPreference(storage: Pick<Storage, "getItem">, fallback = false): boolean {
+export function readPetVisibilityPreference(storage: Pick<Storage, "getItem" | "setItem">, fallback = false): boolean {
+  // Older releases wrote visible=true as the default. Treat that legacy value
+  // as an unset preference once instead of showing the desktop pet unexpectedly.
+  if (storage.getItem(PET_VISIBLE_VERSION_KEY) !== PET_VISIBLE_VERSION) {
+    storage.setItem(PET_VISIBLE_KEY, "false");
+    storage.setItem(PET_VISIBLE_VERSION_KEY, PET_VISIBLE_VERSION);
+    return false;
+  }
   const stored = storage.getItem(PET_VISIBLE_KEY);
   return stored === null ? fallback : stored === "true";
 }
@@ -17,6 +26,7 @@ export function applyPetVisibilityPreference(
   pet?: PetVisibilityBridge,
 ): void {
   storage.setItem(PET_VISIBLE_KEY, String(visible));
+  storage.setItem(PET_VISIBLE_VERSION_KEY, PET_VISIBLE_VERSION);
   updateState(visible);
   pet?.setVisible(visible);
 }
