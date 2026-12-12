@@ -101,7 +101,7 @@ type ConversationCheckpoint = {
 const CHECKPOINT_STORAGE_PREFIX = "skai.conversation.checkpoints.v1:";
 const RESPONSE_BRANCH_STORAGE_PREFIX = "skai.conversation.response-branches.v1:";
 
-export function ChatPage({ workspaceTabId, capacity, provider, model, responseMode, onResponseModeChange, endpoint, models, messages, busy, runActivities, taskBusy, tasks, scheduledTasks, attachments, queuedMessages, conversationId, conversationTitle, pinned, archived, smartPromptRewritingEnabled, onRewritePrompt, onSend, onStop, onQueue, onRemoveQueued, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onSetAttachments, onModelChange, onStartTemporaryChat, onNavigate, onTaskAction, onOpenFile, onExport, onPreviewImport, onApplyImport, onFork, onForkFromMessage, onRetryMessage, onRetryLocalArtifact, onRestoreConversationMessages, onEditMessage, onTogglePinned, onArchive, onRenameConversation, onPlanTask, onScheduleTask, onPreviewScheduledTask, onTransitionScheduledTask, workspaceMode = "conversation", projectId, worktreeAvailable = false, onNewWorkspaceTab, projects, onOpenProject }: ChatPageProps) {
+export function ChatPage({ workspaceTabId, capacity, provider, model, responseMode, onResponseModeChange, endpoint, models, messages, busy, runActivities, taskBusy, tasks, scheduledTasks, attachments, queuedMessages, conversationId, conversationTitle, pinned, archived, smartPromptRewritingEnabled, onRewritePrompt, onSend, onStop, onQueue, onRemoveQueued, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onSetAttachments, onModelChange, onStartTemporaryChat, onNavigate, onImageIntent, onTaskAction, onOpenFile, onExport, onPreviewImport, onApplyImport, onFork, onForkFromMessage, onRetryMessage, onRetryLocalArtifact, onRestoreConversationMessages, onEditMessage, onTogglePinned, onArchive, onRenameConversation, onPlanTask, onScheduleTask, onPreviewScheduledTask, onTransitionScheduledTask, workspaceMode = "conversation", projectId, worktreeAvailable = false, onNewWorkspaceTab, projects, onOpenProject }: ChatPageProps) {
   const selectedModelEntry = models.find((item) => item.model === model);
   const optionalModelUnavailable = ((isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && capacity?.runtime?.airLlmReady !== true)
     || (provider === "Ollama" && capacity?.runtime?.airLlmReady !== true && isAirLlmModelId(model));
@@ -334,6 +334,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
       // Visual creation requests must preserve the image handoff. Do not send
       // them through a text rewrite model, which could turn an artifact request
       // into an ordinary prose answer.
+      const imageIntent = inferImageIntent(text);
       if (imageIntent.intent === "image") {
         onImageIntent(text);
         return;

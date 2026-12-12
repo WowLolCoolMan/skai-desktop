@@ -61,7 +61,7 @@ export function PluginsPage({
 }: {
   onNavigate?: (route: Route) => void;
   onSelectAirLlmModel?: (model: Model) => void;
-  onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void;
+  onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "threeDWorkflow" | "provider", value: string) => void;
   onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
   benchmarkByKey?: Record<string, BenchmarkMeasurement>;
 } = {}) {

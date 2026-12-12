@@ -174,6 +174,7 @@ export function selectedVoiceSettings() {
   const selectedProvider = cloudVoiceProviders.find((provider) => provider.id === localStorage.getItem(cloudProviderKey)) ?? cloudVoiceProviders[0];
   return {
     profileId: localStorage.getItem(selectedProfileKey) ?? "skai-neutral",
+    chatterboxVoiceProfileId: localStorage.getItem(chatterboxVoiceProfileKey) ?? "",
     primaryModelId: resolveInstalledVoiceModel(localStorage.getItem(primaryModelKey)),
     lowResourceModelId: resolveInstalledVoiceModel(localStorage.getItem(lowResourceModelKey), true),
     lowResourceMode: localStorage.getItem(lowResourceModeKey) === "true"
@@ -201,8 +202,8 @@ function normalizePlaybackRate(value: string | number | null) {
   return Number.isFinite(numeric) ? Math.max(0.75, Math.min(1.5, Math.round(numeric * 20) / 20)) : 1;
 }
 
-export function saveVoiceSetting(key: "profileId" | "primaryModelId" | "lowResourceModelId" | "lowResourceMode" | "voiceOutputEnabled" | "source" | "cloudProvider" | "cloudModelId" | "cloudVoiceId" | "qwenSpeaker" | "expressiveness" | "voiceActivitySensitivity" | "playbackRate", value: string | boolean | number) {
-  const storageKey = { profileId: selectedProfileKey, primaryModelId: primaryModelKey, lowResourceModelId: lowResourceModelKey, lowResourceMode: lowResourceModeKey, voiceOutputEnabled: voiceOutputKey, source: voiceSourceKey, cloudProvider: cloudProviderKey, cloudModelId: cloudModelIdKey, cloudVoiceId: cloudVoiceIdKey, qwenSpeaker: qwenSpeakerKey, expressiveness: expressivenessKey, voiceActivitySensitivity: voiceActivitySensitivityKey, playbackRate: playbackRateKey }[key];
+export function saveVoiceSetting(key: "profileId" | "chatterboxVoiceProfileId" | "primaryModelId" | "lowResourceModelId" | "lowResourceMode" | "voiceOutputEnabled" | "source" | "cloudProvider" | "cloudModelId" | "cloudVoiceId" | "qwenSpeaker" | "expressiveness" | "voiceActivitySensitivity" | "playbackRate", value: string | boolean | number) {
+  const storageKey = { profileId: selectedProfileKey, chatterboxVoiceProfileId: chatterboxVoiceProfileKey, primaryModelId: primaryModelKey, lowResourceModelId: lowResourceModelKey, lowResourceMode: lowResourceModeKey, voiceOutputEnabled: voiceOutputKey, source: voiceSourceKey, cloudProvider: cloudProviderKey, cloudModelId: cloudModelIdKey, cloudVoiceId: cloudVoiceIdKey, qwenSpeaker: qwenSpeakerKey, expressiveness: expressivenessKey, voiceActivitySensitivity: voiceActivitySensitivityKey, playbackRate: playbackRateKey }[key];
   const safeValue = key === "primaryModelId" ? resolveInstalledVoiceModel(String(value)) : key === "lowResourceModelId" ? resolveInstalledVoiceModel(String(value), true) : key === "expressiveness" || key === "voiceActivitySensitivity" ? normalizeExpressiveness(Number(value)) : key === "playbackRate" ? normalizePlaybackRate(Number(value)) : value;
   localStorage.setItem(storageKey, String(safeValue));
   window.dispatchEvent(new CustomEvent("skai:voice-settings-updated"));

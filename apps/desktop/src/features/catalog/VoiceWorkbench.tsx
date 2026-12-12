@@ -3,7 +3,7 @@ import { Button, Card, StatusBadge } from "../../components/ui/Primitives";
 import { NavIcon } from "../../components/ui/NavIcon";
 import "./pluginsMcpHealth.css";
 import "./VoicePreflight.css";
-import { installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech, voiceProfiles } from "../../services/nativeTts";
+import { availableChatterboxVoices, installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech, voiceProfiles } from "../../services/nativeTts";
 import { request } from "./marketplaceRequest";
 
 type WorkbenchVoiceProfile = {

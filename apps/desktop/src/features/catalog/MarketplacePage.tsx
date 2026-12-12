@@ -15,7 +15,7 @@ type Section = "Discover" | "Models" | "Image models" | "Voices" | "Image workfl
 type MarketplacePageProps = {
   onSelectAirLlmModel?: (model: Model) => void;
   onNavigate?: (route: Route) => void;
-  onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void;
+  onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "threeDWorkflow" | "provider", value: string) => void;
   onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
   initialSection?: Section;
   onBack?: () => void;
@@ -87,7 +87,7 @@ function readSavedImageWorkflows(): SavedImageWorkflow[] {
   } catch { return []; }
 }
 
-export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, onInstallVoice, voiceBusy = false, benchmarkByKey }: { onSelectAirLlmModel?: (model: Model) => void; onNavigate?: (route: Route) => void; onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void; onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>; initialSection?: Section; onBack?: () => void; onSectionChange?: (section: Section) => void; initialQuery?: string; onInstallVoice?: (voiceId: string) => void; voiceBusy?: boolean; benchmarkByKey?: Record<string, BenchmarkMeasurement> }) {
+export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, query: controlledQuery, onQueryChange, onInstallVoice, voiceBusy = false, benchmarkByKey }: MarketplacePageProps) {
   const [section, setSection] = useState<Section>(initialSection);
   const [localQuery, setLocalQuery] = useState(() => normalizeModelSearchQuery(initialQuery ?? marketplacePreference(`query.${initialSection.toLowerCase()}`, "")));
   const query = controlledQuery !== undefined ? controlledQuery : localQuery;

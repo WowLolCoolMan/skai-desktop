@@ -1,6 +1,6 @@
 import type { SVGProps } from "react";
 
-export type NavIconName = "home" | "chat" | "code" | "activity" | "model" | "compare" | "image" | "video" | "marketplace" | "sparkle" | "terminal" | "memory" | "settings" | "project" | "search" | "plus" | "document" | "audio" | "microphone" | "headset" | "clock" | "stop" | "arrow-right" | "arrow-up-right" | "chevron-left" | "chevron-right" | "refresh" | "close" | "more" | "sidebar";
+export type NavIconName = "home" | "chat" | "code" | "activity" | "model" | "compare" | "image" | "video" | "marketplace" | "sparkle" | "terminal" | "memory" | "settings" | "project" | "search" | "plus" | "document" | "audio" | "microphone" | "microphone-off" | "headset" | "clock" | "stop" | "arrow-right" | "arrow-up-right" | "chevron-left" | "chevron-right" | "refresh" | "close" | "more" | "sidebar";
 
 export function NavIcon({ name, ...props }: { name: NavIconName } & SVGProps<SVGSVGElement>) {
   const common = { fill: "none", stroke: "currentColor", strokeLinecap: "round" as const, strokeLinejoin: "round" as const, strokeWidth: 1.65 };
