@@ -24,7 +24,10 @@ const { registerPetIpc } = require("./pet-ipc.cjs");
 const { registerWorkspaceIpc } = require("./workspace-ipc.cjs");
 const { createThemeService } = require("./theme-service.cjs");
 const { createAgentHostClient } = require("./agent-host-client.cjs");
-const { createPetStateStore } = require("./pet-state-store.cjs");
+const { createPetStateStore, shouldShowPetOnStartup } = require("./pet-state-store.cjs");
+const { restorePetBounds } = require("./pet-bounds.cjs");
+const { createPetDisplayRecovery } = require("./pet-display-recovery.cjs");
+const { createPetVisibilityController } = require("./pet-visibility.cjs");
 const { createTrayController } = require("./tray-controller.cjs");
 const { createPetWindowController } = require("./pet-window.cjs");
 const { createSingleInstanceLease } = require("./single-instance-lease.cjs");
@@ -254,25 +257,16 @@ function decodeDroppedAttachment(attachment) {
   return { fileName, mediaType: null, content, byteLength: bytes.length, textLength: content.length, sizeBytes: bytes.length };
 }
 
-function petBounds() {
-  const stored = petStateStore.read().bounds;
-  const width = PET_WINDOW_WIDTH;
-  const height = PET_WINDOW_HEIGHT;
-  const workArea = screen.getPrimaryDisplay().workArea;
-  if (!stored || ![stored.x, stored.y].every(Number.isFinite)) {
-    return { x: workArea.x + workArea.width - width - 28, y: workArea.y + workArea.height - height - 28, width, height };
-  }
-
-  // A saved position can outlive a monitor being disconnected. Keep Percy
-  // recoverable instead of creating an invisible companion window.
-  const display = screen.getAllDisplays().find(({ workArea: area }) => stored.x < area.x + area.width && stored.x + width > area.x && stored.y < area.y + area.height && stored.y + height > area.y) ?? screen.getPrimaryDisplay();
-  const area = display.workArea;
-  return {
-    x: Math.min(Math.max(stored.x, area.x + PET_WINDOW_MARGIN), area.x + area.width - width - PET_WINDOW_MARGIN),
-    y: Math.min(Math.max(stored.y, area.y + PET_WINDOW_MARGIN), area.y + area.height - height - PET_WINDOW_MARGIN),
+function petBounds(savedBounds = petStateStore.read().bounds, width = PET_WINDOW_WIDTH, height = PET_WINDOW_HEIGHT) {
+  return restorePetBounds({
+    savedBounds,
+    displays: screen.getAllDisplays(),
+    primaryDisplay: screen.getPrimaryDisplay(),
     width,
     height,
-  };
+    margin: PET_WINDOW_MARGIN,
+    defaultInset: 28,
+  });
 }
 
 function stopPetWander() {
@@ -933,27 +927,21 @@ function startPetEntrance() {
   return true;
 }
 
-function setPetVisible(visible) {
-  if (!petWindow || petWindow.isDestroyed()) return;
-  if (visible) {
-    const wasVisible = petWindow.isVisible();
-    const entering = !wasVisible && startPetEntrance();
-    if (!wasVisible && !entering) petWindow.showInactive();
-    if (!entering) {
-      schedulePetWander();
-      schedulePetBehaviorAttack();
-    }
-  } else {
-    stopPetEntrance(true);
-    stopPetBehavior(true);
-    stopPetWander();
-    petWindow.hide();
-  }
-  if (visible && petReady) flushPetMessages();
-  persistPetState();
-  sendPetVisibility(visible);
-  void refreshTrayMenu();
-}
+const petVisibilityController = createPetVisibilityController({
+  getPetWindow: () => petWindow,
+  getPetReady: () => petReady,
+  startEntrance: startPetEntrance,
+  stopEntrance: stopPetEntrance,
+  stopBehavior: stopPetBehavior,
+  stopWander: stopPetWander,
+  scheduleWander: schedulePetWander,
+  scheduleBehaviorAttack: schedulePetBehaviorAttack,
+  flushMessages: flushPetMessages,
+  persistState: persistPetState,
+  sendVisibility: sendPetVisibility,
+  refreshTrayMenu,
+});
+function setPetVisible(visible) { return petVisibilityController.setVisible(visible); }
 
 function flushPetMessages() {
   if (!petWindow || petWindow.isDestroyed() || !petReady || !petWindow.isVisible()) return;
@@ -1054,7 +1042,7 @@ const petWindowController = createPetWindowController({
   onClose: () => setPetVisible(false),
   onClosed: () => { petReady = false; stopPetDrag(); petWindow = undefined; },
   onReadyToShow: (savedState) => {
-    if (savedState.visible !== false) {
+    if (shouldShowPetOnStartup(savedState)) {
       const entering = startPetEntrance();
       if (!entering) {
         petWindow?.showInactive();
@@ -1071,6 +1059,21 @@ const petWindowController = createPetWindowController({
 });
 const resolvePetSurface = () => petWindowController.resolveSurface();
 const createPetWindow = () => petWindowController.create();
+const petDisplayRecovery = createPetDisplayRecovery({
+  screen,
+  getPetWindow: () => petWindow,
+  resolveBounds: (bounds) => petBounds(bounds, bounds.width, bounds.height),
+  persistBounds: persistPetState,
+  onBeforeRecovery: () => {
+    stopPetEntrance(true);
+    stopPetBehavior(false);
+    stopPetWander();
+    stopPetDrag();
+  },
+  onRecovered: () => { if (petWindow?.isVisible()) schedulePetWander(); },
+  canPosition: windowPositioningAvailable,
+});
+petDisplayRecovery.start();
 
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -1537,6 +1540,7 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   isQuitting = true;
+  petDisplayRecovery.dispose();
   updateManager.dispose();
   globalShortcut.unregister(globalLauncherAccelerator);
   stopPetWander();
