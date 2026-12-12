@@ -285,6 +285,12 @@ export function CodingSessionView({ workspaceTabId = "workspace-home", conversat
     setTerminalOpen(false);
     setWorkspaceView("chat");
   };
+  const closeActiveCodingPane = () => {
+    codingPane.closePage(activeCodingPanePageId);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      document.querySelector<HTMLButtonElement>('.coding-pane-tab-strip button.workspace-tab-select[aria-current="page"]')?.focus();
+    }));
+  };
   const applyCodingPanePreset = (preset: CodingPanePreset) => {
     codingPane.applyPreset(preset);
     setTerminalOpen(preset === "chat-terminal");
@@ -520,6 +526,7 @@ export function CodingSessionView({ workspaceTabId = "workspace-home", conversat
             { label: threadFirst ? "Move thread to right" : "Move thread to left", onSelect: () => setCodingLayout({ projectId: selectedProject.id, threadFirst: !threadFirst }) },
             { label: snapshotMode ? "Turn snapshot off" : "Inspect read-only snapshot", onSelect: () => setSnapshotMode((enabled) => !enabled) },
             { label: fileExplorerVisible ? "Hide file explorer" : "Show file explorer", onSelect: () => setFileExplorerVisible((visible) => !visible) },
+            { label: "Close editor", onSelect: closeActiveCodingPane },
             { label: "Open project scratchpad", onSelect: () => openCodingPanePanel("scratchpad") },
             { label: "Open local preview", onSelect: () => openCodingPanePanel("preview") },
             { label: "Open terminal", disabled: snapshotMode, onSelect: () => openCodingPanePanel("terminal") },

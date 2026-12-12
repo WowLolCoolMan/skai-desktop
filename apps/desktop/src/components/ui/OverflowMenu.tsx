@@ -49,6 +49,11 @@ export function OverflowMenu({ items, label = "More", icon, className = "" }: { 
     const index = current ? actions.indexOf(current) : -1;
     if (event.key === "Escape") { event.preventDefault(); close(); return; }
     if (event.key === "Tab") { event.preventDefault(); close(); return; }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      (document.activeElement as HTMLButtonElement | null)?.click();
+      return;
+    }
     const nextIndex = event.key === "ArrowDown" ? (index + 1) % actions.length
       : event.key === "ArrowUp" ? (index - 1 + actions.length) % actions.length
       : event.key === "Home" ? 0
@@ -60,7 +65,7 @@ export function OverflowMenu({ items, label = "More", icon, className = "" }: { 
   };
 
   return <div className={`overflow-menu ${className}`.trim()} ref={rootRef}>
-    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onClick={() => open ? close(false) : setOpen(true)}>{icon ?? label}</button>
+    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); open ? close(false) : setOpen(true); }} onClick={() => open ? close(false) : setOpen(true)}>{icon ?? label}</button>
     {open && <div ref={menuRef} id={menuId} className="overflow-menu-panel" role="menu" aria-label={label} onKeyDown={onMenuKeyDown}>{items.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} disabled={item.disabled} onClick={() => { if (item.disabled) return; close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>}
   </div>;
 }

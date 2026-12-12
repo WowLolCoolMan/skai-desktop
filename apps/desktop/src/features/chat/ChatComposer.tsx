@@ -324,6 +324,10 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     return () => { cancelled = true; };
   }, [omniOpen, toolPickerOpen]);
   useEffect(() => {
+    if (!omniOpen || toolPickerOpen) return;
+    window.requestAnimationFrame(() => addMenuRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not([disabled])')?.focus());
+  }, [omniOpen, toolPickerOpen]);
+  useEffect(() => {
     if (commandQuery === null && contextQuery === null) return;
     const activeId = commandQuery !== null ? activeCommandId : activeContextId;
     window.requestAnimationFrame(() => document.getElementById(activeId ?? "")?.scrollIntoView({ block: "nearest" }));
@@ -331,6 +335,22 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
 
 
 
+
+  const handleOmniMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const actions = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([disabled])'));
+    const current = document.activeElement as HTMLButtonElement | null;
+    const index = current ? actions.indexOf(current) : -1;
+    if (event.key === "Escape") { event.preventDefault(); setOmniOpen(false); addTriggerRef.current?.focus(); return; }
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); current?.click(); return; }
+    const nextIndex = event.key === "ArrowDown" ? (index + 1) % actions.length
+      : event.key === "ArrowUp" ? (index - 1 + actions.length) % actions.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? actions.length - 1
+      : -1;
+    if (nextIndex < 0 || !actions.length) return;
+    event.preventDefault();
+    actions[nextIndex]?.focus();
+  };
 
   const openFilePickerFromOmni = () => {
     setOmniOpen(false);
@@ -673,8 +693,8 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     <div className="composer-actions">
       <div className="composer-action-left">
         <div className="composer-add-anchor" ref={addMenuRef}>
-          <button ref={addTriggerRef} className="composer-tool-button composer-add-button" type="button" onClick={() => setOmniOpen((open) => !open)} disabled={rewriteBusy} aria-label="Add to message" title="Add to message" aria-haspopup="menu" aria-expanded={omniOpen}><NavIcon name="plus" /><span className="composer-toolbar-label">Add</span></button>
-          {omniOpen && <div className="composer-add-menu" role="menu" aria-label="Add to message">
+          <button ref={addTriggerRef} className="composer-tool-button composer-add-button" type="button" onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); setOmniOpen((open) => !open); }} onClick={() => setOmniOpen((open) => !open)} disabled={rewriteBusy} aria-label="Add to message" title="Add to message" aria-haspopup="menu" aria-expanded={omniOpen}><NavIcon name="plus" /><span className="composer-toolbar-label">Add</span></button>
+          {omniOpen && <div className="composer-add-menu" role="menu" aria-label="Add to message" onKeyDown={handleOmniMenuKeyDown}>
             {toolPickerOpen ? <div className="composer-tool-picker" role="group" aria-label="Skills and tools for the next turn">
               <div className="composer-tool-picker-heading"><button type="button" className="composer-tool-picker-back" onClick={closeToolPicker} aria-label="Back to add menu">‹</button><div><strong>Skills and tools</strong><small>{selectedToolIds.length ? `${selectedToolIds.length} selected` : "None selected"} · {modeLabel} mode · {toolPolicyLabel}</small></div></div>
               <input className="composer-tool-search" value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="Search installed skills…" aria-label="Search installed skills" autoFocus />
