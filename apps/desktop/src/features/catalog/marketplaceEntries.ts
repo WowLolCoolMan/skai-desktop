@@ -18,7 +18,7 @@ export type Tool = {
   status: string;
 };
 
-export type MarketplaceCatalogSection = "Discover" | "Internet" | "Staff Picks" | "Models" | "Voices" | "MCP Servers" | "External apps" | "Skills" | "Plugins" | "Installed" | "Updates" | "Skai built-ins" | "Compatible plugins";
+export type MarketplaceCatalogSection = "Discover" | "Internet" | "Staff Picks" | "Models" | "Image models" | "Image workflows" | "Video" | "3D" | "Voices" | "MCP Servers" | "External apps" | "Skills" | "Plugins" | "Installed" | "Updates" | "Skai built-ins" | "Compatible plugins";
 
 export type MarketplaceEntry = {
   id: string;
@@ -162,6 +162,7 @@ export function filterMarketplaceEntries(
 ): MarketplaceEntry[] {
   return entries.filter((entry) => {
     if (section === "Internet") return entry.remote === true;
+    if (section === "Video" || section === "3D" || section === "Image models" || section === "Image workflows") return false;
     if (section === "Voices") return entry.kind === "Catalog" && entry.category === "Voice (TTS/STT)";
     if (section === "Skills") return entry.kind === "Skills";
     if (section === "MCP Servers") return (entry.kind === "Tools" && (entry.id === "tool:rea" || /mcp/i.test(entry.category))) || (entry.kind === "Catalog" && entry.category === "MCP Servers");
