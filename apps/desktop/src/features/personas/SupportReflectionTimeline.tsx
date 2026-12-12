@@ -29,8 +29,8 @@ const retentionDetails: Record<SupportReflectionMemoryStatus, string> = {
   unverified: "Skai couldn’t verify secure storage. Saving is off.",
 };
 
-const buttonStyle: CSSProperties = { border: "1px solid #4b5563", borderRadius: 6, background: "transparent", color: "inherit", padding: "4px 8px", cursor: "pointer" };
-const cardStyle: CSSProperties = { border: "1px solid #374151", borderRadius: 10, padding: 12, display: "grid", gap: 8 };
+const buttonStyle: CSSProperties = { border: "1px solid var(--skai-color-border-strong)", borderRadius: 6, background: "transparent", color: "inherit", padding: "4px 8px", cursor: "pointer" };
+const cardStyle: CSSProperties = { border: "1px solid var(--skai-color-border)", borderRadius: 10, padding: 12, display: "grid", gap: 8 };
 
 export function SupportReflectionTimeline({
   events, onChange, memoryStatus = "unavailable", compact = false,
