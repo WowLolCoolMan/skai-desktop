@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { getViewportPopoverStyle } from "./viewportPopover";
 
 export type OverflowMenuItem = {
   label: string;
@@ -8,16 +10,57 @@ export type OverflowMenuItem = {
   checked?: boolean;
 };
 
-export function OverflowMenu({ items, label = "More", icon, className = "" }: { items: OverflowMenuItem[]; label?: string; icon?: ReactNode; className?: string }) {
+export function OverflowMenu({ items, label = "More", icon, className = "", portalMenu = true }: { items: OverflowMenuItem[]; label?: string; icon?: ReactNode; className?: string; portalMenu?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [portalPosition, setPortalPosition] = useState<CSSProperties | undefined>();
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusOnCloseRef = useRef(false);
   const menuId = useId();
 
+  const restoreTriggerFocus = () => {
+    const trigger = triggerRef.current;
+    if (trigger?.isConnected && trigger.getClientRects().length > 0 && !trigger.disabled) {
+      trigger.focus();
+      if (document.activeElement === trigger) return;
+    }
+    const replacement = [...document.querySelectorAll<HTMLButtonElement>(".overflow-menu-trigger")]
+      .find((button) => button.isConnected && button.getClientRects().length > 0 && !button.disabled && button.getAttribute("aria-label") === label);
+    replacement?.focus();
+  };
+
   const close = (restoreFocus = true) => {
+    restoreFocusOnCloseRef.current = restoreFocus;
     setOpen(false);
-    if (restoreFocus) window.requestAnimationFrame(() => triggerRef.current?.focus());
+  };
+
+  useLayoutEffect(() => {
+    if (open || !restoreFocusOnCloseRef.current) return;
+    restoreFocusOnCloseRef.current = false;
+    restoreTriggerFocus();
+  }, [open, label]);
+
+  useLayoutEffect(() => {
+    if (!open || !portalMenu) return;
+    const position = () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (trigger && menu) setPortalPosition(getViewportPopoverStyle(trigger.getBoundingClientRect(), menu));
+    };
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [items.length, open, portalMenu]);
+
+  const toggleMenu = () => {
+    if (open) { close(false); return; }
+    if (portalMenu) setPortalPosition({ position: "fixed", top: 0, left: 0, right: "auto", visibility: "hidden", zIndex: 1000 });
+    setOpen(true);
   };
 
   useEffect(() => {
@@ -30,12 +73,11 @@ export function OverflowMenu({ items, label = "More", icon, className = "" }: { 
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      setOpen(false);
-      window.requestAnimationFrame(() => triggerRef.current?.focus());
+      close();
     };
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof Element && rootRef.current?.contains(target)) return;
+      if (target instanceof Element && (rootRef.current?.contains(target) || menuRef.current?.contains(target))) return;
       close(false);
     };
     document.addEventListener("keydown", closeOnEscape);
@@ -59,8 +101,10 @@ export function OverflowMenu({ items, label = "More", icon, className = "" }: { 
     actions[nextIndex]?.focus();
   };
 
+  const menu = open && <div ref={menuRef} id={menuId} className={`overflow-menu-panel${portalMenu ? " is-portaled" : ""}`} role="menu" aria-label={label} style={portalMenu ? portalPosition : undefined} onKeyDown={onMenuKeyDown}>{items.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} disabled={item.disabled} onClick={() => { if (item.disabled) return; close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>;
+
   return <div className={`overflow-menu ${className}`.trim()} ref={rootRef}>
-    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onClick={() => open ? close(false) : setOpen(true)}>{icon ?? label}</button>
-    {open && <div ref={menuRef} id={menuId} className="overflow-menu-panel" role="menu" aria-label={label} onKeyDown={onMenuKeyDown}>{items.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} disabled={item.disabled} onClick={() => { if (item.disabled) return; close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>}
+    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onClick={toggleMenu}>{icon ?? label}</button>
+    {portalMenu && menu ? createPortal(menu, document.body) : menu}
   </div>;
 }

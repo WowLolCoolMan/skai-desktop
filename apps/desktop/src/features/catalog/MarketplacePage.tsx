@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Model, Route } from "../../app/types";
-import type { AgentResponse, DesktopPersona } from "../../../shared/contracts";
+import type { AgentResponse, DesktopPersona, LocalCapacitySnapshot } from "../../../shared/contracts";
 import { Button, EmptyState, StatusBadge } from "../../components/ui/Primitives";
 import { NavIcon, type NavIconName } from "../../components/ui/NavIcon";
 import { installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech, voiceProfiles } from "../../services/nativeTts";
@@ -8,6 +8,7 @@ import { useMarketplaceModelSearch } from "./useMarketplaceModelSearch";
 import { MarketplaceModelResults } from "./MarketplaceModelResults";
 import { MarketplaceDiscover } from "./MarketplaceDiscover";
 import { MarketplaceNavigation } from "./MarketplaceNavigation";
+import type { BenchmarkMeasurement } from "./benchmarkPresentation";
 
 export type MarketplaceSection = Section;
 type Section = "Discover" | "Models" | "Image models" | "Voices" | "Image workflows" | "Skills" | "Tools" | "Installed" | "Updates";
@@ -62,7 +63,7 @@ function normalizeModelSearchQuery(value: string) {
 // Embedded in the unified Marketplace catalog (PluginsPage) for the hub sections that catalog
 // does not cover itself: remote model search/install, Diffusers LoRAs and the local inventory.
 type SavedImageWorkflow = { name: string; workflow: string };
-type LocalCapacity = { ramTotalBytes?: number | null; ramAvailableBytes?: number | null; gpu?: { name?: string; totalBytes?: number | null; availableBytes?: number | null } | null; measurementNote?: string | null };
+type LocalCapacity = Pick<LocalCapacitySnapshot, "ramTotalBytes" | "ramAvailableBytes" | "gpu" | "measurementNote" | "capturedAtUtc" | "cpuUtilizationPercent">;
 
 function readSavedImageWorkflows(): SavedImageWorkflow[] {
   try {
@@ -71,7 +72,7 @@ function readSavedImageWorkflows(): SavedImageWorkflow[] {
   } catch { return []; }
 }
 
-export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, onInstallVoice, voiceBusy = false }: { onSelectAirLlmModel?: (model: Model) => void; onNavigate?: (route: Route) => void; onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void; onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>; initialSection?: Section; onBack?: () => void; onSectionChange?: (section: Section) => void; initialQuery?: string; onInstallVoice?: (voiceId: string) => void; voiceBusy?: boolean }) {
+export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, onInstallVoice, voiceBusy = false, benchmarkByKey }: { onSelectAirLlmModel?: (model: Model) => void; onNavigate?: (route: Route) => void; onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void; onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>; initialSection?: Section; onBack?: () => void; onSectionChange?: (section: Section) => void; initialQuery?: string; onInstallVoice?: (voiceId: string) => void; voiceBusy?: boolean; benchmarkByKey?: Record<string, BenchmarkMeasurement> }) {
   const [section, setSection] = useState<Section>(initialSection);
   const [query, setQuery] = useState(() => normalizeModelSearchQuery(initialQuery ?? marketplacePreference(`query.${initialSection.toLowerCase()}`, "")));
   const [selectedId, setSelectedId] = useState(items[0].id);
@@ -107,6 +108,15 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
   useEffect(() => { localStorage.setItem("skai.marketplace.installed.pinned", JSON.stringify(pinnedItems)); }, [pinnedItems]);
   const modelSearch = useMarketplaceModelSearch({ section, query, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference });
   const { modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, reviewModel, setReviewModel, installedModels, setInstalledModels, airLlmReady, activeRuntimeAvailable, localCapacity, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall } = modelSearch;
+  useEffect(() => {
+    const applyStarterTask = (event: Event) => {
+      const task = (event as CustomEvent<string>).detail;
+      if (typeof task !== "string") return;
+      setTaskFilter(task);
+    };
+    window.addEventListener("skai:marketplace-task-filter", applyStarterTask);
+    return () => window.removeEventListener("skai:marketplace-task-filter", applyStarterTask);
+  }, [setTaskFilter]);
   useEffect(() => {
     let active = true;
     void request("airllm.status").then((response) => {
@@ -587,6 +597,23 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
           modelLoading={modelLoading}
           activeRuntimeAvailable={activeRuntimeAvailable}
           activeLocalRuntime={activeLocalRuntime}
+          capacity={localCapacity ? {
+            capturedAtUtc: new Date().toISOString(),
+            ramTotalBytes: localCapacity.ramTotalBytes ?? null,
+            ramAvailableBytes: localCapacity.ramAvailableBytes ?? null,
+            cpuUtilizationPercent: null,
+            gpu: localCapacity.gpu ? {
+              name: localCapacity.gpu.name ?? "Unknown GPU",
+              totalBytes: localCapacity.gpu.totalBytes ?? null,
+              availableBytes: localCapacity.gpu.availableBytes ?? null,
+              utilizationPercent: null,
+              budgetBytes: localCapacity.gpu.budgetBytes ?? null,
+              processUsageBytes: localCapacity.gpu.processUsageBytes ?? null,
+              measurementSource: localCapacity.gpu.measurementSource ?? null,
+              availabilityScope: (localCapacity.gpu.availabilityScope as "system-free" | "application-budget" | "physical-total-only" | null) ?? null,
+            } : null,
+            measurementNote: localCapacity.measurementNote ?? null,
+          } : null}
           onNavigate={onNavigate}
         /> : section === "Image workflows" ? (
           <section className="marketplace-installed-pane marketplace-image-workflows-pane">
@@ -648,7 +675,7 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
         ) : (
           <>
             <div className="marketplace-toolbar"><div className="marketplace-search-row"><label className="sr-only" htmlFor="marketplace-search">Search {section.toLowerCase()}</label><input id="marketplace-search" value={query} maxLength={showModels ? 160 : undefined} onChange={(event) => setQuery(showModels ? normalizeModelSearchQuery(event.target.value) : event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && showModels && !modelLoading) void searchModels(); }} placeholder={showModels ? "Search models by name or provider…" : "Search " + section.toLowerCase() + "…"} />{showModels && query.trim() && <Button variant="ghost" type="button" aria-label="Clear model search" title="Clear search" onClick={() => { setQuery(""); void searchModels("", uncensored, provider, true); }}><NavIcon name="close" /></Button>}{showModels && <Button variant="secondary" type="button" onClick={() => modelLoading ? cancelModelSearch() : void searchModels()}>{modelLoading ? "Cancel search" : "Search models"}</Button>}<span>{showModels ? modelLoading ? "Searching catalogs…" : `${filteredModels.length} results` : visible.length + " results"}</span></div></div>
-            {showModels ? <div className="marketplace-models-pane"><MarketplaceModelResults search={modelSearch} query={query} setQuery={setQuery} setSection={setSection} onSectionChange={onSectionChange} onSelectAirLlmModel={onSelectAirLlmModel} /></div> : (
+            {showModels ? <div className="marketplace-models-pane"><MarketplaceModelResults search={modelSearch} query={query} setQuery={setQuery} setSection={setSection} onSectionChange={onSectionChange} onSelectAirLlmModel={onSelectAirLlmModel} benchmarkByKey={benchmarkByKey} /></div> : (
               <div className="marketplace-layout">
                 <div className="marketplace-results" aria-label={section + " results"}>
                   {visible.length === 0 ? <EmptyState title={query ? "No matching results" : "Nothing to show yet"} description={query ? "Try another search term." : "This category has no entries in the local catalog yet."} action={query ? <Button variant="ghost" onClick={() => setQuery("")}>Clear search</Button> : undefined} /> : visible.map((item) => (

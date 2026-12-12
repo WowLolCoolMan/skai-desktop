@@ -47,6 +47,11 @@ public sealed class JsonSettingsStore
                 settings.ModelProvider = defaults.ModelProvider;
         }
         settings.RequireLocalModelEndpoints = true;
+        settings.TaskQueuePolicy = settings.TaskQueuePolicy?.ToLowerInvariant() switch
+        {
+            "oldest-project-first" => "oldest-project-first",
+            _ => "fifo"
+        };
         settings.VisionApiFormat ??= defaults.VisionApiFormat;
         settings.VisionCapabilityOverride = settings.VisionCapabilityOverride?.ToLowerInvariant() switch
         {

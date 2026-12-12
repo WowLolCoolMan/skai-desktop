@@ -1,5 +1,5 @@
 import type { CodingPanePage, CodingPanePanel, CodingPanePreset } from "./useCodingPaneWorkspace";
-import { codingPanePageTitle } from "./useCodingPaneWorkspace";
+import { canRestoreCodingSplit, codingPanePageTitle } from "./useCodingPaneWorkspace";
 import { OverflowMenu } from "../../components/ui/OverflowMenu";
 import { NavIcon } from "../../components/ui/NavIcon";
 
@@ -9,15 +9,17 @@ type CodingPaneTabsProps = {
   changeCount: number;
   contextLabel: string;
   isSplitOpen: boolean;
+  activePreset?: CodingPanePreset | null;
   onSelect: (page: CodingPanePage) => void;
   onClose: (pageId: string) => void;
   onReorder: (sourceId: string, targetId: string) => void;
   onOpenPanel: (panel: CodingPanePanel, filePath?: string) => void;
   onApplyPreset: (preset: CodingPanePreset) => void;
+  onRestoreSplit: () => void;
   onCloseSplit: () => void;
 };
 
-export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel, isSplitOpen, onSelect, onClose, onReorder, onOpenPanel, onApplyPreset, onCloseSplit }: CodingPaneTabsProps) {
+export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel, isSplitOpen, activePreset, onSelect, onClose, onReorder, onOpenPanel, onApplyPreset, onRestoreSplit, onCloseSplit }: CodingPaneTabsProps) {
   const actions = [
     { label: "Activity", onSelect: () => onOpenPanel("activity") },
     { label: "Editor", onSelect: () => onOpenPanel("editor") },
@@ -28,16 +30,17 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
     { label: "Scratchpad", onSelect: () => onOpenPanel("scratchpad") },
     { label: "Preview", onSelect: () => onOpenPanel("preview") },
   ];
-  const presets = [
-    { label: "Single pane", onSelect: () => onApplyPreset("single") },
-    { label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
-    { label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
-    { label: "Review changes", onSelect: () => onApplyPreset("review") },
-    { label: "Research notes", onSelect: () => onApplyPreset("research") },
+  const presets: Array<{ id: CodingPanePreset; label: string; onSelect: () => void }> = [
+    { id: "single", label: "Single pane", onSelect: () => onApplyPreset("single") },
+    { id: "chat-files", label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
+    { id: "chat-terminal", label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
+    { id: "review", label: "Review changes", onSelect: () => onApplyPreset("review") },
+    { id: "research", label: "Research notes", onSelect: () => onApplyPreset("research") },
   ];
 
   if (!isSplitOpen) {
-    return <div className="coding-split-launcher"><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={[...actions, ...presets]} /></div>;
+    const savedPaneNames = pages.map(codingPanePageTitle).join(" · ");
+    return <div className="coding-split-launcher">{canRestoreCodingSplit(pages, isSplitOpen) && <button className="coding-split-restore" type="button" title={`Restore saved panes: ${savedPaneNames}`} onClick={onRestoreSplit}><NavIcon name="sidebar" />Restore split<span className="coding-split-restore-detail">{savedPaneNames}</span></button>}<OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} /></div>;
   }
 
   return <div className="workspace-tab-strip coding-pane-tab-strip is-split-open" role="group" aria-label={contextLabel}>
@@ -57,6 +60,6 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
         <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onClick={() => onClose(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
-    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={actions} />
+    <span className="coding-pane-preset-status" role="status">{activePreset ? `${presets.find((preset) => preset.id === activePreset)?.label ?? "Saved layout"} layout` : "Custom layout"}</span><OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} portalMenu items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />
   </div>;
 }

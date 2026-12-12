@@ -10,6 +10,69 @@ namespace SkaiDesktop.AgentHost.Protocol;
 
 public static partial class AgentHostLoop
 {
+    private static async Task<AgentResponse> BenchmarkModelAsync(AgentRequest request)
+    {
+        var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
+        var model = RequiredString(request, "model");
+        var timeoutSeconds = OptionalInt(request, "timeoutSeconds") ?? 60;
+        if (timeoutSeconds is < 5 or > 120) throw new InvalidOperationException("timeoutSeconds must be between 5 and 120.");
+        var settings = CreateSettingsStore().Load();
+        settings.Endpoint = endpoint;
+        settings.Model = model;
+        var provider = settings.ModelProvider;
+        var messages = new List<ChatMessage>
+        {
+            new("system", "You are a local benchmark probe. Return only the requested short answer. Do not use tools, markdown, or external services."),
+            new("user", "Return exactly this text: LOCAL_BENCHMARK_OK"),
+        };
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        long? firstToken = null;
+        var responseCharacters = 0;
+        void Append(string chunk)
+        {
+            if (string.IsNullOrEmpty(chunk)) return;
+            firstToken ??= System.Diagnostics.Stopwatch.GetTimestamp();
+            responseCharacters += chunk.Length;
+        }
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        try
+        {
+            if (AirLlmProvider.IsAirLlmProvider(provider))
+            {
+                var airLlm = new AirLlmProvider();
+                airLlm.EnsureRuntimeAvailable(settings);
+                await airLlm.StreamChatAsync(settings, messages, Append, timeout.Token, 64, OptionalString(request, "apiKey")).ConfigureAwait(false);
+            }
+            else
+            {
+                await new OpenAiCompatibleProvider().StreamChatAsync(settings, messages, Append, timeout.Token, 64, OptionalString(request, "apiKey")).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new TimeoutException($"The local model benchmark did not complete within {timeoutSeconds} seconds.");
+        }
+        var completed = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (responseCharacters <= 0 || firstToken is null) throw new InvalidOperationException("The local model returned no measurable benchmark output.");
+        var elapsedMilliseconds = (long)Math.Round((completed - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
+        var firstTokenMilliseconds = (long)Math.Round((firstToken.Value - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
+        var key = LocalModelPerformance.Key(endpoint, model);
+        settings.LocalModelPerformance.TryGetValue(key, out var previous);
+        settings.LocalModelPerformance[key] = LocalModelPerformance.AddSample(previous, responseCharacters, elapsedMilliseconds, firstTokenMilliseconds, DateTimeOffset.UtcNow);
+        CreateSettingsStore().Save(settings);
+        var saved = settings.LocalModelPerformance[key];
+        return new(ProtocolVersion, request.Id, true, new
+        {
+            key,
+            samples = saved.Samples,
+            estimatedTokensPerSecond = saved.EstimatedTokensPerSecond,
+            timeToFirstTokenMilliseconds = saved.TimeToFirstTokenMilliseconds,
+            averageGenerationMilliseconds = saved.AverageGenerationMilliseconds,
+            lastMeasuredAt = saved.LastMeasuredAt,
+            responseCharacters,
+        });
+    }
+
     private static AgentResponse CancelChat(AgentRequest request)
     {
         var operationId = RequiredString(request, "operationId");
@@ -284,8 +347,10 @@ public static partial class AgentHostLoop
         {
             text.Append(chunk);
             var visible = progressFilter.Push(chunk);
-            if (visible.Length > 0) ChatProgress.Value?.Invoke(visible, false);
+            if (visible.Length > 0) ChatProgress.Value?.Invoke(new ChatProgressUpdate(visible));
         }
+        void ReportProviderStatus(string status) => ChatProgress.Value?.Invoke(new ChatProgressUpdate(ActivityType: "status", Text: status));
+        void ReportPublicSummary(string summary) => ChatProgress.Value?.Invoke(new ChatProgressUpdate(ActivityType: "summary", Text: summary));
         var evidenceSummary = activePersona is { SourceMode: "public-research" } ? TryBuildPersonaEvidenceSummary(activePersona, personaQuery) : null;
         if (evidenceSummary is not null) text.Append(evidenceSummary);
         var airLlm = new AirLlmProvider();
@@ -327,12 +392,12 @@ public static partial class AgentHostLoop
                 try
                 {
                     await openAiProvider.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
-                        completionMaxTokens, OptionalString(request, "apiKey"));
+                    completionMaxTokens, OptionalString(request, "apiKey"), ReportPublicSummary, ReportProviderStatus);
                 }
                 catch (Exception error) when (AirLlmProvider.ShouldAutoFallback(settings, endpoint, error, airLlm.IsRuntimeAvailable(settings)))
                 {
                     usedFallback = true;
-                    ChatProgress.Value?.Invoke(string.Empty, true);
+                    ChatProgress.Value?.Invoke(new ChatProgressUpdate(Reset: true, ActivityType: "status", Text: "Switching to the configured local fallback"));
                     text.Clear();
                     progressFilter = new ChatProgressFilter();
                     settings.ModelProvider = "AirLLM";
@@ -362,7 +427,7 @@ public static partial class AgentHostLoop
             throw new TimeoutException($"The local model did not complete within {timeoutSeconds} seconds.");
         }
         var finalVisibleTail = progressFilter.Complete();
-        if (finalVisibleTail.Length > 0) ChatProgress.Value?.Invoke(finalVisibleTail, false);
+        if (finalVisibleTail.Length > 0) ChatProgress.Value?.Invoke(new ChatProgressUpdate(finalVisibleTail));
         var responseText = StripModelReasoningMarkup(text.ToString());
         if (activePersona is { SourceMode: "public-research" } && evidenceSummary is null && ContainsUnverifiedQuotation(activePersona, responseText))
             responseText = "I can't verify that quoted wording in the selected evidence, so I won't present it as a real line. I can summarize what the sources establish instead.";

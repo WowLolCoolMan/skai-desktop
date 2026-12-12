@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { spawnSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..");
 const desktopRoot = path.join(root, "apps", "desktop");
@@ -162,11 +162,18 @@ if (!fs.existsSync(publishedHost)) throw new Error(`The self-contained Agent Hos
 if (!fs.existsSync(path.join(airLlmWorkerTarget, "skai_airllm.py"))) throw new Error(`The packaged AirLLM worker was not staged at ${path.join(airLlmWorkerTarget, "skai_airllm.py")}.`);
 if (!fs.existsSync(path.join(diffusersWorkerTarget, "skai_diffusers.py")) || !fs.existsSync(path.join(diffusersWorkerTarget, "skai_pet_background.py"))) throw new Error(`The packaged Diffusers workers were not staged at ${diffusersWorkerTarget}.`);
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const gitRevision = (() => {
+  try { return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(); } catch { return process.env.GITHUB_SHA || "unknown"; }
+})();
+const worktreeDirty = (() => {
+  try { return execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim().length > 0; } catch { return true; }
+})();
 fs.writeFileSync(path.join(outputRoot, "artifact-manifest.json"), JSON.stringify({
   product: "Skai Desktop",
   version: desktopPackage.version,
   platform: process.platform,
   architecture: "x64",
+  source: { commit: gitRevision, dirty: worktreeDirty },
   executable: packagedBinary,
   files: {
     executable: sha256(path.join(outputRoot, packagedBinary)),
@@ -175,6 +182,25 @@ fs.writeFileSync(path.join(outputRoot, "artifact-manifest.json"), JSON.stringify
     diffusersWorker: sha256(path.join(diffusersWorkerTarget, "skai_diffusers.py")),
     petBackgroundWorker: sha256(path.join(diffusersWorkerTarget, "skai_pet_background.py")),
   },
+}, null, 2) + "\n", "utf8");
+const rendererManifest = [];
+const walk = (directory, relative = "") => {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    const rel = path.join(relative, entry.name).replaceAll(path.sep, "/");
+    if (entry.isDirectory()) walk(file, rel);
+    else rendererManifest.push(`${sha256(file)}  ${rel}`);
+  }
+};
+walk(path.join(appRoot, "dist"));
+rendererManifest.sort();
+fs.writeFileSync(path.join(outputRoot, "renderer-manifest.tsv"), rendererManifest.join("\n") + "\n", "utf8");
+fs.writeFileSync(path.join(outputRoot, "provenance.json"), JSON.stringify({
+  sourceCommit: gitRevision,
+  dirty: worktreeDirty,
+  packagePath: outputRoot,
+  artifactManifestSha256: sha256(path.join(outputRoot, "artifact-manifest.json")),
+  rendererManifestSha256: sha256(path.join(outputRoot, "renderer-manifest.tsv")),
 }, null, 2) + "\n", "utf8");
 // Linux: ship a per-user installer, app-launcher entry and icon alongside the portable folder.
 if (process.platform === "linux") {

@@ -52,7 +52,28 @@ public static partial class AgentHostLoop
         }
     }
 
-    private static AgentResponse ImageGenerationResponse(AgentRequest request, ImageGenerationOperation operation) => new(ProtocolVersion, request.Id, true, new { id = operation.Id, status = operation.State, progress = operation.Progress.ToArray(), images = operation.Images, error = operation.Error });
+    private static AgentResponse ImageGenerationResponse(AgentRequest request, ImageGenerationOperation operation) => new(ProtocolVersion, request.Id, true, new { id = operation.Id, status = operation.State, progress = operation.Progress.ToArray(), images = operation.Images, assets = operation.Assets, error = operation.Error });
+
+    private static AgentResponse Start3DGeneration(AgentRequest request)
+    {
+        lock (ImageGenerationsGate)
+        {
+            if (ImageGenerations.Values.Any(operation => operation.State == "running")) throw new InvalidOperationException("A visual generation is already running. Cancel it or wait for it to finish.");
+            var operation = new ImageGenerationOperation(Guid.NewGuid().ToString("N"), new CancellationTokenSource());
+            ImageGenerations[operation.Id] = operation;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var response = await Generate3DAssetAsync(request, operation.AddProgress, operation.Cancellation.Token).ConfigureAwait(false);
+                    operation.Complete(response.Result);
+                }
+                catch (OperationCanceledException) { operation.Cancelled(); }
+                catch (Exception error) { operation.Fail(error.Message); }
+            });
+            return ImageGenerationResponse(request, operation);
+        }
+    }
 
     private static async Task<AgentResponse> GenerateImageAsync(AgentRequest request, Action<string>? reportProgress = null, CancellationToken cancellationToken = default)
     {
@@ -100,9 +121,10 @@ public static partial class AgentHostLoop
         });
     }
 
-    private static async Task<AgentResponse> Generate3DAssetAsync(AgentRequest request, CancellationToken cancellationToken = default)
+    private static async Task<AgentResponse> Generate3DAssetAsync(AgentRequest request, Action<string>? reportProgress = null, CancellationToken cancellationToken = default)
     {
-        var prompt = RequiredBoundedString(request, "prompt", 8_000);
+        var prompt = OptionalString(request, "prompt") ?? string.Empty;
+        if (prompt.Length > 8_000) throw new InvalidOperationException("The 3D prompt exceeds 8,000 characters.");
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 512);
         var workflow = RequiredBoundedString(request, "workflow", 1_000_000);
         byte[]? sourceImage = null;
@@ -122,6 +144,7 @@ public static partial class AgentHostLoop
             endpoint,
             workflow,
             prompt,
+            progress: reportProgress,
             cancellationToken: cancellationToken,
             sourceImageName: sourceImageName,
             sourceImage: sourceImage,
@@ -158,6 +181,27 @@ public static partial class AgentHostLoop
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 512);
         var checkpoints = await new ComfyImageProvider().DiscoverCheckpointsAsync(endpoint).ConfigureAwait(false);
         return new(ProtocolVersion, request.Id, true, new { checkpoints });
+    }
+
+    private static async Task<AgentResponse> List3DModelFilesAsync(AgentRequest request)
+    {
+        var endpoint = RequiredLocalEndpoint(request, "endpoint", 512);
+        var comfy = new ComfyImageProvider();
+        var folders = new[] { "diffusion_models", "vae", "clip_vision", "background_removal" };
+        var results = await Task.WhenAll(folders.Select(async folder => (folder, files: await comfy.DiscoverModelFilesAsync(endpoint, folder).ConfigureAwait(false)))).ConfigureAwait(false);
+        var installed = results.SelectMany(result => result.files.Select(file => (folder: result.folder, file)))
+            .Select(item => new { folder = item.folder, file = item.file }).ToArray();
+        var required = new[]
+        {
+            new { folder = "diffusion_models", file = "trellis_2_int8_convrot.safetensors" },
+            new { folder = "diffusion_models", file = "pixal3d_int8_convrot.safetensors" },
+            new { folder = "vae", file = "trellis_2_shape_vae_bf16.safetensors" },
+            new { folder = "vae", file = "trellis_2_texture_vae_bf16.safetensors" },
+            new { folder = "clip_vision", file = "dino_v3_L_naf_fp32.safetensors" },
+            new { folder = "background_removal", file = "birefnet.safetensors" },
+        };
+        var missing = required.Where(model => !installed.Any(item => item.folder == model.folder && string.Equals(Path.GetFileName(item.file), model.file, StringComparison.OrdinalIgnoreCase))).ToArray();
+        return new(ProtocolVersion, request.Id, true, new { installed, required, missing, comfyUiReachable = true });
     }
 
 

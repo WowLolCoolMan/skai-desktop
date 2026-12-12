@@ -19,6 +19,12 @@ keep this queue focused on unfinished work.
 
 Ordered around open acceptance blockers and the user's explicit priorities.
 
+### Active queue — 2026-12-04 (UI loop first; release paused)
+
+1. **P1 — Codex-style UI loop / Fit29** — **Owner:** Seth + UI lead. **Status:** In progress; Fit28 is only a dirty before-build and Fit29 is waiting for a distinct package. **Next:** record the exact Fit29 candidate in `.tmp/skai-ui-loop/build.md`, then review one isolated packaged pass at 1440×900 and 1024×768 for the redundant-plus removal, compact Side chat spacing, real pane destinations, and draft/focus/scroll restoration. **Acceptance evidence:** one primary plus in the default project view; Add to split still opens the requested pane; Model and truthful Local-only remain visible; new-thread and keyboard/context actions work; the same EXE/renderer fingerprints are present in `qa.md` and `visuals.md`. **Dependency:** owner-provided Fit29 package and isolated test slot; no release action.
+2. **P1 — 0.1.6 release evidence** — **Owner:** Release owner. **Status:** Paused / NO-GO. **Next:** after the UI loop lands in a clean commit, build Windows and Ubuntu artifacts from that exact SHA and run the hosted/protected gates, exact-package identity, installer/updater lifecycle, and native Ubuntu compositor/input checks. **Acceptance evidence:** provenance is `dirty:false`, source/EXE/renderer/package hashes reconcile, hosted checks are archived, Linux evidence is on the intended target, and unsigned artifacts are explicitly labeled as testing builds; signing remains deferred hardening per release readiness. **Dependency:** clean successor commit and UI-loop acceptance; do not publish yet.
+3. **P2 — ARTEX integration discovery** — **Owner:** Unclaimed (Product/Integrations). **Status:** Future / unstarted. **Next:** write a reviewed scope covering loopback-only access, authentication/authorization, Docker/PostgreSQL install/update/remove provenance, audit controls, and AGPL-3.0 implications before implementation. **Acceptance evidence:** approved plan and Marketplace External apps coverage for details plus the loopback-only open action, with testing kept outside Skai until controls are representable end to end. **Dependency:** product authorization, security review, and licensing decision.
+
 ### AirLLM Marketplace-only boundary — verified in this slice
 
 - **Status / owner:** Verified · Codex

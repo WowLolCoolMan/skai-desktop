@@ -9,7 +9,8 @@ namespace SkaiDesktop.AgentHost.Protocol;
 
 public static partial class AgentHostLoop
 {
-    private static readonly AsyncLocal<Action<string, bool>?> ChatProgress = new();
+    private sealed record ChatProgressUpdate(string? Delta = null, bool Reset = false, string? ActivityType = null, string? Text = null);
+    private static readonly AsyncLocal<Action<ChatProgressUpdate>?> ChatProgress = new();
     public static async Task RunAsync(Stream input, Stream output, CancellationToken cancellationToken = default)
     {
         using var hostCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -48,7 +49,7 @@ public static partial class AgentHostLoop
             {
                 var previous = ChatProgress.Value;
                 ChatProgress.Value = request.Method == "chat.complete" && OptionalBoolean(request, "streamResponse")
-                    ? (delta, reset) => WriteResponseAsync(new(ProtocolVersion, request.Id, true, new { delta, reset }, Kind: "progress")).GetAwaiter().GetResult()
+                    ? update => WriteResponseAsync(new(ProtocolVersion, request.Id, true, new { delta = update.Delta, reset = update.Reset, activityType = update.ActivityType, text = update.Text }, Kind: "progress")).GetAwaiter().GetResult()
                     : null;
                 try { return Handle(request, voice); }
                 catch (Exception ex) { return new(ProtocolVersion, request.Id, false, Error: new("REQUEST_FAILED", ex.Message)); }

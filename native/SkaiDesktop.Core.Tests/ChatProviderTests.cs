@@ -170,6 +170,8 @@ internal static class ChatProviderTests
         var pdfContent = "The rollback checklist has an explicit owner and verification window.";
         var sourceMessage = new ChatMessage("user", "Find the rollback checklist", [new ChatAttachment("release-notes.pdf", pdfContent)], [new ChatSource("Local index", "https://local.invalid", "must not be sent")]);
         string? nativeOllamaPayload = null;
+        var nativeOllamaStatuses = new List<string>();
+        var nativeOllamaSummaries = new List<string>();
         var nativeOllamaProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>
         {
             Check(request.RequestUri?.AbsolutePath == "/api/chat", "native Ollama routes local attachment chat through its native API");
@@ -181,7 +183,13 @@ internal static class ChatProviderTests
         })));
         await nativeOllamaProvider.StreamChatAsync(
             new AppSettings { Endpoint = "http://localhost:11434", Model = "vision-local", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 },
-            [sourceMessage], _ => { }, CancellationToken.None);
+            [sourceMessage], _ => { }, CancellationToken.None,
+            onPublicSummary: nativeOllamaSummaries.Add,
+            onStatus: nativeOllamaStatuses.Add);
+        Check(nativeOllamaStatuses.Contains("Connected to the local Ollama model")
+            && nativeOllamaStatuses.Contains("The model is streaming its reply")
+            && nativeOllamaSummaries.Count == 0,
+            "Ollama streams truthful status when no public summary is available");
         using (var nativeOllamaRequest = JsonDocument.Parse(nativeOllamaPayload!))
         {
             var nativeMessage = nativeOllamaRequest.RootElement.GetProperty("messages").EnumerateArray()
@@ -194,6 +202,21 @@ internal static class ChatProviderTests
         }
         Check(sourceMessage.Content == "Find the rollback checklist" && sourceMessage.Attachments is [{ FileName: "release-notes.pdf" }],
             "provider attachment prompt construction does not mutate the saved conversation message");
+
+        var summaryOutput = new StringBuilder();
+        var publicSummaries = new List<string>();
+        var privateThinkingStream = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"message\":{\"thinking\":\"private internal thought\",\"reasoning\":\"private chain of thought\",\"reasoning_summary\":\"I checked the available context.\",\"content\":\"Here is the answer.\"}}\n", Encoding.UTF8, "application/x-ndjson")
+        }))));
+        await privateThinkingStream.StreamChatAsync(
+            new AppSettings { Endpoint = "http://localhost:11434", Model = "summary-local", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 },
+            [new ChatMessage("user", "Answer briefly")], chunk => summaryOutput.Append(chunk), CancellationToken.None,
+            onPublicSummary: publicSummaries.Add);
+        Check(summaryOutput.ToString() == "Here is the answer."
+            && publicSummaries.SequenceEqual(["I checked the available context."])
+            && !publicSummaries.Any(item => item.Contains("private", StringComparison.OrdinalIgnoreCase)),
+            "Ollama exposes the explicitly public summary field while filtering private thinking and reasoning fields");
 
         string? toolPayload = null;
         var ollamaToolProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>

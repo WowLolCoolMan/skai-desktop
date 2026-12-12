@@ -842,6 +842,14 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
   .chat-page .composer-card .composer-actions > .composer-action-right { grid-column: 1 / -1; justify-content: space-between; padding-top: 4px; }
   .chat-page .composer-card .composer-action-right .model-picker { min-width: 0; flex: 1 1 auto; }
 }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .chat-context-pane .chat-context-pane-tabs button {
+    min-width: 0;
+    padding-inline: 7px;
+    font-size: var(--skai-text-xs);
+    white-space: nowrap;
+  }
+}
 
 /* Coding uses two independently managed page groups in one split workspace. */
 .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split {
@@ -1159,6 +1167,27 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
   .app-content-coding .coding-session-grid > .coding-task-inspector {
     position: static;
     max-height: 360px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app-content-coding .coding-session-grid.is-reviewing-diff {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "conversation" "files" "inspector";
+  }
+  .app-content-coding .coding-session-grid.is-reviewing-diff > .project-thread-panel,
+  .app-content-coding .coding-session-grid.is-reviewing-diff > .coding-project-browser {
+    min-height: 0;
+  }
+  .app-content-coding .coding-session-grid.is-reviewing-diff > .project-thread-panel {
+    min-height: 390px;
+  }
+  .app-content-coding .coding-session-grid.is-reviewing-diff .project-thread-panel .composer-actions {
+    flex-wrap: wrap;
+  }
+  .app-content-coding .coding-session-grid.is-reviewing-diff .project-thread-panel .composer-action-left,
+  .app-content-coding .coding-session-grid.is-reviewing-diff .project-thread-panel .composer-action-right {
+    min-width: 0;
+    flex-wrap: wrap;
   }
 }
 @media (max-width: 640px) {
@@ -2444,6 +2473,18 @@ html[data-pet-surface="opaque"] .pet-window-root { background: radial-gradient(c
 .marketplace-next-step-status span { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--skai-color-border) 80%, transparent); border-radius: var(--skai-radius-lg); background: color-mix(in srgb, var(--skai-color-surface-raised) 62%, transparent); }
 .marketplace-next-step-status strong { display: block; margin-bottom: 3px; }
 .marketplace-next-step-actions { position: relative; z-index: 1; grid-column: 1 / -1; justify-content: flex-start; }
+.marketplace-starter { display: grid; gap: 13px; padding: 18px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-2xl); background: var(--skai-color-surface); box-shadow: 0 12px 30px color-mix(in srgb, var(--skai-color-canvas) 16%, transparent); }
+.marketplace-starter .panel-heading { margin: 0; }
+.marketplace-starter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.marketplace-starter-card { display: grid; align-content: space-between; gap: 16px; min-width: 0; min-height: 166px; padding: 15px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-xl); background: color-mix(in srgb, var(--skai-color-surface-raised) 78%, transparent); }
+.marketplace-starter-card h4 { margin: 4px 0 6px; color: var(--skai-color-text); font-size: var(--skai-text-md); }
+.marketplace-starter-card p:not(.section-kicker) { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); line-height: 1.45; }
+.marketplace-starter-fit { display: grid; gap: 8px; align-items: start; }
+.marketplace-starter-fit > span:first-child { color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); }
+.marketplace-starter-fit small { color: var(--skai-color-text-muted); font-size: var(--skai-text-3xs); }
+.marketplace-starter-fit > .is-fit { color: var(--skai-color-success); }
+.marketplace-starter-fit > .is-unknown { color: var(--skai-color-warning); }
+.marketplace-starter-fit button { justify-self: start; padding-inline: 0; }
 .marketplace-category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .marketplace-category-card { min-height: 142px; padding: 18px; border-radius: var(--skai-radius-2xl); background: var(--skai-color-surface); }
 .marketplace-category-card:hover, .marketplace-category-card:focus-visible { transform: translateY(-2px); border-color: color-mix(in srgb, var(--skai-color-accent) 55%, var(--skai-color-border)); box-shadow: 0 12px 24px color-mix(in srgb, var(--skai-color-accent) 7%, transparent); }
@@ -2461,7 +2502,9 @@ html[data-pet-surface="opaque"] .pet-window-root { background: radial-gradient(c
 .marketplace-detail-heading h3 { font-size: calc(var(--skai-text-4xl) * var(--skai-heading-scale)); }
 .marketplace-footer-note { padding: 0 2px; }
 @media (max-width: 980px) { .marketplace-frame { grid-template-columns: 176px minmax(0, 1fr); gap: 16px; }.marketplace-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.marketplace-next-step { grid-template-columns: 1fr; }.marketplace-next-step-actions { grid-column: auto; } }
+@media (max-width: 980px) { .marketplace-starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .app-content-marketplace .marketplace-header { align-items: flex-start; flex-direction: column; }.marketplace-header-actions { width: 100%; justify-content: space-between; }.marketplace-frame { grid-template-columns: 1fr; }.marketplace-nav-panel { position: static; min-height: 0; padding: 9px; }.marketplace-nav-heading { padding: 3px 7px 8px; }.marketplace-nav-panel .marketplace-sections { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 2px; }.marketplace-nav-panel .marketplace-sections button { flex: 0 0 auto; grid-template-columns: 16px auto; min-height: 34px; padding: 7px 9px; }.marketplace-nav-panel .marketplace-sections button small { display: none; }.marketplace-nav-panel .marketplace-tools-subnav { display: flex; margin: 7px 0 0; padding: 7px 0 0; }.marketplace-nav-note { display: none; }.app-content-marketplace .marketplace-search-row { grid-template-columns: minmax(0, 1fr) auto; }.app-content-marketplace .marketplace-search-row > span { grid-column: 1 / -1; }.marketplace-category-grid { grid-template-columns: 1fr; }.marketplace-next-step { padding: 19px; }.app-content-marketplace .marketplace-layout { min-height: 0; grid-template-columns: 1fr; }.app-content-marketplace .marketplace-detail { overflow: visible; } }
+@media (max-width: 720px) { .marketplace-starter { padding: 15px; }.marketplace-starter-grid { grid-template-columns: 1fr; }.marketplace-starter-card { min-height: 0; } }
 
 /* Marketplace hub reskin: a focused local catalog with a calm browse rail and strong next action. */
 .plugins-page {
@@ -3257,6 +3300,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .app-shell.has-workspace-tabs > .workspace-tabs-hotkeys:has(.overflow-menu-trigger[aria-expanded="true"]) .coding-pane-tab-strip { overflow: visible; }
 /* A narrow split keeps its menu trigger visible while tab labels scroll. */
 .coding-pane-tab-strip .workspace-tab-list { min-width: 0; flex: 1 1 auto; }
+.coding-pane-preset-status { align-self: center; max-width: 128px; margin-inline: 4px; overflow: hidden; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.coding-split-restore { display: inline-flex; align-items: center; gap: 7px; }
+.coding-split-restore-detail { max-width: 220px; overflow: hidden; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
   .app-content-chat .chat-response-mode { min-width: 0; max-width: 100%; }
   .app-content-chat .chat-response-mode select { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3468,6 +3514,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .app-content-chat .chat-activity-heading .section-kicker { margin: 0; font-size: var(--skai-text-3xs); }
 .app-content-chat .chat-activity-heading strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); font-weight: 620; }
 .app-content-chat .chat-activity-heading > span { flex: 0 0 auto; color: var(--skai-color-text-muted); font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); }
+.app-content-chat .chat-activity-inline { display: grid; gap: 10px; width: min(100%, 1040px); margin: 14px auto 22px; padding: 12px; border: 1px solid color-mix(in srgb, var(--skai-color-border-strong) 68%, var(--skai-color-border)); border-radius: var(--skai-radius-xl); background: color-mix(in srgb, var(--skai-color-surface) 86%, transparent); }
+.app-content-chat .chat-activity-inline .thread-run-current,
+.app-content-chat .chat-activity-inline .thread-run-history { width: 100%; margin: 0; }
+.app-content-chat .chat-activity-inline .thread-run-current > summary,
+.app-content-chat .chat-activity-inline .thread-run-history > summary { min-height: 38px; padding: 8px 10px; }
+.app-content-chat .chat-activity-inline .thread-run-current[open] { max-height: min(48vh, 420px); overflow-y: auto; }
+.app-content-chat .chat-activity-inline .thread-run-card { margin: 0; }
 .app-content-chat .chat-activity-rail .thread-run-current, .app-content-chat .chat-activity-rail .thread-run-history { width: 100%; margin: 0; }
 .app-content-chat .chat-activity-rail .thread-run-current { background: color-mix(in srgb, var(--skai-color-accent) 6%, var(--skai-color-surface-soft)); }
 .app-content-chat .chat-activity-rail .thread-run-current > summary, .app-content-chat .chat-activity-rail .thread-run-history > summary { align-items: flex-start; flex-direction: column; gap: 3px; min-height: 0; padding: 8px 9px; }
@@ -3670,6 +3723,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .marketplace-model-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
 .marketplace-model-card-meta > span:not(.status-badge) { padding: 4px 7px; border-radius: var(--skai-radius-sm); background: var(--skai-color-surface-soft); }
 .marketplace-model-fit { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); line-height: 1.45; }
+.marketplace-model-benchmark { margin: 0; color: var(--skai-color-success); font-size: var(--skai-text-xs); line-height: 1.45; }
 .marketplace-model-card-details { padding-top: 8px; border-top: 1px solid var(--skai-color-border); }
 .marketplace-model-card-details summary { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); cursor: pointer; }
 .marketplace-model-card-details dl { display: grid; gap: 8px; margin: 10px 0 0; }
@@ -3797,6 +3851,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .visuals-stage-header strong { overflow: hidden; color: var(--skai-color-text); font-size: var(--skai-text-xs); font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .visuals-canvas { display: grid; min-height: 0; flex: 1 1 0; place-items: center; overflow: auto; padding: 18px; background: var(--skai-color-canvas); }
 .visuals-empty-state { display: grid; justify-items: center; width: min(560px, 100%); gap: 10px; text-align: center; }
+.visuals-3d-setup { display: grid; justify-items: center; width: min(620px, 100%); gap: 12px; padding: clamp(18px, 3vw, 32px); border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); background: var(--skai-color-surface); text-align: center; }
+.visuals-3d-setup h2 { margin: 0; color: var(--skai-color-text); font-size: calc(var(--skai-text-xl) * var(--skai-heading-scale)); }
+.visuals-3d-setup > p:not(.section-kicker) { max-width: 520px; margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); line-height: 1.5; }
+.visuals-3d-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.visuals-3d-missing { display: grid; width: 100%; max-height: 180px; overflow: auto; gap: 6px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.visuals-3d-missing li { display: grid; gap: 3px; padding: 8px 10px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-sm); background: var(--skai-color-surface-soft); }
+.visuals-3d-missing code { color: var(--skai-color-text); overflow-wrap: anywhere; }
+.visuals-3d-missing small { color: var(--skai-color-text-muted); }
+.visuals-3d-setup details { width: 100%; color: var(--skai-color-text-muted); text-align: left; }
+.visuals-3d-setup details ol { display: grid; gap: 6px; padding-left: 22px; line-height: 1.45; }
+.visuals-model-output { display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 280px; color: var(--skai-color-text); text-align: center; }
+.visuals-model-output > svg { width: 48px; height: 48px; color: var(--skai-color-accent); }
+.visuals-model-output span { color: var(--skai-color-text-muted); }
+.visuals-model-output a { margin-top: 6px; }
 .visuals-edit-source-preview { display: grid; justify-items: center; max-width: 100%; max-height: 100%; gap: 8px; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
 .visuals-edit-source-preview img { display: block; max-width: min(100%, 760px); max-height: min(46vh, 460px); object-fit: contain; border-radius: var(--skai-radius-lg); box-shadow: 0 12px 36px color-mix(in srgb, black 22%, transparent); }
 .visuals-empty-mark { display: grid; width: 48px; height: 48px; place-items: center; border: 1px solid var(--skai-color-border-strong); border-radius: var(--skai-radius-2xl); color: var(--skai-color-accent); background: var(--skai-color-surface); }
@@ -4129,7 +4197,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .sidebar-project-thread-row .sidebar-project-thread { min-width: 0; flex: 1; }
 .sidebar-project-thread-row .sidebar-history-menu-trigger { flex: 0 0 24px; width: 24px; min-width: 24px; height: 24px; }
 .sidebar-project-thread-row:hover .sidebar-history-menu-trigger, .sidebar-project-thread-row .sidebar-history-menu-trigger:focus-visible { opacity: 1; }
-.sidebar-project-thread span { display: block; overflow: hidden; font-size: var(--skai-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-project-thread > span { display: block; overflow: hidden; font-size: var(--skai-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-project-thread-status { display: block; margin-top: 2px; overflow: hidden; color: var(--skai-color-text-muted); font-size: var(--skai-text-3xs); text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-project-thread-status.is-working { color: var(--skai-color-accent-text); }
+.sidebar-project-thread-status.is-needs-review { color: var(--skai-color-warning); }
 .sidebar-project-thread:hover, .sidebar-project-thread.is-active { border-color: var(--skai-color-sidebar-active-border); color: var(--skai-color-sidebar-strong); background: var(--skai-color-sidebar-active); }
 .sidebar-project-no-threads { margin: 4px 8px; color: var(--skai-color-text-muted); font-size: var(--skai-text-2xs); }
 .sidebar-coding-recent { min-height: 140px; flex: 0 1 210px; }
@@ -4924,6 +4995,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .coding-pane-tab-strip.is-split-open .workspace-tab.coding-pane-tab-pinned .workspace-tab-select { padding-right: 8px; }
 .coding-pane-tab-strip.is-split-open .workspace-tab.coding-pane-tab-pinned .workspace-tab-select > .nav-icon { display: none; }
 .coding-pane-tab-strip.is-split-open .workspace-tab-select > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[aria-current="page"]) { flex-grow: 1.6; }
 .coding-pane-tab-strip .workspace-tab.coding-pane-tab-pinned > .workspace-tab-close { display: none; }
 .coding-split-launcher { display: flex; flex: 0 0 auto; align-items: center; }
 .coding-split-launcher .overflow-menu-trigger,
@@ -5019,16 +5091,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   .memory-layout > .memory-editor { grid-column: 1; grid-row: 2; }
 }
 
-/* Chat reading rail: task context belongs beside the transcript, not above it. */
-.app-content-chat .chat-layout.has-thread-activity:not(.has-chat-details):not(.has-chat-tools) { grid-template-columns: minmax(0, 1fr) minmax(244px, 292px); }
-.app-content-chat .chat-layout.has-thread-activity .chat-rail { display: grid; }
-.app-content-chat .chat-layout.is-start-screen.has-thread-activity:not(.has-chat-details):not(.has-chat-tools) { grid-template-columns: minmax(0, 1fr); }
-.app-content-chat .chat-layout.is-start-screen.has-thread-activity:not(.has-chat-details):not(.has-chat-tools) .chat-rail { display: none; }
-@media (max-width: 900px) {
-  .app-content-chat .chat-layout.has-thread-activity { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-  .app-content-chat .chat-layout.has-thread-activity .chat-rail { display: grid; order: 2; max-height: 34vh; overflow: auto; }
-}
-
 /* Replace the ambiguous tab strip with a compact, labeled response setting. */
 .app-content-chat .chat-response-mode { display: grid; min-width: 168px; gap: 2px; padding: 4px 9px 5px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface); }
 .app-content-chat .chat-response-mode > span { color: var(--skai-color-text-muted); font-family: var(--skai-font-mono); font-size: var(--skai-text-3xs); letter-spacing: .09em; text-transform: uppercase; }
@@ -5039,17 +5101,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 }
 
 /* Desktop chat canvas: use the available window without making the reading
-   measure feel stretched. The empty state and activity rail should occupy a
-   deliberate two-lane workspace instead of a narrow island in the middle of
-   a maximized window. */
+   measure feel stretched. */
 @media (min-width: 901px) {
   .app-content-chat .chat-context-bar,
   .app-content-chat .chat-layout { width: min(100%, 1480px); }
-
-  .app-content-chat .chat-layout.has-thread-activity:not(.has-chat-details):not(.has-chat-tools) {
-    grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
-    gap: 24px;
-  }
 
   .app-content-chat .conversation-surface .message-list,
   .app-content-chat .conversation-surface .chat-empty-surface,
@@ -5073,10 +5128,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     padding: 14px 16px;
   }
 
-  .app-content-chat .chat-activity-rail {
-    min-height: 100%;
-    box-sizing: border-box;
-  }
 }
 
 .ui-dialog .coding-pr-draft-toggle { display: flex; align-items: center; gap: 9px; color: var(--skai-color-text); cursor: pointer; }
@@ -5746,6 +5797,16 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
   .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first { grid-template-columns: minmax(340px, var(--coding-thread-pane-size, 58%)) 12px minmax(300px, 1fr); }
   .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) { grid-template-columns: minmax(300px, 1fr) 12px minmax(340px, var(--coding-thread-pane-size, 58%)); }
 }
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split:has(.coding-pane-tab-strip.is-split-open) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  /* At compact split widths, reserve the active pane tab's scarce space for
+     its full title. The adjacent pane heading still supplies the icon/context. */
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[aria-current="page"]) .workspace-tab-select > .nav-icon { display: none !important; }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first { grid-template-columns: minmax(360px, var(--coding-thread-pane-size, 58%)) 12px minmax(260px, 1fr); }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open:not(.is-thread-first) { grid-template-columns: minmax(260px, 1fr) 12px minmax(360px, var(--coding-thread-pane-size, 58%)); }
+}
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .project-thread-panel { grid-column: 1; }
 .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .coding-project-browser { grid-column: 3; }
 .coding-split-resizer { position: relative; z-index: 4; grid-row: 1; grid-column: 2; width: 12px; min-width: 12px; min-height: 0; padding: 0; border: 0; border-radius: var(--skai-radius-pill); background: transparent; cursor: col-resize; touch-action: none; }
@@ -5913,6 +5974,28 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
     display: none;
   }
 }
+
+/* At compact desktop widths the project heading must not sit above the
+   scrollable Git review surface. Keep the review title in the pane's normal
+   flow so scrolling the diff cannot hide it beneath the sticky heading. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-reviewing-diff .coding-project-browser {
+    overflow: hidden;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-reviewing-diff .git-change-summary {
+    position: relative;
+    z-index: 0;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-reviewing-diff .git-review-workbench-heading {
+    position: relative;
+    z-index: 0;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-reviewing-diff .coding-diff-header {
+    position: relative;
+    top: auto;
+    z-index: 0;
+  }
+}
 .composer-capability-hint { margin-top: 8px; }
 .composer-capability-hint.is-ready { color: var(--skai-color-success); }
 .composer-capability-hint.is-warning { color: var(--skai-color-warning); }
@@ -5936,6 +6019,97 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
   }
   .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .project-thread-panel { grid-row: 1 !important; }
   .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open.is-thread-first > .coding-project-browser { grid-row: 2 !important; }
+}
+
+/* On compact desktop windows, the fixed split minimum used up the remaining
+   viewport before the Coding composer could fit. Let the paired panes share
+   the actual space left by the project header; the transcript scrolls while
+   the composer and its controls retain their intrinsic height. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open {
+    height: min(720px, calc(100dvh - 342px));
+    min-height: min(720px, calc(100dvh - 342px));
+    flex: 0 0 auto;
+  }
+}
+
+/* The right Coding workbench owns three persistent pages. Give its tab group
+   enough room at desktop widths so “Files & Changes” stays readable while the
+   main thread still has its own independent tab group. */
+@media (min-width: 1101px) {
+  #coding-secondary-tab-group .workspace-tab-select {
+    padding-right: 5px !important;
+  }
+}
+
+/* The active pane title is already identified by its selected tab and pane
+   heading. Reclaim its icon slot so longer pinned names, such as Files &
+   Changes, remain readable when all workbench pages are open. */
+#coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[aria-current="page"]) .workspace-tab-select > .nav-icon {
+  display: none !important;
+}
+
+/* Let the selected workbench page own more of the fixed tab-strip width;
+   inactive pages can stay compact and scroll when space is tight. */
+#coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab {
+  flex: 0 1 104px !important;
+  min-width: 90px !important;
+}
+#coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[aria-current="page"]) {
+  flex: 1 1 150px !important;
+  min-width: 140px !important;
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab {
+    flex: 0 1 72px !important;
+    min-width: 72px !important;
+  }
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[aria-current="page"]) {
+    flex: 1 1 110px !important;
+    min-width: 100px !important;
+  }
+}
+@media (min-width: 1101px) {
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[title="Editor"]) {
+    flex: 0 0 90px !important;
+    min-width: 90px !important;
+  }
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[title="Side chat"]) {
+    flex: 0 0 110px !important;
+    min-width: 110px !important;
+  }
+  #coding-secondary-tab-group .coding-pane-tab-strip.is-split-open .workspace-tab:has(.workspace-tab-select[title^="Files & Changes"]) {
+    flex: 0 0 132px !important;
+    min-width: 132px !important;
+  }
+}
+
+/* Compact the populated Coding composer in a split without dropping its
+   draft-check suggestion or access/model controls. Longer drafts remain
+   editable through the textarea's own scroll and resize affordance. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-content-coding:has(.coding-session-grid.is-chat.is-split-open) .project-thread-panel .chat-page.is-coding-agent .composer-card {
+    padding: 7px 9px;
+  }
+  .app-content-coding:has(.coding-session-grid.is-chat.is-split-open) .project-thread-panel .chat-page.is-coding-agent .composer-card > textarea {
+    height: 64px;
+    min-height: 64px;
+    max-height: 104px;
+    overflow-y: auto;
+    resize: vertical;
+  }
+  .app-content-coding:has(.coding-session-grid.is-chat.is-split-open) .project-thread-panel .chat-page.is-coding-agent .composer-actions {
+    margin-top: 2px;
+    padding-top: 4px;
+  }
+  .app-content-coding:has(.coding-session-grid.is-chat.is-split-open) .project-thread-panel .chat-page.is-coding-agent .composer-draft-hints {
+    gap: 4px;
+    padding: 3px 8px 0;
+    font-size: var(--skai-text-xs);
+  }
+  .app-content-coding:has(.coding-session-grid.is-chat.is-split-open) .project-thread-panel .chat-page.is-coding-agent .composer-draft-hint {
+    padding: 1px 6px;
+  }
 }
 
 \n

@@ -7,6 +7,8 @@ namespace SkaiDesktop.Core.Models;
 
 public sealed class AppSettings
 {
+    /// <summary>Explicit local task queue ordering. FIFO remains the default.</summary>
+    public string TaskQueuePolicy { get; set; } = "fifo";
     public string Endpoint { get; set; } = "http://localhost:11434/v1";
     public string Model { get; set; } = "llama3.2";
     public string ModelProvider { get; set; } = "Ollama";
@@ -54,6 +56,9 @@ public sealed class AppSettings
     public long LocalRamBudgetBytes { get; set; }
     /// <summary>Optional local GPU memory budget for concurrent coding tasks. Zero means automatic.</summary>
     public long LocalGpuBudgetBytes { get; set; }
+    /// <summary>Highest simultaneous local task count observed by this host. Informational only.</summary>
+    public int ObservedLocalConcurrency { get; set; }
+    public DateTimeOffset? ObservedLocalConcurrencyAtUtc { get; set; }
     /// <summary>When enabled, sends bounded full text for text/PDF attachments instead of ranked chunks.</summary>
     public bool FullTextContextInjectionEnabled { get; set; }
     public bool WebSearchEnabled { get; set; }
@@ -130,7 +135,7 @@ public sealed class AppSettings
 }
 
 /// <summary>Running average of measured local response speed for one endpoint + model.</summary>
-public sealed record LocalModelPerformance(int Samples, double EstimatedTokensPerSecond, long TimeToFirstTokenMilliseconds, DateTimeOffset LastMeasuredAt)
+public sealed record LocalModelPerformance(int Samples, double EstimatedTokensPerSecond, long TimeToFirstTokenMilliseconds, DateTimeOffset LastMeasuredAt, long? AverageGenerationMilliseconds = null)
 {
     /// <summary>Dictionary key in <see cref="AppSettings.LocalModelPerformance"/>: normalized endpoint + newline + model ID.</summary>
     public static string Key(string endpoint, string model) => endpoint.Trim().TrimEnd('/').ToLowerInvariant() + "\n" + model;
@@ -151,7 +156,11 @@ public sealed record LocalModelPerformance(int Samples, double EstimatedTokensPe
         var averageFirstToken = previous is null
             ? firstTokenMilliseconds
             : (long)Math.Round(previous.TimeToFirstTokenMilliseconds + (firstTokenMilliseconds - previous.TimeToFirstTokenMilliseconds) / (double)samples);
-        return new LocalModelPerformance(samples, averageRate, averageFirstToken, measuredAt);
+        var generationMilliseconds = Math.Max(1, elapsedMilliseconds - firstTokenMilliseconds);
+        var averageGeneration = previous?.AverageGenerationMilliseconds is { } previousGeneration
+            ? (long)Math.Round(previousGeneration + (generationMilliseconds - previousGeneration) / (double)samples)
+            : generationMilliseconds;
+        return new LocalModelPerformance(samples, averageRate, averageFirstToken, measuredAt, averageGeneration);
     }
 }
 public sealed record PinnedModelConnection(string Provider, string Model, string Endpoint);

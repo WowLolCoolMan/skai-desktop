@@ -11,7 +11,7 @@ public static partial class AgentHostLoop
         request.Params?.TryGetProperty(name, out var value) == true && value.ValueKind == JsonValueKind.True;
 
     private static long? OptionalLong(AgentRequest request, string name) =>
-        request.Params?.TryGetProperty(name, out var value) == true && value.TryGetInt64(out var result) ? result : null;
+        request.Params?.TryGetProperty(name, out var value) == true && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var result) ? result : null;
 
     private static string RequiredJsonString(JsonElement value, string name, int maxLength)
     {
@@ -148,8 +148,8 @@ public static partial class AgentHostLoop
     }
 
     private static double? OptionalDouble(AgentRequest request, string name) =>
-        request.Params is { } parameters && parameters.TryGetProperty(name, out var value) && value.TryGetDouble(out var result) ? result : null;
+        request.Params is { } parameters && parameters.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var result) ? result : null;
 
     private static int? OptionalInt(AgentRequest request, string name) =>
-        request.Params is { } parameters && parameters.TryGetProperty(name, out var value) && value.TryGetInt32(out var result) ? result : null;
+        request.Params is { } parameters && parameters.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var result) ? result : null;
 }

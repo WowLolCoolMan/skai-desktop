@@ -9,6 +9,7 @@ import "./pluginsMcpHealth.css";
 import "./MarketplaceReference.css";
 import type { Model, Route } from "../../app/types";
 import { MarketplacePage } from "./MarketplacePage";
+import type { BenchmarkMeasurement } from "./benchmarkPresentation";
 import { McpConnectionsPanel } from "./McpConnectionsPanel";
 import { MarketplaceCatalogBrowser } from "./MarketplaceCatalogBrowser";
 import { request } from "./marketplaceRequest";
@@ -49,11 +50,13 @@ export function PluginsPage({
   onSelectAirLlmModel,
   onImageChange,
   onImportWorkflow,
+  benchmarkByKey,
 }: {
   onNavigate?: (route: Route) => void;
   onSelectAirLlmModel?: (model: Model) => void;
   onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void;
   onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
+  benchmarkByKey?: Record<string, BenchmarkMeasurement>;
 } = {}) {
   const [view, setView] = useState<"catalog" | "models" | "voices" | "updates">("catalog");
   const [catalogSection, setCatalogSection] = useState<MarketplaceCatalogSection>("Discover");
@@ -451,6 +454,7 @@ export function PluginsPage({
             onImportWorkflow={onImportWorkflow}
             onInstallVoice={installVoiceById}
             voiceBusy={voiceBusy}
+            benchmarkByKey={benchmarkByKey}
           />
         ) : (
           <>

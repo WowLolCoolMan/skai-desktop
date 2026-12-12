@@ -59,7 +59,10 @@ export type LocalCapacitySnapshot = {
     effectiveAvailableRamBytes?: number | null;
     effectiveAvailableGpuBytes?: number | null;
     estimateBasis?: string;
-    queuePolicy?: string;
+    queuePolicy?: "fifo" | "oldest-project-first" | string;
+    observedPeakConcurrency?: number | null;
+    observedPeakAtUtc?: string | null;
+    observedPeakStatus?: "recent" | "historical" | "unknown";
   };
   runtime?: {
     loadedModelsKnown: boolean;
@@ -248,6 +251,9 @@ export type DesktopTask = {
   resultSummary?: string | null;
   artifactLabels?: string[];
   requiresApproval?: boolean;
+  elapsedMilliseconds?: number;
+  completionMilliseconds?: number | null;
+  timingBasis?: "execution" | "planned";
   activity?: Array<{ sequence: number; type: string; actor: string; timestamp: string; payload: Record<string, string> }>;
   verificationEvidence?: {
     checkId: string;
@@ -459,7 +465,7 @@ export interface AgentBridge {
   browserPreview?: {
     onRequest(handler: (parameters: { projectId?: string; url?: string | null } | undefined) => unknown | Promise<unknown>): () => void;
   };
-  onProgress?(handler: (message: { channel: string; delta: string; reset?: boolean }) => void): () => void;
+  onProgress?(handler: (message: { channel: string; delta?: string; reset?: boolean; activityType?: "status" | "summary" | "tool"; text?: string }) => void): () => void;
   computer?: {
     capture(): Promise<Array<{ id: string; name: string; displayId: string; display: { x: number; y: number; width: number; height: number; scaleFactor: number } | null; previewWidth: number; previewHeight: number; content: string; mediaType: "image/png" }>>;
     action(action: { action: "click" | "scroll" | "type" | "key"; displayId: string; x?: number; y?: number; button?: "left" | "right"; delta?: number; text?: string; key?: string }): Promise<{ ok: true }>;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatAttachment, DesktopProject, DesktopQueuedMessage, DesktopScheduledTask, DesktopTask, LocalCapacitySnapshot, TaskEnvironment } from "../../../shared/contracts";
 import type { Message, Model, Route } from "../../app/types";
 import { Button, Card } from "../../components/ui/Primitives";
@@ -12,10 +12,12 @@ import { ChatComposer, type ComposerTarget } from "./ChatComposer";
 import { ChatTaskComposer } from "./ChatTaskComposer";
 import { ChatSchedulesPanel } from "./ChatSchedulesPanel";
 import type { ChatResponseMode, ConversationImportPreview, ConversationResponseBranch } from "./useChatWorkspace";
+import type { ChatRunActivity } from "./chatRunActivity";
 import { useChatDraft } from "./useChatDraft";
 import { ChatCapacityPopover } from "./ChatCapacityPopover";
 import { ChatCollaboration } from "./ChatCollaboration";
 import { isAirLlmModelId, isAirLlmProvider, isLocalEndpoint } from "../../services/localOnly";
+import { inferImageIntent } from "./imageIntent";
 
 const SKAI_WOLF_ICON = new URL("../../../../../assets/branding/skaiwolficon.png", import.meta.url).href;
 type ChatPageProps = {
@@ -29,6 +31,7 @@ type ChatPageProps = {
   models: Model[];
   messages: Message[];
   busy: boolean;
+  runActivities: ChatRunActivity[];
   taskBusy: string | null;
   tasks: DesktopTask[];
   scheduledTasks: DesktopScheduledTask[];
@@ -40,7 +43,7 @@ type ChatPageProps = {
   archived: boolean;
   smartPromptRewritingEnabled: boolean;
   onRewritePrompt: (draft: string) => Promise<string | null>;
-  onSend: (text: string, attachments: ChatAttachment[], documentsOnly: boolean, speakReply?: boolean, temporary?: boolean, selectedToolIds?: string[]) => Promise<boolean>;
+  onSend: (text: string, attachments: ChatAttachment[], documentsOnly: boolean, speakReply?: boolean, temporary?: boolean, selectedToolIds?: string[], retryLastUserMessage?: boolean, workspaceTabId?: string) => Promise<boolean>;
   onStop: () => Promise<boolean>;
   onStartTemporaryChat: () => void;
   onQueue: (text: string, attachments: ChatAttachment[]) => Promise<boolean>;
@@ -53,6 +56,7 @@ type ChatPageProps = {
   onSetAttachments: (attachments: ChatAttachment[]) => void;
   onModelChange: (model: Model) => void;
   onNavigate: (route: Route) => void;
+  onImageIntent: (prompt: string) => void;
   onTaskAction: (id: string, operation: "cancel" | "retry") => void;
   onOpenFile: (path: string) => void;
   onExport: () => void;
@@ -78,6 +82,11 @@ type ChatPageProps = {
   onOpenProject: (project: DesktopProject) => void;
 };
 
+type FailedSend = { text: string; draftValue: string; attachments: ChatAttachment[]; documentsOnly: boolean; speakReply: boolean; temporary: boolean; selectedToolIds: string[]; scope: string; retrying?: boolean };
+// ChatPage can unmount while the user switches workspace tabs. Keep Retry
+// recovery in the renderer module so returning to that thread restores it.
+const failedSendsByTabStore = new Map<string, FailedSend>();
+
 type ConversationCheckpoint = {
   id: string;
   label: string;
@@ -89,7 +98,7 @@ type ConversationCheckpoint = {
 const CHECKPOINT_STORAGE_PREFIX = "skai.conversation.checkpoints.v1:";
 const RESPONSE_BRANCH_STORAGE_PREFIX = "skai.conversation.response-branches.v1:";
 
-export function ChatPage({ workspaceTabId, capacity, provider, model, responseMode, onResponseModeChange, endpoint, models, messages, busy, taskBusy, tasks, scheduledTasks, attachments, queuedMessages, conversationId, conversationTitle, pinned, archived, smartPromptRewritingEnabled, onRewritePrompt, onSend, onStop, onQueue, onRemoveQueued, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onSetAttachments, onModelChange, onStartTemporaryChat, onNavigate, onTaskAction, onOpenFile, onExport, onPreviewImport, onApplyImport, onFork, onForkFromMessage, onRetryMessage, onRestoreConversationMessages, onEditMessage, onTogglePinned, onArchive, onRenameConversation, onPlanTask, onScheduleTask, onPreviewScheduledTask, onTransitionScheduledTask, workspaceMode = "conversation", projectId, worktreeAvailable = false, onNewWorkspaceTab, projects, onOpenProject }: ChatPageProps) {
+export function ChatPage({ workspaceTabId, capacity, provider, model, responseMode, onResponseModeChange, endpoint, models, messages, busy, runActivities, taskBusy, tasks, scheduledTasks, attachments, queuedMessages, conversationId, conversationTitle, pinned, archived, smartPromptRewritingEnabled, onRewritePrompt, onSend, onStop, onQueue, onRemoveQueued, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onSetAttachments, onModelChange, onStartTemporaryChat, onNavigate, onImageIntent, onTaskAction, onOpenFile, onExport, onPreviewImport, onApplyImport, onFork, onForkFromMessage, onRetryMessage, onRestoreConversationMessages, onEditMessage, onTogglePinned, onArchive, onRenameConversation, onPlanTask, onScheduleTask, onPreviewScheduledTask, onTransitionScheduledTask, workspaceMode = "conversation", projectId, worktreeAvailable = false, onNewWorkspaceTab, projects, onOpenProject }: ChatPageProps) {
   const selectedModelEntry = models.find((item) => item.model === model);
   const optionalModelUnavailable = ((isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && capacity?.runtime?.airLlmReady !== true)
     || (provider === "Ollama" && capacity?.runtime?.airLlmReady !== true && isAirLlmModelId(model));
@@ -107,6 +116,28 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
   const [importBusy, setImportBusy] = useState(false);
   const [importSummary, setImportSummary] = useState<string | null>(null);
   const [rewriteBusy, setRewriteBusy] = useState(false);
+  const [, setFailedSendsVersion] = useState(0);
+  const failedSend = failedSendsByTabStore.get(workspaceTabId) ?? null;
+  const updateFailedSendsByTab = (update: (current: Record<string, FailedSend>) => Record<string, FailedSend>) => {
+    const current = Object.fromEntries(failedSendsByTabStore.entries());
+    const next = update(current);
+    failedSendsByTabStore.clear();
+    for (const [tabId, value] of Object.entries(next)) failedSendsByTabStore.set(tabId, value);
+    setFailedSendsVersion((version) => version + 1);
+  };
+  // A workspace tab is the stable owner for a conversation's Retry action.
+  // Keep the failure when another tab is selected, without showing it there.
+  const chatScope = workspaceTabId;
+  const chatScopeRef = useRef({ key: chatScope, epoch: 0 });
+  const operationScope = chatScopeRef.current.key === chatScope
+    ? chatScopeRef.current
+    : { key: chatScope, epoch: chatScopeRef.current.epoch + 1 };
+  const composerRevisionRef = useRef({ draft: 0, attachments: 0, documentsOnly: 0 });
+  const composerSnapshotRef = useRef({ draft, attachments, documentsOnly });
+  useLayoutEffect(() => {
+    chatScopeRef.current = operationScope;
+    composerSnapshotRef.current = { draft, attachments, documentsOnly };
+  }, [operationScope, draft, attachments, documentsOnly]);
   const [rewritePreview, setRewritePreview] = useState<{ original: string; candidate: string } | null>(null);
   const [rewriteToolIds, setRewriteToolIds] = useState<string[]>([]);
   const [checkpoints, setCheckpoints] = useState<ConversationCheckpoint[]>([]);
@@ -125,6 +156,8 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
   });
   const [showCodingWorkflowTools, setShowCodingWorkflowTools] = useState(false);
   const [showConversationDetails, setShowConversationDetails] = useState(false);
+  const chatPageRef = useRef<HTMLDivElement>(null);
+  const detailsLayoutAnchorRef = useRef<{ list: HTMLElement; message: HTMLElement; offset: number } | null>(null);
   const [conversationPane, setConversationPane] = useState<"details" | "files" | "security">("details");
   const [showProjectTaskPlanner, setShowProjectTaskPlanner] = useState(false);
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -150,7 +183,32 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
     return () => window.removeEventListener("skai-response-branch-changed", loadBranches);
   }, [conversationId]);
   useEffect(() => { if (!renameOpen) setRenameDraft(conversationTitle); }, [conversationTitle, renameOpen]);
-  useEffect(() => { setDocumentsOnly(false); }, [conversationId]);
+  useEffect(() => { setDocumentsOnly(false); detailsLayoutAnchorRef.current = null; }, [conversationId, workspaceTabId]);
+  useLayoutEffect(() => {
+    const anchor = detailsLayoutAnchorRef.current;
+    detailsLayoutAnchorRef.current = null;
+    if (!anchor || !anchor.list.isConnected || !anchor.message.isConnected) return;
+    const listTop = anchor.list.getBoundingClientRect().top;
+    const currentOffset = anchor.message.getBoundingClientRect().top - listTop;
+    const correction = currentOffset - anchor.offset;
+    if (Math.abs(correction) > 1) anchor.list.scrollTop += correction;
+  }, [showConversationDetails]);
+  const toggleConversationDetails = () => {
+    if (!isCodingAgent) {
+      const list = chatPageRef.current?.querySelector<HTMLElement>(".message-list") ?? null;
+      if (list) {
+        const listTop = list.getBoundingClientRect().top;
+        const visibleMessage = [...list.querySelectorAll<HTMLElement>(".chat-message")].find((message) => {
+          const rect = message.getBoundingClientRect();
+          return rect.bottom > listTop && rect.top < listTop + list.clientHeight;
+        });
+        detailsLayoutAnchorRef.current = visibleMessage
+          ? { list, message: visibleMessage, offset: visibleMessage.getBoundingClientRect().top - listTop }
+          : null;
+      }
+    }
+    setShowConversationDetails((visible) => !visible);
+  };
   useEffect(() => {
     if (workspaceMode === "project") setComposerTarget("edit");
     else if (responseMode === "coding" && composerTarget !== "agent") setComposerTarget("edit");
@@ -180,23 +238,81 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
     const previousDraft = draft;
     const previousAttachments = attachments;
     const previousDocumentsOnly = documentsOnly;
+    const draftRevision = composerRevisionRef.current.draft;
+    const attachmentsRevision = composerRevisionRef.current.attachments;
+    const documentsOnlyRevision = composerRevisionRef.current.documentsOnly;
+    const sendScope = operationScope;
     const restoreComposer = () => {
-        updateDraft(previousDraft);
-        onSetAttachments(previousAttachments);
-        setDocumentsOnly(previousDocumentsOnly);
+        if (chatScopeRef.current.key === sendScope.key) {
+          if (composerRevisionRef.current.draft === draftRevision) updateDraft(previousDraft);
+          if (composerRevisionRef.current.attachments === attachmentsRevision) onSetAttachments(previousAttachments);
+          if (composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(previousDocumentsOnly);
+        }
+        updateFailedSendsByTab((current) => ({ ...current, [workspaceTabId]: { text, draftValue: previousDraft, attachments: previousAttachments, documentsOnly: previousDocumentsOnly, speakReply, temporary: temporaryChat, selectedToolIds, scope: sendScope.key } }));
     };
-    void Promise.resolve(onSend(text, previousAttachments, previousDocumentsOnly, speakReply, temporaryChat, selectedToolIds)).then((sent) => {
+    void Promise.resolve(onSend(text, previousAttachments, previousDocumentsOnly, speakReply, temporaryChat, selectedToolIds, false, workspaceTabId)).then((sent) => {
+      const sameTab = chatScopeRef.current.key === sendScope.key;
       if (sent === false) { restoreComposer(); return; }
-      updateDraft("");
-      setDocumentsOnly(false);
+      if (sameTab && composerRevisionRef.current.draft === draftRevision) updateDraft("");
+      if (sameTab && composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(false);
+      updateFailedSendsByTab((current) => { const next = { ...current }; delete next[workspaceTabId]; return next; });
       setRewritePreview(null);
       setRewriteToolIds([]);
     }).catch(restoreComposer);
   };
 
+  const retryFailedSend = () => {
+    if (!failedSend || failedSend.scope !== chatScope || busy) return;
+    const retry = failedSend;
+    const retryScope = operationScope;
+    const draftAtRetry = composerSnapshotRef.current.draft;
+    const attachmentsAtRetry = composerSnapshotRef.current.attachments;
+    const documentsOnlyAtRetry = composerSnapshotRef.current.documentsOnly;
+    const draftRevision = composerRevisionRef.current.draft;
+    const attachmentsRevision = composerRevisionRef.current.attachments;
+    const documentsOnlyRevision = composerRevisionRef.current.documentsOnly;
+    updateFailedSendsByTab((current) => ({ ...current, [workspaceTabId]: { ...retry, retrying: true } }));
+    const restoreRetry = () => {
+      if (chatScopeRef.current.key === retryScope.key) {
+        if (draftAtRetry === retry.draftValue && composerRevisionRef.current.draft === draftRevision) updateDraft(retry.draftValue);
+        if (attachmentsAtRetry === retry.attachments && composerRevisionRef.current.attachments === attachmentsRevision) onSetAttachments(retry.attachments);
+        if (documentsOnlyAtRetry === retry.documentsOnly && composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(retry.documentsOnly);
+      }
+      updateFailedSendsByTab((current) => ({ ...current, [workspaceTabId]: { ...retry, retrying: false } }));
+    };
+    void Promise.resolve(onSend(retry.text, retry.attachments, retry.documentsOnly, retry.speakReply, retry.temporary, retry.selectedToolIds, true, workspaceTabId)).then((sent) => {
+      const sameTab = chatScopeRef.current.key === retryScope.key;
+      if (sent === false) restoreRetry();
+      else {
+        if (sameTab && draftAtRetry === retry.draftValue && composerRevisionRef.current.draft === draftRevision) updateDraft("");
+        if (sameTab && attachmentsAtRetry === retry.attachments && composerRevisionRef.current.attachments === attachmentsRevision) onSetAttachments([]);
+        if (sameTab && documentsOnlyAtRetry === retry.documentsOnly && composerRevisionRef.current.documentsOnly === documentsOnlyRevision) setDocumentsOnly(false);
+        updateFailedSendsByTab((current) => { const next = { ...current }; delete next[workspaceTabId]; return next; });
+      }
+    }).catch(restoreRetry);
+  };
+
+  const onComposerDraftChange = (value: string) => {
+    composerRevisionRef.current.draft += 1;
+    updateDraft(value);
+  };
+  const onComposerSetAttachments = (value: ChatAttachment[]) => {
+    composerRevisionRef.current.attachments += 1;
+    onSetAttachments(value);
+  };
+  const onComposerToggleDocumentsOnly = () => {
+    composerRevisionRef.current.documentsOnly += 1;
+    setDocumentsOnly((enabled) => !enabled);
+  };
+
   const submit = (selectedToolIds: string[] = []) => {
     const text = draft.trim();
     if (rewriteBusy || (!text && attachments.length === 0) || (documentsOnly && attachments.length === 0)) return;
+    const imageIntent = inferImageIntent(text, { visualWorkspace: composerTarget === "media" });
+    if (!busy && attachments.length === 0 && imageIntent.intent === "image" && imageIntent.confidence === "high") {
+      onImageIntent(text);
+      return;
+    }
     if (busy) {
       const previousDraft = draft;
       const previousAttachments = attachments;
@@ -208,6 +324,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
         }
         updateDraft("");
         setDocumentsOnly(false);
+        updateFailedSendsByTab((current) => { const next = { ...current }; delete next[workspaceTabId]; return next; });
       }).catch(() => {
         updateDraft(previousDraft);
         onSetAttachments(previousAttachments);
@@ -215,6 +332,13 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
       return;
     }
     else if (smartPromptRewritingEnabled && text) {
+      // Visual creation requests must preserve the image handoff. Do not send
+      // them through a text rewrite model, which could turn an artifact request
+      // into an ordinary prose answer.
+      if (imageIntent.intent === "image") {
+        onImageIntent(text);
+        return;
+      }
       setRewriteBusy(true);
       void onRewritePrompt(text).then((candidate) => {
         if (!candidate) return;
@@ -340,17 +464,17 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
     { id: "web", label: "Web sources", detail: "Reference a web source when network access is enabled", shortcut: "@web", prompt: "@web" },
   ];
   const showResponseModeItems = workspaceMode !== "project";
-  return <div className={`feature-page chat-page ${workspaceMode === "project" ? "project-task-chat" : ""} ${isCodingAgent ? "is-coding-agent" : ""}`}>
+  return <div ref={chatPageRef} className={`feature-page chat-page ${workspaceMode === "project" ? "project-task-chat" : ""} ${isCodingAgent ? "is-coding-agent" : ""}`}>
     <div className="chat-context-bar">
       <div className="chat-heading-copy"><p className="section-kicker">{temporaryChat ? "TEMPORARY CHAT" : isCodingAgent ? "CODING AGENT" : "CHAT"}</p><strong>{conversationId ? conversationTitle : isCodingAgent ? "New coding thread" : "New chat"}</strong>{isCodingAgent && newestThreadTask && <span className={`coding-thread-status is-${newestThreadTask.status}`} role="status">{newestThreadTask.status === "completed" ? "Completed" : newestThreadTask.status === "failed" ? "Failed" : newestThreadTask.status === "blocked" || newestThreadTask.status === "awaiting_approval" ? "Needs attention" : newestThreadTask.status === "queued" ? "Queued" : newestThreadTask.status === "running" || newestThreadTask.status === "verifying" ? "Running" : newestThreadTask.status}</span>}{temporaryChat && <small className="chat-temporary-indicator">Temporary</small>}<span>{temporaryChat ? "This conversation won’t appear in Recents." : `Saved on this device · ${displayProvider}`}</span><span className="chat-working-context" aria-label={`Working in ${activeProject?.name ?? (isCodingAgent ? "coding workspace" : "local workspace")}`}><b>Working in</b><strong>{activeProject?.name ?? (isCodingAgent ? "Coding workspace" : "Local workspace")}</strong><small>{modeDescription}</small></span></div>
       <div className="chat-header-actions">
         {isCodingAgent && workspaceMode !== "project" && <span className="coding-mode-badge">CODING AGENT</span>}
         {workspaceMode === "project" && <Button className="project-task-plan-trigger" variant={showProjectTaskPlanner ? "secondary" : "ghost"} type="button" aria-expanded={showProjectTaskPlanner} onClick={() => setShowProjectTaskPlanner((open) => !open)}>{showProjectTaskPlanner ? "Close planner" : "Plan task"}</Button>}
         <ChatCollaboration conversationId={conversationId} title={conversationTitle} messages={messages} onAddToDraft={(text) => updateDraft(`${draft.trimEnd()}${draft.trim() ? "\n\n" : ""}${text}`)} />
-        <OverflowMenu label="Chat options" items={[{ label: showConversationDetails ? "Hide conversation details" : "Show conversation details", onSelect: () => setShowConversationDetails((visible) => !visible) }, ...(showResponseModeItems ? [{ label: "Chat · balanced", checked: responseMode === "think", onSelect: () => changeResponseMode("think") }, { label: "Coding · implementation", checked: responseMode === "coding", onSelect: () => changeResponseMode("coding") }, { label: "Security · review", checked: responseMode === "security", onSelect: () => changeResponseMode("security") }] : []), { label: temporaryChat ? "End temporary chat" : "Make temporary chat", onSelect: () => { if (!temporaryChat) onStartTemporaryChat(); setTemporaryChat((value) => !value); } }, { label: "Rename chat…", disabled: temporaryChat || !conversationId, onSelect: () => setRenameOpen(true) }, { label: "Save checkpoint…", disabled: temporaryChat || !conversationId || messages.length === 0, onSelect: () => setCheckpointOpen(true) }, { label: "Compare response branches", disabled: responseBranches.length === 0, onSelect: () => setResponseBranchesOpen(true) }, { label: "Import conversations…", onSelect: () => void beginConversationImport() }, { label: "Export conversations", onSelect: onExport }, { label: showCodingWorkflowTools ? "Hide task tools" : "Show task tools", onSelect: () => setShowCodingWorkflowTools((value) => !value) }, { label: pinned ? "Unpin chat" : "Pin chat", disabled: temporaryChat || !conversationId, onSelect: onTogglePinned }, { label: "Fork chat", disabled: temporaryChat || !conversationId, onSelect: onFork }, { label: archived ? "Unarchive chat" : "Archive chat", disabled: temporaryChat || !conversationId, onSelect: onArchive }]} />
+        <OverflowMenu label="Chat options" items={[{ label: showConversationDetails ? "Hide conversation details" : "Show conversation details", onSelect: toggleConversationDetails }, ...(showResponseModeItems ? [{ label: "Chat · balanced", checked: responseMode === "think", onSelect: () => changeResponseMode("think") }, { label: "Coding · implementation", checked: responseMode === "coding", onSelect: () => changeResponseMode("coding") }, { label: "Security · review", checked: responseMode === "security", onSelect: () => changeResponseMode("security") }] : []), { label: temporaryChat ? "End temporary chat" : "Make temporary chat", onSelect: () => { if (!temporaryChat) onStartTemporaryChat(); setTemporaryChat((value) => !value); } }, { label: "Rename chat…", disabled: temporaryChat || !conversationId, onSelect: () => setRenameOpen(true) }, { label: "Save checkpoint…", disabled: temporaryChat || !conversationId || messages.length === 0, onSelect: () => setCheckpointOpen(true) }, { label: "Compare response branches", disabled: responseBranches.length === 0, onSelect: () => setResponseBranchesOpen(true) }, { label: "Import conversations…", onSelect: () => void beginConversationImport() }, { label: "Export conversations", onSelect: onExport }, { label: showCodingWorkflowTools ? "Hide task tools" : "Show task tools", onSelect: () => setShowCodingWorkflowTools((value) => !value) }, { label: pinned ? "Unpin chat" : "Pin chat", disabled: temporaryChat || !conversationId, onSelect: onTogglePinned }, { label: "Fork chat", disabled: temporaryChat || !conversationId, onSelect: onFork }, { label: archived ? "Unarchive chat" : "Archive chat", disabled: temporaryChat || !conversationId, onSelect: onArchive }]} />
       </div>
     </div>
-    <div className={`chat-layout${messages.length === 0 ? " is-start-screen" : ""}${showCodingWorkflowTools ? " has-chat-tools" : ""}${showConversationDetails ? " has-chat-details" : ""}${threadTasks.length ? " has-thread-activity" : ""}${!isCodingAgent && showConversationDetails ? " has-split-context-pane" : ""}`}>
+    <div className={`chat-layout${messages.length === 0 ? " is-start-screen" : ""}${showCodingWorkflowTools ? " has-chat-tools" : ""}${showConversationDetails ? " has-chat-details" : ""}${!isCodingAgent && showConversationDetails ? " has-split-context-pane" : ""}`}>
       <main className="chat-column">
         <section className="conversation-surface" aria-label="Conversation">
           {messages.length === 0 ? (
@@ -360,12 +484,14 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
               {!isCodingAgent && <div className="chat-start-actions"><button type="button" onClick={() => onNavigate("projects")}><strong>Open a project</strong><span>Choose a folder and work with its files.</span></button><button type="button" onClick={() => onNavigate("models")}><strong>Choose a model</strong><span>Review models available on this computer.</span></button></div>}
             </section></div>
           ) : (
-      <ChatMessageList conversationId={conversationId} messages={messages} busy={busy} model={model} models={models} airLlmReady={capacity?.runtime?.airLlmReady} copiedMessage={copiedMessage} onCopy={(content, itemIndex) => void copyMessage(content, itemIndex)} onRetry={onRetryMessage} onFork={onForkFromMessage} onEdit={onEditMessage} />
+      <ChatMessageList conversationId={conversationId} messages={messages} busy={busy} runActivities={runActivities} model={model} models={models} airLlmReady={capacity?.runtime?.airLlmReady} copiedMessage={copiedMessage} onCopy={(content, itemIndex) => void copyMessage(content, itemIndex)} onRetry={onRetryMessage} onFork={onForkFromMessage} onEdit={onEditMessage} />
           )}
+          {isCodingAgent && threadTasks.length > 0 && <section className="chat-activity-inline" aria-label="Task and conversation activity"><div className="chat-activity-heading"><div><p className="section-kicker">THREAD WORK</p><strong>Activity</strong></div><span>{threadTasks.length} task{threadTasks.length === 1 ? "" : "s"}</span></div><ChatThreadActivity tasks={threadTasks} taskBusy={taskBusy} workspaceMode={workspaceMode} onTaskAction={onTaskAction} onOpenFile={onOpenFile} onNavigate={onNavigate} /></section>}
         </section>
         {workspaceMode === "project" ? <div className="project-task-planner-slot" hidden={!showProjectTaskPlanner}><ChatTaskComposer expanded={showProjectTaskPlanner} onExpand={() => setShowProjectTaskPlanner(true)} showToggle={false} busy={taskBusy === "planning"} worktreeAvailable={worktreeAvailable} onPlanTask={(title, instruction, environment, requiresApproval, gitHubIssueUrl, acceptanceCriteria) => onPlanTask(title, instruction, environment, conversationId, requiresApproval, projectId, gitHubIssueUrl, acceptanceCriteria)} /></div> : showCodingWorkflowTools && <ChatTaskComposer busy={taskBusy === "planning"} onPlanTask={(title, instruction, environment, requiresApproval, gitHubIssueUrl, acceptanceCriteria) => onPlanTask(title, instruction, environment, conversationId, requiresApproval, undefined, gitHubIssueUrl, acceptanceCriteria)} />}
         {draftPersistenceWarning && <p className="chat-draft-save-warning" role="status">{draftPersistenceWarning}</p>}
-    <ChatComposer draft={draft} busy={busy} rewriteBusy={rewriteBusy} documentsOnly={documentsOnly} attachments={attachments} queuedMessages={queuedMessages} onDraftChange={updateDraft} onSubmit={submit} onStop={onStop} onQueueRemove={onRemoveQueued} onUpdateQueued={onUpdateQueued} onMoveQueued={onMoveQueued} onAttach={onAttach} onFilesDropped={onFilesDropped} onRemoveAttachment={onRemoveAttachment} onNavigate={onNavigate} onToggleDocumentsOnly={() => setDocumentsOnly((enabled) => !enabled)} onVoiceTranscript={submitVoiceTranscript} onAudioTranscript={(fileName, transcript) => onSetAttachments([...attachments, { fileName: `${fileName}.audio-transcript.txt`, mediaType: "text/plain", content: transcript }].slice(0, 5))} onSetAttachments={onSetAttachments} provider={provider} endpoint={endpoint} model={model} models={models} airLlmReady={capacity?.runtime?.airLlmReady} placeholder={isCodingAgent ? "Message your coding agent…" : undefined} accessLabel={isCodingAgent ? "Project access" : "Local access"} projects={projects} projectId={projectId} onOpenProject={onOpenProject} modeLabel={modeLabel} modeDescription={modeDescription} target={composerTarget} contextItems={composerContextItems} contextMessages={messages.map(({ role, content }) => ({ role, content }))} onOpenTaskPlanner={() => workspaceMode === "project" ? setShowProjectTaskPlanner(true) : setShowCodingWorkflowTools(true)} modelControl={<ModelPicker model={model} provider={provider} endpoint={endpoint} models={models} airLlmReady={capacity?.runtime?.airLlmReady} onChange={onModelChange} onOpenModels={() => onNavigate("models")} />} />
+        {failedSend?.scope === chatScope && <div className="chat-send-recovery" role="alert"><span>{failedSend.retrying ? "Retrying your local send…" : "The local send failed. Your draft is preserved."}</span><Button variant="secondary" type="button" onClick={retryFailedSend} disabled={busy || failedSend.retrying}>Retry send</Button></div>}
+    <ChatComposer draft={draft} busy={busy} rewriteBusy={rewriteBusy} documentsOnly={documentsOnly} attachments={attachments} queuedMessages={queuedMessages} onDraftChange={onComposerDraftChange} onSubmit={submit} onStop={onStop} onQueueRemove={onRemoveQueued} onUpdateQueued={onUpdateQueued} onMoveQueued={onMoveQueued} onAttach={() => { composerRevisionRef.current.attachments += 1; onAttach(); }} onFilesDropped={(files) => { composerRevisionRef.current.attachments += 1; onFilesDropped(files); }} onRemoveAttachment={(index) => { composerRevisionRef.current.attachments += 1; onRemoveAttachment(index); }} onNavigate={onNavigate} onToggleDocumentsOnly={onComposerToggleDocumentsOnly} onVoiceTranscript={submitVoiceTranscript} onAudioTranscript={(fileName, transcript) => onComposerSetAttachments([...attachments, { fileName: `${fileName}.audio-transcript.txt`, mediaType: "text/plain", content: transcript }].slice(0, 5))} onSetAttachments={onComposerSetAttachments} provider={provider} endpoint={endpoint} model={model} models={models} airLlmReady={capacity?.runtime?.airLlmReady} placeholder={isCodingAgent ? "Message your coding agent…" : undefined} accessLabel={isCodingAgent ? "Project access" : "Local access"} projects={projects} projectId={projectId} onOpenProject={onOpenProject} modeLabel={modeLabel} modeDescription={modeDescription} target={composerTarget} contextItems={composerContextItems} contextMessages={messages.map(({ role, content }) => ({ role, content }))} onOpenTaskPlanner={() => workspaceMode === "project" ? setShowProjectTaskPlanner(true) : setShowCodingWorkflowTools(true)} modelControl={<ModelPicker model={model} provider={provider} endpoint={endpoint} models={models} airLlmReady={capacity?.runtime?.airLlmReady} onChange={onModelChange} onOpenModels={() => onNavigate("models")} />} />
       </main>
       {!isCodingAgent && showConversationDetails && <aside className="chat-context-pane" aria-label="Conversation context">
         <div className="chat-context-pane-heading"><h2>{conversationPane === "details" ? "Details" : conversationPane === "files" ? "Files" : "Security"}</h2><div className="chat-context-pane-tabs" role="tablist" aria-label="Conversation context">
@@ -381,8 +507,7 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
           {conversationPane === "files" && <section className="chat-context-card chat-context-files"><div className="chat-context-files-heading"><div><p className="section-kicker">THREAD FILES</p><h3>{threadAttachments.length ? `${threadAttachments.length} attachment${threadAttachments.length === 1 ? "" : "s"}` : "No files yet"}</h3></div><Button variant="secondary" type="button" onClick={onAttach}>Add files</Button></div>{threadAttachments.length ? <ul>{threadAttachments.map(({ attachment, messageIndex }, index) => <li key={`${messageIndex}-${index}-${attachment.fileName}`}><span className="chat-context-file-icon">{attachment.mediaType?.startsWith("image/") ? "IMG" : attachment.mediaType?.includes("pdf") ? "PDF" : "FILE"}</span><span><strong>{attachment.fileName}</strong><small>Message {messageIndex + 1} · {attachment.mediaType || "File"}</small></span></li>)}</ul> : <p>Files attached to this conversation will appear here.</p>}</section>}
           {conversationPane === "security" && <section className="chat-context-card chat-context-security"><p className="section-kicker">LOCAL DATA & ROUTING</p><h3>{isLocalEndpoint(endpoint) ? "Using a local endpoint" : "Using a network endpoint"}</h3><p>{isLocalEndpoint(endpoint) ? "Prompts are sent to the model server configured on this device. Skai does not send this conversation to a hosted provider through this route." : "This endpoint is outside the local machine. Prompts and attached context may be processed by that provider."}</p><dl><div><dt>Endpoint scope</dt><dd>{isLocalEndpoint(endpoint) ? "Loopback / local network" : "Remote"}</dd></div><div><dt>Attachments in history</dt><dd>{threadAttachments.length}</dd></div></dl><p className="chat-context-footnote">No security scan has been run for this conversation.</p></section>}
         </div>
-      </aside>}{isCodingAgent && <aside className="chat-rail" hidden={!showConversationDetails && !showCodingWorkflowTools && !threadTasks.length}>
-        {threadTasks.length > 0 && <section className="chat-activity-rail" aria-label="Task and conversation activity"><div className="chat-activity-heading"><div><p className="section-kicker">THREAD WORK</p><strong>Activity</strong></div><span>{threadTasks.length} task{threadTasks.length === 1 ? "" : "s"}</span></div><ChatThreadActivity tasks={threadTasks} messages={messages} taskBusy={taskBusy} workspaceMode={workspaceMode} onTaskAction={onTaskAction} onOpenFile={onOpenFile} onNavigate={onNavigate} /></section>}
+      </aside>}{isCodingAgent && <aside className="chat-rail" hidden={!showConversationDetails && !showCodingWorkflowTools}>
         {showConversationDetails && <>{workspaceMode !== "project" && capacity && <ChatCapacityPopover capacity={capacity} model={selectedModel} modelName={displayModel} />}{(!isCodingAgent || showCodingWorkflowTools) && <ChatSchedulesPanel conversationId={conversationId} scheduled={scheduledTasks} busyTask={taskBusy} onSchedule={onScheduleTask} onPreview={onPreviewScheduledTask} onTransition={onTransitionScheduledTask} />}{messages.length > 0 && (isCodingAgent ? <Card className="rail-card coding-context-card"><p className="section-kicker">CODING CONTEXT</p><strong>{conversationTitle}</strong><span>{messages.length} messages · {displayModel}</span><div className="coding-context-row"><span>Changes</span><b>{changedFileCount ? `${changedFileCount} to review` : "None yet"}</b></div><div className="coding-context-row"><span>Background work</span><b>{activeTaskCount ? `${activeTaskCount} active` : queuedTaskCount ? `${queuedTaskCount} queued` : "Idle"}</b></div><div className="coding-context-row"><span>Storage</span><b>Saved locally</b></div></Card> : <Card className="rail-card chat-thread-summary"><p className="section-kicker">ACTIVE THREAD</p><strong>{conversationTitle}</strong><span>{messages.length} messages · {displayModel}</span><small>Saved locally on this device.</small></Card>)}</>}
       </aside>}
     </div>

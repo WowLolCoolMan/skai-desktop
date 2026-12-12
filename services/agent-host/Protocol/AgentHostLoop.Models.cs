@@ -46,7 +46,24 @@ public static partial class AgentHostLoop
             settings.CodingModelSizeBytes, settings.OllamaContextWindowTokens > 0 ? settings.OllamaContextWindowTokens : null,
             string.Equals(settings.CodingModelProvider ?? settings.ModelProvider, "AirLLM", StringComparison.OrdinalIgnoreCase), runtime.AirLlmReady == true);
         int activeTaskCount;
-        lock (LocalExecutionGate) activeTaskCount = LocalAdmittedTaskCount;
+        int peakTaskCount;
+        lock (LocalExecutionGate)
+        {
+            activeTaskCount = LocalAdmittedTaskCount;
+            peakTaskCount = LocalPeakAdmittedTaskCount;
+        }
+        if (peakTaskCount > 0 && peakTaskCount > settings.ObservedLocalConcurrency)
+        {
+            settings.ObservedLocalConcurrency = Math.Min(LocalExecutionCapacityPolicy.MaximumSlots, peakTaskCount);
+            settings.ObservedLocalConcurrencyAtUtc = DateTimeOffset.UtcNow;
+            CreateSettingsStore().Save(settings);
+        }
+        var observedPeakIsRecent = settings.ObservedLocalConcurrency is >= 1 and <= LocalExecutionCapacityPolicy.MaximumSlots
+            && settings.ObservedLocalConcurrencyAtUtc is { } observedAt
+            && DateTimeOffset.UtcNow - observedAt <= TimeSpan.FromHours(24);
+        var observedPeakIsHistorical = settings.ObservedLocalConcurrency is >= 1 and <= LocalExecutionCapacityPolicy.MaximumSlots
+            && settings.ObservedLocalConcurrencyAtUtc is { } historicalAt
+            && DateTimeOffset.UtcNow - historicalAt > TimeSpan.FromHours(24);
         var queuedTaskCount = tasks.Count(task => task.Status == AgentTaskStatuses.Queued);
         return new(ProtocolVersion, request.Id, true, new
         {
@@ -56,7 +73,7 @@ public static partial class AgentHostLoop
             snapshot.CpuUtilizationPercent,
             snapshot.Gpu,
             snapshot.MeasurementNote,
-            scheduler = new { activeTaskCount, queuedTaskCount, executionSlotLimit = decision.SlotLimit, limitingResource = decision.LimitingResource, estimatedRamPerTaskBytes = decision.EstimatedRamPerTaskBytes, effectiveAvailableRamBytes = decision.EffectiveAvailableRamBytes, effectiveAvailableGpuBytes = decision.EffectiveAvailableGpuBytes, estimateBasis = decision.EstimateBasis, queuePolicy = "fifo" },
+            scheduler = new { activeTaskCount, queuedTaskCount, executionSlotLimit = decision.SlotLimit, limitingResource = decision.LimitingResource, estimatedRamPerTaskBytes = decision.EstimatedRamPerTaskBytes, effectiveAvailableRamBytes = decision.EffectiveAvailableRamBytes, effectiveAvailableGpuBytes = decision.EffectiveAvailableGpuBytes, estimateBasis = decision.EstimateBasis, queuePolicy = settings.TaskQueuePolicy, observedPeakConcurrency = settings.ObservedLocalConcurrency is >= 1 and <= LocalExecutionCapacityPolicy.MaximumSlots ? settings.ObservedLocalConcurrency : (int?)null, observedPeakAtUtc = settings.ObservedLocalConcurrencyAtUtc, observedPeakStatus = observedPeakIsRecent ? "recent" : observedPeakIsHistorical ? "historical" : "unknown" },
             runtime = new { loadedModelsKnown = runtime.LoadedModelsKnown, loadedModels = runtime.LoadedModels, loadedRamBytes = runtime.LoadedRamBytes, loadedGpuBytes = runtime.LoadedGpuBytes, loadedModelNote = runtime.LoadedModelNote, airLlmReady = runtime.AirLlmReady },
         });
     }

@@ -5,20 +5,19 @@ export type CodingPanePanel = "activity" | "editor" | "files-changes" | "side-ch
 export type CodingPanePage = { id: string; panel: CodingPanePanel; filePath?: string };
 export type CodingPanePreset = "single" | "chat-files" | "chat-terminal" | "review" | "research";
 
+export function canRestoreCodingSplit(pages: CodingPanePage[], isSplitOpen: boolean) {
+  return !isSplitOpen && pages.length > 1;
+}
+
 const DEFAULT_PAGES: CodingPanePage[] = [
-  { id: "coding-activity", panel: "activity" },
   { id: "coding-editor", panel: "editor" },
-  { id: "coding-side-chat", panel: "side-chat" },
-  { id: "coding-files-changes", panel: "files-changes" },
-  { id: "coding-terminal", panel: "terminal" },
-  { id: "coding-review", panel: "review" },
 ];
 
 const pagePanels: CodingPanePanel[] = ["activity", "editor", "files-changes", "side-chat", "terminal", "review", "scratchpad", "preview"];
 const MAX_PAGES = 24;
 
 const PRESET_PAGES: Record<CodingPanePreset, CodingPanePage[]> = {
-  single: [{ id: "coding-editor", panel: "editor" }, { id: "coding-files-changes", panel: "files-changes" }],
+  single: [{ id: "coding-editor", panel: "editor" }],
   "chat-files": [{ id: "coding-side-chat", panel: "side-chat" }, { id: "coding-files-changes", panel: "files-changes" }],
   "chat-terminal": [{ id: "coding-side-chat", panel: "side-chat" }, { id: "coding-terminal", panel: "terminal" }],
   review: [{ id: "coding-editor", panel: "editor" }, { id: "coding-side-chat", panel: "side-chat" }, { id: "coding-files-changes", panel: "files-changes" }],
@@ -30,6 +29,7 @@ const versionKey = (projectId: string) => `skai.coding.panePagesVersion.${projec
 const activePageKey = (projectId: string) => `skai.coding.activePanePage.${projectId}`;
 const splitOpenKey = (projectId: string) => `skai.coding.splitOpen.${projectId}`;
 const PANE_ORDER: CodingPanePanel[] = ["activity", "editor", "side-chat", "files-changes", "terminal", "review", "scratchpad", "preview"];
+const presetKey = (projectId: string) => `skai.coding.panePreset.${projectId}`;
 
 function normalizeCodingPanePage(value: unknown): CodingPanePage | null {
   if (!value || typeof value !== "object") return null;
@@ -56,6 +56,7 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
   const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [isSplitOpen, setIsSplitOpen] = useState(false);
   const [splitLoadedProjectId, setSplitLoadedProjectId] = useState<string | null>(null);
+  const [activePreset, setActivePreset] = useState<CodingPanePreset | null>(null);
 
   useEffect(() => {
     let restoredPages = DEFAULT_PAGES;
@@ -100,7 +101,9 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
       : restoredPages.find((page) => page.panel === "activity")?.id ?? restoredPages[0].id);
     const storedSplitOpen = localStorage.getItem(splitOpenKey(paneScopeId))
       ?? (paneScopeId !== legacyProjectId ? localStorage.getItem(splitOpenKey(legacyProjectId)) : null);
-    setIsSplitOpen(storedSplitOpen === null ? true : storedSplitOpen === "true");
+    setIsSplitOpen(storedSplitOpen === null ? false : storedSplitOpen === "true");
+    const storedPreset = localStorage.getItem(presetKey(paneScopeId));
+    setActivePreset(storedPreset === "single" || storedPreset === "chat-files" || storedPreset === "chat-terminal" || storedPreset === "review" || storedPreset === "research" ? storedPreset : null);
     setLoadedProjectId(paneScopeId);
     setSplitLoadedProjectId(paneScopeId);
   }, [legacyProjectId, paneScopeId]);
@@ -128,6 +131,7 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
       ? pages.find((page) => page.panel === "editor")?.id ?? "coding-editor"
       : filePath ? `coding-file-${filePath}` : `coding-${panel}`;
     setIsSplitOpen(true);
+    setActivePreset(null);
     setPages((current) => current.some((page) => page.id === id)
       ? current
       : [...current, { id, panel }].slice(-MAX_PAGES));
@@ -139,11 +143,13 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
     const index = pages.findIndex((page) => page.id === pageId);
     const remaining = pages.filter((page) => page.id !== pageId);
     setPages(remaining);
+    setActivePreset(null);
     if (activePageId === pageId) setActivePageId(remaining[Math.min(Math.max(index, 0), remaining.length - 1)].id);
   }, [activePageId, pages]);
 
   const reorderPage = useCallback((sourceId: string, targetId: string) => {
     setPages((current) => reorderItem(current, sourceId, targetId, (page) => page.id));
+    setActivePreset(null);
   }, []);
 
   const selectPage = useCallback((page: CodingPanePage) => setActivePageId(page.id), []);
@@ -152,9 +158,11 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
     setPages(nextPages);
     setIsSplitOpen(preset !== "single");
     setActivePageId(preset === "chat-terminal" ? "coding-terminal" : nextPages[preset === "single" ? 0 : 1]?.id ?? nextPages[0].id);
-  }, []);
+    setActivePreset(preset);
+    localStorage.setItem(presetKey(paneScopeId), preset);
+  }, [paneScopeId]);
   const ensureSplitOpen = useCallback(() => setIsSplitOpen(true), []);
   const closeSplitView = useCallback(() => setIsSplitOpen(false), []);
 
-  return { pages, activePageId, activePage, panel: activePage?.panel ?? null, isSplitOpen, openPanel, closePage, reorderPage, selectPage, applyPreset, ensureSplitOpen, closeSplitView };
+  return { pages, activePageId, activePage, panel: activePage?.panel ?? null, isSplitOpen, activePreset, openPanel, closePage, reorderPage, selectPage, applyPreset, ensureSplitOpen, closeSplitView };
 }

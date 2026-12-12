@@ -47,6 +47,13 @@ public static partial class AgentHostLoop
                 dependsOn = task.DependsOn,
                 requiresApproval = task.RequiresApproval,
                 updatedAt = task.UpdatedAtUtc,
+                elapsedMilliseconds = Math.Max(0, ((task.Status is AgentTaskStatuses.Running or AgentTaskStatuses.Verifying
+                    ? DateTimeOffset.UtcNow
+                    : task.UpdatedAtUtc) - (task.ExecutionStartedAtUtc ?? task.CreatedAtUtc)).TotalMilliseconds),
+                completionMilliseconds = task.ExecutionStartedAtUtc is not null && task.ExecutionCompletedAtUtc is not null
+                    ? Math.Max(0, (task.ExecutionCompletedAtUtc.Value - task.ExecutionStartedAtUtc.Value).TotalMilliseconds)
+                    : (double?)null,
+                timingBasis = task.ExecutionStartedAtUtc is null ? "planned" : "execution",
                 activity = GetTaskActivity(task.Id),
             })
             .ToArray();
@@ -279,7 +286,8 @@ public static partial class AgentHostLoop
         // Admission and the durable status transition happen asynchronously. Report
         // the state that is true when this request is accepted, avoiding a race where
         // a fast worker removes itself from the FIFO queue before this response.
-        return new(ProtocolVersion, request.Id, true, new { id = taskId, status = AgentTaskStatuses.Queued, execution = "local-queue", queuePolicy = "fifo" });
+            var queuePolicy = CreateSettingsStore().Load().TaskQueuePolicy;
+            return new(ProtocolVersion, request.Id, true, new { id = taskId, status = AgentTaskStatuses.Queued, execution = "local-queue", queuePolicy });
     }
 
     private static async Task ExecuteQueuedLocalModelTaskAsync(string taskId, ActiveTaskExecution execution)
@@ -379,11 +387,18 @@ public static partial class AgentHostLoop
             int queuePosition;
             lock (LocalExecutionGate)
             {
-                queuePosition = LocalExecutionWaitQueue.IndexOf(task.Id) + 1;
+                var queueOrder = LocalExecutionWaitQueue.ToArray();
+                if (settings.TaskQueuePolicy.Equals("oldest-project-first", StringComparison.OrdinalIgnoreCase))
+                {
+                    var queuedTasks = CreateTaskStore().Load().Where(candidate => queueOrder.Contains(candidate.Id, StringComparer.Ordinal));
+                    queueOrder = queuedTasks.OrderBy(candidate => candidate.ProjectId is null ? 1 : 0).ThenBy(candidate => candidate.CreatedAtUtc).Select(candidate => candidate.Id).ToArray();
+                }
+                queuePosition = Array.IndexOf(queueOrder, task.Id) + 1;
                 if (queuePosition == 1 && LocalAdmittedTaskCount < decision.SlotLimit)
                 {
                     LocalAdmittedTaskCount++;
-                    LocalExecutionWaitQueue.RemoveAt(0);
+                    LocalPeakAdmittedTaskCount = Math.Max(LocalPeakAdmittedTaskCount, LocalAdmittedTaskCount);
+                    LocalExecutionWaitQueue.Remove(task.Id);
                     acquired = true;
                 }
             }
@@ -396,7 +411,7 @@ public static partial class AgentHostLoop
             var reason = decision.SlotLimit == 0
                 ? BuildCapacityWaitReason(decision.LimitingResource)
                 : queuePosition > 1
-                    ? $"FIFO position {queuePosition}; waiting for earlier local work to use the next available slot."
+                    ? $"{(settings.TaskQueuePolicy.Equals("oldest-project-first", StringComparison.OrdinalIgnoreCase) ? "Project-first" : "FIFO")} position {queuePosition}; waiting for earlier local work to use the next available slot."
                     : $"All {decision.SlotLimit} local slots are in use. {CapacityUnblockHint(decision.LimitingResource)}";
             CreateTaskStore().SetCapacityWaitReason(task.Id, reason);
             await Task.Delay(TimeSpan.FromMilliseconds(750), cancellationToken).ConfigureAwait(false);
@@ -935,7 +950,7 @@ public static partial class AgentHostLoop
                         if (task.Environment != "local") throw new UnauthorizedAccessException("Generated asset workflows are not connected to isolated worktree targets yet.");
                         var assetPrompt = action.GetProperty("prompt").GetString() ?? throw new InvalidOperationException("The model omitted the 3D asset prompt.");
                         var assetParameters = JsonSerializer.SerializeToElement(new { endpoint = settings.ComfyEndpoint, workflow = settings.ThreeDWorkflow, prompt = assetPrompt, projectId = task.ProjectId }, JsonOptions);
-                        var assetResponse = await Generate3DAssetAsync(new AgentRequest(ProtocolVersion, $"task-{task.Id}-asset-{step}", "asset.generate3d", assetParameters), cancellationToken).ConfigureAwait(false);
+                        var assetResponse = await Generate3DAssetAsync(new AgentRequest(ProtocolVersion, $"task-{task.Id}-asset-{step}", "asset.generate3d", assetParameters), cancellationToken: cancellationToken).ConfigureAwait(false);
                         if (!assetResponse.Ok) throw new InvalidOperationException(assetResponse.Error?.Message ?? "The local 3D workflow failed.");
                         AppendTaskJournalEvent(task, "tool.generate_3d.completed", new Dictionary<string, string> { ["prompt"] = assetPrompt[..Math.Min(assetPrompt.Length, 240)] });
                         messages.Add(new ChatMessage("user", $"3D ASSET RESULT:\n{JsonSerializer.Serialize(assetResponse.Result, JsonOptions)}"));

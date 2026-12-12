@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { Message, Model } from "../../app/types";
+import type { ChatRunActivity } from "./chatRunActivity";
+import { ChatRunActivityPanel } from "./ChatRunActivityPanel";
 import type { ChatAttachment } from "../../../shared/contracts";
 import { Button } from "../../components/ui/Primitives";
 import { ChatMessage } from "./ChatMessage";
@@ -26,6 +28,7 @@ type ChatMessageListProps = {
   conversationId: string | null;
   messages: Message[];
   busy: boolean;
+  runActivities: ChatRunActivity[];
   model: string;
   models: Model[];
   airLlmReady?: boolean | null;
@@ -36,7 +39,7 @@ type ChatMessageListProps = {
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessageList({ conversationId, messages, busy, model, models, airLlmReady = null, copiedMessage, onCopy, onRetry, onFork, onEdit }: ChatMessageListProps) {
+export function ChatMessageList({ conversationId, messages, busy, runActivities, model, models, airLlmReady = null, copiedMessage, onCopy, onRetry, onFork, onEdit }: ChatMessageListProps) {
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [newOutputCount, setNewOutputCount] = useState(0);
   const [newActivityStartIndex, setNewActivityStartIndex] = useState<number | null>(null);
@@ -50,6 +53,9 @@ export function ChatMessageList({ conversationId, messages, busy, model, models,
   const restoreScrollPendingRef = useRef(true);
   const stickToLatestRef = useRef(true);
   const latestContent = messages.at(-1)?.content ?? "";
+  const activitiesByUserIndex = new Map<number, ChatRunActivity[]>();
+  for (const activity of runActivities) activitiesByUserIndex.set(activity.userMessageIndex, [...(activitiesByUserIndex.get(activity.userMessageIndex) ?? []), activity]);
+  const hasActiveActivity = runActivities.some((activity) => activity.status === "waiting" || activity.status === "streaming");
 
   useEffect(() => {
     const key = chatScrollKey(conversationId);
@@ -156,8 +162,8 @@ export function ChatMessageList({ conversationId, messages, busy, model, models,
       const timestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? message.createdAtUtc : null;
       const previousTimestamp = index > 0 ? messages[index - 1].createdAtUtc : null;
       const dayChanged = timestamp && (!previousTimestamp || !Number.isFinite(Date.parse(previousTimestamp)) || localDayKey(timestamp) !== localDayKey(previousTimestamp));
-      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage message={message} index={index} model={model} models={models} airLlmReady={airLlmReady} busy={busy} conversationId={conversationId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onFork={onFork} onEdit={onEdit} /></Fragment>;
-    })}{busy ? <article className="message-bubble chat-message assistant"><p className="typing">Thinking…</p></article> : null}</div>
+      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage message={message} index={index} model={model} models={models} airLlmReady={airLlmReady} busy={busy} conversationId={conversationId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onFork={onFork} onEdit={onEdit} />{message.role === "user" && activitiesByUserIndex.get(index)?.map((activity) => <ChatRunActivityPanel activity={activity} key={activity.operationId} />)}</Fragment>;
+    })}{busy && !hasActiveActivity ? <p className="chat-run-activity-preparing" role="status">Preparing the local model request…</p> : null}</div>
     {showJumpToLatest && <div className="chat-latest-action"><Button variant="secondary" type="button" onClick={jumpToLatest}>{newOutputCount ? `${newOutputCount} new ${newOutputCount === 1 ? "message" : "messages"} · ` : ""}Jump to latest ↓</Button></div>}
   </>;
 }
