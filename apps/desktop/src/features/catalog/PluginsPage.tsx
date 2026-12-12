@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
   EmptyState,
@@ -8,6 +8,7 @@ import { NavIcon } from "../../components/ui/NavIcon";
 import "./pluginsMcpHealth.css";
 import "./MarketplaceReference.css";
 import type { Model, Route } from "../../app/types";
+import type { LocalCapacitySnapshot } from "../../../shared/contracts";
 import { MarketplacePage } from "./MarketplacePage";
 import type { BenchmarkMeasurement } from "./benchmarkPresentation";
 import { McpConnectionsPanel } from "./McpConnectionsPanel";
@@ -29,6 +30,8 @@ import { refreshInstalledVoiceModels } from "../../services/nativeTts";
 export { VoiceWorkbench } from "./VoiceWorkbench";
 
 type MarketplaceReadResponse = Awaited<ReturnType<typeof request>>;
+type InternetCategory = "all" | "llm" | "image" | "voice" | "video" | "3d" | "skills" | "tools" | "mcp";
+type InternetResultCache = { fetchedAt: number; page: number; hasMore: boolean; items: InternetMarketplaceItem[]; warning: string | null };
 const marketplaceReadInflight = new Map<string, Promise<MarketplaceReadResponse>>();
 
 // Marketplace aliases can mount/unmount rapidly while the workspace matrix
@@ -45,6 +48,10 @@ function sharedMarketplaceRead(key: string, method: string, params?: Record<stri
   return pending;
 }
 
+function internetSearchKey(category: InternetCategory, query: string) {
+  return `${category}|${query.trim().toLocaleLowerCase()}`;
+}
+
 export function PluginsPage({
   onNavigate,
   onSelectAirLlmModel,
@@ -58,25 +65,28 @@ export function PluginsPage({
   onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
   benchmarkByKey?: Record<string, BenchmarkMeasurement>;
 } = {}) {
-  const [view, setView] = useState<"catalog" | "models" | "voices" | "updates">("catalog");
+  const [view, setView] = useState<"discover" | "catalog" | "models" | "imageModels" | "imageWorkflows" | "voices" | "updates">("discover");
   const [catalogSection, setCatalogSection] = useState<MarketplaceCatalogSection>("Discover");
   const [query, setQuery] = useState("");
   const [skills, setSkills] = useState<Skill[]>([]);
   const [tools, setTools] = useState<Tool[]>([]);
   const [curated, setCurated] = useState<CuratedCatalogEntry[]>([]);
   const [internetItems, setInternetItems] = useState<InternetMarketplaceItem[]>([]);
-  const [internetCategory, setInternetCategory] = useState("all");
+  const [internetResultsKey, setInternetResultsKey] = useState("");
+  const [internetCategory, setInternetCategory] = useState<InternetCategory>("all");
   const [internetLoading, setInternetLoading] = useState(false);
-  const [internetError, setInternetError] = useState<string | null>(null);
+  const [internetError, setInternetError] = useState<{ key: string; message: string } | null>(null);
   const [internetHasMore, setInternetHasMore] = useState(false);
   const [internetPage, setInternetPage] = useState(1);
+  const internetSearchGenerationRef = useRef(0);
+  const internetResultCacheRef = useRef(new Map<string, InternetResultCache>());
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [runtimeStatus, setRuntimeStatus] = useState("Checking local runtime");
   const [runtimeModelCount, setRuntimeModelCount] = useState(0);
-  const [hardware, setHardware] = useState<{ ramTotalBytes?: number | null; gpu?: { totalBytes?: number | null } | null }>({});
+  const [hardware, setHardware] = useState<LocalCapacitySnapshot | null>(null);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const mcp = useMarketplaceMcp(setNotice);
   const {
@@ -236,28 +246,64 @@ export function PluginsPage({
 
   const changeCatalogSection = (next: MarketplaceCatalogSection, nextQuery?: string) => {
     setCatalogSection(next);
-    setView(next === "Models" ? "models" : next === "Installed" || next === "Updates" ? "updates" : next === "Voices" ? "voices" : "catalog");
+    setView(next === "Discover" ? "discover" : next === "Models" ? "models" : next === "Image models" ? "imageModels" : next === "Image workflows" ? "imageWorkflows" : next === "Installed" || next === "Updates" ? "updates" : next === "Voices" ? "voices" : "catalog");
     if (!["Installed", "Staff Picks"].includes(next)) {
       setQuery(nextQuery ?? localStorage.getItem(`skai.marketplace.query.${next.toLowerCase()}`) ?? "");
       setSelectedId(null);
     }
   };
 
-  const searchInternetMarketplace = async (category: string, page: number, replace: boolean) => {
+  const searchInternetMarketplace = async (category: InternetCategory, page: number, replace: boolean) => {
+    const generation = ++internetSearchGenerationRef.current;
+    const resultKey = internetSearchKey(category, query);
+    const cached = internetResultCacheRef.current.get(resultKey);
+    if (replace && cached) {
+      setInternetItems(cached.items);
+      setInternetResultsKey(resultKey);
+      setInternetPage(cached.page);
+      setInternetHasMore(cached.hasMore);
+      setInternetError(cached.warning ? { key: resultKey, message: cached.warning } : null);
+      if (Date.now() - cached.fetchedAt < 45_000) {
+        setInternetLoading(false);
+        return;
+      }
+    }
     setInternetLoading(true);
     setInternetError(null);
     try {
-      const response = await request("marketplace.internet.search", { category, query, page });
+      const requestKey = `internet-search:${resultKey}:${page}`;
+      const response = await sharedMarketplaceRead(requestKey, "marketplace.internet.search", { category, query: query.trim(), page });
+      if (generation !== internetSearchGenerationRef.current) return;
       if (!response.ok) {
-        setInternetError(response.error?.message ?? "Internet Marketplace search failed.");
+        setInternetError({ key: resultKey, message: response.error?.message ?? "Internet Marketplace search failed." });
         return;
       }
-      const result = response.result as { items?: InternetMarketplaceItem[]; hasMore?: boolean; page?: number };
-      setInternetItems((current) => replace ? (result.items ?? []) : [...current, ...(result.items ?? [])]);
-      setInternetPage(result.page ?? page);
-      setInternetHasMore(Boolean(result.hasMore));
-    } catch { setInternetError("Internet Marketplace search failed."); }
-    finally { setInternetLoading(false); }
+      const result = response.result as { items?: InternetMarketplaceItem[]; hasMore?: boolean; page?: number; providers?: Record<string, string> };
+      const baseItems = replace ? [] : internetResultsKey === resultKey ? internetItems : cached?.items ?? [];
+      const mergedItems = [...new Map([...baseItems, ...(result.items ?? [])].map((item) => [item.id, item])).values()];
+      const nextPage = result.page ?? page;
+      const hasMore = Boolean(result.hasMore);
+      const providers = Object.entries(result.providers ?? {});
+      const failedProviders = providers.filter(([, status]) => status.toLowerCase() !== "ready").map(([name]) => name);
+      const readyProviders = providers.filter(([, status]) => status.toLowerCase() === "ready").length;
+      const warning = providers.length === 0
+        ? "No public catalog confirmed availability. Retry to check again."
+        : failedProviders.length === 0
+          ? null
+          : readyProviders > 0
+            ? `Some public catalogs are unavailable: ${failedProviders.join(", ")}.`
+            : `Public catalogs are temporarily unavailable: ${failedProviders.join(", ")}.`;
+      setInternetItems(mergedItems);
+      setInternetResultsKey(resultKey);
+      setInternetPage(nextPage);
+      setInternetHasMore(hasMore);
+      setInternetError(warning ? { key: resultKey, message: warning } : null);
+      internetResultCacheRef.current.set(resultKey, { fetchedAt: Date.now(), page: nextPage, hasMore, items: mergedItems, warning });
+    } catch {
+      if (generation === internetSearchGenerationRef.current) setInternetError({ key: resultKey, message: "Online discovery could not reach its public catalogs. Check the connection and retry." });
+    } finally {
+      if (generation === internetSearchGenerationRef.current) setInternetLoading(false);
+    }
   };
 
   const load = async () => {
@@ -309,8 +355,8 @@ export function PluginsPage({
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    if (view === "catalog" && !loading && !error && skills.length === 0 && tools.length === 0 && curated.length === 0) void load();
+  }, [view]);
   useEffect(() => {
     let active = true;
     void sharedMarketplaceRead("system-capacity", "system.capacity").then((response) => {
@@ -319,7 +365,7 @@ export function PluginsPage({
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (view !== "catalog" || loading) return;
+    if ((view !== "catalog" && view !== "discover") || loading) return;
     let active = true;
     const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
     const provider = localStorage.getItem("skai.provider") ?? "Ollama";
@@ -343,7 +389,10 @@ export function PluginsPage({
   useEffect(() => {
     if (catalogSection !== "Internet") return;
     const timer = window.setTimeout(() => void searchInternetMarketplace(internetCategory, 1, true), 300);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      internetSearchGenerationRef.current += 1;
+    };
   }, [catalogSection, internetCategory, query]);
   useEffect(() => {
     if (view === "catalog")
@@ -353,7 +402,10 @@ export function PluginsPage({
       );
   }, [catalogSection, query, view]);
 
-  const entries = useMemo(() => createMarketplaceEntries(skills, tools, connections, query, curated, internetItems), [connections, curated, internetItems, query, skills, tools]);
+  const activeInternetKey = internetSearchKey(internetCategory, query);
+  const activeInternetError = internetError?.key === activeInternetKey ? internetError.message : null;
+  const visibleInternetItems = internetResultsKey === activeInternetKey ? internetItems : [];
+  const entries = useMemo(() => createMarketplaceEntries(skills, tools, connections, query, curated, visibleInternetItems), [connections, curated, query, skills, tools, visibleInternetItems]);
   const installVoiceById = (voiceId: string) => {
     const adapterByVoiceId: Record<string, string> = {
       "kokoro-82m-onnx": "local-voice-kokoro",
@@ -376,16 +428,22 @@ export function PluginsPage({
     ["All", "sparkle"], ["LLMs", "model"], ["Image", "image"], ["Voice", "activity"],
     ["Video", "video"], ["3D", "model"], ["Skills", "sparkle"], ["Tools", "terminal"], ["MCP", "marketplace"],
   ] as const;
-  const chooseReferenceTab = (tab: string) => {
-    if (tab === "All") { changeCatalogSection("Discover"); return; }
-    if (tab === "LLMs") { changeCatalogSection("Models"); return; }
-    if (tab === "Voice") { changeCatalogSection("Voices"); return; }
-    if (tab === "Skills") { changeCatalogSection("Skills"); return; }
-    if (tab === "Tools" || tab === "MCP") { changeCatalogSection("MCP Servers"); return; }
-    setInternetCategory(tab.toLowerCase() === "3d" ? "3d" : tab.toLowerCase());
-    changeCatalogSection("Internet");
+  const chooseReferenceTab = (tab: string, scope: "local" | "online" = catalogSection === "Internet" ? "online" : "local") => {
+    if (scope === "online") {
+      const onlineCategories: Record<string, InternetCategory> = { All: "all", LLMs: "llm", Image: "image", Voice: "voice", Video: "video", "3D": "3d", Skills: "skills", Tools: "tools", MCP: "mcp" };
+      const category = onlineCategories[tab];
+      if (!category) return;
+      setInternetCategory(category);
+      changeCatalogSection("Internet", query);
+      return;
+    }
+    const localSections: Record<string, MarketplaceCatalogSection> = { All: "Discover", LLMs: "Models", Image: "Image models", Voice: "Voices", Video: "Image workflows", "3D": "3D", Skills: "Skills", Tools: "Plugins", MCP: "MCP Servers" };
+    const section = localSections[tab];
+    if (section) changeCatalogSection(section, query);
   };
-  const referenceActiveTab = catalogSection === "Discover" ? "All" : catalogSection === "Models" ? "LLMs" : catalogSection === "Voices" ? "Voice" : catalogSection === "Skills" ? "Skills" : catalogSection === "External apps" ? "Tools" : catalogSection === "MCP Servers" || catalogSection === "Skai built-ins" || catalogSection === "Compatible plugins" ? "MCP" : internetCategory === "all" ? "All" : internetCategory === "3d" ? "3D" : internetCategory[0]?.toUpperCase() + internetCategory.slice(1);
+  const referenceActiveTab = catalogSection === "Internet"
+    ? ({ all: "All", llm: "LLMs", image: "Image", voice: "Voice", video: "Video", "3d": "3D", skills: "Skills", tools: "Tools", mcp: "MCP" } satisfies Record<InternetCategory, string>)[internetCategory]
+    : ({ Discover: "All", Models: "LLMs", "Image models": "Image", Voices: "Voice", "Image workflows": "Video", Video: "Video", "3D": "3D", Skills: "Skills", Plugins: "Tools", "MCP Servers": "MCP", "External apps": "Tools", "Skai built-ins": "Tools", "Compatible plugins": "Tools" } as Partial<Record<MarketplaceCatalogSection, string>>)[catalogSection] ?? "All";
   const formatHardware = (bytes?: number | null) => bytes && bytes > 0 ? `${Math.round(bytes / 1024 ** 3)} GB` : "Not reported";
   return (
     <div className="feature-page plugins-page">
@@ -427,25 +485,27 @@ export function PluginsPage({
         </div>
       </aside>
       <div className="plugins-main">
-        <header className="marketplace-reference-titlebar">
+        <header className={`marketplace-reference-titlebar${view === "catalog" ? "" : " is-subview"}`}>
           <div className="marketplace-reference-heading"><span className="marketplace-reference-mark"><NavIcon name="marketplace" /></span><div><h1>Marketplace</h1><p>Discover, install, and run the best AI models, skills, tools, and MCP servers — all in one place.</p></div></div>
-          <label className="marketplace-reference-search"><NavIcon name="search" /><span className="sr-only">Search Marketplace</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search models, skills, tools, and MCP servers…" /></label>
-          <label className="marketplace-reference-local-toggle"><span>Local only</span><input type="checkbox" checked={catalogSection !== "Internet"} onChange={(event) => chooseReferenceTab(event.target.checked ? "All" : "Image")} /><i aria-hidden="true" /></label>
+          {view === "catalog" && <label className="marketplace-reference-search"><NavIcon name="search" /><span className="sr-only">Search Marketplace</span><input value={query} maxLength={160} onChange={(event) => setQuery(event.target.value)} placeholder={catalogSection === "Internet" ? "Search public models, skills, and tools…" : "Search models, skills, tools, and MCP servers…"} /></label>}
+          <label className="marketplace-reference-local-toggle"><span>Local only</span><input type="checkbox" checked={catalogSection !== "Internet"} onChange={(event) => chooseReferenceTab(referenceActiveTab, event.target.checked ? "local" : "online")} /><i aria-hidden="true" /></label>
         </header>
         <nav className="marketplace-reference-tabs" aria-label="Marketplace types">
           {referenceTabs.map(([tab, icon]) => <button key={tab} type="button" className={referenceActiveTab === tab ? "is-active" : ""} aria-current={referenceActiveTab === tab ? "page" : undefined} onClick={() => chooseReferenceTab(tab)}><NavIcon name={icon} /><span>{tab}</span></button>)}
         </nav>
-        <section className="marketplace-reference-hardware" aria-label="Local hardware fit">
-          <div className="marketplace-reference-ready"><span className="marketplace-reference-check">✓</span><div><strong>Ready for your hardware</strong><small>Showing models and tools that fit this system.</small></div></div>
-          <div><NavIcon name="model" /><span><small>RAM</small><strong>{formatHardware(hardware.ramTotalBytes)} <em>Fits</em></strong></span></div>
-          <div><NavIcon name="activity" /><span><small>VRAM</small><strong>{formatHardware(hardware.gpu?.totalBytes)} <em>Fits</em></strong></span></div>
-          <div><NavIcon name="memory" /><span><small>Disk</small><strong>Local <em>Ready</em></strong></span></div>
+        <section className="marketplace-reference-hardware" aria-label="Local hardware and runtime status">
+          <div className="marketplace-reference-ready"><span className={`marketplace-reference-check${hardware ? "" : " is-unknown"}`}>{hardware ? "✓" : "?"}</span><div><strong>{hardware ? "Local capacity measured" : "Hardware fit unknown"}</strong><small>Each item shows an advisory estimate. Results are not prefiltered.</small></div></div>
+          <div><NavIcon name="model" /><span><small>RAM available</small><strong>{formatHardware(hardware?.ramAvailableBytes)} <em>{hardware?.ramAvailableBytes ? "Measured" : "Not reported"}</em></strong></span></div>
+          <div><NavIcon name="activity" /><span><small>GPU memory</small><strong>{hardware?.gpu?.availableBytes ? formatHardware(hardware.gpu.availableBytes) : hardware?.gpu?.totalBytes ? `${formatHardware(hardware.gpu.totalBytes)} total` : "Not reported"} <em>{hardware?.gpu?.availabilityScope === "application-budget" ? "App budget" : hardware?.gpu?.availabilityScope === "system-free" ? "System free" : hardware?.gpu?.availabilityScope === "physical-total-only" ? "Total only" : "Not measured"}</em></strong></span></div>
+          <div><NavIcon name="memory" /><span><small>Local runtime</small><strong>{runtimeStatus === "ready" ? localStorage.getItem("skai.provider") ?? "Connected" : runtimeStatus === "Checking" ? "Checking" : "Unavailable"} <em>{runtimeStatus === "ready" ? `${runtimeModelCount} models` : "Status"}</em></strong></span></div>
         </section>
-        {view === "models" || view === "voices" || view === "updates" ? (
+        {view !== "catalog" ? (
           <MarketplacePage
             key={view}
-            initialSection={view === "models" ? "Models" : view === "voices" ? "Voices" : "Installed"}
-            initialQuery={view === "models" ? query : undefined}
+            initialSection={view === "discover" ? "Discover" : view === "models" ? "Models" : view === "imageModels" ? "Image models" : view === "imageWorkflows" ? "Image workflows" : view === "voices" ? "Voices" : "Installed"}
+            initialQuery={query}
+            query={query}
+            onQueryChange={setQuery}
             onBack={() => changeCatalogSection("Discover")}
             onSectionChange={(section) => changeCatalogSection(section as MarketplaceCatalogSection)}
             onNavigate={onNavigate}
@@ -473,7 +533,7 @@ export function PluginsPage({
                     placeholder={`Search ${catalogSection.toLowerCase()}`}
                   />
                 </label>
-                {catalogSection === "Internet" && <label className="plugins-search plugins-internet-filter"><span className="sr-only">Internet category</span><select value={internetCategory} onChange={(event) => setInternetCategory(event.target.value)}><option value="all">All online categories</option><option value="llm">LLM models</option><option value="image">Image models</option><option value="voice">Voice models</option><option value="skills">Skills</option><option value="tools">Developer tools</option><option value="mcp">MCP servers</option></select></label>}
+                {catalogSection === "Internet" && <label className="plugins-search plugins-internet-filter"><span className="sr-only">Internet category</span><select value={internetCategory} onChange={(event) => setInternetCategory(event.target.value as InternetCategory)}><option value="all">All online categories</option><option value="llm">LLM models</option><option value="image">Image models</option><option value="voice">Voice models</option><option value="video">Video models</option><option value="3d">3D models</option><option value="skills">Skills</option><option value="tools">Developer tools</option><option value="mcp">MCP servers</option></select></label>}
                 <Button
                   variant="ghost"
                   className="plugins-icon-button"
@@ -509,7 +569,7 @@ export function PluginsPage({
                 <div className="plugins-start-actions"><Button variant="primary" type="button" onClick={() => changeCatalogSection("Models")}>Search models</Button><Button variant="secondary" type="button" onClick={() => changeCatalogSection("MCP Servers")}>Connect MCP</Button><Button variant="secondary" type="button" onClick={() => changeCatalogSection("Updates")}>Installed &amp; updates</Button></div>
               </section>
             )}
-            {error ? (
+            {error && catalogSection !== "Internet" ? (
               <div className="surface-error" role="alert">
                 <strong>Marketplace is unavailable</strong>
                 <p>{error}</p>
@@ -517,13 +577,20 @@ export function PluginsPage({
                   Retry
                 </Button>
               </div>
-            ) : loading || (catalogSection === "Internet" && internetLoading && sectionEntries.length === 0) ? (
+            ) : (loading && catalogSection !== "Internet") || (catalogSection === "Internet" && internetLoading && sectionEntries.length === 0) ? (
               <EmptyState
                 title={catalogSection === "Internet" ? "Searching the Internet Marketplace…" : "Loading Marketplace…"}
                 description={catalogSection === "Internet" ? "Reading public registries and keeping source provenance attached to every result." : "Reading tools and skills available in Skai."}
               />
-            ) : internetError && catalogSection === "Internet" ? (
-              <div className="surface-error" role="alert"><strong>Internet discovery is unavailable</strong><p>{internetError}</p><Button variant="secondary" onClick={() => void searchInternetMarketplace(internetCategory, 1, true)}>Retry</Button></div>
+            ) : catalogSection === "3D" ? (
+              <section className="marketplace-local-availability" aria-labelledby="marketplace-local-3d-title">
+                <p className="section-kicker">LOCAL 3D</p>
+                <h3 id="marketplace-local-3d-title">No local 3D model catalog is connected</h3>
+                <p>Skai can open its local 3D workspace, but it does not yet have a Marketplace-backed local 3D download catalog. Browsing public 3D models is a separate choice.</p>
+                <div className="plugins-start-actions">{onNavigate && <Button variant="secondary" type="button" onClick={() => onNavigate("images")}>Open 3D workspace</Button>}<Button variant="primary" type="button" onClick={() => chooseReferenceTab("3D", "online")}>Browse public 3D models</Button></div>
+              </section>
+            ) : activeInternetError && catalogSection === "Internet" && sectionEntries.length === 0 ? (
+              <div className="surface-error" role="alert"><strong>Internet discovery is unavailable</strong><p>{activeInternetError}</p><Button variant="secondary" onClick={() => void searchInternetMarketplace(internetCategory, 1, true)}>Retry</Button></div>
             ) : sectionEntries.length === 0 ? (
               <EmptyState
                 title="No matching items"
@@ -540,21 +607,24 @@ export function PluginsPage({
                 }
               />
             ) : (
-              <MarketplaceCatalogBrowser
-                groups={groupedEntries}
-                selected={selected}
-                connections={connections}
-                busy={mcpBusy}
-                error={mcpError}
-                onToggleSelect={(id) => setSelectedId((current) => current === id ? null : id)}
-                onDownloadRea={downloadRea}
-                onConnectRea={connectRea}
-              onFindLocalPackage={(entry) => changeCatalogSection("Models", entry.name)}
-                onInstallMcp={(entry) => void installMcpEntry(entry)}
-                onInstallVoice={(entry) => void installVoiceEntry(entry)}
-                onRunModelTransformer={(entry) => void runModelTransformer(entry)}
-                voiceBusy={voiceBusy}
-              />
+              <>
+                {activeInternetError && catalogSection === "Internet" && <div className="plugins-catalog-notice marketplace-inline-error" role="status"><span>{activeInternetError} Existing results are still available.</span><Button variant="ghost" type="button" onClick={() => void searchInternetMarketplace(internetCategory, 1, true)}>Retry</Button></div>}
+                <MarketplaceCatalogBrowser
+                  groups={groupedEntries}
+                  selected={selected}
+                  connections={connections}
+                  busy={mcpBusy}
+                  error={mcpError}
+                  onToggleSelect={(id) => setSelectedId((current) => current === id ? null : id)}
+                  onDownloadRea={downloadRea}
+                  onConnectRea={connectRea}
+                  onFindLocalPackage={(entry) => changeCatalogSection("Models", entry.name)}
+                  onInstallMcp={(entry) => void installMcpEntry(entry)}
+                  onInstallVoice={(entry) => void installVoiceEntry(entry)}
+                  onRunModelTransformer={(entry) => void runModelTransformer(entry)}
+                  voiceBusy={voiceBusy}
+                />
+              </>
             )}
             {catalogSection === "Internet" && internetHasMore && <div className="plugins-catalog-more"><Button variant="secondary" disabled={internetLoading} onClick={() => void searchInternetMarketplace(internetCategory, internetPage + 1, false)}>{internetLoading ? "Loading online results…" : "Load more online results"}</Button></div>}
             {catalogSection === "MCP Servers" && <McpConnectionsPanel

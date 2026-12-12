@@ -12,6 +12,21 @@ import type { BenchmarkMeasurement } from "./benchmarkPresentation";
 
 export type MarketplaceSection = Section;
 type Section = "Discover" | "Models" | "Image models" | "Voices" | "Image workflows" | "Skills" | "Tools" | "Installed" | "Updates";
+type MarketplacePageProps = {
+  onSelectAirLlmModel?: (model: Model) => void;
+  onNavigate?: (route: Route) => void;
+  onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void;
+  onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
+  initialSection?: Section;
+  onBack?: () => void;
+  onSectionChange?: (section: Section) => void;
+  initialQuery?: string;
+  query?: string;
+  onQueryChange?: (query: string) => void;
+  onInstallVoice?: (voiceId: string) => void;
+  voiceBusy?: boolean;
+  benchmarkByKey?: Record<string, BenchmarkMeasurement>;
+};
 type Filter = "All" | "Local models" | "Voices" | "Image workflows" | "Skills" | "Tools";
 type CatalogItem = { id: string; title: string; filter: Filter; description: string; detail: string; icon: NavIconName; status: string; tone: "neutral" | "success" | "warning"; publisher: string; version: string; compatibility: string; nextStep: string; installable: boolean; voiceId?: string; voiceInstalled?: boolean; voiceAdapterAvailable?: boolean; voiceAvailabilityNote?: string };
 type AirLlmRuntimeStatus = { workerAvailable: boolean; dependenciesAvailable: boolean; pythonCommand: string; status: string; message: string };
@@ -74,7 +89,13 @@ function readSavedImageWorkflows(): SavedImageWorkflow[] {
 
 export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, onInstallVoice, voiceBusy = false, benchmarkByKey }: { onSelectAirLlmModel?: (model: Model) => void; onNavigate?: (route: Route) => void; onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "provider", value: string) => void; onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>; initialSection?: Section; onBack?: () => void; onSectionChange?: (section: Section) => void; initialQuery?: string; onInstallVoice?: (voiceId: string) => void; voiceBusy?: boolean; benchmarkByKey?: Record<string, BenchmarkMeasurement> }) {
   const [section, setSection] = useState<Section>(initialSection);
-  const [query, setQuery] = useState(() => normalizeModelSearchQuery(initialQuery ?? marketplacePreference(`query.${initialSection.toLowerCase()}`, "")));
+  const [localQuery, setLocalQuery] = useState(() => normalizeModelSearchQuery(initialQuery ?? marketplacePreference(`query.${initialSection.toLowerCase()}`, "")));
+  const query = controlledQuery !== undefined ? controlledQuery : localQuery;
+  const setQuery = (nextQuery: string) => {
+    const normalized = section === "Models" ? normalizeModelSearchQuery(nextQuery) : nextQuery;
+    if (onQueryChange) onQueryChange(normalized);
+    else setLocalQuery(normalized);
+  };
   const [selectedId, setSelectedId] = useState(items[0].id);
   const [voiceSettings, setVoiceSettings] = useState(selectedVoiceSettings);
   const [catalog, setCatalog] = useState<MarketplaceCatalog | null>(null);
@@ -592,7 +613,6 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
           setQuery={setQuery}
           setSection={setSection}
           categories={filteredCategories}
-          installedCount={installedModels.length + installedConnections.length}
           modelError={modelError}
           modelLoading={modelLoading}
           activeRuntimeAvailable={activeRuntimeAvailable}
