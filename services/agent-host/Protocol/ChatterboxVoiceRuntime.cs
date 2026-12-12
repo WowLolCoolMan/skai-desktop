@@ -96,8 +96,21 @@ internal static class ChatterboxVoiceRuntime
     {
         if (!IsInstalled) throw new InvalidOperationException("Install Chatterbox Nano from Marketplace before selecting it for speech.");
         await WorkerGate.WaitAsync().ConfigureAwait(false);
+        string? referencePath = null;
         try
         {
+            if (!string.IsNullOrWhiteSpace(referenceAudioBase64))
+            {
+                if (referenceAudioBase64.Length > 11_184_812) throw new InvalidOperationException("A Chatterbox WAV reference clip must be 8 MB or smaller.");
+                byte[] referenceBytes;
+                try { referenceBytes = Convert.FromBase64String(referenceAudioBase64); }
+                catch (FormatException exception) { throw new InvalidOperationException("The Chatterbox reference clip is not valid base64 audio.", exception); }
+                if (referenceBytes.Length < 44 || referenceBytes.Length > 8 * 1024 * 1024 || !referenceBytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !referenceBytes.AsSpan(8, 4).SequenceEqual("WAVE"u8))
+                    throw new InvalidOperationException("Chatterbox reference voices require a valid WAV clip no larger than 8 MB.");
+                Directory.CreateDirectory(Root);
+                referencePath = Path.Combine(Root, $"voice-reference-{Guid.NewGuid():N}.wav");
+                await File.WriteAllBytesAsync(referencePath, referenceBytes).ConfigureAwait(false);
+            }
             var activeWorker = await EnsureWorkerAsync().ConfigureAwait(false);
             var message = JsonSerializer.Serialize(new { text = text[..Math.Min(text.Length, 4_000)], expressiveness = Math.Clamp(expressiveness, 0, 100) });
             await activeWorker.StandardInput.WriteLineAsync(message).ConfigureAwait(false);
@@ -116,7 +129,11 @@ internal static class ChatterboxVoiceRuntime
                 throw new InvalidOperationException("Chatterbox returned an invalid WAV sample.");
             return "data:audio/wav;base64," + Convert.ToBase64String(bytes);
         }
-        finally { WorkerGate.Release(); }
+        finally
+        {
+            if (referencePath is not null) try { File.Delete(referencePath); } catch (IOException) { }
+            WorkerGate.Release();
+        }
     }
 
     private static async Task InstallAsync()

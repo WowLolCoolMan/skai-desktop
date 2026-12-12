@@ -228,6 +228,7 @@ export function ImagesPage({ provider, endpoint, prompt, workflow, busy, cancelR
     const stored = localStorage.getItem("skai.visuals.tool");
     return visualTools.some((item) => item.id === stored && !item.comingSoon) ? stored as VisualTool : "image";
   });
+  const [gallerySearch, setGallerySearch] = useState("");
   const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [toolWorkflows, setToolWorkflows] = useState<Record<string, string>>(() => {

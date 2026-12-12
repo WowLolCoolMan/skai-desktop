@@ -18,6 +18,7 @@ public sealed record VoiceModelDefinition(
     public bool SupportsVoiceCloning { get; init; }
     public bool SupportsEmotion { get; init; }
     public bool SupportsAudioEffects { get; init; }
+    public IReadOnlyList<string> SupportedSpeechCues { get; init; } = [];
     public string AvailabilityNote { get; init; } = "Catalog entry; adapter not connected.";
 }
 

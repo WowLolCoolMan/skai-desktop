@@ -212,7 +212,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
   const hasOptionalLowResourceRuntime = installedVoiceModels.some((voice) => voice.lowResource && voice.id !== settings.primaryModelId);
   const update = (
     key:
-      "profileId" | "primaryModelId" | "lowResourceMode" | "voiceOutputEnabled",
+      "profileId" | "primaryModelId" | "lowResourceMode" | "voiceOutputEnabled" | "chatterboxVoiceProfileId",
     value: string | boolean,
   ) => {
     saveVoiceSetting(key, value);
@@ -227,6 +227,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
     const created: WorkbenchVoiceProfile = { id: `voice-${crypto.randomUUID()}`, name, engineId: settings.primaryModelId, clipNames: [], status: "Changes pending", updatedAt: new Date().toISOString() };
     const next = [...workbenchProfiles, created];
     setWorkbenchProfiles(next); saveWorkbenchProfiles(next); setActiveWorkbenchId(created.id); setNewProfileName("");
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
   };
   const addClips = async (files: FileList | null) => {
     if (!activeWorkbench || !files?.length) return;
@@ -255,6 +256,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
     setClipStorageNotice(saved.length === selected.length
       ? `Saved ${saved.length} clip${saved.length === 1 ? "" : "s"} locally. No audio was uploaded.`
       : `Saved ${saved.length} of ${selected.length} clips. The remaining files could not be written to local storage.`);
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
   };
   const removeClip = async (clip: PreviewableVoiceClip) => {
     if (!activeWorkbench || !(await deleteVoiceClip(clip.key))) {
@@ -273,6 +275,14 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
       return updated;
     });
     setClipStorageNotice(`Removed ${clip.name} from this voice profile.`);
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
+  };
+  const setProfileEngine = (engineId: string) => {
+    if (!activeWorkbench) return;
+    const next = workbenchProfiles.map((item) => item.id === activeWorkbench.id ? { ...item, engineId, status: "Changes pending" as const } : item);
+    setWorkbenchProfiles(next);
+    saveWorkbenchProfiles(next);
+    window.dispatchEvent(new CustomEvent("skai:voice-profiles-updated"));
   };
   const beginRenameClip = (clip: PreviewableVoiceClip) => {
     setRenamingClipKey(clip.key);
@@ -392,6 +402,8 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
           <h3>{profile.name}</h3>
           <p>{profile.description}</p>
           <p className="marketplace-muted">This profile adjusts pacing for {activeRuntime?.name ?? "the available local runtime"}; voice characteristics depend on that runtime.</p>
+          {activeWorkbench && <label className="marketplace-field">Profile voice engine<select value={activeWorkbench.engineId} onChange={(event) => setProfileEngine(event.target.value)}>{installedVoiceModels.map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}</select><small>Chatterbox profiles use the first local WAV clip as a reference voice.</small></label>}
+          {activeRuntimeId === "chatterbox" && <label className="marketplace-field">Chatterbox voice<select value={settings.chatterboxVoiceProfileId} onChange={(event) => update("chatterboxVoiceProfileId", event.target.value)}><option value="">Built-in Chatterbox voice</option>{availableChatterboxVoices().map((voice) => <option key={voice.id} value={voice.id}>{voice.name} · reference clip</option>)}</select><small>Choose a saved voice profile to synthesize with its first local WAV clip.</small></label>}
           <label className="marketplace-field">
             Profile
             <select

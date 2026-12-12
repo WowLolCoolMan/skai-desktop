@@ -30,6 +30,7 @@ internal static class VoiceModelTests
         Check(chatterbox.Name == "Chatterbox Nano" && !chatterbox.IsLowResource && chatterbox.License.StartsWith("MIT"), "voice catalog identifies the official MIT CPU-oriented Chatterbox Nano variant without overstating its memory fit");
         Check(!chatterbox.SupportsVoiceCloning && chatterbox.SupportsAudioEffects && chatterbox.SourceUrl == "https://huggingface.co/ResembleAI/chatterbox-nano", "voice catalog exposes only Chatterbox Nano features wired by the local adapter");
         Check(chatterbox.AdapterAvailable && chatterbox.AvailabilityNote.Contains("pinned"), "voice catalog exposes the verified Chatterbox adapter and pinned local runtime");
+        Check(chatterbox.SupportedSpeechCues.SequenceEqual(["laugh"]), "Chatterbox exposes only the speech cue its adapter supports");
         var qwen = VoiceModelCatalog.All.Single(model => model.Id == "qwen3-tts");
         Check(qwen.AdapterAvailable && !qwen.SupportsEmotion && qwen.AvailabilityNote.Contains("ignores style instructions", StringComparison.Ordinal), "voice catalog accurately describes Qwen3-TTS 0.6B sampling controls and instruction limits");
         Check(!qwen.SupportsStreaming && !qwen.SupportsVoiceCloning && !qwen.SupportsAudioEffects, "Qwen3-TTS does not claim unsupported streaming, cloning, or audio effects");

@@ -26,6 +26,7 @@ export function NavIcon({ name, ...props }: { name: NavIconName } & SVGProps<SVG
     case "audio": content = <><path {...common} d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" /></>; break;
     case "clock": content = <><circle {...common} cx="12" cy="12" r="8.5" /><path {...common} d="M12 7v5l3.5 2" /></>; break;
     case "microphone": content = <><rect {...common} x="9" y="3" width="6" height="12" rx="3" /><path {...common} d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" /></>; break;
+    case "microphone-off": content = <><rect {...common} x="9" y="3" width="6" height="12" rx="3" /><path {...common} d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6M4 4l16 16" /></>; break;
     case "headset": content = <><path {...common} d="M4 13v-1a8 8 0 0 1 16 0v1" /><rect {...common} x="3.5" y="12" width="4" height="7" rx="1.6" /><rect {...common} x="16.5" y="12" width="4" height="7" rx="1.6" /><path {...common} d="M20.5 18a4 4 0 0 1-4 3H14" /></>; break;
     case "stop": content = <rect fill="currentColor" x="5" y="5" width="14" height="14" rx="2.5" />; break;
     case "arrow-right": content = <><path {...common} d="M4 12h15" /><path {...common} d="m13 6 6 6-6 6" /></> ; break;

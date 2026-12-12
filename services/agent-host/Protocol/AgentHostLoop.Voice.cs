@@ -31,6 +31,7 @@ public static partial class AgentHostLoop
                 supportsVoiceCloning = model.SupportsVoiceCloning,
                 supportsEmotion = model.SupportsEmotion,
                 supportsAudioEffects = model.SupportsAudioEffects,
+                supportedSpeechCues = model.SupportedSpeechCues,
                 availabilityNote = (model.Id is "pocket-tts" or "pocket-tts-low-resource") && !PocketTtsRuntime.IsSupported
                     ? "Skai's verified Pocket TTS adapter currently supports Windows x64 only."
                     : model.Id == "qwen3-tts" && !Qwen3TtsVoiceRuntime.IsSupported
