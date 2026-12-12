@@ -20,10 +20,11 @@ issue or pull request.
 
 ## Source and contribution terms
 
-The Skai-owned source is published for reference under the
-[Skai Desktop Source Reference License](LICENSE). It is not an open-source
-license and does not permit reusing or incorporating Skai code into another
-project. Third-party components retain their own licenses; see
+Skai-owned source code and documentation are released under the permissive
+[MIT License](LICENSE). You may reuse, modify, and redistribute that material
+under the MIT terms, including the required copyright and license notice.
+Third-party components, model weights, voice models, and other separately
+identified material retain their own licenses; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Before a pull request can be merged, each contributor must agree to the

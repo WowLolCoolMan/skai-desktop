@@ -26,6 +26,9 @@ should deploy automatically.
 - Keep public feature claims aligned with [the capability matrix](CAPABILITY_MATRIX.md).
 - Keep the [README](../README.md), [changelog](../CHANGELOG.md), and
   [documentation index](INDEX.md) aligned when project-facing docs change.
+- Keep the public site explicit about the MIT license for Skai-owned source and
+  documentation, while linking users to third-party notices for separately
+  licensed dependencies, model weights, and voice assets.
 - State current behavior separately from proposals. In particular,
   [local image generation](LOCAL_IMAGE_GENERATION.md) distinguishes the managed
   Diffusers runtime and ComfyUI integration from their remaining live acceptance.

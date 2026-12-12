@@ -2,7 +2,7 @@
   "$schema": "../../../../../docs/theme.schema.json",
   "name": "Aurora",
   "author": "Skai Desktop",
-  "license": "Original Skai Desktop theme (same license as the app)",
+  "license": "Original Skai Desktop theme, MIT License.",
   "themes": [
     {
       "name": "Aurora Dark",

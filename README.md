@@ -13,7 +13,7 @@
 
 Skai Desktop is an Electron + React desktop application with a persistent .NET Agent Host. It brings local model chat, project files, guarded terminal work, task review, GitHub workflows, settings, memory, and creative tools into one focused workspace—not a hosted chat wrapper or a collection of disconnected mock screens.
 
-> **Status:** active development · current release line: `0.1.x` · Electron is the only desktop product surface. Capability claims below describe this project snapshot; unfinished ideas remain in the [future feature backlog](docs/FUTURE_FEATURES.md). See the [Skai Desktop project site](https://wowlolcoolman.github.io/skai-desktop/) for the public overview and documentation index.
+> **Status:** active development · current release line: `0.1.x` · Electron is the only desktop product surface. Skai Desktop's original source and documentation are released under the [MIT License](LICENSE); third-party components and model artifacts retain their own terms. Capability claims below describe this project snapshot; unfinished ideas remain in the [future feature backlog](docs/FUTURE_FEATURES.md). See the [Skai Desktop project site](https://wowlolcoolman.github.io/skai-desktop/) for the public overview and documentation index.
 
 ## The product boundary
 
@@ -147,4 +147,4 @@ The remaining work is tracked in the [Core Chat backlog](docs/FUTURE_FEATURES.md
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the contributor guide, development checks, and pull request process. The repository is source-available for reference; reuse rights are limited by the [Skai Desktop Source Reference License](LICENSE). Existing snapshots published under MIT remain under their original terms. Third-party components retain their own licenses; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Read the [Code of Conduct](CODE_OF_CONDUCT.md), [Security Policy](SECURITY.md), and [Accessibility statement](ACCESSIBILITY.md) before contributing.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the contributor guide, development checks, and pull request process. Skai Desktop source and documentation are released under the permissive [MIT License](LICENSE). Third-party components, model weights, voice models, and other separately identified material retain their own licenses; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Read the [Code of Conduct](CODE_OF_CONDUCT.md), [Security Policy](SECURITY.md), and [Accessibility statement](ACCESSIBILITY.md) before contributing.
