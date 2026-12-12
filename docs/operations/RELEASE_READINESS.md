@@ -1,8 +1,8 @@
 # Skai Desktop 0.1.6 release readiness
 
-Last audited: 2026-12-03
+Release status checked: 2026-12-10
 
-Target release: **0.1.6**. Status: **candidate preparation; CI and exact Windows/Linux 0.1.6 artifact acceptance are still required**.
+**v0.1.6 is published as an unsigned testing build.**
 
 ## Ready now
 
@@ -30,6 +30,8 @@ Target release: **0.1.6**. Status: **candidate preparation; CI and exact Windows
 
 ## Hosted evidence
 
+- **Published v0.1.6 packages.** The release was published on 2026-12-06 at 07:11 UTC from tag commit `cae18c0bbed0b618412034721ecebd4ad7a945b9`. The tag run passed exact Windows package startup, accessibility, UI and layout checks, installer upgrade and uninstall, and the in-app update feed and install path. Linux x64 passed exact packaged startup and accessibility under Xvfb, AppImage packaging, and AppImage updater metadata verification. The release includes both updater feeds, checksums, Windows installer lifecycle evidence, and an unsigned-test manifest. [Published release](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) · [Tag run 47620173629](https://github.com/WowLolCoolMan/skai-desktop/actions/runs/47620173629)
+- **Later main CI.** The four follow-up Chat and UI commits passed Electron replacement CI at `88dd2e761a0695070fddfdf10b21e3dc4c7935ad`. That run produced zero artifacts. The published packages remain tied to the tag commit above. [Main run 47668975870](https://github.com/WowLolCoolMan/skai-desktop/actions/runs/47668975870)
 - [Electron replacement CI run 43728065347](https://github.com/WowLolCoolMan/skai-desktop/actions/runs/43728065347) passed the packaged Linux Electron smoke and Windows Electron smoke on 2026-11-15.
 
 ## Documentation site
@@ -39,14 +41,14 @@ returned HTTP 200 on 2026-11-16 and served the updated companion feature card an
 documentation link after commit `21cb70f8` was pushed to `main`. See
 [GitHub Pages setup](GITHUB_PAGES.md).
 
-## Release blockers
+## Open production-readiness gates
 
-1. Code signing is intentionally deferred by the owner until the app is more complete. The published 0.1.5 installers are unsigned testing artifacts; trusted Authenticode and Linux signing keys plus signed-artifact lifecycle validation remain future production work. The configured 0.1.6 testing lane is also unsigned.
+1. Production code signing remains deferred. Trusted Authenticode and Linux signing keys and signed-artifact lifecycle validation are still required for a signed production release.
 2. Add a fail-closed cryptographic signature for update metadata; currently the binary digest is checked against metadata delivered over GitHub HTTPS, while GPG signatures are not checked by the app's updater.
-3. Exercise Linux updates on a supported desktop and validate rollback on the current-source build. The isolated loopback-feed smoke has verified update/install/reopen/rollback against a synthetic 0.1.3 baseline using current updater-enabled code. Separately, the published-feed smoke downloaded, verified, installed, and reopened the public 0.1.4 AppImage from an isolated synthetic baseline while preserving its profile marker. Published v0.1.4 predates in-app rollback; native Linux desktop/compositor behavior remains unverified.
-4. Complete exact-artifact keyboard, accessibility, contrast, Linux compositor, and platform acceptance. Cloud model routing is deliberately outside the product boundary and is not a release blocker.
+3. Verify native Linux desktop updates and rollback for v0.1.6. The earlier isolated loopback-feed smoke exercised update, install, reopen, and rollback against a synthetic 0.1.3 baseline using updater-enabled code. A separate published-feed smoke downloaded, verified, installed, and reopened the public 0.1.4 AppImage from an isolated synthetic baseline while preserving its profile marker. Published v0.1.4 predates in-app rollback.
+4. Complete the remaining live exact-artifact keyboard, assistive technology, contrast, native Linux compositor, and platform checks. Cloud model routing remains outside the product boundary.
 
-The published v0.1.5 release is an unsigned testing build. The 0.1.6 candidate is not published; its Windows package, clean-machine lifecycle, Ubuntu AppImage, and Linux exact-artifact gates remain to be run on the final versioned source. Historical 0.1.4 feed and installer evidence does not count as 0.1.6 acceptance. Native Linux desktop/updater acceptance and remaining live platform/accessibility review are open. Production signing and signed updater metadata are deferred hardening work. The packaged Linux voice smoke also found no installed on-device `en-US` speech pack; recognition correctly stayed local and reported unavailable.
+The packaged Linux voice smoke found no installed on-device `en-US` speech pack. Recognition stayed local and reported unavailable.
 
 ## Unverified platforms and integrations
 
