@@ -337,6 +337,10 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
         if (!receivedContent) throw new InvalidOperationException("Ollama closed the stream without returning a response.");
     }
 
+    private static HttpRequestException RedactedChatHttpError(HttpResponseMessage response) =>
+        new($"The local model server returned HTTP {(int)response.StatusCode}. Try again or check the local model service.",
+            null, response.StatusCode);
+
     private static bool TryGetPublicSummary(JsonElement source, out string summary)
     {
         summary = string.Empty;

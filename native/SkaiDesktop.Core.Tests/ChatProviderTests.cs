@@ -399,6 +399,44 @@ internal static class ChatProviderTests
             Check(error.Message.Contains("model server unavailable", StringComparison.Ordinal), "provider HTTP errors include a readable response body");
         }
 
+        const string redactionCredential = "sk-fixture-secret-credential";
+        const string redactionPrompt = "fixture private prompt must stay private";
+        const string redactionBody = "raw provider payload fixture";
+        const string redactionUrl = "https://fixture-user:fixture-password@example.test/path?access_token=fixture-secret";
+        const string redactionReason = "provider reason fixture-secret";
+        var redactionCases = new[]
+        {
+            (Name: "OpenAI-compatible", Settings: new AppSettings { Endpoint = "http://localhost:11434/v1", Model = "fixture", ModelProvider = "OpenAI" }, ExpectedPath: "/v1/chat/completions"),
+            (Name: "Ollama native", Settings: new AppSettings { Endpoint = "http://localhost:11434", Model = "fixture", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 }, ExpectedPath: "/api/chat"),
+        };
+        foreach (var redactionCase in redactionCases)
+        {
+            var redactedProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((request, _) =>
+            {
+                Check(request.RequestUri?.AbsolutePath == redactionCase.ExpectedPath, $"{redactionCase.Name} reaches its expected chat route for redaction coverage");
+                Check(request.Headers.Authorization?.Parameter == redactionCredential, $"{redactionCase.Name} sends the synthetic credential only to the request handler");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway)
+                {
+                    ReasonPhrase = redactionReason,
+                    Content = new StringContent($"{redactionBody}; {redactionPrompt}; {redactionUrl}; {redactionCredential}")
+                });
+            })), includeChatErrorDetails: false);
+            try
+            {
+                await redactedProvider.StreamChatAsync(redactionCase.Settings, [new ChatMessage("user", redactionPrompt)], _ => { }, CancellationToken.None, apiKey: redactionCredential);
+                throw new Exception($"Expected {redactionCase.Name} HTTP errors to be redacted.");
+            }
+            catch (HttpRequestException error)
+            {
+                Check(error.StatusCode == HttpStatusCode.BadGateway, $"{redactionCase.Name} redacted error preserves HTTP status");
+                Check(error.Message.Contains("HTTP 502", StringComparison.Ordinal) && error.Message.Contains("Try again", StringComparison.Ordinal),
+                    $"{redactionCase.Name} redacted error gives the status and a useful generic recovery hint");
+                Check(new[] { redactionCredential, redactionPrompt, redactionBody, redactionUrl, redactionReason }
+                    .All(marker => !error.Message.Contains(marker, StringComparison.Ordinal)),
+                    $"{redactionCase.Name} redacted error excludes credentials, prompt, raw body, reason phrase, and sensitive URL");
+            }
+        }
+
         // Local endpoint check and error messages (moved from the former desktop shell into Core).
         Check(LocalEndpoint.IsLocal("http://localhost:11434/v1") && LocalEndpoint.IsLocal("http://127.0.0.1:1234/v1") && LocalEndpoint.IsLocal("http://[::1]:8080"),
             "loopback and localhost endpoints count as on-device");
