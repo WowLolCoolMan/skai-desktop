@@ -492,6 +492,7 @@ function Toggle({ label, detail, checked, onChange, disabled = false }: { label:
 
 function PetSettings({ props, change }: { props: SettingsProps; change: (key: string, value: string | boolean) => void }) {
   const [character, setCharacter] = useState(props.petCharacter);
+  useEffect(() => { setCharacter(props.petCharacter); }, [props.petCharacter]);
   const [profiles, setProfiles] = useState<PetSpriteProfile[]>([]);
   const [workshopEnabled, setWorkshopEnabled] = useState(() => localStorage.getItem("skai.pet.workshop.enabled") === "true");
   const [profileError, setProfileError] = useState<string | null>(null);

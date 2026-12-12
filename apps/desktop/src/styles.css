@@ -411,6 +411,7 @@ html[data-pet-window="true"], body[data-pet-window="true"], body[data-pet-window
 .pet-window-root.is-entering .pet-window-sprite-walk { animation: pet-window-enter-from-left 1450ms cubic-bezier(.2,.72,.28,1) both; }
 .pet-window-root.is-entering .pet-window-sprite-walk.is-facing-left { animation: pet-window-enter-from-right 1450ms cubic-bezier(.2,.72,.28,1) both; }
 .pet-window-sprite.is-paused { animation-play-state: paused; }
+.pet-window-asset-fallback { position: absolute; inset: 0; display: grid; place-items: center; width: 92px; height: 92px; margin: auto; border: 1px solid var(--skai-art-pet-bubble-1); border-radius: 50%; color: var(--skai-art-pet-bubble-2); background: var(--skai-art-pet-bubble-3); box-shadow: 0 8px 22px var(--skai-art-pet-bubble-4); font-size: var(--skai-text-6xl); }
 .pet-window-sprite.is-under-blink { visibility: hidden; }
 .pet-window-blink-sprite { position: absolute; inset: 0; z-index: 3; width: 128px; height: 128px; background-position: 0 0; background-repeat: no-repeat; image-rendering: auto; filter: drop-shadow(0 8px 9px var(--skai-art-pet-blink-1)); pointer-events: none; -webkit-app-region: no-drag; animation: pet-window-blink-strip var(--pet-blink-duration, 280ms) steps(var(--pet-blink-steps, 3), end) both; }
 .pet-window-blink-sprite.is-facing-left { transform: scaleX(-1); }

@@ -127,10 +127,10 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [density, setDensity] = useState(() => localStorage.getItem("skai.density") ?? "comfortable");
   const [backdrop, setBackdrop] = useState(() => localStorage.getItem("skai.backdrop") ?? "none");
   const [reduceMotion, setReduceMotion] = useState(() => readStoredBoolean("skai.reduceMotion", false));
-  const [petVisible, setPetVisible] = useState(localStorage.getItem("skai.pet.visible") !== "false");
+  const [petVisible, setPetVisible] = useState(() => readPetVisibilityPreference(localStorage));
   const [petWander, setPetWander] = useState(localStorage.getItem("skai.pet.wander") !== "false");
   const [petInteractionDemo, setPetInteractionDemo] = useState(readPetInteractionDemoPreference);
-  const [petCharacter] = useState(() => { const saved = localStorage.getItem("skai.pet.character"); return saved && (["percy", "byte", "ember", "blaze", "nova", "rocky", "sprout"].includes(saved) || saved.startsWith("custom:")) ? saved : "percy"; });
+  const [petCharacter, setPetCharacter] = useState(() => readPetCharacterPreference(localStorage));
   const [petSpriteDataUrl, setPetSpriteDataUrl] = useState(() => localStorage.getItem("skai.pet.sprite") ?? "");
   const [developerMode, setDeveloperMode] = useState(false);
   const [memoryInjectionEnabled, setMemoryInjectionEnabled] = useState(false);
@@ -267,15 +267,26 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   useEffect(() => { localStorage.setItem("skai.pet.wander", String(petWander)); }, [petWander]);
   useEffect(() => { localStorage.setItem("skai.pet.interactionDemo", String(petInteractionDemo)); }, [petInteractionDemo]);
   useEffect(() => { localStorage.setItem("skai.pet.character", petCharacter); }, [petCharacter]);
+  useEffect(() => {
+    const syncPetCharacter = (event: StorageEvent) => {
+      syncPetCharacterPreference(event, setPetCharacter);
+    };
+    window.addEventListener("storage", syncPetCharacter);
+    return () => window.removeEventListener("storage", syncPetCharacter);
+  }, []);
   useEffect(() => { if (petSpriteDataUrl.length <= 7_000_000) localStorage.setItem("skai.pet.sprite", petSpriteDataUrl); }, [petSpriteDataUrl]);
   useEffect(() => {
     const pet = window.skaiAgent?.pet;
     if (!pet) return;
     pet.setVisible(petVisible);
-    pet.setMotion({ wander: petWander, reduceMotion, interactionDemo: petInteractionDemo });
     const removeVisibility = pet.onVisibilityChange(setPetVisible);
     return removeVisibility;
-  }, [petVisible, petWander, petInteractionDemo, reduceMotion]);
+  }, []);
+  useEffect(() => {
+    const pet = window.skaiAgent?.pet;
+    if (!pet) return;
+    pet.setMotion({ wander: petWander, reduceMotion, interactionDemo: petInteractionDemo });
+  }, [petWander, petInteractionDemo, reduceMotion]);
   useEffect(() => { window.skaiAgent?.pet?.setState(taskBusy ? "coding" : chat.busy ? "thinking" : "idle"); }, [taskBusy, chat.busy]);
   useEffect(() => {
     const dispatchShortcut = (event: KeyboardEvent) => {

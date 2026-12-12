@@ -19,4 +19,10 @@ function createPetStateStore({ app, fs, fsSync, path }) {
   return { read, write };
 }
 
-module.exports = { createPetStateStore };
+function shouldShowPetOnStartup(state) {
+  // Pets are optional. An unset preference is an opt-out until the user enables
+  // the companion; an explicit saved choice is retained across restarts.
+  return Boolean(state && typeof state === "object" && state.visible === true);
+}
+
+module.exports = { createPetStateStore, shouldShowPetOnStartup };

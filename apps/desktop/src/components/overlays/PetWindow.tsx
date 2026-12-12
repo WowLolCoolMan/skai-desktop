@@ -4,6 +4,8 @@ import { defaultPetBehavior, getPetSpriteProfile, normalizePetBehavior, petPrefe
 import { PetSpriteCanvas } from "../../features/pets/engine/PetSpriteCanvas";
 import { loadMotionPet, motionAnimationClip, type MotionPetManifest } from "../../features/pets/engine/motionPets";
 import { PetMotionCanvas } from "../../features/pets/engine/PetMotionCanvas";
+import { shouldPausePetAnimation, subscribeToPageVisibility, subscribeToSystemReducedMotion } from "../../features/pets/petPreferences";
+import { isCurrentPetAssetGeneration } from "../../features/pets/petAssetLifecycle";
 
 type PetPose = "idle" | "walk" | "thinking" | "coding" | "coding_malicious" | "stuck" | "success" | "error" | "needs-attention" | "angry" | "pounce" | "fire-breath" | "celebrate" | "curious-scan" | "ember-curl" | "star-orbit" | "rock-roll" | "sprout-stretch";
 type BuiltinPose = "idle" | "walk" | "thinking" | "coding" | "coding_malicious" | "stuck" | "success" | "error";
@@ -120,16 +122,26 @@ export function PetWindow() {
   const [bubble, setBubble] = useState<string | null>(null);
   const [bubbleKind, setBubbleKind] = useState<PetCompletionEvent["kind"]>("success");
   const [motion, setMotion] = useState<PetMotionSettings>({ wander: true, reduceMotion: false, interactionDemo: false });
+  const [osReduceMotion, setOsReduceMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [activity, setActivity] = useState<PetActivity>({ state: "idle", facing: 1 });
   const [entering, setEntering] = useState(false);
   const [character, setCharacter] = useState(readPetCharacter);
+  const [failedSpriteAssets, setFailedSpriteAssets] = useState<string[]>([]);
   const [customProfile, setCustomProfile] = useState<PetSpriteProfile | null>(null);
   const [motionManifest, setMotionManifest] = useState<MotionPetManifest | null>(null);
+  const [motionManifestCharacter, setMotionManifestCharacter] = useState<string | null>(null);
   const [draggingState, setDraggingState] = useState(false);
   const [blinking, setBlinking] = useState(false);
   const [blinkDuration, setBlinkDuration] = useState(() => readPetBlinkDuration(readPetCharacter()));
   const [pageVisible, setPageVisible] = useState(() => !document.hidden);
   const dragging = useRef(false);
+  const characterRef = useRef(character);
+  const characterGenerationRef = useRef(0);
+  if (characterRef.current !== character) {
+    characterRef.current = character;
+    characterGenerationRef.current += 1;
+  }
+  const assetGeneration = characterGenerationRef.current;
   const motionRef = useRef(motion);
   const bubbleTimer = useRef<number | undefined>(undefined);
   const poseTimer = useRef<number | undefined>(undefined);
@@ -140,17 +152,36 @@ export function PetWindow() {
   }, [motion]);
 
   useEffect(() => {
-    const updateVisibility = () => setPageVisible(!document.hidden);
-    document.addEventListener("visibilitychange", updateVisibility);
-    return () => document.removeEventListener("visibilitychange", updateVisibility);
+    return subscribeToPageVisibility(document, setPageVisible);
+  }, []);
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    return subscribeToSystemReducedMotion(preference, setOsReduceMotion);
   }, []);
 
   useEffect(() => {
     let active = true;
-    if (character.startsWith("custom:")) { setMotionManifest(null); return () => { active = false; }; }
-    void loadMotionPet(character).then((manifest) => { if (active) setMotionManifest(manifest); }).catch(() => { if (active) setMotionManifest(null); });
+    setMotionManifest(null);
+    setMotionManifestCharacter(null);
+    if (character.startsWith("custom:")) return () => { active = false; };
+    void loadMotionPet(character).then((manifest) => {
+      if (active && isCurrentPetAssetGeneration(assetGeneration, characterGenerationRef.current)) {
+        setMotionManifest(manifest);
+        setMotionManifestCharacter(character);
+      }
+    }).catch(() => {
+      if (active && isCurrentPetAssetGeneration(assetGeneration, characterGenerationRef.current)) {
+        setMotionManifest(null);
+        setMotionManifestCharacter(character);
+      }
+    });
     return () => { active = false; };
   }, [character]);
+
+  useEffect(() => { setFailedSpriteAssets([]); }, [character]);
+
+  useEffect(() => { setFailedSpriteAssets([]); }, [character]);
 
   useEffect(() => {
     let active = true;
@@ -244,7 +275,8 @@ export function PetWindow() {
   const motionAnimationId = activePose === "walk" ? (activity.facing === -1 ? "running-left" : "running-right") : ({ idle: "idle", thinking: "review", coding: "running", coding_malicious: "malicious", stuck: "waiting", success: "jumping", error: "failed", "needs-attention": "failed", angry: "idle", pounce: "pounce", "fire-breath": "fire-breath", celebrate: "jumping", "curious-scan": "review", "ember-curl": "idle", "star-orbit": "idle", "rock-roll": "running", "sprout-stretch": "idle" } as Record<PetPose, string>)[activePose];
   // A companion with its own animation for a signature move (Ember's "ember-curl" and "curious-scan")
   // plays it instead of the generic stand-in.
-  const motionClip = motionManifest ? (activePose !== "walk" && motionManifest.animations[activePose] ? motionAnimationClip(motionManifest, activePose) : null) ?? motionAnimationClip(motionManifest, motionAnimationId) : null;
+  const activeMotionManifest = motionManifestCharacter === character ? motionManifest : null;
+  const motionClip = activeMotionManifest ? (activePose !== "walk" && activeMotionManifest.animations[activePose] ? motionAnimationClip(activeMotionManifest, activePose) : null) ?? motionAnimationClip(activeMotionManifest, motionAnimationId) : null;
   const animationId = animationByPose[activePose];
   const customStrip = customProfile?.strips[animationId];
   const builtinPose = BUILTIN_POSE_BY_ACTIVITY[activePose];
@@ -252,13 +284,19 @@ export function PetWindow() {
   // companion's artwork. Reuse that profile's idle strip instead and keep its
   // identity stable while the missing state is being displayed.
   const resolvedCustomStrip = customStrip ?? customProfile?.strips.idle;
-  const animationPaused = motion.reduceMotion;
+  const animationPaused = shouldPausePetAnimation(motion.reduceMotion, osReduceMotion, pageVisible);
   const usesBlazeFireBreathStrip = character === "blaze" && activePose === "fire-breath" && !resolvedCustomStrip && !motionClip;
   const sheet = usesBlazeFireBreathStrip ? BLAZE_FIRE_BREATH_STRIP : resolvedCustomStrip?.dataUrl ?? (BUILTIN_STRIPS[character] ?? BUILTIN_STRIPS.percy)[builtinPose];
+  const spriteAssetKey = `${assetGeneration}:${character}:${motionClip?.url ?? sheet}`;
+  const spriteAssetFailed = failedSpriteAssets.includes(spriteAssetKey);
+  const reportSpriteAssetFailure = () => {
+    if (!isCurrentPetAssetGeneration(assetGeneration, characterGenerationRef.current)) return;
+    setFailedSpriteAssets((current) => current.includes(spriteAssetKey) ? current : [...current, spriteAssetKey]);
+  };
   // Fit custom frames inside the companion canvas. A wide uploaded sprite should
   // never expand the always-on-top window across the desktop.
-  const sourceFrameWidth = motionManifest?.geometry.width ?? (resolvedCustomStrip?.frameWidth ?? 256);
-  const sourceFrameHeight = motionManifest?.geometry.height ?? (resolvedCustomStrip?.frameHeight ?? 256);
+  const sourceFrameWidth = activeMotionManifest?.geometry.width ?? (resolvedCustomStrip?.frameWidth ?? 256);
+  const sourceFrameHeight = activeMotionManifest?.geometry.height ?? (resolvedCustomStrip?.frameHeight ?? 256);
   const frameScale = Math.min(128 / sourceFrameWidth, 128 / sourceFrameHeight);
   const frameWidth = sourceFrameWidth * frameScale;
   const frameHeight = sourceFrameHeight * frameScale;
@@ -268,9 +306,9 @@ export function PetWindow() {
   const spriteFps = resolvedCustomStrip?.fps ?? (activePose === "walk" ? 16 : 13);
   const spriteLoops = resolvedCustomStrip?.loop ?? !["success", "error", "needs-attention", "pounce", "fire-breath", "celebrate"].includes(activePose);
   const spriteStyle = { width: `${frameWidth}px`, height: `${frameHeight}px`, "--pet-facing": activity.facing } as CSSProperties;
-  const spritePlaybackKey = `${activePose}:${activePose === pose ? poseGeneration : activity.generation ?? 0}`;
+  const spritePlaybackKey = `${character}:${activePose}:${activePose === pose ? poseGeneration : activity.generation ?? 0}`;
   const stillPose = !["walk", "success", "error", "needs-attention", "angry", "pounce", "fire-breath", "celebrate", "curious-scan", "ember-curl", "star-orbit", "rock-roll", "sprout-stretch"].includes(activePose);
-  const blinkSheet = motionManifest || ["ember", "percy", "byte", "blaze", "nova", "rocky", "sprout"].includes(character) ? undefined : customProfile?.blink?.dataUrl ?? BUILTIN_BLINK_STRIPS[character];
+  const blinkSheet = activeMotionManifest || ["ember", "percy", "byte", "blaze", "nova", "rocky", "sprout"].includes(character) ? undefined : customProfile?.blink?.dataUrl ?? BUILTIN_BLINK_STRIPS[character];
   const blinkStrip = customProfile?.blink;
   const genericBlinkFallback = Boolean(customProfile && !blinkStrip);
   const blinkFrameCount = blinkStrip?.frameCount ?? (blinkSheet ? 11 : 0);
@@ -352,7 +390,7 @@ export function PetWindow() {
     {activePose === "celebrate" && character === "percy" && <span className="pet-window-celebration" aria-hidden="true"><i>✦</i><i>✧</i><i>✦</i></span>}
     {stillPose && <span className={`pet-window-idle-life${activity.facing === -1 ? " is-facing-left" : ""}`} aria-hidden="true" />}
     <div className="pet-window-art" style={{ width: `${frameWidth}px`, height: `${frameHeight}px` }}>
-      {motionClip ? <PetMotionCanvas clip={motionClip} playbackKey={spritePlaybackKey} paused={animationPaused || !pageVisible} pixelWidth={sourceFrameWidth} pixelHeight={sourceFrameHeight} className={`pet-window-sprite pet-window-motion-sprite-${activePose}${animationPaused ? " is-paused" : ""}${activity.facing === -1 ? " is-facing-left" : ""}`} style={spriteStyle} label={`Animated ${companionName} companion`} {...dragHandlers} /> : <PetSpriteCanvas clip={{ imageUrl: sheet, frameCount, columns: spriteColumns, rows: spriteRows, fps: spriteFps, loop: spriteLoops }} playbackKey={spritePlaybackKey} paused={animationPaused || !pageVisible} pixelWidth={sourceFrameWidth} pixelHeight={sourceFrameHeight} className={`pet-window-sprite pet-window-sprite-${activePose}${animationPaused ? " is-paused" : ""}${blinking ? " is-under-blink" : ""}${activity.facing === -1 ? " is-facing-left" : ""}`} style={spriteStyle} label={`Animated ${companionName} companion`} onAnimationEnd={(event) => { if (event.animationName.startsWith("pet-window-enter-")) setEntering(false); }} {...dragHandlers} />}
+      {spriteAssetFailed ? <div className="pet-window-asset-fallback" role="img" aria-label={`${companionName} sprite unavailable`}><span aria-hidden="true">🐾</span></div> : motionClip ? <PetMotionCanvas clip={motionClip} playbackKey={spritePlaybackKey} paused={animationPaused} pixelWidth={sourceFrameWidth} pixelHeight={sourceFrameHeight} className={`pet-window-sprite pet-window-motion-sprite-${activePose}${animationPaused ? " is-paused" : ""}${activity.facing === -1 ? " is-facing-left" : ""}`} style={spriteStyle} label={`Animated ${companionName} companion`} onError={() => { if (isCurrentPetAssetGeneration(assetGeneration, characterGenerationRef.current)) setMotionManifest(null); }} {...dragHandlers} /> : <PetSpriteCanvas clip={{ imageUrl: sheet, frameCount, columns: spriteColumns, rows: spriteRows, fps: spriteFps, loop: spriteLoops }} playbackKey={spritePlaybackKey} paused={animationPaused} pixelWidth={sourceFrameWidth} pixelHeight={sourceFrameHeight} className={`pet-window-sprite pet-window-sprite-${activePose}${animationPaused ? " is-paused" : ""}${blinking ? " is-under-blink" : ""}${activity.facing === -1 ? " is-facing-left" : ""}`} style={spriteStyle} label={`Animated ${companionName} companion`} onError={reportSpriteAssetFailure} onAnimationEnd={(event) => { if (event.animationName.startsWith("pet-window-enter-")) setEntering(false); }} {...dragHandlers} />}
       {blinking && blinkStyle && <div className={`pet-window-blink-sprite${activity.facing === -1 ? " is-facing-left" : ""}`} style={blinkStyle} aria-hidden="true" />}
     </div>
     {blinking && genericBlinkFallback && <div className={`pet-window-generic-blink${activity.facing === -1 ? " is-facing-left" : ""}`} style={{ "--pet-blink-duration": `${blinkDuration}ms` } as CSSProperties} aria-hidden="true" />}

@@ -11,7 +11,13 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const motionRoot = path.join(root, "assets", "pets", "motion");
 const petWindow = fs.readFileSync(path.join(root, "apps", "desktop", "src", "components", "overlays", "PetWindow.tsx"), "utf8");
+const petPreferences = fs.readFileSync(path.join(root, "apps", "desktop", "src", "features", "pets", "petPreferences.ts"), "utf8");
 const mainSource = fs.readFileSync(path.join(root, "apps", "desktop", "electron", "main.cjs"), "utf8");
+
+assert.match(petWindow, /matchMedia\(["']\(prefers-reduced-motion: reduce\)["']\)/, "the pet window observes the operating system reduced-motion preference");
+assert.match(petPreferences, /addEventListener\(["']change["']/, "the pet window responds when the operating system motion preference changes");
+assert.match(petWindow, /subscribeToPageVisibility\(document, setPageVisible\)/, "the pet renderer pauses while its document is hidden");
+assert.match(petWindow, /shouldPausePetAnimation\(motion\.reduceMotion, osReduceMotion, pageVisible\)/, "system, app and page visibility preferences pause sprite playback");
 
 /** Width and height of a WebP image (VP8X, VP8L, or lossy VP8). */
 function webpSize(file) {
