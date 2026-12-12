@@ -296,12 +296,14 @@ public sealed class AgentTaskArtifactStore
     }
 
     /// <summary>Claims one ready queued task for a future executor; this method performs no external work.</summary>
-    public AgentTaskArtifact? TryClaimReady(DateTimeOffset? now = null)
+    public AgentTaskArtifact? TryClaimReady(DateTimeOffset? now = null, string queuePolicy = "fifo")
     {
         var tasks = Load().ToList();
         var current = now ?? DateTimeOffset.UtcNow;
-        var task = tasks.Where(item => IsReady(item, tasks))
-            .OrderBy(item => item.CreatedAtUtc).FirstOrDefault();
+        var ready = tasks.Where(item => IsReady(item, tasks));
+        var task = queuePolicy.Equals("oldest-project-first", StringComparison.OrdinalIgnoreCase)
+            ? ready.OrderBy(item => item.ProjectId is null ? 1 : 0).ThenBy(item => item.CreatedAtUtc).FirstOrDefault()
+            : ready.OrderBy(item => item.CreatedAtUtc).FirstOrDefault();
         if (task is null) return null;
         return Claim(tasks, task, current);
     }
@@ -327,6 +329,7 @@ public sealed class AgentTaskArtifactStore
     {
         task.Status = AgentTaskStatuses.Running;
         task.CapacityWaitReason = null;
+        task.ExecutionStartedAtUtc ??= now;
         task.UpdatedAtUtc = now;
         Save(tasks);
         return Copy(task);
@@ -365,7 +368,8 @@ public sealed class AgentTaskArtifactStore
         if (string.IsNullOrWhiteSpace(task.ResultSummary)) throw new InvalidOperationException("Verification failed because the task returned no result.");
         if (task.ArtifactLabels.Count == 0) throw new InvalidOperationException("Verification failed because the task returned no artifact record.");
         task.Status = AgentTaskStatuses.Completed;
-        task.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        task.ExecutionCompletedAtUtc ??= DateTimeOffset.UtcNow;
+        task.UpdatedAtUtc = task.ExecutionCompletedAtUtc.Value;
         Save(tasks);
         return Copy(task);
         }
@@ -452,7 +456,8 @@ public sealed class AgentTaskArtifactStore
         task.Status = status;
         task.ResultSummary = Normalize(resultSummary, MaxResultCharacters, "task result");
         task.ArtifactLabels = NormalizeLabels(artifactLabels);
-        task.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        task.ExecutionCompletedAtUtc ??= DateTimeOffset.UtcNow;
+        task.UpdatedAtUtc = task.ExecutionCompletedAtUtc.Value;
         Save(tasks);
         return Copy(task);
         }
@@ -608,6 +613,8 @@ public sealed class AgentTaskArtifactStore
         WorktreeBranch = source.WorktreeBranch,
         WorktreeRepositoryRoot = source.WorktreeRepositoryRoot,
         CreatedAtUtc = source.CreatedAtUtc,
+        ExecutionStartedAtUtc = source.ExecutionStartedAtUtc,
+        ExecutionCompletedAtUtc = source.ExecutionCompletedAtUtc,
         UpdatedAtUtc = source.UpdatedAtUtc
     };
 }

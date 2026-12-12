@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { DesktopTask } from "../../../shared/contracts";
 import type { Route } from "../../app/types";
 import { Button } from "../../components/ui/Primitives";
+import { formatTaskCompletion, formatTaskElapsed } from "../usage/taskTiming";
 import "./ChatThreadActivity.css";
 
 type ChatThreadActivityProps = {
@@ -69,7 +70,7 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
   };
 
   const renderTask = (task: DesktopTask) => <article className={`thread-run-card thread-run-${task.status}`} key={task.id}>
-    <div className="thread-run-heading"><strong>{task.title}</strong><span>{task.status.replaceAll("_", " ")}</span></div>
+    <div className="thread-run-heading"><strong>{task.title}</strong><span>{task.status.replaceAll("_", " ")}{formatTaskElapsed(task) ? ` · ${formatTaskElapsed(task)}` : ""}{formatTaskCompletion(task) ? ` · ${formatTaskCompletion(task)}` : ""}</span></div>
     <div className="thread-run-correlation"><span>Run ID</span><button type="button" title={`Copy correlation ID ${task.id}`} aria-label={`Copy correlation ID ${task.id}`} onClick={() => void copyCorrelationId(task.id)}>{copiedCorrelationId === task.id ? "Copied" : task.id.slice(0, 16)}</button></div>
     {task.resultSummary && <p>{task.resultSummary}</p>}
     {(task.status === "failed" || task.status === "blocked") && <section className="thread-run-failure" aria-label="Failure recovery guidance"><strong>{task.status === "blocked" ? "Blocked safely" : "Run failed"}</strong><dl><div><dt>Cause</dt><dd>{task.capacityWaitReason || task.resultSummary || "The local runtime did not provide a cause."}</dd></div><div><dt>Scope</dt><dd>{task.changedFiles?.length ? `${task.changedFiles.length} file${task.changedFiles.length === 1 ? "" : "s"} may have changed` : task.environment === "worktree" ? "Isolated worktree · no project files expected" : "No changed files recorded"}</dd></div><div><dt>Retry</dt><dd>{task.status === "blocked" ? "Retry only after resolving the blocker or adding user input." : task.verificationEvidence ? "Retry from the last verified boundary; review the check output first." : "Review the local result before retrying."}</dd></div></dl></section>}

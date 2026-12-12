@@ -462,12 +462,14 @@ async function run() {
   const plannedTask = tasks.result?.find(task => task.id === planned.result.id);
   const approvalListed = tasks.result?.find(task => task.id === approvalTask.result.id);
   if (!tasks.ok || plannedTask?.title !== "Protocol smoke task" || plannedTask.instruction !== "Review the local task workflow." || plannedTask.responseMode !== "security" || !Array.isArray(plannedTask.artifactLabels) || approvalListed?.requiresApproval !== true) throw new Error("tasks.list did not preserve the task review metadata.");
+  if (plannedTask.timingBasis !== "planned" || !Number.isFinite(plannedTask.elapsedMilliseconds) || plannedTask.elapsedMilliseconds < 0) throw new Error("tasks.list did not expose bounded planned timing before execution.");
   const queued = await request("tasks.queue", { id: planned.result.id });
   if (!queued.ok || queued.result?.status !== "queued") throw new Error("tasks.queue did not queue the local task.");
   const isolatedModelSettings = await request("settings.save", { endpoint: "http://127.0.0.1:1/v1", model: "protocol-smoke-model", provider: "Local API" });
   if (!isolatedModelSettings.ok) throw new Error("settings.save could not prepare the isolated task execution endpoint.");
   const execution = await request("tasks.execute", { id: planned.result.id });
   if (!execution.ok || execution.result?.id !== planned.result.id || !["running", "queued", "failed"].includes(execution.result?.status)) throw new Error(`tasks.execute did not start a background local execution: ${JSON.stringify(execution)}`);
+  if (execution.result?.status === "running" && execution.result?.timingBasis !== "execution") throw new Error("tasks.execute did not report execution-based timing after claim.");
   let terminalTask = null;
   for (let attempt = 0; attempt < 300; attempt += 1) {
     await new Promise(resolve => setTimeout(resolve, 100));
@@ -477,6 +479,8 @@ async function run() {
     if (terminalTask && ["completed", "failed", "cancelled", "blocked"].includes(terminalTask.status)) break;
   }
   if (!terminalTask || terminalTask.status !== "failed" || !terminalTask.resultSummary) throw new Error(`tasks.execute did not persist a terminal local-model failure: ${JSON.stringify(terminalTask)}`);
+  if (terminalTask.timingBasis !== "execution" || !Number.isFinite(terminalTask.elapsedMilliseconds) || terminalTask.elapsedMilliseconds < 0) throw new Error("tasks.list did not preserve bounded execution timing for the terminal task.");
+  console.log(`Task timing smoke passed: planned=${plannedTask.timingBasis}, terminal=${terminalTask.timingBasis}, elapsedNonNegative=true.`);
   let queueRequests = 0;
   let activeQueueRequests = 0;
   let maxActiveQueueRequests = 0;

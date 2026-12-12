@@ -1,5 +1,5 @@
 import type { CodingPanePage, CodingPanePanel, CodingPanePreset } from "./useCodingPaneWorkspace";
-import { codingPanePageTitle } from "./useCodingPaneWorkspace";
+import { canRestoreCodingSplit, codingPanePageTitle } from "./useCodingPaneWorkspace";
 import { OverflowMenu } from "../../components/ui/OverflowMenu";
 import { NavIcon } from "../../components/ui/NavIcon";
 
@@ -9,11 +9,13 @@ type CodingPaneTabsProps = {
   changeCount: number;
   contextLabel: string;
   isSplitOpen: boolean;
+  activePreset?: CodingPanePreset | null;
   onSelect: (page: CodingPanePage) => void;
   onClose: (pageId: string) => void;
   onReorder: (sourceId: string, targetId: string) => void;
   onOpenPanel: (panel: CodingPanePanel, filePath?: string) => void;
   onApplyPreset: (preset: CodingPanePreset) => void;
+  onRestoreSplit: () => void;
   onCloseSplit: () => void;
 };
 
@@ -36,12 +38,12 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
     { label: "Scratchpad", onSelect: () => onOpenPanel("scratchpad") },
     { label: "Preview", onSelect: () => onOpenPanel("preview") },
   ];
-  const presets = [
-    { label: "Single pane", onSelect: () => onApplyPreset("single") },
-    { label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
-    { label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
-    { label: "Review changes", onSelect: () => onApplyPreset("review") },
-    { label: "Research notes", onSelect: () => onApplyPreset("research") },
+  const presets: Array<{ id: CodingPanePreset; label: string; onSelect: () => void }> = [
+    { id: "single", label: "Single pane", onSelect: () => onApplyPreset("single") },
+    { id: "chat-files", label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
+    { id: "chat-terminal", label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
+    { id: "review", label: "Review changes", onSelect: () => onApplyPreset("review") },
+    { id: "research", label: "Research notes", onSelect: () => onApplyPreset("research") },
   ];
 
   if (!isSplitOpen) {

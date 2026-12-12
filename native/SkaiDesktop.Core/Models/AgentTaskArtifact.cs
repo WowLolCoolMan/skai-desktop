@@ -45,5 +45,7 @@ public sealed class AgentTaskArtifact
     public string? WorktreeBranch { get; set; }
     public string? WorktreeRepositoryRoot { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ExecutionStartedAtUtc { get; set; }
+    public DateTimeOffset? ExecutionCompletedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }

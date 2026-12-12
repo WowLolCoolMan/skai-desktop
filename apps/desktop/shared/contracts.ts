@@ -59,7 +59,10 @@ export type LocalCapacitySnapshot = {
     effectiveAvailableRamBytes?: number | null;
     effectiveAvailableGpuBytes?: number | null;
     estimateBasis?: string;
-    queuePolicy?: string;
+    queuePolicy?: "fifo" | "oldest-project-first" | string;
+    observedPeakConcurrency?: number | null;
+    observedPeakAtUtc?: string | null;
+    observedPeakStatus?: "recent" | "historical" | "unknown";
   };
   runtime?: {
     loadedModelsKnown: boolean;
@@ -256,6 +259,9 @@ export type DesktopTask = {
   resultSummary?: string | null;
   artifactLabels?: string[];
   requiresApproval?: boolean;
+  elapsedMilliseconds?: number;
+  completionMilliseconds?: number | null;
+  timingBasis?: "execution" | "planned";
   activity?: Array<{ sequence: number; type: string; actor: string; timestamp: string; payload: Record<string, string> }>;
   verificationEvidence?: {
     checkId: string;

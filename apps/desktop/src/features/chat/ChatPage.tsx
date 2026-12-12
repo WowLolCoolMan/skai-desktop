@@ -17,6 +17,7 @@ import { useChatDraft } from "./useChatDraft";
 import { ChatCapacityPopover } from "./ChatCapacityPopover";
 import { ChatCollaboration } from "./ChatCollaboration";
 import { isAirLlmModelId, isAirLlmProvider, isLocalEndpoint } from "../../services/localOnly";
+import { inferImageIntent } from "./imageIntent";
 
 const SKAI_WOLF_ICON = new URL("../../../../../assets/branding/skaiwolficon.png", import.meta.url).href;
 type ChatPageProps = {
@@ -55,6 +56,7 @@ type ChatPageProps = {
   onSetAttachments: (attachments: ChatAttachment[]) => void;
   onModelChange: (model: Model) => void;
   onNavigate: (route: Route) => void;
+  onImageIntent: (prompt: string) => void;
   onTaskAction: (id: string, operation: "cancel" | "retry") => void;
   onOpenFile: (path: string) => void;
   onExport: () => void;
@@ -329,6 +331,13 @@ export function ChatPage({ workspaceTabId, capacity, provider, model, responseMo
       return;
     }
     else if (smartPromptRewritingEnabled && text) {
+      // Visual creation requests must preserve the image handoff. Do not send
+      // them through a text rewrite model, which could turn an artifact request
+      // into an ordinary prose answer.
+      if (imageIntent.intent === "image") {
+        onImageIntent(text);
+        return;
+      }
       setRewriteBusy(true);
       void onRewritePrompt(text).then((candidate) => {
         if (!candidate) return;

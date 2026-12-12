@@ -78,11 +78,18 @@ export default function App() {
       media: { route: "images", sidebarOpen: false, sidebarWidth: 276 },
     };
     const layout = layouts[preset];
+    localStorage.setItem("skai.layoutPreset", preset);
     workspace.resizeSidebar(layout.sidebarWidth);
     setDesktopSidebarOpen(layout.sidebarOpen);
     setMobileSidebarOpen(false);
     workspace.onNavigate(layout.route);
   }, [workspace.onNavigate, workspace.resizeSidebar]);
+  useEffect(() => {
+    const saved = localStorage.getItem("skai.layoutPreset");
+    if (saved !== "chat" && saved !== "coding" && saved !== "review" && saved !== "research" && saved !== "media") return;
+    const frame = window.requestAnimationFrame(() => applyLayoutPreset(saved));
+    return () => window.cancelAnimationFrame(frame);
+  }, [applyLayoutPreset]);
   useEffect(() => {
     const toggleWithShortcut = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "s") return;

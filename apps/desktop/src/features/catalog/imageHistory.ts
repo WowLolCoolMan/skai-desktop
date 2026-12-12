@@ -5,7 +5,7 @@ export type ImageHistoryEntry = {
   createdAt: string;
   provider: "comfyui" | "diffusers";
   prompt: string;
-  mediaType?: "image" | "video" | "audio";
+  mediaType?: "image" | "video" | "audio" | "model";
   model?: string;
   seed?: number;
   width?: number;

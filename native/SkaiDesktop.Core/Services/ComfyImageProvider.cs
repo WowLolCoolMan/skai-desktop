@@ -59,10 +59,10 @@ public sealed class ComfyImageProvider(HttpClient? httpClient = null)
     public async Task<IReadOnlyList<ComfyGeneratedImage>> GenerateAsync(string endpoint, string workflowTemplate, string prompt, Action<string>? progress = null, CancellationToken cancellationToken = default, string? sourceImageName = null, byte[]? sourceImage = null, bool modelOutputOnly = false, bool embedPngOutputs = false)
     {
         var root = ValidateEndpoint(endpoint);
-        if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > MaxPromptCharacters)
+        if ((!modelOutputOnly && string.IsNullOrWhiteSpace(prompt)) || prompt.Length > MaxPromptCharacters)
             throw new ArgumentException($"Enter a prompt up to {MaxPromptCharacters:N0} characters.", nameof(prompt));
-        if (string.IsNullOrWhiteSpace(workflowTemplate) || workflowTemplate.Length > MaxWorkflowCharacters || !workflowTemplate.Contains("{{prompt}}", StringComparison.Ordinal))
-            throw new ArgumentException("Add a ComfyUI API workflow up to 1 MB and put {{prompt}} inside its prompt text value.", nameof(workflowTemplate));
+        if (string.IsNullOrWhiteSpace(workflowTemplate) || workflowTemplate.Length > MaxWorkflowCharacters || !modelOutputOnly && !workflowTemplate.Contains("{{prompt}}", StringComparison.Ordinal))
+            throw new ArgumentException(modelOutputOnly ? "Add a ComfyUI API workflow up to 1 MB." : "Add a ComfyUI API workflow up to 1 MB and put {{prompt}} inside its prompt text value.", nameof(workflowTemplate));
 
         if ((sourceImageName is null) != (sourceImage is null)) throw new ArgumentException("The source image name and content must be supplied together.");
         if (sourceImage is not null && !workflowTemplate.Contains("{{image}}", StringComparison.Ordinal))

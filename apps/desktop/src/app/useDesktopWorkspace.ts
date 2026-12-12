@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { beginLocalTransition, measureLocalTransition } from "../features/usage/performanceInstrumentation";
 import { normalizeShortcut, readCommandPreferences } from "../features/commands/preferences";
 import type { AgentResponse, DesktopPersona, DesktopProject, DesktopProjectPreflight, DesktopScheduledTask, DesktopTask, DesktopTaskWorkerDraft, LocalCapacitySnapshot, RuntimeHealth, ScheduledTaskDraft, TaskEnvironment } from "../../shared/contracts";
 import { PRODUCT_DISPLAY_NAME } from "../../shared/productIdentity";
@@ -43,6 +44,21 @@ function findDiscoveredRuntimeForModel(models: Model[], selectedModel: string, s
   return matches.find((entry) => entry.provider === "Ollama") ?? matches[0];
 }
 
+function normalizeLocalModelPerformance(value: unknown): Record<string, { samples: number; estimatedTokensPerSecond: number; timeToFirstTokenMilliseconds: number; averageGenerationMilliseconds?: number | null; lastMeasuredAt: string }> {
+  if (!Array.isArray(value)) return {};
+  return Object.fromEntries(value.slice(0, 128).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Record<string, unknown>;
+    const key = typeof item.key === "string" ? item.key : "";
+    const samples = typeof item.samples === "number" ? item.samples : NaN;
+    const rate = typeof item.estimatedTokensPerSecond === "number" ? item.estimatedTokensPerSecond : NaN;
+    const firstToken = typeof item.timeToFirstTokenMilliseconds === "number" ? item.timeToFirstTokenMilliseconds : NaN;
+    const generation = typeof item.averageGenerationMilliseconds === "number" && Number.isFinite(item.averageGenerationMilliseconds) && item.averageGenerationMilliseconds >= 0 ? item.averageGenerationMilliseconds : undefined;
+    const lastMeasuredAt = typeof item.lastMeasuredAt === "string" ? item.lastMeasuredAt : "";
+    return key && Number.isFinite(samples) && samples >= 1 && Number.isFinite(rate) && rate > 0 && Number.isFinite(firstToken) && firstToken >= 0 && lastMeasuredAt ? [[key, { samples, estimatedTokensPerSecond: rate, timeToFirstTokenMilliseconds: firstToken, ...(generation === undefined ? {} : { averageGenerationMilliseconds: generation }), lastMeasuredAt }]] : [];
+  }));
+}
+
 export function useDesktopWorkspace(): DesktopWorkspace {
   const agent = useMemo(() => createAgentClient((method, params) => {
     const bridge = window.skaiAgent;
@@ -60,6 +76,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [agentMode, setAgentModeState] = useState(readAgentMode);
   const [connection, setConnection] = useState<ConnectionState>("checking");
   const [capacity, setCapacity] = useState<LocalCapacitySnapshot | null>(null);
+  const [benchmarkByKey, setBenchmarkByKey] = useState<Record<string, { samples: number; estimatedTokensPerSecond: number; timeToFirstTokenMilliseconds: number; averageGenerationMilliseconds?: number | null; lastMeasuredAt: string }>>({});
   const [health, setHealth] = useState<RuntimeHealth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [endpoint, setEndpoint] = useState(defaultEndpoint);
@@ -86,6 +103,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [ollamaContextWindowTokens, setOllamaContextWindowTokens] = useState(0);
   const [localRamBudgetBytes, setLocalRamBudgetBytes] = useState(0);
   const [localGpuBudgetBytes, setLocalGpuBudgetBytes] = useState(0);
+  const [taskQueuePolicy, setTaskQueuePolicy] = useState<"fifo" | "oldest-project-first">("fifo");
   const [models, setModels] = useState<Model[]>([]);
   const modelInventoryLoadedRef = useRef(false);
   const modelDiscoveryRequestRef = useRef(0);
@@ -227,6 +245,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   useEffect(() => {
+    const transition = beginLocalTransition(`skai.route.transition:${route}`);
     const mainContent = document.getElementById("main-content");
     const resetScroll = () => {
       if (mainContent instanceof HTMLElement) mainContent.scrollTop = 0;
@@ -236,7 +255,10 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     resetScroll();
     const frame = window.requestAnimationFrame(resetScroll);
     const timer = window.setTimeout(resetScroll, 80);
-    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
+    const settled = window.setTimeout(() => {
+      if (transition) measureLocalTransition(transition.name, transition.startedAt);
+    }, 0);
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); window.clearTimeout(settled); };
   }, [route]);
   useThemeEngine(request, themeMode);
   useEffect(() => { document.title = `${PRODUCT_DISPLAY_NAME} · ${route}`; document.documentElement.dataset.theme = themeMode; document.documentElement.dataset.accent = accentColor; document.documentElement.dataset.density = density; document.documentElement.dataset.backdrop = backdrop; document.documentElement.dataset.reduceMotion = reduceMotion ? "true" : "false"; }, [route, themeMode, accentColor, density, backdrop, reduceMotion]);
@@ -314,7 +336,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     void request("settings.save", { endpoint: nextEndpoint, provider: nextProvider, model }).catch(() => undefined);
     setError(null);
   }, [connection, endpoint, model, models, request]);
-  useEffect(() => { if (connection !== "ready") return; void request("settings.get").then((settingsResponse) => { if (settingsResponse.ok) { const settings = settingsResponse.result as { endpoint?: string; model?: string; provider?: string; comfyEndpoint?: string; imageWorkflow?: string; threeDWorkflow?: string; subagentModel?: string; subagentModelProvider?: string; subagentModelSizeBytes?: number | null; subagentModelContextLength?: number | null; airLlmAutoFallbackEnabled?: boolean; ollamaContextWindowTokens?: number; localRamBudgetBytes?: number; localGpuBudgetBytes?: number; themeMode?: string; accentColor?: string; interfaceDensity?: string; backdropPreset?: string; reduceMotion?: boolean; developerMode?: boolean; memoryInjectionEnabled?: boolean; smartPromptRewritingEnabled?: boolean }; if (settings.endpoint && isLocalEndpoint(settings.endpoint)) setEndpoint(settings.endpoint); else if (settings.endpoint) setError(LOCAL_ENDPOINT_ERROR); if (settings.provider) { const persistedProvider = localProviderOrFallback(settings.provider); setRequestedProvider(persistedProvider); if (settings.model && persistedProvider === "AirLLM") { setRequestedModel(settings.model); setModel(""); } else { setRequestedModel(null); if (settings.model) setModel(settings.model); } setProvider(persistedProvider === "AirLLM" ? "Ollama" : persistedProvider); } else if (settings.model) { setRequestedModel(null); setModel(settings.model); } if (typeof settings.airLlmAutoFallbackEnabled === "boolean") setAirLlmAutoFallbackEnabled(settings.airLlmAutoFallbackEnabled); if (settings.comfyEndpoint && isLocalEndpoint(settings.comfyEndpoint)) { setImageEndpoint(settings.comfyEndpoint); localStorage.setItem("skai.imageEndpoint", settings.comfyEndpoint); } else if (settings.comfyEndpoint) setError(LOCAL_ENDPOINT_ERROR); if (typeof settings.imageWorkflow === "string" && (settings.imageWorkflow.length > 0 || !localStorage.getItem("skai.imageWorkflow"))) { setImageWorkflow(settings.imageWorkflow); localStorage.setItem("skai.imageWorkflow", settings.imageWorkflow); } if (typeof settings.threeDWorkflow === "string" && (settings.threeDWorkflow.length > 0 || !localStorage.getItem("skai.threeDWorkflow"))) { setThreeDWorkflow(settings.threeDWorkflow); localStorage.setItem("skai.threeDWorkflow", settings.threeDWorkflow); } setSubagentModel(settings.subagentModel ?? ""); setSubagentModelProvider(settings.subagentModelProvider ?? ""); setSubagentModelSizeBytes(settings.subagentModelSizeBytes ?? null); setSubagentModelContextLength(settings.subagentModelContextLength ?? null); if ([0, 32768, 131072, 1048576].includes(settings.ollamaContextWindowTokens ?? 0)) setOllamaContextWindowTokens(settings.ollamaContextWindowTokens ?? 0); if (Number.isFinite(settings.localRamBudgetBytes) && (settings.localRamBudgetBytes ?? 0) >= 0) setLocalRamBudgetBytes(settings.localRamBudgetBytes ?? 0); if (Number.isFinite(settings.localGpuBudgetBytes) && (settings.localGpuBudgetBytes ?? 0) >= 0) setLocalGpuBudgetBytes(settings.localGpuBudgetBytes ?? 0); if (settings.themeMode === "light" || settings.themeMode === "dark" || settings.themeMode === "system") setThemeMode(settings.themeMode); if (settings.accentColor) setAccentColor(settings.accentColor); if (settings.interfaceDensity) setDensity(settings.interfaceDensity); if (settings.backdropPreset) setBackdrop(settings.backdropPreset); if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion); if (typeof settings.developerMode === "boolean") setDeveloperMode(settings.developerMode); if (typeof settings.memoryInjectionEnabled === "boolean") setMemoryInjectionEnabled(settings.memoryInjectionEnabled); if (typeof settings.smartPromptRewritingEnabled === "boolean") { setSmartPromptRewritingEnabled(settings.smartPromptRewritingEnabled); localStorage.setItem("skai.smartPromptRewriting", String(settings.smartPromptRewritingEnabled)); } } else setError(settingsResponse.error?.message ?? "Workspace settings could not be loaded."); }).catch(() => setError("Workspace settings could not be loaded.")); }, [connection, request]);
+  useEffect(() => { if (connection !== "ready") return; void request("settings.get").then((settingsResponse) => { if (settingsResponse.ok) { const settings = settingsResponse.result as { endpoint?: string; model?: string; provider?: string; comfyEndpoint?: string; imageWorkflow?: string; threeDWorkflow?: string; subagentModel?: string; subagentModelProvider?: string; subagentModelSizeBytes?: number | null; subagentModelContextLength?: number | null; airLlmAutoFallbackEnabled?: boolean; ollamaContextWindowTokens?: number; localRamBudgetBytes?: number; localGpuBudgetBytes?: number; taskQueuePolicy?: string; themeMode?: string; accentColor?: string; interfaceDensity?: string; backdropPreset?: string; reduceMotion?: boolean; developerMode?: boolean; memoryInjectionEnabled?: boolean; smartPromptRewritingEnabled?: boolean }; if (settings.endpoint && isLocalEndpoint(settings.endpoint)) setEndpoint(settings.endpoint); else if (settings.endpoint) setError(LOCAL_ENDPOINT_ERROR); if (settings.provider) { const persistedProvider = localProviderOrFallback(settings.provider); setRequestedProvider(persistedProvider); if (settings.model && persistedProvider === "AirLLM") { setRequestedModel(settings.model); setModel(""); } else { setRequestedModel(null); if (settings.model) setModel(settings.model); } setProvider(persistedProvider === "AirLLM" ? "Ollama" : persistedProvider); } else if (settings.model) { setRequestedModel(null); setModel(settings.model); } if (typeof settings.airLlmAutoFallbackEnabled === "boolean") setAirLlmAutoFallbackEnabled(settings.airLlmAutoFallbackEnabled); if (settings.comfyEndpoint && isLocalEndpoint(settings.comfyEndpoint)) { setImageEndpoint(settings.comfyEndpoint); localStorage.setItem("skai.imageEndpoint", settings.comfyEndpoint); } else if (settings.comfyEndpoint) setError(LOCAL_ENDPOINT_ERROR); if (typeof settings.imageWorkflow === "string" && (settings.imageWorkflow.length > 0 || !localStorage.getItem("skai.imageWorkflow"))) { setImageWorkflow(settings.imageWorkflow); localStorage.setItem("skai.imageWorkflow", settings.imageWorkflow); } if (typeof settings.threeDWorkflow === "string" && (settings.threeDWorkflow.length > 0 || !localStorage.getItem("skai.threeDWorkflow"))) { setThreeDWorkflow(settings.threeDWorkflow); localStorage.setItem("skai.threeDWorkflow", settings.threeDWorkflow); } setSubagentModel(settings.subagentModel ?? ""); setSubagentModelProvider(settings.subagentModelProvider ?? ""); setSubagentModelSizeBytes(settings.subagentModelSizeBytes ?? null); setSubagentModelContextLength(settings.subagentModelContextLength ?? null); if ([0, 32768, 131072, 1048576].includes(settings.ollamaContextWindowTokens ?? 0)) setOllamaContextWindowTokens(settings.ollamaContextWindowTokens ?? 0); if (Number.isFinite(settings.localRamBudgetBytes) && (settings.localRamBudgetBytes ?? 0) >= 0) setLocalRamBudgetBytes(settings.localRamBudgetBytes ?? 0); if (Number.isFinite(settings.localGpuBudgetBytes) && (settings.localGpuBudgetBytes ?? 0) >= 0) setLocalGpuBudgetBytes(settings.localGpuBudgetBytes ?? 0); if (settings.taskQueuePolicy === "fifo" || settings.taskQueuePolicy === "oldest-project-first") setTaskQueuePolicy(settings.taskQueuePolicy); if (settings.themeMode === "light" || settings.themeMode === "dark" || settings.themeMode === "system") setThemeMode(settings.themeMode); if (settings.accentColor) setAccentColor(settings.accentColor); if (settings.interfaceDensity) setDensity(settings.interfaceDensity); if (settings.backdropPreset) setBackdrop(settings.backdropPreset); if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion); if (typeof settings.developerMode === "boolean") setDeveloperMode(settings.developerMode); if (typeof settings.memoryInjectionEnabled === "boolean") setMemoryInjectionEnabled(settings.memoryInjectionEnabled); if (typeof settings.smartPromptRewritingEnabled === "boolean") { setSmartPromptRewritingEnabled(settings.smartPromptRewritingEnabled); localStorage.setItem("skai.smartPromptRewriting", String(settings.smartPromptRewritingEnabled)); } } else setError(settingsResponse.error?.message ?? "Workspace settings could not be loaded."); }).catch(() => setError("Workspace settings could not be loaded.")); }, [connection, request]);
   useEffect(() => {
     if (connection !== "ready" || requestedProvider !== "AirLLM") return;
     let active = true;
@@ -326,6 +348,14 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     }).catch(() => undefined);
     return () => { active = false; };
   }, [connection, requestedModel, requestedProvider, request]);
+  useEffect(() => {
+    if (connection !== "ready") return;
+    let active = true;
+    void request("settings.get").then((response) => {
+      if (active && response.ok) setBenchmarkByKey(normalizeLocalModelPerformance((response.result as { localModelPerformance?: unknown }).localModelPerformance));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [connection, request]);
   useEffect(() => {
     if (connection !== "ready" || requestedProvider !== "AirLLM" || !model || models.length === 0) return;
     const normalizedModel = model.trim().toLocaleLowerCase();
@@ -623,7 +653,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     if (typeof content !== "string") throw new Error(`${selectedModel.model} returned an invalid response.`);
     return content;
   };
-  const saveSettings = async () => { const selectedProvider = localProviderOrFallback(provider); if (!isLocalEndpoint(endpoint) || !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("settings.save", { provider: selectedProvider, endpoint, model, comfyEndpoint: imageEndpoint, imageWorkflow, threeDWorkflow, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, airLlmAutoFallbackEnabled, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, themeMode, accentColor, interfaceDensity: density, backdropPreset: backdrop, reduceMotion, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled }); if (!response.ok) { setError(response.error?.message ?? "Workspace settings could not be saved."); return false; } setRequestedModel(selectedProvider === "AirLLM" ? model : null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); localStorage.setItem("skai.endpoint", endpoint); localStorage.setItem("skai.model", model); localStorage.setItem("skai.themeMode", themeMode); localStorage.setItem("skai.accentColor", accentColor); localStorage.setItem("skai.density", density); localStorage.setItem("skai.backdrop", backdrop); localStorage.setItem("skai.reduceMotion", String(reduceMotion)); localStorage.setItem("skai.smartPromptRewriting", String(smartPromptRewritingEnabled)); localStorage.setItem("skai.imageEndpoint", imageEndpoint); localStorage.setItem("skai.imageWorkflow", imageWorkflow); localStorage.setItem("skai.threeDWorkflow", threeDWorkflow); localStorage.setItem("skai.imageProvider", imageProvider); setError(null); return true; };
+  const saveSettings = async () => { const selectedProvider = localProviderOrFallback(provider); if (!isLocalEndpoint(endpoint) || !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("settings.save", { provider: selectedProvider, endpoint, model, comfyEndpoint: imageEndpoint, imageWorkflow, threeDWorkflow, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, airLlmAutoFallbackEnabled, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, taskQueuePolicy, themeMode, accentColor, interfaceDensity: density, backdropPreset: backdrop, reduceMotion, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled }); if (!response.ok) { setError(response.error?.message ?? "Workspace settings could not be saved."); return false; } setRequestedModel(selectedProvider === "AirLLM" ? model : null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); localStorage.setItem("skai.endpoint", endpoint); localStorage.setItem("skai.model", model); localStorage.setItem("skai.themeMode", themeMode); localStorage.setItem("skai.accentColor", accentColor); localStorage.setItem("skai.density", density); localStorage.setItem("skai.backdrop", backdrop); localStorage.setItem("skai.reduceMotion", String(reduceMotion)); localStorage.setItem("skai.smartPromptRewriting", String(smartPromptRewritingEnabled)); localStorage.setItem("skai.imageEndpoint", imageEndpoint); localStorage.setItem("skai.imageWorkflow", imageWorkflow); localStorage.setItem("skai.threeDWorkflow", threeDWorkflow); localStorage.setItem("skai.imageProvider", imageProvider); setError(null); return true; };
   const activeImageGenerationId = useRef<string | null>(null);
   useEffect(() => {
     if (!imageBusy) return;
@@ -734,6 +764,37 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       }
     }
   };
+  const generate3DAsset = async (source: import("../../shared/contracts").ChatAttachment | undefined, prompt: string, workflow: string): Promise<boolean> => {
+    if (!isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; }
+    if (!workflow.trim()) { setError("Import a ComfyUI API workflow that produces a GLB before generating."); return false; }
+    if (workflow.includes("{{image}}") && !source) { setError("Add a source image for this TRELLIS.2 workflow."); return false; }
+    setImageBusy(true); setImageCancelRequested(false); setImageProgress(["Starting the local ComfyUI 3D workflow…"]); setError(null);
+    try {
+      const started = await request("asset.generate3d.start", { endpoint: imageEndpoint, workflow, prompt: prompt.trim(), ...(source ? { sourceImage: source.content, sourceImageMediaType: source.mediaType } : {}), ...(coding.selectedProject?.id ? { projectId: coding.selectedProject.id } : {}) });
+      if (!started.ok) throw new Error(started.error?.message ?? "The 3D generation could not start.");
+      const operationId = (started.result as { id?: string }).id;
+      if (!operationId) throw new Error("The 3D generation did not return an operation ID.");
+      activeImageGenerationId.current = operationId;
+      let result: { status: string; progress?: string[]; assets?: Array<{ url: string; fileName: string; mediaType?: string; workspacePath?: string | null }>; error?: string } = { status: "running" };
+      while (result.status === "running") {
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        const status = await request("image.generate.status", { id: operationId });
+        if (!status.ok) throw new Error(status.error?.message ?? "The 3D generation status is unavailable.");
+        result = status.result as typeof result;
+        setImageProgress(result.progress ?? []);
+      }
+      if (result.status === "cancelled") throw new Error("3D generation cancelled.");
+      if (result.status === "failed") throw new Error(result.error ?? "3D generation failed.");
+      if (result.status !== "completed" || !result.assets?.length) throw new Error("ComfyUI finished without a GLB model.");
+      const createdAt = new Date().toISOString();
+      const assets: ImageHistoryEntry[] = result.assets.map((asset) => ({ url: asset.url, fileName: asset.fileName, mediaType: "model", createdAt, provider: "comfyui", prompt: prompt.trim(), model: "TRELLIS.2 / ComfyUI workflow", workflow, origin: "generated" }));
+      setGeneratedImages((current) => [...assets, ...current].slice(0, 24));
+      void saveImageHistory(assets);
+      if (result.assets.some((asset) => asset.workspacePath)) setError(null);
+      return true;
+    } catch (generationError) { setError(generationError instanceof Error ? generationError.message : "3D generation failed."); return false; }
+    finally { activeImageGenerationId.current = null; setImageBusy(false); setImageCancelRequested(false); }
+  };
   const cancelImageGeneration = async (): Promise<boolean> => {
     const id = activeImageGenerationId.current;
     if (!id) return false;
@@ -814,7 +875,8 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   };  const routeActions: AppRouteActions = { onNavigate, onSearchWorkspace: searchWorkspaceExtras, onOpenSearchFile: (project, path) => { void openSearchFile(project, path); }, onSelectProject: (project) => void coding.selectProject(project, false), onSelectConversation: selectConversation, onNewWorkspaceTab: openNewWorkspaceTab, onNewProjectThread: openNewProjectThread, onStartSubagent: startSubagentTask, onDelegateTask: delegateTask, onOpenTaskWorktree: openTaskWorktree, onSend: chat.sendMessage, onStop: chat.cancelMessage, onRewritePrompt: chat.rewritePrompt, onStartTemporaryChat: () => chat.startNewChat(activeWorkspaceTabId), onQueue: chat.queueMessage, onRemoveQueued: chat.removeQueuedMessage, onUpdateQueued: chat.updateQueuedMessage, onMoveQueued: chat.moveQueuedMessage, onAttach: chat.pickAttachments, onFilesDropped: chat.importDroppedFiles, onRemoveAttachment: (index) => chat.setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index)), onSetAttachments: (attachments) => chat.setAttachments(attachments), onModelChange: selectModel, onCompareModel: compareModel, onResponseModeChange: chat.setResponseMode, onProviderChange: (nextProvider) => { const selectedProvider = localProviderOrFallback(nextProvider); setRequestedModel(null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); if (!isLocalEndpoint(endpoint)) setEndpoint(defaultEndpoint); }, onExportConversations: chat.exportConversations, onPreviewConversationImport: chat.previewConversationImport, onApplyConversationImport: chat.applyConversationImport, onFork: () => void chat.forkConversation(), onForkFromMessage: (index) => void chat.forkConversation(index), onRetryMessage: (index, retryModel) => void chat.retryMessage(index, retryModel), onRetryLocalArtifact: (index) => void chat.retryLocalArtifactRun(index), onRestoreConversationMessages: (messages) => chat.restoreConversationMessages(messages), onEditMessage: chat.editMessage, onTogglePinned: () => void chat.updateConversationMetadata({ pinned: !(chat.activeConversation?.pinned ?? false) }), onArchive: () => void chat.updateConversationMetadata({ archived: !(chat.activeConversation?.archived ?? false) }), onRenameConversation: (title) => chat.updateConversationMetadata({ title }), onPickFolder: coding.pickProjectFolder, onSaveProject: coding.saveProject, onOpenProject: openProjectTab, onOpenFile: (path) => void coding.openProjectFile(path), onCloseFile: () => void coding.closeProjectFile(), onDraftChange: coding.setFileDraft, onSaveFile: coding.saveProjectFile, onUndoFile: () => void coding.undoProjectFile(), onRunTerminal: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRefreshGitStatus: () => void coding.refreshGitStatus(), onLoadGitDiff: (paths) => void coding.loadGitDiff(paths), onCommitGitChanges: coding.commitGitChanges, onPlanTask: planTask, onTaskAction: (id, operation) => void transitionTask(id, operation), onSettingsChange: (key, value) => { if (key === "themeMode") setThemeMode(value as ThemeMode); if (key === "accentColor") setAccentColor(String(value)); if (key === "density") setDensity(String(value)); if (key === "backdrop") setBackdrop(String(value)); if (key === "reduceMotion") setReduceMotion(Boolean(value)); if (key === "petVisible") setPetVisible(Boolean(value)); if (key === "petWander") setPetWander(Boolean(value)); if (key === "petInteractionDemo") setPetInteractionDemo(Boolean(value)); if (key === "petSpriteDataUrl") { setPetSpriteDataUrl(String(value)); localStorage.setItem("skai.pet.sprite", String(value)); } if (key === "developerMode") setDeveloperMode(Boolean(value)); if (key === "memoryInjectionEnabled") setMemoryInjectionEnabled(Boolean(value)); if (key === "smartPromptRewritingEnabled") setSmartPromptRewritingEnabled(Boolean(value)); if (key === "airLlmAutoFallbackEnabled") setAirLlmAutoFallbackEnabled(Boolean(value)); if (key === "provider") { const nextProvider = localProviderOrFallback(String(value)); setRequestedModel(nextProvider === "AirLLM" ? requestedModel : null); applyProvider(nextProvider); } if (key === "model") { const nextModel = String(value); setRequestedModel(requestedProvider === "AirLLM" ? nextModel : null); setModel(nextModel); } if (key === "endpoint") { setEndpoint(String(value)); localStorage.setItem("skai.endpoint", String(value)); } if (key === "ollamaContextWindowTokens") { const parsed = Number(value); if ([0, 32768, 131072, 1048576].includes(parsed)) setOllamaContextWindowTokens(parsed); } if (key === "localRamBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalRamBudgetBytes(parsed); } if (key === "localGpuBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalGpuBudgetBytes(parsed); } }, onSaveSettings: saveSettings, onDiscoverModels: () => void discoverModels(), onPullModel: pullModel, onSelectModel: (nextModel) => { selectModel(nextModel); onNavigate("chat"); }, onImageChange: (key, value) => { if (key === "provider") { const next = value === "diffusers" ? "diffusers" : "comfyui"; setImageProvider(next); localStorage.setItem("skai.imageProvider", next); } if (key === "endpoint") setImageEndpoint(value); if (key === "prompt") setImagePrompt(value); if (key === "workflow") setImageWorkflow(value); }, onRefreshHarnessAdapters: coding.refreshHarnessAdapters, onGenerateImage: (source, options) => generateImage(source, options), onRetryGeneratedMediaSave: retryGeneratedMediaSave, onRetryWorkbench: () => void loadWorkbench(), onTransitionTask: (id, operation) => void transitionTask(id, operation), onSteerTask: steerTask, onExecuteTask: (id) => void executeTask(id), onScheduleTask: scheduleTask, onPreviewScheduledTask: previewScheduledTask, onTransitionScheduledTask: transitionScheduledTask, onRetryMemory: () => void loadMemory(), onSearchMemory: (query) => void loadMemory(query), onSaveMemory: saveMemory, onToggleMemory: (entry) => void toggleMemory(entry), onRemoveMemory: removeMemory, onExportMemory: () => void exportMemory(), onRunProjectCommand: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRunProjectPreflight: runProjectPreflight };
 
   const onImageChange = routeActions.onImageChange;
-  routeActions.onImageChange = (key, value) => { onImageChange(key, value); if (key === "threeDWorkflow") setThreeDWorkflow(value); };
+  routeState.onBenchmarkSaved = (key, measurement) => setBenchmarkByKey((current) => ({ ...current, [key]: measurement }));
+  routeActions.onImageChange = (key, value) => { onImageChange(key, value); if (key === "threeDWorkflow") { setThreeDWorkflow(value); localStorage.setItem("skai.threeDWorkflow", value); } };
   routeState.personas = personas;
   routeActions.onImportCorpus = (scope) => void importCorpus(scope);
   routeActions.onSearchCorpus = (query, scope) => void loadCorpus(query, scope);

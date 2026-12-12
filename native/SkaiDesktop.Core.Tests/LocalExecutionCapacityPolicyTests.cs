@@ -38,6 +38,10 @@ internal static class LocalExecutionCapacityPolicyTests
         var measured = LocalExecutionCapacityPolicy.Decide(new(DateTimeOffset.UtcNow, 64L << 30, 40L << 30, 20, null, null), modelSizeBytes: 20L << 30, modelContextLength: 131072);
         Check(measured.SlotLimit == 1 && measured.EffectiveAvailableRamBytes == 40L << 30 && measured.EstimatedRamPerTaskBytes > 20L << 30 && measured.EstimateBasis.Contains("quantization", StringComparison.OrdinalIgnoreCase), "capacity estimate labels reported model size, context overhead, and measured available RAM without double-subtracting loaded weights");
 
+        var residentModel = LocalExecutionCapacityPolicy.Decide(new(DateTimeOffset.UtcNow, 64L << 30, 40L << 30, 20, null, null), modelSizeBytes: 20L << 30);
+        Check(residentModel.EffectiveAvailableRamBytes == 40L << 30 && residentModel.SlotLimit == measured.SlotLimit,
+            "resident-model telemetry does not double-subtract memory already reflected by OS available RAM");
+
         var extremeModel = LocalExecutionCapacityPolicy.Decide(new(DateTimeOffset.UtcNow, 64L << 30, 40L << 30, 20, null, null), modelSizeBytes: long.MaxValue, modelContextLength: int.MaxValue);
         Check(extremeModel.SlotLimit == 0 && extremeModel.EstimatedRamPerTaskBytes == long.MaxValue, "extreme model metadata saturates safely and pauses admission");
     }

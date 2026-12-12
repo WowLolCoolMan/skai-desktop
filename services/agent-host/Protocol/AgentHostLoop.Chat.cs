@@ -10,6 +10,69 @@ namespace SkaiDesktop.AgentHost.Protocol;
 
 public static partial class AgentHostLoop
 {
+    private static async Task<AgentResponse> BenchmarkModelAsync(AgentRequest request)
+    {
+        var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
+        var model = RequiredString(request, "model");
+        var timeoutSeconds = OptionalInt(request, "timeoutSeconds") ?? 60;
+        if (timeoutSeconds is < 5 or > 120) throw new InvalidOperationException("timeoutSeconds must be between 5 and 120.");
+        var settings = CreateSettingsStore().Load();
+        settings.Endpoint = endpoint;
+        settings.Model = model;
+        var provider = settings.ModelProvider;
+        var messages = new List<ChatMessage>
+        {
+            new("system", "You are a local benchmark probe. Return only the requested short answer. Do not use tools, markdown, or external services."),
+            new("user", "Return exactly this text: LOCAL_BENCHMARK_OK"),
+        };
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        long? firstToken = null;
+        var responseCharacters = 0;
+        void Append(string chunk)
+        {
+            if (string.IsNullOrEmpty(chunk)) return;
+            firstToken ??= System.Diagnostics.Stopwatch.GetTimestamp();
+            responseCharacters += chunk.Length;
+        }
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        try
+        {
+            if (AirLlmProvider.IsAirLlmProvider(provider))
+            {
+                var airLlm = new AirLlmProvider();
+                airLlm.EnsureRuntimeAvailable(settings);
+                await airLlm.StreamChatAsync(settings, messages, Append, timeout.Token, 64, OptionalString(request, "apiKey")).ConfigureAwait(false);
+            }
+            else
+            {
+                await new OpenAiCompatibleProvider().StreamChatAsync(settings, messages, Append, timeout.Token, 64, OptionalString(request, "apiKey")).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new TimeoutException($"The local model benchmark did not complete within {timeoutSeconds} seconds.");
+        }
+        var completed = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (responseCharacters <= 0 || firstToken is null) throw new InvalidOperationException("The local model returned no measurable benchmark output.");
+        var elapsedMilliseconds = (long)Math.Round((completed - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
+        var firstTokenMilliseconds = (long)Math.Round((firstToken.Value - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
+        var key = LocalModelPerformance.Key(endpoint, model);
+        settings.LocalModelPerformance.TryGetValue(key, out var previous);
+        settings.LocalModelPerformance[key] = LocalModelPerformance.AddSample(previous, responseCharacters, elapsedMilliseconds, firstTokenMilliseconds, DateTimeOffset.UtcNow);
+        CreateSettingsStore().Save(settings);
+        var saved = settings.LocalModelPerformance[key];
+        return new(ProtocolVersion, request.Id, true, new
+        {
+            key,
+            samples = saved.Samples,
+            estimatedTokensPerSecond = saved.EstimatedTokensPerSecond,
+            timeToFirstTokenMilliseconds = saved.TimeToFirstTokenMilliseconds,
+            averageGenerationMilliseconds = saved.AverageGenerationMilliseconds,
+            lastMeasuredAt = saved.LastMeasuredAt,
+            responseCharacters,
+        });
+    }
+
     private static AgentResponse CancelChat(AgentRequest request)
     {
         var operationId = RequiredString(request, "operationId");

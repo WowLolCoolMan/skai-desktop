@@ -70,7 +70,7 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
       tabRef.current = tabId;
       conversationRef.current = conversationId;
       hydrationRef.current = "";
-      const tabDraft = readChatDraft(tabId, conversationId);
+    const tabDraft = readChatDraft(tabId, conversationId);
       latestDraftRef.current = tabDraft;
       setDraft(tabDraft);
       latestAttachmentsRef.current = [];
