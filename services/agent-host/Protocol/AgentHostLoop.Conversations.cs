@@ -19,6 +19,7 @@ public static partial class AgentHostLoop
             && archivedValue.ValueKind == JsonValueKind.True;
         if (scope is not ("standard" or "persona")) throw new InvalidOperationException("The conversation scope is invalid.");
         var conversations = CreateConversationStore().Load()
+            .Where(session => !IsReservedSupportConversation(session))
             .Where(session => scope == "persona" ? (session.PersonaId is not null || session.IsPersonaGroup) && (string.IsNullOrWhiteSpace(personaId) || session.PersonaId == personaId || session.PersonaIds.Contains(personaId)) : session.PersonaId is null && !session.IsPersonaGroup)
             .Where(session => includeArchived || !session.Archived)
             .OrderByDescending(session => session.Pinned)
@@ -60,6 +61,7 @@ public static partial class AgentHostLoop
         var personaId = OptionalString(request, "personaId");
         if (scope is not ("standard" or "persona")) throw new InvalidOperationException("The conversation scope is invalid.");
         var matches = ConversationSearchService.Search(CreateConversationStore().Load()
+            .Where(session => !IsReservedSupportConversation(session))
             .Where(session => scope == "persona" ? (session.PersonaId is not null || session.IsPersonaGroup) && (string.IsNullOrWhiteSpace(personaId) || session.PersonaId == personaId || session.PersonaIds.Contains(personaId)) : session.PersonaId is null && !session.IsPersonaGroup).ToList(), query)
             .Select(hit => new
             {
@@ -93,7 +95,9 @@ public static partial class AgentHostLoop
     {
         var includeArchived = request.Params?.TryGetProperty("includeArchived", out var archivedValue) == true
             && archivedValue.ValueKind == JsonValueKind.True;
-        var sessions = CreateConversationStore().Load().Where(session => session.PersonaId is null && !session.IsPersonaGroup).ToList();
+        var sessions = CreateConversationStore().Load()
+            .Where(session => !IsReservedSupportConversation(session) && session.PersonaId is null && !session.IsPersonaGroup)
+            .ToList();
         if (!includeArchived) sessions = sessions.Where(session => !session.Archived).ToList();
         var markdown = ConversationMarkdownExporter.Serialize(sessions);
         return new(ProtocolVersion, request.Id, true, new { fileName = "skai-chat-export.md", markdown, conversationCount = sessions.Count });
@@ -103,6 +107,7 @@ public static partial class AgentHostLoop
     {
         var archive = RequiredConversationArchive(request);
         var incoming = ConversationArchive.Parse(archive);
+        if (incoming.Any(IsReservedSupportConversation)) RejectReservedSupportPersistence("Conversation import");
         var plan = ConversationArchive.PlanImport(CreateConversationStore().Load(), incoming);
         return new(ProtocolVersion, request.Id, true, new
         {
@@ -121,6 +126,7 @@ public static partial class AgentHostLoop
         var store = CreateConversationStore();
         var existing = store.Load();
         var incoming = ConversationArchive.Parse(archive);
+        if (incoming.Any(IsReservedSupportConversation)) RejectReservedSupportPersistence("Conversation import");
         var plan = ConversationArchive.PlanImport(existing, incoming);
         var expectedImportCount = RequiredNonNegativeInt(request, "expectedImportCount");
         var expectedSkippedDuplicates = RequiredNonNegativeInt(request, "expectedSkippedDuplicates");
@@ -210,6 +216,7 @@ public static partial class AgentHostLoop
             ? new ChatSession { Title = title, Messages = messages, Mode = requestedMode ?? WorkspaceModes.Chat }
             : sessions.SingleOrDefault(item => item.Id == requestedId)
               ?? throw new InvalidOperationException("The requested conversation does not exist.");
+        if (IsReservedSupportConversation(session)) RejectReservedSupportPersistence("conversation.save");
         session.Title = title;
         session.Messages = messages;
         if (requestedMode is not null) session.Mode = requestedMode;
@@ -224,11 +231,14 @@ public static partial class AgentHostLoop
         session.ModelSizeBytes = OptionalLong(request, "modelSizeBytes");
         session.ModelContextLength = OptionalInt(request, "modelContextLength");
         var requestedPersonaId = OptionalString(request, "personaId");
-        var savedPersona = string.IsNullOrWhiteSpace(requestedPersonaId) ? null : CreateSettingsStore().Load().SavedPersonas.SingleOrDefault(item => item.Id == requestedPersonaId)
-            ?? (string.IsNullOrWhiteSpace(requestedPersonaId) ? null : throw new KeyNotFoundException("The selected persona does not exist."));
         var requestedPersonaIds = request.Params?.TryGetProperty("personaIds", out _) == true
             ? OptionalStringList(request, "personaIds", 12, 128).Distinct(StringComparer.Ordinal).ToList()
             : session.PersonaIds;
+        if (string.Equals(requestedPersonaId, LocalSupportPersonaId, StringComparison.Ordinal)
+            || requestedPersonaIds.Contains(LocalSupportPersonaId, StringComparer.Ordinal))
+            RejectReservedSupportPersistence("conversation.save");
+        var savedPersona = string.IsNullOrWhiteSpace(requestedPersonaId) ? null : CreateSettingsStore().Load().SavedPersonas.SingleOrDefault(item => item.Id == requestedPersonaId)
+            ?? (string.IsNullOrWhiteSpace(requestedPersonaId) ? null : throw new KeyNotFoundException("The selected persona does not exist."));
         var isPersonaGroup = request.Params?.TryGetProperty("isPersonaGroup", out _) == true ? OptionalBoolean(request, "isPersonaGroup") : session.IsPersonaGroup;
         session.IsPersonaGroup = isPersonaGroup && requestedPersonaIds.Count >= 2;
         session.PersonaId = session.IsPersonaGroup ? null : savedPersona?.Id ?? (request.Params?.TryGetProperty("personaId", out _) != true ? session.PersonaId : null);
@@ -273,6 +283,7 @@ public static partial class AgentHostLoop
         var sessions = store.Load();
         var source = sessions.SingleOrDefault(item => item.Id == sourceId)
             ?? throw new KeyNotFoundException("The conversation to fork does not exist.");
+        if (IsReservedSupportConversation(source)) RejectReservedSupportPersistence("conversation.fork");
         int? throughIndex = null;
         if (request.Params?.TryGetProperty("throughIndex", out var throughValue) == true && throughValue.ValueKind != JsonValueKind.Null)
         {
@@ -312,6 +323,7 @@ public static partial class AgentHostLoop
         var sessions = store.Load();
         var session = sessions.SingleOrDefault(item => item.Id == id)
             ?? throw new KeyNotFoundException("The conversation does not exist.");
+        if (IsReservedSupportConversation(session)) RejectReservedSupportPersistence("conversation.metadata.save");
         if (request.Params is not { } parameters) throw new InvalidOperationException("conversation.metadata.save requires metadata.");
         if (parameters.TryGetProperty("pinned", out var pinned) && pinned.ValueKind is JsonValueKind.True or JsonValueKind.False)
             session.Pinned = pinned.GetBoolean();

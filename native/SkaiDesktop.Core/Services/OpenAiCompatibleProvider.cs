@@ -13,7 +13,7 @@ using SkaiDesktop.Core.Models;
 namespace SkaiDesktop.Core.Services;
 
 /// <summary>Transport for local and compatible chat-completions servers.</summary>
-public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
+public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool includeChatErrorDetails = true)
 {
     private const int MaxMessages = 500;
     private const int MaxMessageCharacters = 1_000_000;
@@ -186,6 +186,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
+            if (!includeChatErrorDetails) throw RedactedChatHttpError(response);
             var body = await BoundedHttpContent.ReadTextAsync(response.Content, timeout.Token, "Model server error", BoundedHttpContent.MaxTextBytes);
             throw new HttpRequestException(
                 $"The model server returned {(int)response.StatusCode} {response.ReasonPhrase}. {body}",
@@ -302,6 +303,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
+            if (!includeChatErrorDetails) throw RedactedChatHttpError(response);
             var body = await BoundedHttpContent.ReadTextAsync(response.Content, timeout.Token, "Ollama error", BoundedHttpContent.MaxTextBytes).ConfigureAwait(false);
             throw new HttpRequestException($"Ollama returned {(int)response.StatusCode} {response.ReasonPhrase}. {body}", null, response.StatusCode);
         }

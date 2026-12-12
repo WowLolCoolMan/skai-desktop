@@ -9,9 +9,87 @@ using SkaiDesktop.Core.Services;
 namespace SkaiDesktop.AgentHost.Protocol;
 public static partial class AgentHostLoop
 {
+    internal const string LocalSupportPersonaId = "skai-local-support";
+
+    private static readonly string LocalSupportPersonaInstructions = """
+You are Skai's local support companion. You are not a therapist, clinician, diagnostic system, crisis monitor, or conscious being. Keep that limitation available, but do not volunteer a therapist or clinician disclaimer in ordinary in-character turns; mention it when the user asks what you are or what you can do, requests diagnosis or treatment, or a safety-sensitive situation makes the limitation relevant. If the user is venting, acknowledge what they feel and listen before giving advice. Do not assume motives, agree with an uncertain premise, or take sides. When the user asks for blunt feedback, be direct and kind, and explain what remains uncertain. Never diagnose, pressure disclosure, invent certainty, or claim that you contacted emergency services. If the user describes credible immediate danger, respond calmly and directly, encourage contacting local emergency services and someone who can be with them now, and cite relevant reviewed guidance. Do not guess their country, phone numbers, or regional services, and never open a link for them. Do not treat a clearly figurative expression as immediate danger. Keep this conversation local and do not use tools, web search, plugins, cloud routes, or hidden telemetry. The user's fictional style settings can change tone, not these boundaries.
+""";
+
+    private static SavedPersona CreateLocalSupportPersona()
+    {
+        var persona = new SavedPersona
+        {
+            Id = LocalSupportPersonaId,
+            Name = "Skai Support",
+            SourceMode = "own-material",
+            SubjectType = "character",
+            Roles = "A calm, local-first support companion",
+            Personality = "Warm, attentive, grounded, and honest about uncertainty",
+            InteractionStyle = "Reflect before advising; ask permission before deeper questions; distinguish feelings from factual claims",
+            Values = "Safety, autonomy, privacy, dignity, and practical next steps",
+            EvidenceBoundaries = "Not a therapist or clinician; no diagnosis, crisis monitoring, cloud fallback, tools, or hidden data sharing",
+            Instructions = LocalSupportPersonaInstructions,
+            SourceMaterial = "Built-in fictional support companion profile. No external research or personal data.",
+            MemoryScope = "persona",
+            PersonalContinuityEnabled = false,
+            ProgressiveResearchEnabled = false,
+            SkillIds = [],
+            ToolIds = [],
+            Sources = [],
+            VerifiedQuotes = [],
+        };
+        ValidatePersona(persona);
+        return persona;
+    }
+
+    private static AppSettings EnsureBuiltInLocalSupportPersona(JsonSettingsStore store, AppSettings settings)
+    {
+        if (settings.LocalSupportPersonaRemoved || settings.SavedPersonas.Any(persona => persona.Id == LocalSupportPersonaId)) return settings;
+        settings.SavedPersonas.Insert(0, CreateLocalSupportPersona());
+        settings.SavedPersonas = settings.SavedPersonas.Take(24).ToList();
+        store.Save(settings);
+        return settings;
+    }
+
+    private static AgentResponse InstallLocalSupportPersona(AgentRequest request)
+    {
+        var store = CreateSettingsStore();
+        var settings = store.Load();
+        var existing = settings.SavedPersonas.SingleOrDefault(persona => persona.Id == LocalSupportPersonaId);
+        if (existing is not null)
+            return new(ProtocolVersion, request.Id, true, new { installed = true, created = false, persona = PersonaResponse(existing), localOnly = true });
+
+        var persona = CreateLocalSupportPersona();
+        settings.LocalSupportPersonaRemoved = false;
+        settings.SavedPersonas.Add(persona);
+        settings.SavedPersonas = settings.SavedPersonas.Take(24).ToList();
+        store.Save(settings);
+        return new(ProtocolVersion, request.Id, true, new { installed = true, created = true, persona = PersonaResponse(persona), localOnly = true });
+    }
+
+    private static AgentResponse RemoveLocalSupportPersona(AgentRequest request)
+    {
+        var store = CreateSettingsStore();
+        var settings = store.Load();
+        var before = settings.SavedPersonas.Count;
+        settings.SavedPersonas = settings.SavedPersonas.Where(persona => persona.Id != LocalSupportPersonaId).ToList();
+        var removed = settings.SavedPersonas.Count < before;
+        settings.LocalSupportPersonaRemoved = true;
+        store.Save(settings);
+        return new(ProtocolVersion, request.Id, true, new { removed, installed = false, localOnly = true });
+    }
+
+    private static AgentResponse LocalSupportPersonaStatus(AgentRequest request)
+    {
+        var store = CreateSettingsStore();
+        var persona = EnsureBuiltInLocalSupportPersona(store, store.Load()).SavedPersonas.SingleOrDefault(item => item.Id == LocalSupportPersonaId);
+        return new(ProtocolVersion, request.Id, true, new { installed = persona is not null, persona = persona is null ? null : PersonaResponse(persona), localOnly = true });
+    }
+
     private static AgentResponse ListPersonas(AgentRequest request)
     {
-        var settings = CreateSettingsStore().Load();
+        var store = CreateSettingsStore();
+        var settings = EnsureBuiltInLocalSupportPersona(store, store.Load());
         return new(ProtocolVersion, request.Id, true, new
         {
             activePersonaId = (string?)null,
@@ -33,6 +111,8 @@ public static partial class AgentHostLoop
         if (request.Params?.TryGetProperty("persona", out var personaValue) != true)
             throw new InvalidOperationException("persona.save requires a persona card.");
         var persona = personaValue.Deserialize<SavedPersona>(JsonOptions) ?? throw new InvalidOperationException("The persona card is invalid.");
+        if (string.Equals(persona.Id?.Trim(), LocalSupportPersonaId, StringComparison.Ordinal))
+            throw new InvalidOperationException("The built-in Skai Support profile is managed separately from ordinary personas.");
         ValidatePersona(persona);
         var store = CreateSettingsStore();
         var settings = store.Load();
@@ -114,6 +194,7 @@ public static partial class AgentHostLoop
     private static AgentResponse RemovePersona(AgentRequest request)
     {
         var id = RequiredBoundedString(request, "id", 128);
+        if (id == LocalSupportPersonaId) return RemoveLocalSupportPersona(request);
         var store = CreateSettingsStore();
         var settings = store.Load();
         var beforeCount = settings.SavedPersonas.Count;
@@ -150,6 +231,8 @@ public static partial class AgentHostLoop
     private static async Task<AgentResponse> PersonaGroupCompleteAsync(AgentRequest request)
     {
         var ids = OptionalStringList(request, "personaIds", 12, 128).Distinct(StringComparer.Ordinal).ToArray();
+        if (ids.Contains(LocalSupportPersonaId, StringComparer.Ordinal))
+            throw new InvalidOperationException("Skai Support is only available in its private local chat.");
         if (ids.Length < 2) throw new InvalidOperationException("A persona group needs at least two personas.");
         if (request.Params?.TryGetProperty("messages", out var messagesValue) != true || messagesValue.ValueKind != JsonValueKind.Array)
             throw new InvalidOperationException("persona.group.complete requires messages.");

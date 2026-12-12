@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "paths": {
+      "react": ["../../apps/desktop/node_modules/@types/react/index.d.ts"],
+      "react/jsx-runtime": ["../../apps/desktop/node_modules/@types/react/jsx-runtime.d.ts"]
+    },
+    "typeRoots": ["../../apps/desktop/node_modules/@types"],
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["supportReflectionModel.ts", "SupportReflectionTimeline.tsx"]
+}

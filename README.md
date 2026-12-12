@@ -1,23 +1,21 @@
-# Skai Desktop
+# Support reflection prototype
 
-<div align="center">
-  <img src="assets/branding/skaiwolficon.png" width="112" alt="Skai Desktop wolf icon" />
-  <h1>Skai Desktop</h1>
-  <p><strong>One desktop for everything you want to do with AI.</strong></p>
-  <p>Bring your models, projects, and ideas into one workspace—whether you code, create, explore, or just want a capable AI on your own machine.</p>
-</div>
+Standalone, in-memory prototype for the Support Persona event timeline. It is intentionally not imported by the app and does not write storage, call models, or open popups.
 
-<p align="center">
-  <img src="assets/branding/skai-desktop-hero.png" alt="Skai Desktop workspace" />
-</p>
+Files:
 
-Skai Desktop is built for people who want AI to fit their work, instead of reshaping their work around a single chat box. Start with a question, a codebase, a document, or a creative idea. Choose a model, bring in context, work through the task, and stay in control of the result.
+- `supportReflectionModel.ts` — typed event model and correction/forget validation.
+- `SupportReflectionTimeline.tsx` — inline disclosure, editable rows, explicit Forget confirmation, keyboard shortcuts, compact prop, and encrypted-store gate.
+- `supportReflectionModel.test.ts` — focused model tests (Vitest syntax).
 
 > **Published testing release:** [v0.1.6 (2026-12-06)](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6). The release lists Windows and Ubuntu packages, checksums, signature metadata, and a Windows install-lifecycle evidence file. The checked-in [Release Readiness](docs/operations/RELEASE_READINESS.md) report is dated 2026-12-03 and predates publication; read it as historical evidence, not current publication status. Publication alone does not establish every acceptance gate.
 
-## Why switch to Skai?
+1. Mount below the Support Persona response with `events` held by the parent; keep the parent responsible for any future encrypted persistence.
+2. Pass `encryptedStoreAvailable={false}` until the encrypted memory capability is real. Do not replace this with localStorage.
+3. Keep chat scroll anchoring in the parent and preserve focus on the disclosure after closing.
+4. Replace inline styles with the owning Support surface tokens when the builder integrates it; do not copy this prototype into shared CSS.
 
-If your AI setup is scattered across a chat app, a model launcher, a coding tool, and a folder of creative utilities, Skai is an attempt to bring that work together. It is for developers who want an agent beside their project, hobbyists exploring local models, and creative users moving between ideas and media.
+Acceptance targets: three field labels remain distinct, Correct edits one row, Forget requires inline Keep/Forget confirmation, Escape cancels edits, Ctrl/Cmd+Enter applies, and 1024px compact mode has no horizontal overflow.
 
 - **Bring your own models.** Connect a supported local runtime and choose which model handles the work. Chat prompts stay on your machine in the current release; Skai does not silently switch to a hosted model.
 - **Take an idea through to a result.** Keep project context with the conversation, inspect and edit files, review agent changes, and keep or undo the work.
