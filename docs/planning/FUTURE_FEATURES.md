@@ -319,6 +319,104 @@ source of truth when a proposal overlaps a broader planned capability.
 - [ ] Scheduled maintenance controls for choosing when local indexing,
   backups, and cache cleanup may run.
 
+### Training, data, and model lifecycle (Unsloth-inspired)
+
+These are future-facing proposals for local model work. They are not a
+commitment to copy Unsloth Studio or its UI. Each item needs a local-runtime,
+licensing, privacy, and hardware-acceptance review before implementation.
+
+#### Dataset recipes
+
+- [ ] Project-scoped Dataset workspace that keeps source files, transforms,
+  generated rows, validation results, and previews together.
+- [ ] Visual dataset recipe builder: source selection -> normalize -> filter ->
+  format -> deduplicate -> validate -> preview -> save.
+- [ ] Bounded local ingestion for text, JSONL, CSV, transcripts, audio
+  metadata, images, and conversation exports with explicit size and file-type
+  limits.
+- [ ] Dataset lineage showing every input, transform version, output count,
+  rejected-row reason, and reproducible recipe snapshot.
+- [ ] Dataset quality checks for empty rows, malformed conversations, duplicate
+  examples, unsafe path references, missing labels, language mix, and token
+  length distribution.
+- [ ] Dataset split preview and deterministic train/validation/test assignment.
+- [ ] Local dataset cache with retention, delete, export, and storage-budget
+  controls.
+
+#### Training jobs
+
+- [ ] First-class local Training job records with queued, preparing, running,
+  paused, failed, cancelled, completed, and needs-review states.
+- [ ] Durable training worker separate from the renderer so app restart does
+  not silently lose a job or replay a completed step.
+- [ ] Training progress drawer in the project session: phase, elapsed time,
+  step/epoch, loss, learning rate, throughput, device use, logs, and current
+  checkpoint.
+- [ ] Checkpoint-first execution with resumable runs, retention policy, disk
+  budget, and explicit “resume from checkpoint” selection.
+- [ ] Per-run configuration snapshot containing base model, adapter method,
+  dataset recipe, context length, batch/gradient settings, precision, seed,
+  runtime, and hardware estimate.
+- [ ] Capability-aware preflight that explains whether a selected local model
+  and runtime support the requested training mode; never silently substitutes a
+  model or provider.
+- [ ] Resource-aware scheduling that shares model weights correctly, accounts
+  for context and optimizer memory, and queues work when local capacity is
+  insufficient.
+- [ ] Training cancellation that preserves the last safe checkpoint and
+  surfaces partial results for review.
+
+#### Evaluation and promotion
+
+- [ ] Saved local evaluation sets that can run against the base model, adapter,
+  merged model, and exported runtime artifact.
+- [ ] Side-by-side evaluation view with prompt, expected answer or rubric,
+  model output, timing, resource use, and user notes.
+- [ ] Regression gate that blocks “promote” when selected quality or runtime
+  checks fail, while allowing an explicit override with evidence.
+- [ ] Artifact lineage from dataset recipe and training run through checkpoint,
+  adapter, merged weights, quantized package, and installed runtime.
+- [ ] Model card generated locally with source, license, training data summary,
+  limitations, evaluation results, and known unsupported features.
+
+#### Export, install, and reuse
+
+- [ ] Separate Export workflow for adapter, merged weights, Safetensors, GGUF,
+  and supported local runtime packages.
+- [ ] Export preview showing estimated disk size, quantization, runtime
+  compatibility, destination, and license before work starts.
+- [ ] Installed artifact inventory under Marketplace -> Tools -> Installed,
+  with model, voice, dataset, training adapter, and runtime status in one
+  consistent location.
+- [ ] One-click “use in chat” / “use in coding” / “use in voice” actions from
+  a verified installed artifact without leaving Marketplace.
+- [ ] Recovery for interrupted downloads, exports, and installs with checksum
+  verification and safe cleanup.
+
+#### Beyond text fine-tuning
+
+- [ ] Capability adapters for supervised fine-tuning, continued pretraining,
+  preference optimization, embeddings, vision, diffusion, and TTS/voice
+  training where a supported local runtime exists.
+- [ ] Voice training workflow that keeps voice identity separate from persona
+  identity, requires the one-time rights notice, and exposes engine capability
+  limits for cloning, emotion, laughter, coughing, and streaming.
+- [ ] Training plugin contract so new local engines can advertise supported
+  tasks, hardware, data formats, controls, and artifact outputs without
+  renderer-specific branching.
+
+#### Agent and automation surface
+
+- [ ] Typed local training operations for Agent Host/MCP: inspect capability,
+  create recipe, validate dataset, start job, pause/resume, cancel, inspect
+  checkpoint, evaluate, export, and install.
+- [ ] User approval for every training/export/install action that can consume
+  significant disk, memory, GPU time, or external network bandwidth.
+- [ ] Sandboxed training execution with explicit project roots, no ambient
+  secrets, bounded network access, and an auditable action timeline.
+- [ ] Training task templates that can be launched from a Coding Agent thread
+  and report all progress and evidence back to that same thread.
+
 ## Reference
 
 The backlog was collected from product research and the requested capability

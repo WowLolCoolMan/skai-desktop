@@ -2,7 +2,7 @@
   "$schema": "../../../../../docs/theme.schema.json",
   "name": "Synthwave",
   "author": "Skai Desktop",
-  "license": "Original Skai Desktop theme (same license as the app)",
+  "license": "Original Skai Desktop theme, MIT License.",
   "themes": [
     {
       "name": "Synthwave Dark",
