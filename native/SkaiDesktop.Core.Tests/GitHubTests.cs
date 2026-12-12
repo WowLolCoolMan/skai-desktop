@@ -133,6 +133,28 @@ internal static class GitHubTests
                 await File.WriteAllTextAsync(Path.Combine(destination, "partial.txt"), "partial clone");
                 GitHubWorkspaceService.CleanupIncompleteCloneForTest(destination, cloneParent);
                 Check(!Directory.Exists(destination), "GitHub clone cleanup removes the disposable partial destination");
+
+                var linkedTarget = Path.Combine(cloneParent, "linked-target");
+                var linkedDestination = Path.Combine(cloneParent, "linked-clone");
+                Directory.CreateDirectory(linkedTarget);
+                var junction = new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{linkedDestination}\" \"{linkedTarget}\"")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using var junctionProcess = System.Diagnostics.Process.Start(junction) ?? throw new InvalidOperationException("Could not start the junction fixture command.");
+                junctionProcess.WaitForExit();
+                if (junctionProcess.ExitCode == 0)
+                {
+                    GitHubWorkspaceService.CleanupIncompleteCloneForTest(linkedDestination, cloneParent);
+                    Check(Directory.Exists(linkedDestination) && Directory.Exists(linkedTarget), "GitHub clone cleanup preserves reparse-point destinations and their targets");
+                }
+                else
+                {
+                    Check(true, "GitHub clone reparse-point cleanup fixture is unavailable on this Windows account");
+                }
             }
             finally
             {

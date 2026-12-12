@@ -34,6 +34,7 @@ export type MarketplaceEntry = {
   source: string;
   sourceUrl?: string;
   license?: string;
+  runtime?: string;
   installReview?: string;
   adapter?: string;
   remote?: boolean;
@@ -131,7 +132,7 @@ export function createMarketplaceEntries(
         ? `License review · ${item.license}`
         : `${statusLabel} · ${item.license}`,
       availability: localVoiceInstalled ? "Ready for local speech" : item.adapter === "local-model-search" ? "Search and install local model files" : item.adapter?.startsWith("local-voice-") ? "Install isolated local speech runtime" : item.adapter?.startsWith("model-transform-") ? "Run against a selected local model folder" : localNpmPackage ? "Install local package and connect" : "Connect to a running local service", installed: Boolean(localVoiceInstalled), tone: restrictedLicense && !localVoiceInstalled ? "warning" : "success", source: `${item.provider} · ${item.source}`,
-      license: item.license, installReview: item.installReview, adapter: item.adapter,
+      license: item.license, runtime: item.runtime, installReview: item.installReview, adapter: item.adapter,
     };
   });
   const internetEntries: MarketplaceEntry[] = internet.map((item) => ({

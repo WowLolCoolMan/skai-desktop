@@ -205,6 +205,7 @@ export function MarketplaceCatalogBrowser({
                           <dd>{selected.source}{selected.sourceUrl && <> · <a href={selected.sourceUrl} target="_blank" rel="noreferrer">Open source</a></>}</dd>
                         </div>
                         {selected.license && <div><dt>License</dt><dd>{selected.license}</dd></div>}
+                        {selected.runtime && <div><dt>Runtime</dt><dd>{selected.runtime}</dd></div>}
                       </dl>
                       {selected.kind === "Catalog" ? (
                         <div className="plugins-detail-note">

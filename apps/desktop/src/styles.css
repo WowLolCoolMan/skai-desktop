@@ -5755,7 +5755,6 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
    below the fold. Activity remains available in the compact project header. */
 .app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-project-heading { min-height: 34px; margin: 0 0 6px; padding-block: 2px; }
 .app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-project-heading .coding-project-heading-actions > :nth-child(n + 3) { display: none; }
-.app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-project-overview-disclosure,
 .app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-workspace-context,
 .app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-context-strip,
 .app-content-coding .coding-page-active:has(.coding-session-grid.is-split-open) > .coding-harness-adapters,

@@ -80,6 +80,8 @@ McpToolPermissionGateTests.Run();
 await McpStdioClientTests.RunAsync();
 McpConnectionRegistryTests.Run();
 await McpStreamableHttpClientTests.RunAsync();
+await McpMarketplaceDownloadTests.RunAsync();
+McpReaProcessClientTests.Run();
 AtomicFileWriterTests.Run();
 await ReleaseManifestVerifierTests.RunAsync();
 ConversationContextPlannerTests.Run();

@@ -37,5 +37,25 @@ internal static class ReleaseManifestVerifierTests
         try { ReleaseManifestVerifier.Verify(manifest, rsa.ExportSubjectPublicKeyInfoPem(), "beta", "1.2.2"); }
         catch (InvalidDataException) { refused = true; }
         Check(refused, "release channel mismatch is rejected");
+
+        refused = false;
+        try { ReleaseManifestVerifier.Verify(manifest, rsa.ExportSubjectPublicKeyInfoPem(), "stable", "1.2.3"); }
+        catch (InvalidDataException) { refused = true; }
+        Check(refused, "release downgrade or same-version metadata is rejected");
+
+        refused = false;
+        try { ReleaseManifestVerifier.Verify(new SignedReleaseManifest { Version = manifest.Version, Channel = manifest.Channel, Artifact = "tampered.zip", Sha256 = manifest.Sha256, SignatureBase64 = manifest.SignatureBase64, KeyId = manifest.KeyId }, rsa.ExportSubjectPublicKeyInfoPem(), "stable", "1.2.2"); }
+        catch (InvalidDataException) { refused = true; }
+        Check(refused, "signed release artifact identity tampering is rejected");
+
+        refused = false;
+        try { ReleaseManifestVerifier.Verify(manifest, "not-a-public-key", "stable", "1.2.2"); }
+        catch (InvalidDataException) { refused = true; }
+        Check(refused, "malformed release signing keys are rejected");
+
+        refused = false;
+        try { ReleaseManifestVerifier.Verify(new SignedReleaseManifest { Version = manifest.Version, Channel = manifest.Channel, Artifact = manifest.Artifact, Sha256 = manifest.Sha256, SignatureBase64 = Convert.ToBase64String(new byte[31]), KeyId = manifest.KeyId }, rsa.ExportSubjectPublicKeyInfoPem(), "stable", "1.2.2"); }
+        catch (InvalidDataException) { refused = true; }
+        Check(refused, "undersized release signatures are rejected");
     }
 }

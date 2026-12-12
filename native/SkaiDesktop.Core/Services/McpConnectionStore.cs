@@ -48,6 +48,10 @@ public sealed class McpConnectionStore
             if (connection.Transport is not ("stdio" or "streamable-http")) throw new InvalidDataException("MCP connection metadata contains an unsupported transport.");
             if (connection.State is not (McpConnectionStates.Configured or McpConnectionStates.Healthy or McpConnectionStates.Degraded or McpConnectionStates.Disconnected or McpConnectionStates.Revoked)) throw new InvalidDataException("MCP connection metadata contains an unsupported state.");
             ValidateText(connection.ManifestDigest, 128, "manifest digest", allowEmpty: true);
+            ValidateText(connection.PackageVersion, 128, "package version", allowEmpty: true);
+            ValidateText(connection.PackageSource, 512, "package source", allowEmpty: true);
+            ValidateText(connection.PackageIntegrity, 256, "package integrity", allowEmpty: true);
+            if (connection.PackageSizeBytes is < 0 or > (128L * 1024 * 1024)) throw new InvalidDataException("The MCP package size is invalid.");
             ValidateText(connection.LastError, 2_000, "last error", allowEmpty: true);
         }
     }
@@ -57,5 +61,5 @@ public sealed class McpConnectionStore
         if ((!allowEmpty && string.IsNullOrWhiteSpace(value)) || value.Length > maxLength || value.Any(char.IsControl)) throw new InvalidDataException($"The {label} is invalid.");
     }
 
-    private static McpConnection Copy(McpConnection source) => new() { ConnectionId = source.ConnectionId, ServerId = source.ServerId, Transport = source.Transport, State = source.State, ManifestDigest = source.ManifestDigest, LastError = source.LastError, UpdatedAtUtc = source.UpdatedAtUtc };
+    private static McpConnection Copy(McpConnection source) => new() { ConnectionId = source.ConnectionId, ServerId = source.ServerId, Transport = source.Transport, State = source.State, ManifestDigest = source.ManifestDigest, PackageVersion = source.PackageVersion, PackageSource = source.PackageSource, PackageIntegrity = source.PackageIntegrity, PackageSizeBytes = source.PackageSizeBytes, LastError = source.LastError, UpdatedAtUtc = source.UpdatedAtUtc };
 }
