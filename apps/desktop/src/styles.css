@@ -907,7 +907,7 @@ body:has(.coding-snapshot-notice) .coding-terminal-inspector { pointer-events: n
   .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); padding-inline: 0; }
   .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split .workspace-tab { flex-basis: 120px; min-width: 76px; }
   .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split .workspace-tab-select { padding-inline: 5px; }
-  .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split .workspace-tab-close { width: 22px; flex-basis: 22px; margin-right: 2px; }
+  .app-shell:has(.app-sidebar.is-coding-agent) > .workspace-tabs-hotkeys.is-coding-split .workspace-tab-close { width: 24px; height: 24px; flex-basis: 24px; margin-right: 2px; }
 }
 @media (max-width: 640px) {
   .chat-page .composer-card textarea { min-height: 96px; height: 96px; padding: 16px; }
@@ -5697,7 +5697,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 @media (max-width: 620px) { .chat-artifact-card { align-items: stretch; flex-direction: column; } .chat-artifact-card button { align-self: flex-start; } }
 .workspace-tab { position: relative; }
 .workspace-tab-select { width: 100%; padding-right: 30px; }
-.workspace-tab-close { position: absolute; z-index: 2; top: 1px; right: 3px; width: 23px; height: 23px; margin: 4px 0 0; opacity: 0; pointer-events: none; transition: opacity var(--skai-duration-fast) var(--skai-ease-standard); }
+.workspace-tab-close { position: absolute; z-index: 2; top: 1px; right: 3px; width: 26px; height: 26px; margin: 4px 0 0; opacity: 0; pointer-events: none; transition: opacity var(--skai-duration-fast) var(--skai-ease-standard); }
 .workspace-tab:hover .workspace-tab-close,
 .workspace-tab:focus-within .workspace-tab-close,
 .workspace-tab.is-active .workspace-tab-close,
