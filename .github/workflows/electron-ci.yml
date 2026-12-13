@@ -114,6 +114,9 @@ jobs:
       - name: Smoke task journal and explicit project checks
         run: npm run smoke:task-journal
 
+      - name: Test Coding run output replay
+        run: npm run test:coding-run-output-replay
+
       - name: Smoke reviewed project editor
         run: npm run smoke:project-editor
 
