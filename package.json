@@ -43,6 +43,7 @@
     "test:corpus-search-scope": "node scripts/test-corpus-search-scope.cjs",
     "test:memory-search-scope": "node scripts/test-memory-search-scope.cjs",
     "test:image-generation-scope": "node scripts/test-image-generation-scope.cjs",
+    "test:comfy-history-offline": "node scripts/test-comfy-history-offline.cjs",
     "check:hygiene": "node scripts/check-repo-hygiene.cjs",
     "check:release-config": "node scripts/validate-release-config.cjs",
     "check:pet-assets": "node scripts/validate-pet-assets.cjs",

@@ -59,6 +59,9 @@ jobs:
       - name: Model fit contracts
         run: npm run test:model-fit
 
+      - name: Test offline Comfy preview recovery
+        run: npm run test:comfy-history-offline
+
       - name: Electron main-process unit checks
         run: |
           npm run test:pet
