@@ -31,12 +31,12 @@ class FakeWindow extends EventEmitter {
   }
 }
 
-function makeLifecycle() {
+function makeLifecycle(initialState = { visible: false, bounds: { x: 20, y: 30 } }) {
   const events = [];
   let petWindow;
   let petReady = false;
   let quitting = false;
-  let savedState = { visible: false, bounds: { x: 20, y: 30 } };
+  let savedState = { ...initialState };
   const controller = createPetVisibilityController({
     getPetWindow: () => petWindow,
     getPetReady: () => petReady,
@@ -47,7 +47,7 @@ function makeLifecycle() {
     scheduleWander: () => events.push("schedule-wander"),
     scheduleBehaviorAttack: () => events.push("schedule-behavior"),
     flushMessages: () => events.push("flush"),
-    persistState: () => { savedState.visible = petWindow.isVisible(); events.push(`persist:${savedState.visible}`); },
+    persistState: () => { savedState.visible = petWindow.isVisible(); savedState.visibilityVersion = 2; events.push(`persist:${savedState.visible}`); },
     sendVisibility: (value) => events.push(`visibility:${value}`),
     refreshTrayMenu: async () => events.push("refresh-tray"),
   });
@@ -70,7 +70,7 @@ function makeLifecycle() {
     onLoaded: () => { petReady = true; events.push("loaded"); },
     onClose: () => controller.setVisible(false),
     onClosed: () => { petReady = false; events.push("closed-cleanup"); petWindow = undefined; },
-    onReadyToShow: (state) => { if (shouldShowPetOnStartup(state)) controller.setVisible(true); else events.push("startup-hidden"); },
+    onReadyToShow: (state) => { if (shouldShowPetOnStartup(state)) controller.setVisible(true); else { events.push("startup-hidden"); savedState.visible = false; savedState.visibilityVersion = 2; } },
     getRendererUrl: () => undefined,
     getRigPetEnabled: () => false,
     preloadPath: "fixture-preload.cjs",
@@ -84,6 +84,7 @@ function makeLifecycle() {
     setQuitting: (value) => { quitting = value; },
     setReady: (value) => { petReady = value; },
     setSavedState: (value) => { savedState = value; },
+    getSavedState: () => ({ ...savedState }),
   };
 }
 
@@ -100,6 +101,11 @@ async function main() {
   assert.equal(pet.visible, false, "startup with disabled preference never shows the Pet");
   assert.ok(lifecycle.events.includes("startup-hidden"));
   assert.equal(pet.shows, 0);
+  const legacyLifecycle = makeLifecycle({ visible: true, bounds: { x: 22, y: 33 } });
+  const legacyPet = legacyLifecycle.windowController.create();
+  legacyPet.emit("ready-to-show");
+  assert.equal(legacyPet.visible, false, "an older profile's previously default-visible Pet remains hidden on upgrade launch");
+  assert.equal(legacyLifecycle.getSavedState().visibilityVersion, 2, "startup stamps migrated native state");
 
   controller.setVisible(true);
   assert.equal(pet.visible, true, "explicit enable reveals the Pet");
@@ -152,7 +158,14 @@ async function main() {
   assert.ok(hideItem, "tray label tracks enabled visibility");
   hideItem.click();
   assert.equal(lifecycle.getPetWindow().isVisible(), false, "tray hide calls the actual visibility controller");
+  assert.equal(lifecycle.getSavedState().visible, false, "tray hide persists the new preference");
+  assert.equal(lifecycle.getSavedState().visibilityVersion, 2, "tray hide writes the migrated schema version");
   await trayController.refreshTrayMenu();
+  assert.ok(tray.menu.some((item) => item.label === "Show all pets"), "tray offers restore after the persisted hide");
+  const restarted = makeLifecycle(lifecycle.getSavedState());
+  const restartedPet = restarted.windowController.create();
+  restartedPet.emit("ready-to-show");
+  assert.equal(restartedPet.visible, false, "tray hide remains in effect after a fresh native window startup");
   tray.menu.find((item) => item.label === "Quit Skai Desktop").click();
   assert.equal(app.quitCalls, 1, "tray quit selects the application quit disposition");
 

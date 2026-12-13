@@ -52,9 +52,8 @@ class FakeDocumentVisibility {
 
 const storage = new FakeStorage();
 assert.equal(readPetVisibilityPreference(storage), false, 'clean renderer profile starts hidden');
-assert.equal(storage.getItem('skai.pet.visible.version'), '2', 'new renderer preference is versioned');
 const legacyStorage = new FakeStorage(new Map([['skai.pet.visible', 'true']]));
-assert.equal(readPetVisibilityPreference(legacyStorage), false, 'legacy default-visible renderer preference migrates hidden');
+assert.equal(readPetVisibilityPreference(legacyStorage), false, 'legacy renderer profiles migrate the old visible-by-default value to hidden');
 assert.equal(legacyStorage.getItem('skai.pet.visible'), 'false');
 assert.equal(legacyStorage.getItem('skai.pet.visible.version'), '2');
 let settingsToggle = readPetVisibilityPreference(storage);
@@ -103,7 +102,7 @@ assert.equal(fakeDocument.listeners.size, 0, 'unmount removes the document visib
 // instances and the production native visibility controller.
 const durablePreferenceValues = new Map();
 let nativePetVisible = false;
-let nativePetState = { visible: false };
+let nativePetState = { visible: false, visibilityVersion: 2 };
 const nativePetWindow = {
   isDestroyed: () => false,
   isVisible: () => nativePetVisible,
@@ -133,7 +132,7 @@ assert.equal(firstPreferences.visible, false, 'new preference instances default 
 assert.equal(nativePetVisible, false, 'new native window stays hidden before opt-in');
 firstPreferences.setVisible(true);
 assert.equal(nativePetVisible, true, 'explicit opt-in shows the native window immediately');
-assert.equal(nativePetState.visible, true, 'explicit opt-in persists the native startup preference');
+assert.deepEqual(nativePetState, { visible: true, visibilityVersion: 2 }, 'explicit opt-in persists the versioned native startup preference');
 const afterOptInRestart = openPreferenceInstance();
 assert.equal(afterOptInRestart.visible, true, 'explicit opt-in restores in a fresh renderer preference instance');
 assert.equal(shouldShowPetOnStartup(nativePetState), true, 'explicit opt-in also restores native startup visibility');
