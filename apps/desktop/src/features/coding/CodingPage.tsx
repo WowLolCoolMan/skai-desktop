@@ -162,7 +162,19 @@ function CodingProjectOverview({ project, tasks, files, gitStatus, checks, activ
   onOpenTerminal: () => void;
   onRefreshGit: () => void;
 }) {
-  const activeTasks = tasks.filter((task) => ["running", "verifying", "queued", "awaiting_approval"].includes(task.status));
+  const runningTasks = tasks.filter((task) => ["running", "verifying"].includes(task.status));
+  const waitingTasks = tasks.filter((task) => ["queued", "awaiting_approval"].includes(task.status));
+  const failedTasks = tasks.filter((task) => task.status === "failed");
+  const blockedTasks = tasks.filter((task) => task.status === "blocked");
+  const latestTask = [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  const taskStatusLabels: Record<string, string> = { proposed: "Plan ready", running: "Running", verifying: "Verifying", queued: "Queued", awaiting_approval: "Waiting for approval", completed: "Completed", succeeded: "Completed", cancelled: "Stopped", failed: "Failed", blocked: "Blocked" };
+  const taskSummary = [
+    failedTasks.length ? `${failedTasks.length} failed` : "",
+    blockedTasks.length ? `${blockedTasks.length} blocked` : "",
+    runningTasks.length ? `${runningTasks.length} running` : "",
+    waitingTasks.length ? `${waitingTasks.length} waiting` : "",
+  ].filter(Boolean).join(" · ") || (latestTask ? taskStatusLabels[latestTask.status] ?? "Status unavailable" : "No task activity");
+  const hasTaskAttention = failedTasks.length > 0 || blockedTasks.length > 0;
   const failedChecks = activity.filter((event) => event.type === "project.check.failed");
   const recentActivity = activity.filter((event) => event.type !== "run.created").slice(0, 3);
   const activityLabel = (event: DesktopProjectActivityEvent) => ({
@@ -177,17 +189,17 @@ function CodingProjectOverview({ project, tasks, files, gitStatus, checks, activ
   return <section className="coding-project-overview" aria-label={`${project.name} project home`}>
     <div className="coding-project-overview-heading">
       <div><p className="section-kicker">PROJECT HOME</p><h2>{project.name}</h2><p>Keep the current work, local tools, and next action in one view.</p></div>
-      <span className={`coding-project-health ${failedChecks.length || gitStatus?.hasConflicts ? "is-attention" : "is-ready"}`}>{failedChecks.length || gitStatus?.hasConflicts ? "Needs attention" : activeTasks.length ? `${activeTasks.length} active` : "Ready"}</span>
+      <span className={`coding-project-health ${failedChecks.length || gitStatus?.hasConflicts || hasTaskAttention ? "is-attention" : "is-ready"}`}>{failedChecks.length || gitStatus?.hasConflicts || hasTaskAttention ? "Needs attention" : taskSummary}</span>
     </div>
     <div className="coding-project-metrics" role="list" aria-label="Project summary">
-      <div role="listitem"><strong>{tasks.length}</strong><span>Tasks</span><small>{activeTasks.length ? `${activeTasks.length} active` : "No active tasks"}</small></div>
+      <div role="listitem"><strong>{tasks.length}</strong><span>Tasks</span><small>{taskSummary}</small></div>
       <div role="listitem"><strong>{files.length}</strong><span>Files</span><small>{project.folderPaths.length} connected folder{project.folderPaths.length === 1 ? "" : "s"}</small></div>
       <div role="listitem"><strong>{gitStatus?.changes.length ?? "—"}</strong><span>Changes</span><small>{gitStatus?.branch ?? "Git unavailable"}</small></div>
       <div role="listitem"><strong>{checks.length}</strong><span>Checks</span><small>{failedChecks.length ? `${failedChecks.length} failing` : "No failures reported"}</small></div>
     </div>
     <section className="coding-project-readiness" aria-label="Project readiness"><div><span className="coding-project-overview-label">Project readiness</span><strong>{preflight ? (preflight.runtimes.some((runtime) => !runtime.available) ? "Needs setup" : "Ready to inspect") : preflightError ? "Could not check" : "Not checked"}</strong><small>{preflight ? `${preflight.manifests.length} manifest${preflight.manifests.length === 1 ? "" : "s"} · ${preflight.runtimes.filter((runtime) => runtime.available).length}/${preflight.runtimes.length} runtimes available` : preflightError ?? "Run a read-only preflight to see detected manifests and runtimes."}</small></div><Button variant="secondary" type="button" disabled={preflightBusy} onClick={onRunPreflight}>{preflightBusy ? "Checking…" : preflight ? "Refresh readiness" : "Check readiness"}</Button></section>
     {preflight && <div className="coding-project-readiness-detail"><span>{preflight.manifests.length ? `Detected: ${preflight.manifests.join(", ")}` : "No supported dependency manifest detected."}</span>{preflight.suggestedChecks.length > 0 && <small>{preflight.suggestedChecks.length} suggested check{preflight.suggestedChecks.length === 1 ? "" : "s"} available; not run.</small>}<small>{preflight.executionNote}</small></div>}
-    {activeTasks.length > 0 && <div className="coding-project-agent-roster"><span className="coding-project-overview-label">Active agents</span><div role="list" aria-label="Active project agents">{activeTasks.slice(0, 6).map((task) => <span role="listitem" className="coding-project-agent-chip" key={task.id}><b>{task.role || "agent"}</b><small>{task.status} · {projectTaskModelLabel(task.model, task.modelProvider, airLlmReady)}</small></span>)}</div>{activeTasks.length > 6 && <small className="coding-project-roster-more">+{activeTasks.length - 6} more in Activity</small>}</div>}
+    {runningTasks.length > 0 && <div className="coding-project-agent-roster"><span className="coding-project-overview-label">Running agents</span><div role="list" aria-label="Running project agents">{runningTasks.slice(0, 6).map((task) => <span role="listitem" className="coding-project-agent-chip" key={task.id}><b>{task.role || "agent"}</b><small>{task.status} · {projectTaskModelLabel(task.model, task.modelProvider, airLlmReady)}</small></span>)}</div>{runningTasks.length > 6 && <small className="coding-project-roster-more">+{runningTasks.length - 6} more in Activity</small>}</div>}
       <div className="coding-project-tool-policy"><div><span className="coding-project-overview-label">Project tool profile</span><p>Save the surfaces this project expects. This profile is disclosure-only today; every mutating action still requires its normal approval.</p></div><div role="group" aria-label="Project tool profile">{["Files", "Git", "Terminal", "Checks"].map((tool) => <button type="button" className={`coding-project-tool-chip${tools.includes(tool) ? " is-enabled" : ""}`} aria-pressed={tools.includes(tool)} key={tool} onClick={() => onToggleTool(tool)}>{tools.includes(tool) ? "✓ " : "＋ "}{tool}</button>)}</div></div>
       <div className="coding-project-overview-footer">
       <div className="coding-project-recent-activity"><span className="coding-project-overview-label">Recent activity</span>{recentActivity.length ? <ul>{recentActivity.map((event) => <li key={event.eventId}><span aria-hidden="true" /> <strong>{activityLabel(event)}</strong><time dateTime={event.timestamp}>{new Date(event.timestamp).toLocaleDateString()}</time></li>)}</ul> : <p>No task or Git activity recorded yet.</p>}</div>
