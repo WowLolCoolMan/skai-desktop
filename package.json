@@ -35,6 +35,7 @@
     "test:coding-project-scope": "node scripts/test-coding-project-scope.cjs",
     "test:coding-editor-scope": "node scripts/test-coding-editor-scope.cjs",
     "test:coding-project-save-scope": "node scripts/test-coding-project-save-scope.cjs",
+    "test:coding-run-output-replay": "node --check scripts/coding-run-output-replay.cjs && node --check scripts/test-coding-run-output-replay.cjs && node scripts/test-coding-run-output-replay.cjs",
     "test:model-discovery-scope": "node scripts/test-model-discovery-scope.cjs",
     "test:model-discovery-race": "node scripts/test-model-discovery-race.cjs",
     "test:model-pull-scope": "node scripts/test-model-pull-scope.cjs",

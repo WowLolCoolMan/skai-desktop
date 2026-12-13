@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -13,6 +14,7 @@ const projectId = process.argv[5];
 const model = process.argv[6];
 const evidence = path.resolve(process.argv[7] ?? "");
 const mode = process.argv[8] ?? "readiness";
+const TERMINAL_TASK_STATUSES = new Set(["completed", "failed", "blocked", "cancelled", "interrupted"]);
 const promptPath = process.argv[9] ? path.resolve(process.argv[9]) : path.resolve(__dirname, "../.tmp/skai-ui-loop/qwen4-vibe-benchmark-20261211/blocked.md");
 for (const required of [sandbox, appData, project, projectId, model, evidence]) assert.ok(required, "supply sandbox, app-data, project, ID, model, and evidence paths");
 
@@ -322,6 +324,7 @@ async function run() {
         }
       }
       let queueAction = null;
+      const replayRunId = mode === "start-task" ? crypto.randomUUID() : null;
       const clickTaskAction = async (buttonLabel, acceptableStatuses) => {
         const action = await evaluate(socket, `(() => { const task = [...document.querySelectorAll('.coding-task-item')].find((node) => node.innerText.includes(${JSON.stringify(task.title)})); const button = [...(task?.querySelectorAll('button') ?? [])].find((node) => node.innerText.trim() === ${JSON.stringify(buttonLabel)}); if (!button) return { found: false, text: task?.innerText ?? '' }; const rect = button.getBoundingClientRect(); return { found: true, action: ${JSON.stringify(buttonLabel)}, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, disabled: button.disabled, target: document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.outerHTML.slice(0, 500) }; })()`);
         assert.equal(action?.found, true, `the saved plan exposes its standard ${buttonLabel} control: ${JSON.stringify(action)}`);
@@ -346,24 +349,56 @@ async function run() {
         return { ...action, resultingStatus: latest.status };
       };
       if ((mode === "resume-task" && (task.status === "proposed" || task.status === "awaiting_approval")) || (mode === "start-task" && task.status === "queued")) {
-        await evaluate(socket, "(() => { if (window.__benchmarkBridgeLog) return; window.__benchmarkBridgeLog = []; const original = window.skaiAgent.request.bind(window.skaiAgent); window.skaiAgent.request = async (method, params) => { const response = await original(method, params); window.__benchmarkBridgeLog.push({ method, ok: response?.ok, error: response?.error, result: method === 'tasks.list' ? (Array.isArray(response?.result) ? response.result.map((item) => ({ id: item.id, status: item.status })) : response?.result) : response?.result }); return response; }; })()");
+        await evaluate(socket, "(() => { if (window.__benchmarkBridgeLog) return; window.__benchmarkBridgeLog = []; const original = window.skaiAgent.request.bind(window.skaiAgent); window.skaiAgent.request = async (method, params) => { const entry = { method, phase: 'request', taskId: method === 'tasks.execute' ? params?.id : undefined }; window.__benchmarkBridgeLog.push(entry); try { const response = await original(method, params); Object.assign(entry, { phase: 'response', ok: response?.ok, error: response?.error, result: method === 'tasks.list' ? (Array.isArray(response?.result) ? response.result.map((item) => ({ id: item.id, status: item.status })) : response?.result) : method === 'tasks.execute' ? response?.result : undefined }); return response; } catch (error) { Object.assign(entry, { phase: 'error', error: String(error) }); throw error; } }; })()");
         if (mode === "start-task") {
           assert.equal(task.status, "queued", "the task must complete separate visible queue and approval steps before starting");
-          queueAction = await clickTaskAction("Start task", ["running", "completed", "failed", "blocked"]);
+          queueAction = await clickTaskAction("Start task", ["running", "completed", "failed", "blocked", "cancelled", "interrupted"]);
         } else {
           const buttonLabel = task.status === "proposed" ? "Queue plan" : "Approve";
           const expectedNextStatus = task.status === "proposed" ? "awaiting_approval" : "queued";
           queueAction = await clickTaskAction(buttonLabel, [expectedNextStatus]);
         }
-      }      let executionSnapshot = null;
+      }
+      let executionSnapshot = null;
       if (mode === "start-task") {
         assert.equal(task.status, "queued", "the task must be explicitly approved before its single benchmark run");
         assert.equal(queueAction?.action, "Start task", "the model run must be initiated through Coding's visible Start task control");
+        let hostExecuteCalls = [];
+        const hostResponseStartedAt = Date.now();
+        while (Date.now() - hostResponseStartedAt < 5_000) {
+          hostExecuteCalls = await evaluate(socket, "(window.__benchmarkBridgeLog ?? []).filter((entry) => entry.method === 'tasks.execute').map((entry) => ({ phase: entry.phase, ok: entry.ok, taskId: entry.taskId }))");
+          if (hostExecuteCalls.length > 0 && hostExecuteCalls.every((entry) => entry.phase !== "request")) break;
+          await delay(50);
+        }
+        assert.equal(hostExecuteCalls.length, 1, `the visible Start task action produced exactly one Agent Host execution request: ${JSON.stringify(hostExecuteCalls)}`);
+        assert.deepEqual(hostExecuteCalls[0], { phase: "response", ok: true, taskId: task.id }, "the successful Host execution request targets the exact selected task");
         const runStartedAt = Date.now();
+        const replayEvents = [];
+        let replaySequence = 0;
+        const recordReplayEvent = (type, fields = {}) => replayEvents.push({ sequence: ++replaySequence, type, runId: replayRunId, taskId: task.id, projectId, ...fields });
+        recordReplayEvent("task.status", { status: "queued" });
+        recordReplayEvent("submission", { submissionId: replayRunId, action: "Start task", hostMethod: "tasks.execute", hostResponseOk: true });
+        let replayLastStatus = "queued";
+        if (queueAction.resultingStatus !== replayLastStatus) {
+          recordReplayEvent("task.status", { status: queueAction.resultingStatus });
+          replayLastStatus = queueAction.resultingStatus;
+        }
+        let replayActivityIndex = Array.isArray(task.activity) ? task.activity.length : 0;
         let finalTask = null;
         while (Date.now() - runStartedAt < 20 * 60_000) {
           const response = await evaluate(socket, "window.skaiAgent.request('tasks.list', {})");
           finalTask = response?.ok && Array.isArray(response.result) ? response.result.find((entry) => entry.id === task.id) : null;
+          if (!TERMINAL_TASK_STATUSES.has(replayLastStatus)) {
+            const activity = Array.isArray(finalTask?.activity) ? finalTask.activity : [];
+            while (replayActivityIndex < activity.length) {
+              recordReplayEvent("task.progress", { activityIndex: replayActivityIndex });
+              replayActivityIndex++;
+            }
+            if (finalTask?.status && finalTask.status !== replayLastStatus) {
+              recordReplayEvent("task.status", { status: finalTask.status });
+              replayLastStatus = finalTask.status;
+            }
+          }
           if (finalTask && ["completed", "failed", "blocked", "cancelled", "interrupted"].includes(finalTask.status)) break;
           if (!finalTask) throw new Error("The approved benchmark task disappeared from the local Host task list.");
           await delay(2_000);
@@ -373,6 +408,19 @@ async function run() {
         assert.equal(fileResponse?.ok, true, `the granted project files remain inspectable after the task: ${JSON.stringify(fileResponse)}`);
         executionSnapshot = { task: { id: finalTask.id, status: finalTask.status, model: finalTask.model, modelProvider: finalTask.modelProvider, projectId: finalTask.projectId, conversationId: finalTask.conversationId, changedFiles: finalTask.changedFiles, resultSummary: finalTask.resultSummary, activity: finalTask.activity }, files: fileResponse.result, elapsedMs: Date.now() - runStartedAt };
         fs.writeFileSync(path.join(evidence, "qwen-task-result.json"), JSON.stringify(executionSnapshot, null, 2));
+        const replayTrace = {
+          schemaVersion: 1,
+          runId: replayRunId,
+          projectId,
+          task: { id: finalTask.id, projectId: finalTask.projectId, status: finalTask.status, changedFiles: finalTask.changedFiles },
+          events: replayEvents,
+          projectFiles: fileResponse.result,
+          previewChecks: [],
+        };
+        fs.writeFileSync(path.join(evidence, "qwen-task-replay.json"), JSON.stringify(replayTrace, null, 2));
+        const { replayCodingRun } = require("./coding-run-output-replay.cjs");
+        const replayScore = replayCodingRun(replayTrace, project);
+        fs.writeFileSync(path.join(evidence, "qwen-task-replay-score.json"), JSON.stringify(replayScore, null, 2));
       }
       resumeSnapshot = { task: { id: task.id, title: task.title, status: task.status, requiresApproval: task.requiresApproval, model: task.model, modelProvider: task.modelProvider, environment: task.environment, projectId: task.projectId, conversationId: task.conversationId }, text: taskPageText, buttons: await evaluate(socket, "[...document.querySelectorAll('button')].filter((node) => node.getClientRects().length).map((node) => ({ text: node.innerText.trim(), aria: node.getAttribute('aria-label'), title: node.title }))") };
       resumeSnapshot.queueAction = queueAction;
@@ -396,7 +444,9 @@ async function run() {
       plannerSnapshot,
       resumeSnapshot,
       visibleUi: await evaluate(socket, "({ text: document.body.innerText.slice(0, 12000), buttons: [...document.querySelectorAll('button')].filter((node) => node.getClientRects().length).map((node) => ({ text: node.innerText.trim(), aria: node.getAttribute('aria-label'), title: node.title })).slice(0, 120), inputs: [...document.querySelectorAll('textarea,input')].filter((node) => node.getClientRects().length).map((node) => ({ placeholder: node.getAttribute('placeholder'), aria: node.getAttribute('aria-label'), role: node.getAttribute('role') })) })"),
-      modelInference: resumeSnapshot?.execution ? "one approved local Ollama task run completed" : "not started",
+      modelInference: resumeSnapshot?.execution
+        ? resumeSnapshot.execution.task.status === "completed" ? "one approved local Ollama task run completed" : `one approved local Ollama task run ended ${resumeSnapshot.execution.task.status}`
+        : "not started",
       noCloudFallback: true,
       noShellTools: true,
       previewOrigin: await evaluate(socket, "window.skaiAgent.benchmark.previewUrl"),
