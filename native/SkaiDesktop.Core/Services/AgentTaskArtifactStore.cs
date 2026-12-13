@@ -274,7 +274,7 @@ public sealed class AgentTaskArtifactStore
     }
 
     /// <summary>
-    /// Reconciles tasks that were running when the process stopped. This is a
+    /// Reconciles tasks that were running or verifying when the process stopped. This is a
     /// local metadata transition only: it does not retry handlers, release
     /// worktrees, or invoke tools. Retained worktrees remain attached for an
     /// explicit review decision.
@@ -282,13 +282,28 @@ public sealed class AgentTaskArtifactStore
     public IReadOnlyList<AgentTaskArtifact> ReconcileAfterRestart()
     {
         var tasks = Load().ToList();
-        var interrupted = tasks.Where(task => task.Status == AgentTaskStatuses.Running).ToList();
+        var interrupted = tasks.Where(task => task.Status is AgentTaskStatuses.Running or AgentTaskStatuses.Verifying).ToList();
         if (interrupted.Count == 0) return [];
         var now = DateTimeOffset.UtcNow;
         foreach (var task in interrupted)
         {
+            var wasVerifying = task.Status == AgentTaskStatuses.Verifying;
+            var recoveryNotice = wasVerifying
+                ? "Verification was interrupted by an application restart; review recorded changes before retrying."
+                : "Execution was interrupted by an application restart; review the task before retrying.";
+            if (wasVerifying && !string.IsNullOrWhiteSpace(task.ResultSummary))
+            {
+                const string separator = " — ";
+                var previousSummary = task.ResultSummary.Trim();
+                var maxPreviousLength = MaxResultCharacters - recoveryNotice.Length - separator.Length;
+                if (previousSummary.Length > maxPreviousLength) previousSummary = previousSummary[..maxPreviousLength];
+                task.ResultSummary = Normalize($"{previousSummary}{separator}{recoveryNotice}", MaxResultCharacters, "task recovery summary");
+            }
+            else
+            {
+                task.ResultSummary = recoveryNotice;
+            }
             task.Status = AgentTaskStatuses.Blocked;
-            task.ResultSummary = "Execution was interrupted by an application restart; review the task before retrying.";
             task.UpdatedAtUtc = now;
         }
         Save(tasks);

@@ -108,10 +108,26 @@ internal static class AgentTaskArtifactTests
             var interruptedPlan = store.Create("Retry interrupted review", "Review an interrupted task before retrying.");
             store.Queue(interruptedPlan.Id);
             Check(store.TryClaimReady()?.Status == AgentTaskStatuses.Running, "retry fixture claims an agent task before simulated restart");
-            store.ReconcileAfterRestart();
+            var interruptedVerificationPlan = store.Create("Recover interrupted verification", "Review the saved task result after restart.");
+            store.Queue(interruptedVerificationPlan.Id);
+            Check(store.TryClaim(interruptedVerificationPlan.Id)?.Status == AgentTaskStatuses.Running, "verification recovery fixture starts a distinct run");
+            Check(store.TryBeginVerificationAfterFollowUps(interruptedVerificationPlan.Id, 0, "Saved task result before restart.", ["partial-review"]), "verification recovery fixture persists a task result before restart");
+            var reconciledRuns = store.ReconcileAfterRestart();
+            Check(reconciledRuns.Any(task => task.Id == interruptedPlan.Id && task.Status == AgentTaskStatuses.Blocked)
+                && reconciledRuns.Any(task => task.Id == interruptedVerificationPlan.Id && task.Status == AgentTaskStatuses.Blocked),
+                "restart reconciliation blocks both running and verifying tasks without executing them");
+            var interruptedVerification = store.Get(interruptedVerificationPlan.Id);
+            var interruptedVerificationSummary = interruptedVerification.ResultSummary;
+            Check(interruptedVerification.Status == AgentTaskStatuses.Blocked
+                && interruptedVerificationSummary is not null
+                && interruptedVerificationSummary.StartsWith("Saved task result before restart.", StringComparison.Ordinal)
+                && interruptedVerificationSummary.Contains("Verification was interrupted", StringComparison.Ordinal),
+                "verification recovery preserves the existing result and explains the interrupted state");
             var retriedPlan = store.RetryBlocked(interruptedPlan.Id);
             Check(retriedPlan.Status == AgentTaskStatuses.Queued && retriedPlan.ResultSummary?.Contains("Retry approved", StringComparison.Ordinal) == true,
                 "blocked agent tasks can be explicitly re-queued without starting execution");
+            Check(store.Get(interruptedVerificationPlan.Id).Status == AgentTaskStatuses.Blocked,
+                "the interrupted verifier remains blocked until a user explicitly retries it");
             var reloaded = new AgentTaskArtifactStore(Path.Combine(root, "agent-tasks.json")).Load();
             Check(reloaded.Any(task => task.Id == first.Id && task.Status == AgentTaskStatuses.Completed && task.ArtifactLabels.Contains("local-review")), "completed agent task artifacts persist bounded result labels");
             Check(reloaded.Any(task => task.Id == second.Id && task.Status == AgentTaskStatuses.Failed), "failed agent task artifacts persist their terminal status");

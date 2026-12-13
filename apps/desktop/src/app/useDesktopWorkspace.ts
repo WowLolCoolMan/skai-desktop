@@ -114,6 +114,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [tasksLoading, setTasksLoading] = useState(false);
   const [tasksError, setTasksError] = useState<string | null>(null);
   const [taskBusy, setTaskBusy] = useState<string | null>(null);
+  const taskExecutionRequestsRef = useRef(new Map<string, Promise<void>>());
   const [memoryEntries, setMemoryEntries] = useState<MemoryEntry[]>([]);
   const [memoryBusy, setMemoryBusy] = useState(false);
   const [memoryLoading, setMemoryLoading] = useState(false);
@@ -409,7 +410,26 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     return true;
   };
   const runProjectPreflight = async (projectId: string): Promise<DesktopProjectPreflight | null> => { const response = await request("project.preflight", { id: projectId }); if (!response.ok) { setError(response.error?.message ?? "Project preflight could not run."); return null; } setError(null); return response.result as DesktopProjectPreflight; };
-  const executeTask = async (id: string) => { setTaskBusy(id); const response = await request("tasks.execute", { id }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "The local task could not be started."); return; } setError(null); await loadTaskState(); };
+  const executeTask = async (id: string) => {
+    const existingRequest = taskExecutionRequestsRef.current.get(id);
+    if (existingRequest) return existingRequest;
+
+    setTaskBusy(id);
+    const execution = Promise.resolve().then(async () => {
+      const response = await request("tasks.execute", { id });
+      if (!response.ok) { setError(response.error?.message ?? "The local task could not be started."); return; }
+      setError(null);
+      await loadTaskState();
+    });
+    taskExecutionRequestsRef.current.set(id, execution);
+
+    try {
+      await execution;
+    } finally {
+      if (taskExecutionRequestsRef.current.get(id) === execution) taskExecutionRequestsRef.current.delete(id);
+      setTaskBusy((current) => current === id ? null : current);
+    }
+  };
   const openTaskWorktree = async (id: string): Promise<boolean> => {
     const bridge = window.skaiAgent?.worktree;
     if (!bridge) { setError("Opening retained worktree folders is unavailable in this app session."); return false; }

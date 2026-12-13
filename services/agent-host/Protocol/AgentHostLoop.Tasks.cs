@@ -257,6 +257,13 @@ public static partial class AgentHostLoop
         var taskId = RequiredBoundedString(request, "id", 128);
         var store = CreateTaskStore();
         var task = store.Get(taskId);
+
+        AgentResponse ExistingExecutionResponse() => new(ProtocolVersion, request.Id, true,
+            new { id = taskId, status = store.Get(taskId).Status, execution = "local-queue", alreadyActive = true });
+
+        lock (ActiveTaskExecutionsGate)
+            if (ActiveTaskExecutions.ContainsKey(taskId)) return ExistingExecutionResponse();
+
         if (task.Status != AgentTaskStatuses.Queued)
             throw new InvalidOperationException($"A task in {task.Status} state must be queued before execution.");
 
@@ -285,14 +292,17 @@ public static partial class AgentHostLoop
 
         lock (ActiveTaskExecutionsGate)
         {
-            if (ActiveTaskExecutions.ContainsKey(taskId))
-                throw new InvalidOperationException("The task is already executing.");
+            if (ActiveTaskExecutions.ContainsKey(taskId)) return ExistingExecutionResponse();
+
+            task = store.Get(taskId);
+            if (task.Status != AgentTaskStatuses.Queued)
+                throw new InvalidOperationException($"A task in {task.Status} state must be queued before execution.");
 
             var execution = new ActiveTaskExecution(new CancellationTokenSource());
             lock (LocalExecutionGate)
                 if (!LocalExecutionWaitQueue.Contains(taskId, StringComparer.Ordinal)) LocalExecutionWaitQueue.Add(taskId);
-            execution.Task = Task.Run(() => ExecuteQueuedLocalModelTaskAsync(taskId, execution));
             ActiveTaskExecutions[taskId] = execution;
+            execution.Task = Task.Run(() => ExecuteQueuedLocalModelTaskAsync(taskId, execution));
         }
 
         // Admission and the durable status transition happen asynchronously. Report
