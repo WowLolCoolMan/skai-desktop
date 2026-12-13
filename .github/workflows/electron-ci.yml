@@ -56,6 +56,9 @@ jobs:
           npm run audit:bridge-methods
           npm run audit:local-only
 
+      - name: Model fit contracts
+        run: npm run test:model-fit
+
       - name: Electron main-process unit checks
         run: |
           npm run test:pet

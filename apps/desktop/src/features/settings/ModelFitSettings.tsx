@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
 import type { Route } from "../../app/types";
+import { isAirLlmProvider, isLocalEndpoint, isLocalProvider } from "../../services/localOnly";
 import type {
   ModelFitCapacitySnapshot,
   ModelFitPlan,
@@ -12,6 +13,12 @@ import type {
 } from "./model-fit-types";
 // @ts-expect-error The saved fixture-driven planner is reused as plain JavaScript.
 import { planModelFit } from "./model-fit-planner.mjs";
+// @ts-expect-error The admission text is shared with its Node contract.
+import { formatModelFitAdmissionMessage } from "./model-fit-admission-message.mjs";
+// @ts-expect-error Saved role identities and queue guards are shared with a focused Node contract.
+import { modelFitCodingIdentityMatches, modelFitCodingQueueMatches, readModelFitCodingPreference, resolveModelFitCodingSelection } from "./model-fit-coding-selection.mjs";
+
+type CodingSelection = { model: string; provider: string; endpoint: string | null; source: "coding" | "chat" };
 
 type Props = {
   provider: string;
@@ -41,10 +48,19 @@ function roleModel(runtime: string, id: string) {
   };
 }
 
-function currentRoles(props: Props) {
+function codingSelectionFor(props: Props): CodingSelection {
+  let saved = null;
+  try { saved = readModelFitCodingPreference(localStorage.getItem("skai.preferredModels.v1")); } catch { saved = null; }
+  return resolveModelFitCodingSelection(
+    { model: props.model, provider: props.provider, endpoint: props.endpoint },
+    saved,
+  ) as CodingSelection;
+}
+
+function currentRoles(props: Props, codingSelection: CodingSelection) {
   return {
     chat: { enabled: true, model: roleModel(props.provider, props.model), sessionsToAdmit: 1 },
-    coding: { enabled: true, model: roleModel(props.provider, props.model), sessionsToAdmit: 1 },
+    coding: { enabled: true, model: roleModel(codingSelection.provider, codingSelection.model), sessionsToAdmit: 1 },
     subagents: { enabled: true, model: roleModel("unassigned-local-runtime", "unassigned-subagent-model"), sessionsToAdmit: 2 },
     image: { enabled: true, model: roleModel("local-image-runtime", props.imageWorkflow || "unidentified-image-workflow"), sessionsToAdmit: 1 },
     companionLlm: { enabled: false },
@@ -53,7 +69,7 @@ function currentRoles(props: Props) {
   };
 }
 
-function currentFootprints(props: Props): ModelFitRoleFootprint[] {
+function currentFootprints(props: Props, codingSelection: CodingSelection): ModelFitRoleFootprint[] {
   const base = (role: ModelFitRoleKey, runtime: string, modelId: string, sessionsToAdmit: number): ModelFitRoleFootprint => ({
     role,
     runtime,
@@ -66,15 +82,22 @@ function currentFootprints(props: Props): ModelFitRoleFootprint[] {
   });
   return [
     base("chat", props.provider, props.model, 1),
-    base("coding", props.provider, props.model, 1),
+    base("coding", codingSelection.provider, codingSelection.model, 1),
     base("subagents", "unassigned-local-runtime", "unassigned-subagent-model", 2),
     base("image", "local-image-runtime", props.imageWorkflow || "unidentified-image-workflow", 1),
     base("companionTts", "local-voice-runtime", "os-native-tts", 1),
   ];
 }
 
-function localEndpointFor(workType: ModelFitWorkType, props: Props): string | null {
-  if (workType === "chat" || workType === "coding" || workType === "subagents") return props.endpoint || null;
+function codingRouteIsLocal(selection: CodingSelection): boolean {
+  if (!isLocalProvider(selection.provider)) return false;
+  if (!selection.endpoint) return isAirLlmProvider(selection.provider);
+  return isLocalEndpoint(selection.endpoint);
+}
+
+function localEndpointFor(workType: ModelFitWorkType, props: Props, codingSelection: CodingSelection): string | null {
+  if (workType === "coding") return codingRouteIsLocal(codingSelection) ? codingSelection.endpoint : null;
+  if (workType === "chat" || workType === "subagents") return props.endpoint || null;
   if (workType === "image") return props.imageEndpoint || null;
   return null;
 }
@@ -113,6 +136,7 @@ function roleLabel(role: string): string {
 }
 
 export function ModelFitSettings(props: Props) {
+  const codingSelection = codingSelectionFor(props);
   const [snapshot, setSnapshot] = useState<ModelFitCapacitySnapshot | null>(null);
   const [plan, setPlan] = useState<ModelFitPlan | null>(null);
   const [queue, setQueue] = useState<ModelFitQueueItem[]>([]);
@@ -136,8 +160,9 @@ export function ModelFitSettings(props: Props) {
       return null;
     }
     const nextSnapshot = response.result as ModelFitCapacitySnapshot;
+    const currentCodingSelection = codingSelectionFor(props);
     const nextPlan = planModelFit({
-      roles: currentRoles(props),
+      roles: currentRoles(props, currentCodingSelection),
       hardware: nextSnapshot,
       engineCapabilities: {},
       currentJobs: [],
@@ -153,6 +178,17 @@ export function ModelFitSettings(props: Props) {
 
   const enqueue = async () => {
     if (!plan || plan.state === "fits" || !title.trim() || !payload.trim() || busy) return;
+    const currentCodingSelection = codingSelectionFor(props);
+    if (selectedWorkType === "coding") {
+      if (!codingRouteIsLocal(currentCodingSelection)) {
+        setMessage("Coding's saved model route is not confirmed local, so this work was not queued.");
+        return;
+      }
+      if (!modelFitCodingIdentityMatches(plan.roles, currentCodingSelection)) {
+        setMessage("Coding's saved model changed after the check. Check local fit again; the selected model was not changed.");
+        return;
+      }
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -161,8 +197,8 @@ export function ModelFitSettings(props: Props) {
         title: title.trim(),
         payload,
         route: routeFor(selectedWorkType),
-        endpoint: localEndpointFor(selectedWorkType, props),
-        roles: currentFootprints(props),
+        endpoint: localEndpointFor(selectedWorkType, props, currentCodingSelection),
+        roles: currentFootprints(props, currentCodingSelection),
         plan: {
           state: plan.state,
           confidence: plan.confidence,
@@ -198,6 +234,22 @@ export function ModelFitSettings(props: Props) {
   };
 
   const release = async (item: ModelFitQueueItem) => {
+    const currentCodingSelection = codingSelectionFor(props);
+    const endpoint = localEndpointFor(item.workType, props, currentCodingSelection);
+    if (item.route !== routeFor(item.workType)) {
+      setMessage("The saved work route is unsupported. It remains queued and no route was changed.");
+      return;
+    }
+    if (item.workType === "coding") {
+      if (!codingRouteIsLocal(currentCodingSelection)) {
+        setMessage("Coding's current model route is not confirmed local. The work remains queued.");
+        return;
+      }
+      if (!modelFitCodingQueueMatches(item, currentCodingSelection, endpoint)) {
+        setMessage("Coding's saved model or local route changed. The work remains queued; restore that model and route or cancel it.");
+        return;
+      }
+    }
     setBusy(true);
     try {
       const fresh = await checkFit();
@@ -205,10 +257,16 @@ export function ModelFitSettings(props: Props) {
         setMessage("The latest local check is still " + (fresh ? stateLabel(fresh).toLowerCase() : "unavailable") + ". The work remains queued.");
         return;
       }
+      const latestCodingSelection = codingSelectionFor(props);
+      const latestEndpoint = localEndpointFor(item.workType, props, latestCodingSelection);
+      if (item.workType === "coding" && (!codingRouteIsLocal(latestCodingSelection) || !modelFitCodingQueueMatches(item, latestCodingSelection, latestEndpoint))) {
+        setMessage("Coding's saved model or local route changed while checking. The work remains queued; restore that model and route or cancel it.");
+        return;
+      }
       const response = await window.skaiAgent?.request("model.fit.queue.release", {
         id: item.id,
         fitState: fresh.state,
-        endpoint: item.endpoint,
+        endpoint: item.workType === "coding" ? latestEndpoint : item.endpoint,
       });
       if (!response?.ok) throw new Error(response?.error?.message ?? "The queued work could not be released.");
       const result = response.result as { released?: boolean; item?: ModelFitQueueItem | null };
@@ -235,6 +293,7 @@ export function ModelFitSettings(props: Props) {
         <Button variant="secondary" type="button" disabled={busy} onClick={() => void checkFit()}>{busy ? "Checking…" : "Check local fit"}</Button>
         {plan && <StatusBadge tone={plan.state === "fits" ? "success" : plan.state === "pressure" ? "warning" : "neutral"}>{stateLabel(plan)}</StatusBadge>}
       </div>
+      {plan && <p className="settings-help model-fit-admission" role="status" aria-live="polite">{formatModelFitAdmissionMessage(plan)}</p>}
       {plan && <div className="settings-provider-list model-fit-role-list" aria-label="Model Fit role results">
         {plan.roles.filter((role) => role.enabled).map((role) => <div className="settings-provider-row" key={role.role}>
           <span><strong>{roleLabel(role.role)}</strong><small>{role.runtime ?? "Runtime unknown"} / {role.modelId ?? "Model unknown"} · {role.sessionsToAdmit ?? "?"} session(s)</small></span>
@@ -266,7 +325,8 @@ export function ModelFitSettings(props: Props) {
         <label>Work to keep locally
           <textarea value={payload} maxLength={50000} onChange={(event) => setPayload(event.target.value)} rows={3} placeholder="The request stays on this device until you explicitly release it." />
         </label>
-        <Button variant="secondary" type="button" disabled={busy || !title.trim() || !payload.trim()} onClick={() => void enqueue()}>{busy ? "Saving…" : "Queue this work"}</Button>
+        {selectedWorkType === "coding" && !codingRouteIsLocal(codingSelection) && <p className="settings-help" role="status">Coding's saved model route is not confirmed local. Choose a local Coding model before queueing.</p>}
+        <Button variant="secondary" type="button" disabled={busy || !title.trim() || !payload.trim() || selectedWorkType === "coding" && !codingRouteIsLocal(codingSelection)} onClick={() => void enqueue()}>{busy ? "Saving…" : "Queue this work"}</Button>
       </div>}
       {message && <p className="settings-help" role="status">{message}</p>}
       {releasedText && <label>Ready to copy<textarea readOnly value={releasedText} rows={3} /></label>}

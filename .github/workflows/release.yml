@@ -42,6 +42,8 @@ jobs:
       - run: npm run check:release-readiness
       - run: npm run check:acceptance-evidence
       - run: npm run agent-host:build
+      - name: Model fit contracts
+        run: npm run test:model-fit
       - name: Core tests
         shell: bash
         run: bash scripts/ci-with-disposable-secret-service.sh npm test
