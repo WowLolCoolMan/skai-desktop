@@ -19,6 +19,7 @@ const supportPrompt = `SUPPORT_PROMPT_${randomUUID()}`;
 const supportReply = `SUPPORT_REPLY_${randomUUID()}`;
 const supportSummary = `SUPPORT_SUMMARY_${randomUUID()}`;
 const noteSentinel = `SUPPORT_NOTE_${randomUUID()}`;
+const globalMemorySentinel = `SUPPORT_GLOBAL_MEMORY_${randomUUID()}`;
 const ordinarySentinel = `ORDINARY_PERSONA_${randomUUID()}`;
 const ordinaryExportSentinel = `ORDINARY_CHAT_EXPORT_${randomUUID()}`;
 const ordinaryCorpusSentinel = `ORDINARY_CORPUS_${randomUUID()}`;
@@ -85,6 +86,7 @@ let releaseHeldReply;
 let diagnosticProbe = null;
 let blockedNonLoopback = 0;
 let cancellationFixture;
+let supportMemoryBoundaryChecks = 0;
 const workshopFixture = process.argv.includes("--workshop-only") ? createWorkshopProviderFixture() : null;
 
 function assertPrivateTextAbsent(value, surface) {
@@ -238,8 +240,8 @@ async function checkProviderDiagnostics(endpoint, { holdOrdinaryReply = false } 
     provider, model: "support-fixture-4b", endpoint, personaId,
     timeoutSeconds: holdOrdinaryReply && diagnosticProbe.mode === "ordinary-http" ? 15 : 5,
     streamResponse: true, suppressProgressiveResearch: true, messages: [{ role: "user", content: prompt }],
-  }, 25_000, () => {
-    if (diagnosticProbe) diagnosticProbe.progress += 1;
+  }, 25_000, (update) => {
+    if (diagnosticProbe && typeof update?.delta === "string" && update.delta.length > 0) diagnosticProbe.progress += 1;
   }).catch(() => {
     const host = child.exitCode === null && child.signalCode === null ? "running" : "exited";
     throw new Error(`Agent Host did not return during ${diagnosticProbe.mode}: fixture requests=${diagnosticProbe.requests}, fixture responses sent=${diagnosticProbe.responsesSent}, host=${host}, response reader=${responseReaderClosed ? "closed" : "open"}, external attempts=${blockedNonLoopback}.`);
@@ -500,6 +502,11 @@ function startFixture() {
       const parsed = JSON.parse(body);
       assert.ok(["support-fixture-4b", "support-fixture-9b", "support-fixture-27b"].includes(parsed.model), `unexpected support fixture model: ${parsed.model}`);
       assert.ok(parsed.messages.some(message => message.role === "system"), "support persona must inject a bounded system instruction");
+      if (parsed.messages.some(message => String(message.content).includes("You are Skai's local support companion"))) {
+        supportMemoryBoundaryChecks += 1;
+        assert.ok(!parsed.messages.some(message => typeof message.content === "string" && message.content.includes(globalMemorySentinel)),
+          "explicitly enabled global memory must remain excluded from Skai Support prompts");
+      }
       res.writeHead(200, { "content-type": "text/event-stream" });
       const syntheticPersona = parsed.messages.some(message => typeof message.content === "string" && message.content.includes("Synthetic Host"));
       const isSummary = parsed.messages.some(message => String(message.content).startsWith("Summarize this earlier conversation transcript."));
@@ -576,6 +583,20 @@ async function run() {
 
     const listed = await request("persona.list", {});
     assert.ok(listed.result.personas.some(persona => persona.id === "skai-local-support"));
+
+    const defaultSettings = await request("settings.get", {});
+    assert.equal(defaultSettings.ok, true);
+    assert.equal(defaultSettings.result.memoryInjectionEnabled, false, "global memory injection stays off by default on a fresh profile");
+    const enableGlobalMemory = await request("settings.save", { memoryInjectionEnabled: true });
+    assert.equal(enableGlobalMemory.ok, true);
+    assert.equal(enableGlobalMemory.result.memoryInjectionEnabled, true);
+    const globalMemory = await request("memory.save", {
+      content: globalMemorySentinel, scope: "global", source: "Synthetic Support privacy regression", approvalId: "synthetic-approval",
+    });
+    assert.equal(globalMemory.ok, true);
+    const listedMemory = await request("memory.list", {});
+    assert.ok(listedMemory.ok && listedMemory.result.some(entry => entry.content === globalMemorySentinel && entry.enabled),
+      "the regression fixture must prove the global note is enabled before Support chat");
 
     const notesStatus = await request("support.notes.status", {});
     assert.equal(notesStatus.ok, true);
@@ -778,6 +799,7 @@ async function run() {
     assert.equal(afterRestart.result.installed, false);
     await checkPrivacy("after Support removal and host restart", ordinary.result.id);
     assert.equal(blockedNonLoopback, 0, "The offline host attempted an external HTTP connection.");
+    assert.ok(supportMemoryBoundaryChecks > 0, "the loopback fixture must observe and check an actual Support prompt");
     console.log("support privacy passed: real host reply, plaintext/profile and index scan, restart, blocked Forget/Clear, removal, ordinary persona positive control");
     console.log("support persona smoke passed: built-in -> 4B/9B/27B local matrix -> no-model fail-closed -> isolated export -> removal -> restart");
   } finally {

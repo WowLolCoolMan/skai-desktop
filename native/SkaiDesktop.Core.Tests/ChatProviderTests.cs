@@ -437,6 +437,27 @@ internal static class ChatProviderTests
             }
         }
 
+        const string nativeStreamDiagnostic = "fixture prompt and raw Ollama stream failure";
+        var redactedNativeStream = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { error = nativeStreamDiagnostic }) + "\n", Encoding.UTF8, "application/x-ndjson"),
+            }))), includeChatErrorDetails: false);
+        try
+        {
+            await redactedNativeStream.StreamChatAsync(
+                new AppSettings { Endpoint = "http://localhost:11434", Model = "fixture", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 },
+                [new ChatMessage("user", "synthetic support prompt")], _ => { }, CancellationToken.None);
+            throw new Exception("Expected Ollama native stream errors to be redacted for Support.");
+        }
+        catch (InvalidOperationException error)
+        {
+            Check(error.Message.Contains("local model reported a streaming error", StringComparison.OrdinalIgnoreCase)
+                && error.Message.Contains("Try again", StringComparison.Ordinal)
+                && !error.Message.Contains(nativeStreamDiagnostic, StringComparison.Ordinal),
+                "Support redacts provider text from Ollama native streaming errors and gives recovery guidance");
+        }
+
         // Local endpoint check and error messages (moved from the former desktop shell into Core).
         Check(LocalEndpoint.IsLocal("http://localhost:11434/v1") && LocalEndpoint.IsLocal("http://127.0.0.1:1234/v1") && LocalEndpoint.IsLocal("http://[::1]:8080"),
             "loopback and localhost endpoints count as on-device");

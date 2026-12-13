@@ -343,7 +343,7 @@ public static partial class AgentHostLoop
             settings.OllamaContextWindowTokens,
             OptionalInt(request, "modelContextLength"));
         if (contextMismatch is not null) throw new InvalidOperationException(contextMismatch);
-        if (!BenchmarkExecutionPolicy.Enabled && !documentsOnly && CreateSettingsStore().Load().MemoryInjectionEnabled)
+        if (!BenchmarkExecutionPolicy.Enabled && !documentsOnly && !isLocalSupportPersona && CreateSettingsStore().Load().MemoryInjectionEnabled)
         {
             var memoryContext = MemoryPromptContext.Build(CreateMemoryStore().Load(), true, projectName);
             if (!string.IsNullOrWhiteSpace(memoryContext)) messages.Insert(0, new ChatMessage("system", memoryContext));

@@ -319,7 +319,9 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
             if (string.IsNullOrWhiteSpace(line)) continue;
             using var chunk = JsonDocument.Parse(line);
             if (chunk.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
-                throw new InvalidOperationException($"Ollama could not run this context window: {error.GetString()}");
+                throw new InvalidOperationException(includeChatErrorDetails
+                    ? $"Ollama could not run this context window: {error.GetString()}"
+                    : "The local model reported a streaming error. Try again or check the local model service.");
             if (!chunk.RootElement.TryGetProperty("message", out var message)) continue;
             if (TryGetPublicSummary(message, out var summary)) onPublicSummary?.Invoke(summary);
             // Ollama's "thinking" field can be private chain-of-thought. It is
