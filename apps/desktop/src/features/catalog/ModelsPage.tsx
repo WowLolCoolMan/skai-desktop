@@ -109,7 +109,7 @@ export function ModelsPage({ models, capacity, onDiscover, onPull, onCancelPull,
       inventoryFresh: discoveryState === "success",
     }, {
       saveProjectModel: (project, model) => localStorage.setItem(`skai.project.model-profile.${project.id}`, JSON.stringify({ model: model.model, provider: model.provider ?? "Local API", endpoint: model.endpoint ?? null })),
-      selectModel: onModelChange,
+      selectModel: () => onModelChange(selected),
       navigateToCoding: () => onNavigate("coding"),
     });
     setCodingHandoffNotice(result.status === "blocked" ? result : null);

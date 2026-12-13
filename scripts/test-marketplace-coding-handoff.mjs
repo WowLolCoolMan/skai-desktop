@@ -84,7 +84,7 @@ assert.match(modelsPage, /runtimeReady: isAirLlmModel\(selected\) \? airLlmReady
 assert.match(modelsPage, /routeExplicit: isAirLlmModel\(selected\) \|\| Boolean\(selected\.endpoint && isLocalEndpoint\(selected\.endpoint\)\)/);
 assert.match(modelsPage, /inventoryFresh: discoveryState === "success"/);
 assert.match(modelsPage, /saveProjectModel: \(project, model\) => localStorage\.setItem\(`skai\.project\.model-profile/);
-assert.match(modelsPage, /selectModel: onModelChange/);
+assert.match(modelsPage, /selectModel: \(\) => onModelChange\(selected\)/);
 assert.match(modelsPage, /onClick=\{useModelForSelectedProject\}/);
 assert.match(modelsPage, /Selected local model is unavailable/);
 assert.match(modelsPage, /Open Marketplace/);
