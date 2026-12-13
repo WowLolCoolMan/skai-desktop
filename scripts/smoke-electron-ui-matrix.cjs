@@ -354,7 +354,7 @@ async function clickButtonContainingText(cdp, text, scope = "body") {
 const PROBE = String.raw`(() => {
   const vw = window.innerWidth, vh = window.innerHeight;
   const modal = document.querySelector('[aria-modal="true"]');
-  const visible = (el) => { if (modal && !el.closest('[aria-modal="true"]')) return false; if (el.closest('details:not([open])') && !el.closest('summary')) return false; if (el.closest('.skip-link, .sr-only') && document.activeElement !== el) return false; if (el.matches('textarea') && el.closest('.monaco-editor')) return false; const s = getComputedStyle(el); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const visible = (el) => { if (modal && !el.closest('[aria-modal="true"]')) return false; if (el.closest('details:not([open])') && !el.closest('summary')) return false; if (el.closest('.skip-link, .sr-only') && document.activeElement !== el) return false; if (el.matches('textarea') && el.closest('.monaco-editor')) return false; for (let ancestor = el; ancestor && ancestor !== document.documentElement; ancestor = ancestor.parentElement) { const s = getComputedStyle(ancestor); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity === 0) return false; } const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const describe = (el) => { const r = el.getBoundingClientRect(); const card = el.closest('.ui-card'); const cr = card?.getBoundingClientRect(); const clips = []; for (let a = el.parentElement; a; a = a.parentElement) { const cs = getComputedStyle(a); if (/(hidden|clip|auto|scroll)/.test(cs.overflowY + cs.overflow)) { const ar = a.getBoundingClientRect(); clips.push([a.className || a.tagName, Math.round(ar.top), Math.round(ar.bottom), cs.overflowY]); } } return { el: el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''), text: (el.innerText || el.value || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 50), box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], card: card ? [Math.round(cr.left), Math.round(cr.top), Math.round(cr.width), Math.round(cr.height)] : null, clips }; };
   const scrollerX = (el) => { for (let a = el.parentElement; a; a = a.parentElement) { const s = getComputedStyle(a); if (/(auto|scroll)/.test(s.overflowX)) return a; } return null; };
   const positioned = (el, stop) => { for (let a = el; a && a !== stop; a = a.parentElement) { const p = getComputedStyle(a).position; if (p === 'absolute' || p === 'fixed' || p === 'sticky') return true; } return false; };
@@ -404,6 +404,15 @@ const PROBE = String.raw`(() => {
     if (rb.top >= ra.bottom || rb.bottom <= ra.top || a.contains(b) || b.contains(a)) continue;
     const overlayA = overlayRoot(a), overlayB = overlayRoot(b);
     if (overlayA !== overlayB && (overlayA || overlayB)) continue;
+    // Workspace tabs intentionally place the close target over the tab button's
+    // reserved right padding. Keep target-size checks, but don't report this
+    // layered hit area as two unrelated overlapping controls.
+    const tabCloseOverlay = [a, b].some((candidate) => candidate.matches('.workspace-tab-select'))
+      && [a, b].some((candidate) => candidate.matches('.workspace-tab-close'))
+      && a.parentElement === b.parentElement
+      && a.parentElement?.matches('.workspace-tab')
+      && getComputedStyle([a, b].find((candidate) => candidate.matches('.workspace-tab-close'))).position === 'absolute';
+    if (tabCloseOverlay) continue;
     const ix = Math.max(0, Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)), iy = Math.max(0, Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top));
     const small = Math.min(ra.width * ra.height, rb.width * rb.height);
     if (small > 0 && ix * iy > small * 0.3) issues.overlap.push([describe(a), describe(b)]);
