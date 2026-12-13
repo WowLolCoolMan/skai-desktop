@@ -254,6 +254,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .persona-workshop-header h1 { margin: 0; color: var(--skai-color-text); font-size: var(--skai-text-2xl); }
 .persona-workshop-header span { color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
 .persona-workshop-layout { display: grid; grid-template-columns: 225px minmax(0, 1fr); min-height: 0; }
+.app-content-persona > .persona-workshop-layout { flex: 1 1 0; min-height: 0; }
 .persona-workshop-nav { display: flex; flex-direction: column; gap: 4px; padding: 18px 12px; border-right: 1px solid var(--skai-color-border); background: var(--skai-color-surface-soft); overflow-y: auto; }
 .persona-workshop-nav button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid transparent; border-radius: var(--skai-radius-md); color: var(--skai-color-text-muted); background: transparent; text-align: left; font: inherit; cursor: pointer; }
 .persona-workshop-nav button:hover, .persona-workshop-nav button:focus-visible { border-color: var(--skai-color-border); color: var(--skai-color-text); background: var(--skai-color-surface); }
@@ -1984,7 +1985,7 @@ html[data-pet-surface="opaque"] .pet-window-root { background: radial-gradient(c
 .marketplace-category-copy em { color: var(--skai-color-accent-text); font-size: var(--skai-text-xs); font-style: normal; }
 .marketplace-category-arrow { width: 16px; height: 16px; margin-top: 2px; color: var(--skai-color-text-muted); }
 .marketplace-discover-note { margin: 0; padding: 12px 14px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-lg); color: var(--skai-color-text-muted); background: var(--skai-color-surface-soft); font-size: var(--skai-text-xs); line-height: 1.5; }
-.app-content-marketplace .marketplace-discover { flex: 1 1 auto; }
+.app-content-marketplace .marketplace-discover { flex: 0 0 auto; }
 @media (max-width: 760px) { .marketplace-category-grid { grid-template-columns: 1fr; }.marketplace-category-card { min-height: 96px; } }
 
 /* Marketplace installed inventory: make local model availability easy to scan. */
