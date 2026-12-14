@@ -134,7 +134,7 @@ export function PluginsPage({
     }
   };
 
-  const installVoiceEntry = async (entry: MarketplaceEntry) => {
+  const installVoiceEntry = async (entry: Pick<MarketplaceEntry, "adapter">) => {
     if (voiceBusy) return;
     const isPiper = entry.adapter === "local-voice-piper";
     const isWhisper = entry.adapter === "local-voice-whisper";
@@ -425,8 +425,11 @@ export function PluginsPage({
       "whisper-large-v3": "local-voice-whisper",
     };
     const adapter = adapterByVoiceId[voiceId];
-    const entry = adapter ? entries.find((item) => item.adapter === adapter) : undefined;
-    if (entry) void installVoiceEntry(entry);
+    const entry = adapter ? curated.find((item) => item.adapter === adapter && item.localOnly && item.installable) : undefined;
+    // The compact Voice view has pinned Host installers independent of the legacy catalog loader.
+    if (voiceId === "kokoro-82m-onnx") void installVoiceEntry({ adapter: "local-voice-kokoro" });
+    else if (voiceId === "whisper-large-v3") void installVoiceEntry({ adapter: "local-voice-whisper" });
+    else if (entry) void installVoiceEntry(entry);
     else setNotice("This voice is cataloged, but no verified local installer is connected yet.");
   };
   const sectionEntries = useMemo(() => filterMarketplaceEntries(entries, catalogSection), [catalogSection, entries]);
@@ -522,6 +525,7 @@ export function PluginsPage({
             onImportWorkflow={onImportWorkflow}
             onInstallVoice={installVoiceById}
             voiceBusy={voiceBusy}
+            voiceInstallNotice={notice}
             benchmarkByKey={benchmarkByKey}
           />
         ) : (
