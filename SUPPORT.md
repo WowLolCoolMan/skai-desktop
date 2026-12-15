@@ -7,7 +7,7 @@ There is no guaranteed response time.
   [documentation index](docs/README.md).
 - For a reproducible defect, use the **Bug report** issue form.
 - For a proposed capability, use the **Feature request** issue form and check
-  [To Do Next](docs/planning/TO_DO_NEXT.md) and the [capability matrix](docs/planning/CAPABILITY_MATRIX.md).
+  [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) and the [capability matrix](docs/planning/CAPABILITY_MATRIX.md).
 - For an accessibility barrier, use the **Accessibility barrier** issue form.
 - For a suspected security vulnerability, follow [SECURITY.md](SECURITY.md) and
   do not post it publicly.

@@ -1,5 +1,6 @@
 using SkaiDesktop.Core.Infrastructure;
 using SkaiDesktop.Core.Models;
+using SkaiDesktop.Core.Services;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -14,6 +15,15 @@ public static partial class AgentHostLoop
         if (string.IsNullOrWhiteSpace(journalPath) && !string.IsNullOrWhiteSpace(taskPath))
             journalPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(taskPath))!, "operations.json");
         return new(journalPath);
+    }
+
+    private static LocalArtifactRunStore CreateLocalArtifactRunStore()
+    {
+        var configured = Environment.GetEnvironmentVariable("SRAI_LOCAL_ARTIFACTS_PATH");
+        var outputDirectory = string.IsNullOrWhiteSpace(configured)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "SkaiDesktop", "AI", "Artifacts")
+            : configured;
+        return new(TaskJournal.Value, outputDirectory);
     }
 
     private static void EnsureTaskJournal(AgentTaskArtifact task)

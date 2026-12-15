@@ -56,9 +56,10 @@ public static partial class AgentHostLoop
         public string State { get; private set; } = "running";
         public string? Error { get; private set; }
         public object? Images { get; private set; }
+        public object? Assets { get; private set; }
         public IReadOnlyList<string> Progress { get { lock (gate) return progress.ToArray(); } }
         public void AddProgress(string message) { if (string.IsNullOrWhiteSpace(message)) return; lock (gate) { if (progress.Count < 120) progress.Add(message.Length > 400 ? message[..400] : message); } }
-        public void Complete(object? result) { lock (gate) { if (State != "running") return; var element = JsonSerializer.SerializeToElement(result); Images = element.TryGetProperty("images", out var images) ? images : result; State = "completed"; } }
+        public void Complete(object? result) { lock (gate) { if (State != "running") return; var element = JsonSerializer.SerializeToElement(result); Images = element.TryGetProperty("images", out var images) ? images : null; Assets = element.TryGetProperty("assets", out var assets) ? assets : null; State = "completed"; } }
         public void Cancelled() { lock (gate) { if (State == "running") State = "cancelled"; } }
         public void Fail(string message) { lock (gate) { if (State != "running") return; State = "failed"; Error = string.IsNullOrWhiteSpace(message) ? "Image generation failed." : message[..Math.Min(message.Length, 400)]; } }
     }

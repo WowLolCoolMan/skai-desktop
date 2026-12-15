@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { DesktopConversation, DesktopProject, DesktopScheduledTask, DesktopTask, LocalCapacitySnapshot } from "../../../shared/contracts";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
+import { formatTaskCompletion, formatTaskElapsed } from "./taskTiming";
 
 type UsagePageProps = {
   conversations: DesktopConversation[];
@@ -96,7 +97,7 @@ export function UsagePage({ conversations, projects, tasks, scheduledTasks, memo
           const project = task.projectId ? projects.find((item) => item.id === task.projectId) : undefined;
           const busy = pendingTask === task.id;
           return <article className="usage-task-inbox-item" key={task.id}>
-            <div className="usage-task-inbox-copy"><div><strong title={task.title}>{task.title}</strong><span className={`usage-task-status is-${task.status}`}>{task.status.replaceAll("_", " ")}</span></div><small>{project?.name ?? (task.conversationId ? "Conversation task" : "Workspace task")} · Updated {formatDate(task.updatedAt)}</small>{task.resultSummary && <p>{task.resultSummary}</p>}</div>
+            <div className="usage-task-inbox-copy"><div><strong title={task.title}>{task.title}</strong><span className={`usage-task-status is-${task.status}`}>{task.status.replaceAll("_", " ")}</span></div><small>{project?.name ?? (task.conversationId ? "Conversation task" : "Workspace task")} · Updated {formatDate(task.updatedAt)}{formatTaskElapsed(task) ? ` · ${formatTaskElapsed(task)}` : ""}{formatTaskCompletion(task) ? ` · ${formatTaskCompletion(task)}` : ""}</small>{task.resultSummary && <p>{task.resultSummary}</p>}</div>
             <div className="usage-task-inbox-actions">
               {task.status === "awaiting_approval" && <><Button variant="primary" disabled={busy} onClick={() => void runTaskAction(task.id, () => onTransitionTask(task.id, "approve"))}>{busy ? "Approving…" : "Approve"}</Button><Button variant="secondary" disabled={busy} onClick={() => void runTaskAction(task.id, () => onTransitionTask(task.id, "deny"))}>Decline</Button></>}
               {task.status === "proposed" && <Button variant="secondary" disabled={busy} onClick={() => void runTaskAction(task.id, () => onTransitionTask(task.id, "queue"))}>{busy ? "Queueing…" : "Queue plan"}</Button>}
@@ -126,14 +127,14 @@ export function UsagePage({ conversations, projects, tasks, scheduledTasks, memo
           {capacity.measurementNote && <p className="usage-note">{capacity.measurementNote}</p>}
           {capacity.runtime?.loadedModels?.length ? <div className="usage-loaded-models"><h4>Loaded models</h4>{capacity.runtime.loadedModels.map((loaded, index) => <div key={`${loaded.runtime}-${loaded.model}-${index}`}><strong>{loaded.model}</strong><span>{loaded.runtime} · RAM {formatBytes(loaded.ramBytes)} · GPU {formatBytes(loaded.gpuBytes)}</span></div>)}</div> : <p className="usage-note">{capacity.runtime?.loadedModelNote ?? "No loaded model details reported by the runtime."}</p>}
           {capacity.scheduler && <>
-            <p className="usage-scheduler">{capacity.scheduler.activeTaskCount} active · {capacity.scheduler.queuedTaskCount} queued · {capacity.scheduler.executionSlotLimit} execution slots{capacity.scheduler.limitingResource ? ` · limited by ${capacity.scheduler.limitingResource}` : ""}</p>
+            <p className="usage-scheduler">{capacity.scheduler.activeTaskCount} active · {capacity.scheduler.queuedTaskCount} queued · {capacity.scheduler.executionSlotLimit} estimated execution slots{capacity.scheduler.limitingResource ? ` · limited by ${capacity.scheduler.limitingResource}` : ""}{capacity.scheduler.observedPeakConcurrency ? ` · observed peak ${capacity.scheduler.observedPeakConcurrency}` : ""}</p>
             <details className="usage-capacity-details">
               <summary>Capacity estimates and queue behavior</summary>
               <div>
-                <p>Measured locally: system RAM and CPU. GPU values come from local GPU telemetry; loaded model sizes come from the runtime when it exposes them. Estimated: per-task RAM, queue slots, and effective headroom.</p>
+                <p>Measured locally: system RAM and CPU. GPU values come from local GPU telemetry; loaded model sizes come from the runtime when it exposes them. Estimated: per-task RAM, queue slots, and effective headroom. Observed: the highest simultaneous local task count this host has admitted{capacity.scheduler.observedPeakAtUtc ? ` (${formatDate(capacity.scheduler.observedPeakAtUtc)})` : ""}{capacity.scheduler.observedPeakStatus === "historical" ? " · historical observation; run more local work to refresh it" : capacity.scheduler.observedPeakStatus === "recent" ? " · recent observation" : ""}.</p>
                 <p>Effective available RAM: {formatBytes(capacity.scheduler.effectiveAvailableRamBytes ?? null)} · GPU: {formatBytes(capacity.scheduler.effectiveAvailableGpuBytes ?? null)}</p>
                 <p>{capacity.scheduler.estimatedRamPerTaskBytes ? `Estimated RAM per task: ${formatBytes(capacity.scheduler.estimatedRamPerTaskBytes)}. ` : "Per-task RAM estimate unavailable. "}{capacity.scheduler.estimateBasis}</p>
-                <p>Queue policy: {capacity.scheduler.queuePolicy === "fifo" ? "first in, first out" : "local FIFO"}. Work begins only after you explicitly start a task; Skai does not unload models automatically.</p>
+                <p>Queue policy: {capacity.scheduler.queuePolicy === "oldest-project-first" ? "project work first, then oldest task" : "first in, first out"}. Work begins only after you explicitly start a task; Skai does not unload models automatically.</p>
               </div>
             </details>
           </>}

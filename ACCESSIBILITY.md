@@ -7,8 +7,8 @@ implemented. Support varies by operating system, runtime, and individual
 feature; the project does not claim that every flow has completed live assistive
 technology testing.
 
-Known work and evidence are tracked in the [capability
-matrix](docs/planning/CAPABILITY_MATRIX.md) and [To Do Next](docs/planning/TO_DO_NEXT.md). If you
+Known work and evidence are tracked in [Roadmap & Status](docs/ROADMAP_AND_STATUS.md)
+and the [capability matrix](docs/planning/CAPABILITY_MATRIX.md). If you
 encounter an accessibility barrier, open an issue using the Accessibility
 Barrier template and include:
 

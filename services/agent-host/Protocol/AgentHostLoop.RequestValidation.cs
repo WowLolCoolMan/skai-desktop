@@ -58,6 +58,14 @@ public static partial class AgentHostLoop
         return value.Trim();
     }
 
+    private static string RequiredBoundedMultilineString(AgentRequest request, string name, int maxLength)
+    {
+        var value = RequiredString(request, name);
+        if (value.Length > maxLength || value.Any(character => char.IsControl(character) && character is not ('\r' or '\n' or '\t')))
+            throw new InvalidOperationException($"{name} exceeds its safety limit.");
+        return value.Trim();
+    }
+
     private static string RequiredTerminalText(AgentRequest request, string name, int maxLength)
     {
         var value = RequiredString(request, name);

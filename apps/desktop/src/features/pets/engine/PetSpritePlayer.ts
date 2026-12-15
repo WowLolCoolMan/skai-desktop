@@ -27,13 +27,17 @@ type Playback = {
 const decodedImages = new Map<string, HTMLImageElement>();
 
 export class PetSpritePlayer {
+  private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
+  private readonly onError?: () => void;
   private current: Playback | null = null;
   private generation = 0;
   private paused = false;
   private disposed = false;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, onError?: () => void) {
+    this.canvas = canvas;
+    this.onError = onError;
     const context = canvas.getContext("2d", { alpha: true });
     if (!context) throw new Error("Pet sprite canvas is unavailable.");
     this.context = context;
@@ -64,12 +68,18 @@ export class PetSpritePlayer {
       if (!sourceFrameWidth || !sourceFrameHeight || playback.clip.frameCount > playback.clip.columns * playback.clip.rows) {
         this.clear();
         this.current = null;
+        this.onError?.();
         return;
       }
       this.draw(playback, 0);
       if (!this.paused && (playback.clip.loop || playback.clip.frameCount > 1)) {
         playback.frameId = requestAnimationFrame((timestamp) => this.tick(playback, timestamp));
       }
+    }, () => {
+      if (this.disposed || this.current !== playback) return;
+      this.current = null;
+      this.clear();
+      this.onError?.();
     });
   }
 
@@ -140,7 +150,7 @@ export class PetSpritePlayer {
     this.context.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
-  private loadImage(url: string, onLoad: (image: HTMLImageElement) => void): void {
+  private loadImage(url: string, onLoad: (image: HTMLImageElement) => void, onError: () => void): void {
     const cached = decodedImages.get(url);
     if (cached?.complete && cached.naturalWidth > 0) {
       onLoad(cached);
@@ -148,13 +158,17 @@ export class PetSpritePlayer {
     }
     if (cached) {
       cached.addEventListener("load", () => onLoad(cached), { once: true });
+      cached.addEventListener("error", onError, { once: true });
       return;
     }
     const image = new Image();
     image.decoding = "async";
     decodedImages.set(url, image);
     image.addEventListener("load", () => onLoad(image), { once: true });
-    image.addEventListener("error", () => { if (decodedImages.get(url) === image) decodedImages.delete(url); }, { once: true });
+    image.addEventListener("error", () => {
+      if (decodedImages.get(url) === image) decodedImages.delete(url);
+      onError();
+    }, { once: true });
     image.src = url;
   }
 }

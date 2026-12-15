@@ -1,3 +1,7 @@
+> Evidence in this UI implementation log is tied to the dates and artifacts
+> named in each entry. Use [Roadmap & Status](../ROADMAP_AND_STATUS.md) and the
+> [Capability Matrix](CAPABILITY_MATRIX.md) for current product status.
+
 # Skai Desktop UI evidence
 
 This file is the current UI evidence index. It replaces historical agent
@@ -545,7 +549,7 @@ For each page or closely related page group, repeat this loop:
    1280, 960, and 640 px in dark, light, and system themes; fix overflow,
    clipped controls, poor contrast, and confusing states.
 4. Record evidence and remaining gaps here, then pick the next page from the
-   active task in [`TO_DO_NEXT.md`](TO_DO_NEXT.md).
+   current priority in [Roadmap & Status](../ROADMAP_AND_STATUS.md).
 
 The goal is complete after every listed route has been reviewed in the live
 app and representative screenshots and interaction evidence are recorded.

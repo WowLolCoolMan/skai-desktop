@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const source = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'catalog', 'benchmarkIdentity.ts'), 'utf8');
+const executable = source.replace(/export type BenchmarkIdentity = \{[\s\S]*?\};\s*/g, '').replace(/export function benchmarkIdentityKey/, 'function benchmarkIdentityKey').replace(/: BenchmarkIdentity/g, '') + '\nmodule.exports = { benchmarkIdentityKey };';
+const sandbox = { module: { exports: {} } };
+new Function('module', 'exports', executable)(sandbox.module, sandbox.module.exports);
+const key = sandbox.module.exports.benchmarkIdentityKey;
+assert.equal(key({ provider: ' Ollama ', endpoint: 'HTTP://LOCALHOST:11434/V1///', model: 'Qwen3:14B' }), 'ollama|http://localhost:11434/v1|qwen3:14b');
+assert.equal(key({ provider: 'Ollama', endpoint: 'http://localhost:11434/v1', repository: 'Qwen3:14B' }), 'ollama|http://localhost:11434/v1|qwen3:14b');
+assert.notEqual(key({ provider: 'Ollama', endpoint: 'http://localhost:11434/v1', model: 'a' }), key({ provider: 'LM Studio', endpoint: 'http://localhost:11434/v1', model: 'a' }));
+console.log(JSON.stringify({ passed: true, normalizedEndpoint: true, repositoryFallback: true, providerIsolation: true }));

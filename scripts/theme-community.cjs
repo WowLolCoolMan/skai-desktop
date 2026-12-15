@@ -173,7 +173,7 @@ family("github", "GitHub", { license: MIT, copyright: "Copyright (c) 2018 GitHub
 ]);
 
 // High contrast — original Skai themes, 7:1 everywhere.
-family("high-contrast", "Skai High Contrast", { license: "Original Skai Desktop theme (same license as the app)", copyright: "", source: "" }, [
+family("high-contrast", "Skai High Contrast", { license: "Original Skai Desktop theme, MIT License.", copyright: "", source: "" }, [
   theme("High Contrast Dark", "dark", { highContrast: true, canvas: "#000000", sidebar: "#000000", surface: "#0a0a0a", raised: "#161616", text: "#ffffff", muted: "#d6d6d6", accent: "#ffd60a", accentStrong: "#7fdcff", red: "#ff8a8a", green: "#5cff8f", yellow: "#ffd60a", blue: "#7fdcff", magenta: "#ff9cf2", cyan: "#5cf2ff", orange: "#ffb35c", comment: "#c2c2c2", ansi: ["#000000", "#ff8a8a", "#5cff8f", "#ffd60a", "#7fdcff", "#ff9cf2", "#5cf2ff", "#ffffff", "#9e9e9e", "#ffb3b3", "#9dffbe", "#ffe866", "#b3ebff", "#ffc4f7", "#a3f7ff", "#ffffff"] }),
   theme("High Contrast Light", "light", { highContrast: true, canvas: "#ffffff", sidebar: "#ffffff", surface: "#ffffff", raised: "#f0f0f0", text: "#000000", muted: "#2b2b2b", accent: "#0035a8", accentStrong: "#6b00a8", red: "#a10000", green: "#005a1e", yellow: "#5c4300", blue: "#0035a8", magenta: "#8a0070", cyan: "#00525c", orange: "#7a3300", comment: "#3d3d3d", ansi: ["#000000", "#a10000", "#005a1e", "#5c4300", "#0035a8", "#8a0070", "#00525c", "#3d3d3d", "#2b2b2b", "#c40000", "#007a29", "#7a5a00", "#0047e0", "#b00090", "#006e7a", "#000000"] }),
 ]);

@@ -135,7 +135,8 @@ function taskStageIndex(status: string) {
 }
 
 export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = null, projectChecks, projectChecksBusy, projectCheckBusy, gitStatus, gitDiffReady, gitDiffBusy, onReviewChanges, onLoadProjectChecks, onRunProjectCheck, onCancelTask, onTransitionTask, onSteerTask, onDelegateTask, onOpenTaskWorktree, onPlanTask, onExecuteTask }: CodingTaskInspectorProps) {
-  const recentTasks = [...tasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
+  const projectTasks = useMemo(() => tasks.filter((task) => task.projectId === projectId), [projectId, tasks]);
+  const recentTasks = useMemo(() => [...projectTasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8), [projectTasks]);
   const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider) && !isAirLlmModelId(model.model)), [airLlmReady, models]);
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [selectedCheckId, setSelectedCheckId] = useState("");
@@ -150,12 +151,12 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
   const [worktreeOpenError, setWorktreeOpenError] = useState<string | null>(null);
   const [recoveryTaskId, setRecoveryTaskId] = useState<string | null>(null);
   const changedPaths = gitStatus?.changes.map((change) => change.path) ?? [];
-  const attentionCount = tasks.filter((task) => task.status === "failed" || task.status === "blocked").length;
-  const activeCount = tasks.filter((task) => task.status === "running" || task.status === "verifying").length;
+  const attentionCount = projectTasks.filter((task) => task.status === "failed" || task.status === "blocked").length;
+  const activeCount = projectTasks.filter((task) => task.status === "running" || task.status === "verifying").length;
 
   useEffect(() => {
-    if (!selectedTaskId || !tasks.some((task) => task.id === selectedTaskId)) setSelectedTaskId(recentTasks[0]?.id ?? "");
-  }, [recentTasks, selectedTaskId, tasks]);
+    if (!selectedTaskId || !projectTasks.some((task) => task.id === selectedTaskId)) setSelectedTaskId(recentTasks[0]?.id ?? "");
+  }, [recentTasks, selectedTaskId, projectTasks]);
   useEffect(() => {
     if (!selectedCheckId || !projectChecks.some((check) => check.id === selectedCheckId)) setSelectedCheckId(projectChecks[0]?.id ?? "");
   }, [projectChecks, selectedCheckId]);
@@ -163,12 +164,12 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
   useEffect(() => {
     setPendingTaskActions((pending) => {
       const next = Object.fromEntries(Object.entries(pending).filter(([taskId, expectedVersion]) => {
-        const task = tasks.find((item) => item.id === taskId);
+        const task = projectTasks.find((item) => item.id === taskId);
         return task ? taskActionVersion(task) === expectedVersion : false;
       }));
       return Object.keys(next).length === Object.keys(pending).length ? pending : next;
     });
-  }, [tasks]);
+  }, [projectTasks]);
 
   const runTaskAction = (task: DesktopTask, run: () => void) => {
     const version = taskActionVersion(task);
@@ -185,7 +186,7 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
   return <Card className="coding-task-inspector" aria-label="Project task and changes inspector">
     <div className="coding-task-inspector-heading">
       <div><p className="section-kicker">PROJECT ACTIVITY</p><h3>Tasks &amp; review</h3></div>
-      <span className={`coding-task-inspector-count is-${attentionCount ? "attention" : activeCount ? "active" : "quiet"}`}>{attentionCount || activeCount || tasks.length}</span>
+      <span className={`coding-task-inspector-count is-${attentionCount ? "attention" : activeCount ? "active" : "quiet"}`}>{attentionCount || activeCount || projectTasks.length}</span>
     </div>
     <div className="coding-task-inspector-summary" aria-live="polite">
       <span><strong>{activeCount}</strong> active</span>
@@ -198,7 +199,7 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
       <Button variant="secondary" disabled={gitDiffBusy} onClick={() => onReviewChanges(changedPaths)}>{gitDiffBusy ? "Loading diff…" : gitDiffReady ? "Refresh review" : "Review changes"}</Button>
     </section>}
     <section className="coding-task-inspector-section">
-      <div className="coding-task-inspector-section-heading"><div><p className="section-kicker">THREAD TASKS</p><strong>{tasks.length ? "Recent work" : "No task activity"}</strong></div>{tasks.length > 8 && <span>8+</span>}</div>
+      <div className="coding-task-inspector-section-heading"><div><p className="section-kicker">THREAD TASKS</p><strong>{projectTasks.length ? "Recent work" : "No task activity"}</strong></div>{projectTasks.length > 8 && <span>8+</span>}</div>
       {recentTasks.length ? <div className="coding-task-list">{recentTasks.map((task) => <article className="coding-task-item" key={task.id}>
         <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">Task {task.title}: {statusLabel(task.status)}. {taskNextStep(task)}</p>
         <div className="coding-task-item-heading"><strong>{task.title}</strong><div className="coding-task-item-controls"><span className={`coding-task-status-pill is-${statusTone(task.status)}`}>{statusLabel(task.status)}</span>{(task.status === "running" || task.status === "verifying") && <Button variant="ghost" type="button" disabled={stoppingTaskIds.includes(task.id)} onClick={() => { setStoppingTaskIds((ids) => ids.includes(task.id) ? ids : [...ids, task.id]); onCancelTask(task.id); }}>{stoppingTaskIds.includes(task.id) ? "Stopping…" : "Stop"}</Button>}</div></div>
@@ -220,9 +221,9 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
         <div className={`coding-task-next-step is-${statusTone(task.status)}`}><strong>{task.status === "awaiting_approval" ? "Waiting for you" : task.status === "completed" ? "Completed" : contradictionFlagged(task) ? "Contradiction flagged" : task.status === "failed" || task.status === "blocked" ? "Needs attention" : "Next"}</strong><span>{taskNextStep(task)}</span></div>
         <div className="coding-task-model-context"><span><small>{["proposed", "queued", "awaiting_approval"].includes(task.status) ? "MODEL ASSIGNMENT" : "MODEL USED"}</small><strong>{taskModelLabel(task.model, task.modelProvider, airLlmReady)}</strong></span>{task.modelContextLength && <span><small>CONTEXT</small><strong>{task.modelContextLength.toLocaleString()} tokens</strong></span>}{task.modelSizeBytes != null && <span><small>MODEL SIZE</small><strong>{(task.modelSizeBytes / (1024 ** 3)).toFixed(1)} GiB</strong></span>}</div>
         <p className="coding-task-instruction">{task.instruction}</p>
-        {tasks.some((child) => child.parentRunId === task.id) && <div className="coding-task-children" aria-label="Delegated subagents">
+        {projectTasks.some((child) => child.parentRunId === task.id) && <div className="coding-task-children" aria-label="Delegated subagents">
           <strong>Delegated work</strong>
-          {tasks.filter((child) => child.parentRunId === task.id).map((child) => <div className="coding-task-child" key={child.id}>
+          {projectTasks.filter((child) => child.parentRunId === task.id).map((child) => <div className="coding-task-child" key={child.id}>
             <span>{child.title}{child.model && <small className="coding-task-child-model">{taskModelLabel(child.model, child.modelProvider, airLlmReady)}</small>}</span><span className={`coding-task-status-pill is-${statusTone(child.status)}`}>{statusLabel(child.status)}</span>
           </div>)}
         </div>}
@@ -238,7 +239,7 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
       <div className="coding-task-inspector-section-heading"><div><p className="section-kicker">VERIFICATION EVIDENCE</p><strong>Run a detected project check</strong></div><span>{projectChecks.length}</span></div>
       <p>Checks are discovered from the project files and only run when you explicitly choose one. Preflight never executes them.</p>
       <div className="coding-verification-controls">
-        <label><span>Task</span><select value={selectedTaskId} onChange={(event) => setSelectedTaskId(event.target.value)} disabled={!tasks.length}><option value="">Select task</option>{recentTasks.map((task) => <option value={task.id} key={task.id}>{task.title}</option>)}</select></label>
+        <label><span>Task</span><select value={selectedTaskId} onChange={(event) => setSelectedTaskId(event.target.value)} disabled={!projectTasks.length}><option value="">Select task</option>{recentTasks.map((task) => <option value={task.id} key={task.id}>{task.title}</option>)}</select></label>
         <label><span>Check</span><select value={selectedCheckId} onChange={(event) => setSelectedCheckId(event.target.value)} disabled={!projectChecks.length}><option value="">Select check</option>{projectChecks.map((check) => <option value={check.id} key={check.id}>{check.label} · {check.command}</option>)}</select></label>
       </div>
       <div className="coding-verification-actions"><Button variant="ghost" disabled={projectChecksBusy} onClick={() => onLoadProjectChecks(projectId)}>{projectChecksBusy ? "Detecting…" : "Refresh checks"}</Button><Button variant="primary" disabled={projectCheckBusy || !selectedTaskId || !selectedCheckId} onClick={() => void onRunProjectCheck(projectId, selectedTaskId, selectedCheckId)}>{projectCheckBusy ? "Running check…" : "Run selected check"}</Button></div>
