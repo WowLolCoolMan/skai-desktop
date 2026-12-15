@@ -36,7 +36,6 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
     }))).filter((event) => event.detail && Number.isFinite(Date.parse(event.timestamp)))
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .slice(0, 24);
-  const openWorkCount = activeCount + queuedCount + approvalCount + attentionCount;
 
   if (!tasks.length) return null;
 
@@ -85,7 +84,11 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
   </article>;
 
   return <>
-    {timelineEvents.length > 0 && <details className="thread-activity-timeline" open={openWorkCount > 0}>
+    {currentTasks.length > 0 && <details className="thread-run-current" open={currentTasks.length === 1 || activeCount > 0}>
+      <summary><strong>Task activity</strong><span>{[activeCount ? `${activeCount} active` : "", queuedCount ? `${queuedCount} queued` : "", approvalCount ? `${approvalCount} awaiting approval` : "", attentionCount ? `${attentionCount} need attention` : ""].filter(Boolean).join(" · ") || `${currentTasks.length} open`}</span></summary>
+      <div className="thread-run-current-list">{currentTasks.map(renderTask)}</div>
+    </details>}
+    {timelineEvents.length > 0 && <details className="thread-activity-timeline">
       <summary><strong>Run activity</strong><span>{timelineEvents.length} recorded event{timelineEvents.length === 1 ? "" : "s"}</span></summary>
       <ol aria-label="Conversation and task activity">
         {timelineEvents.map((event) => <li className={`thread-activity-event is-${event.kind}`} key={event.id}>
@@ -95,13 +98,9 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
         </li>)}
       </ol>
     </details>}
-    {dependencyTasks.length > 0 && <details className="thread-dependency-graph" open>
+    {dependencyTasks.length > 0 && <details className="thread-dependency-graph">
       <summary><strong>Task dependencies</strong><span>{dependencyTasks.length} waiting chain{dependencyTasks.length === 1 ? "" : "s"}</span></summary>
       <div className="thread-dependency-list">{dependencyTasks.map((task) => { const prerequisites = task.dependsOn.map((id) => taskById.get(id)); const ready = prerequisites.every((item) => item?.status === "completed"); return <div className={`thread-dependency-row is-${ready ? "ready" : "waiting"}`} key={task.id}><div><strong>{task.title}</strong><small>{ready ? "Ready to run" : "Waiting on prerequisites"}</small></div><span aria-label={`${prerequisites.length} prerequisites`}>{prerequisites.map((item, index) => <span key={task.dependsOn[index]} className={`thread-dependency-chip is-${item?.status ?? "missing"}`} title={item ? `${item.title} · ${item.status}` : `Missing task ${task.dependsOn[index]}`}>{item?.title ?? "Missing task"}</span>)}</span></div>; })}</div>
-    </details>}
-    {currentTasks.length > 0 && <details className="thread-run-current" open={currentTasks.length === 1 || activeCount > 0}>
-      <summary><strong>Task activity</strong><span>{[activeCount ? `${activeCount} active` : "", queuedCount ? `${queuedCount} queued` : "", approvalCount ? `${approvalCount} awaiting approval` : "", attentionCount ? `${attentionCount} need attention` : ""].filter(Boolean).join(" · ") || `${currentTasks.length} open`}</span></summary>
-      <div className="thread-run-current-list">{currentTasks.map(renderTask)}</div>
     </details>}
     {earlierTasks.length > 0 && <details className="thread-run-history"><summary><strong>Earlier tasks · {earlierTasks.length}</strong><span>Plans and past runs</span></summary><div>{earlierTasks.map(renderTask)}</div></details>}
   </>;
