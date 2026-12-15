@@ -131,3 +131,11 @@ Node `24.20.0`, current Windows working tree, not a clean release artifact. Root
 - Review ARTEX API/MCP capabilities and authentication before exposing any data or task actions inside Skai. Keep testing actions outside Skai until scope, authorization, approval, and audit controls can be represented and enforced end to end.
 - Review AGPL-3.0 implications before bundling, modifying, or redistributing ARTEX components.
 - Add Marketplace UI coverage for the External apps tab, ARTEX details, and the loopback-only open action.
+
+**SKAI-101 · Coding split layout · 2026-12-15 · Chat/Coding QA · MOUNTED, live proof pending.**
+Against 59a13928, the renderer CSS gives an active task its own bounded scroll area.
+With Editor open and a rejected synthetic send, the message viewport grew from 28 to 143 px
+at 1024×768 and 103 to 212 px at 1440×900. Desktop TypeScript and Vite build passed.
+See [split regression](docs/DEVELOPMENT_AND_QA.md#coding-split-regression-skai-101).
+Release QA still needs the pinned Windows build, real Chat and disposable-project Coding proof.
+Blocked at both sizes: the last Editor close button is disabled in CodingPaneTabs.tsx. Chat/Coding QA must route last-tab close through the existing close-split behavior and recheck draft retention.

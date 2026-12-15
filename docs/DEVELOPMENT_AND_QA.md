@@ -125,3 +125,11 @@ profile and exact staged artifacts.
 - [Release Guide](operations/RELEASING.md) — versioning, packaging, update, and
   publication checks.
 - [Contributing](../CONTRIBUTING.md) — license and pull-request requirements.
+
+### Coding split regression (SKAI-101)
+
+Use an inert project in the renderer at 1024×768 and 1440×900. Simulate an active task and
+a rejected send with the draft preserved. Open Editor from Add to split. Verify the message list
+has at least 130 CSS pixels of height and the composer stays on screen without horizontal page
+overflow. Scroll Thread work independently, focus Stop without activating it, then close Editor
+and verify the same draft. This fixture tests layout, not real task execution.

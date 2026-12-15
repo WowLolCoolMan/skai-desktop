@@ -6280,3 +6280,44 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
     padding: 1px 6px;
   }
 }
+
+/* Keep active work independently scrollable when project chrome and a draft
+   compete for space. The message list retains its own scroll anchor. */
+.app-content-coding .project-thread-panel .conversation-surface:has(> .chat-activity-inline) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.app-content-coding .project-thread-panel .conversation-surface > .chat-activity-inline {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 42%;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 4px;
+}
+.app-content-coding .project-thread-panel .chat-activity-inline .thread-run-current {
+  margin: 0;
+}
+.app-content-coding .project-thread-panel .chat-send-recovery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+  font-size: var(--skai-text-sm);
+  color: var(--skai-color-text-muted);
+}
+.app-content-coding .project-thread-panel .chat-send-recovery button {
+  flex: none;
+  margin-left: auto;
+}
+/* Reclaim the gap below the split without overriding stacked phone rows. */
+@media (min-width: 1024px) {
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat.is-split-open {
+    flex-grow: 1;
+  }
+}
