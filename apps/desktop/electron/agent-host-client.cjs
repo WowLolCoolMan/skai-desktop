@@ -34,6 +34,7 @@ function createAgentHostClient(options) {
     longRequestTimeouts = {},
     isQuitting = () => false,
     createLineReader = (input) => readline.createInterface({ input }),
+    getHostEnvironment = () => ({}),
     logError = (...args) => console.error(...args),
   } = options;
 
@@ -66,11 +67,12 @@ function createAgentHostClient(options) {
     if (host) return;
     restartOnNextRequest = false;
     const command = packagedRuntime ? packagedHost : "dotnet";
-    const args = packagedRuntime ? ["--stdio"] : ["run", "--project", hostProject, "--no-launch-profile", "--", "--stdio"];
+    const benchmarkMode = processObject.env.SKAI_BENCHMARK_MODE === "true";
+    const args = packagedRuntime ? ["--stdio"] : ["run", ...(benchmarkMode ? ["--no-restore"] : []), "--project", hostProject, "--no-launch-profile", "--", "--stdio"];
     host = spawn(command, args, {
       cwd: packagedRuntime ? path.dirname(packagedHost) : repoRoot,
       // Launcher-started Linux sessions lack shell PATH additions (nvm, pyenv, ~/.local/bin).
-      env: { ...processObject.env, PATH: augmentUserPath(), SKAI_PLUGIN_DOWNLOADS: path.join(app.getPath("downloads"), "Skai Plugins") },
+      env: { ...processObject.env, PATH: augmentUserPath(), SKAI_PLUGIN_DOWNLOADS: path.join(app.getPath("downloads"), "Skai Plugins"), ...getHostEnvironment() },
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });

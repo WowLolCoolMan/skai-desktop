@@ -27,7 +27,7 @@ function buildSkaiFamily() {
     $schema: "../../../../../docs/theme.schema.json",
     name: "Skai",
     author: "Skai Desktop",
-    license: "Original Skai Desktop theme (same license as the app)",
+    license: "Original Skai Desktop theme, MIT License.",
     themes: [
       { name: "Skai Dark", appearance: "dark", colors: colors(dark) },
       { name: "Skai Light", appearance: "light", colors: colors(light) },

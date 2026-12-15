@@ -6,7 +6,7 @@
 
 > Historical comparison based on the 2026-11-16 product snapshot. Treat feature
 > status and gap descriptions below as historical; use the
-> [capability matrix](../../planning/CAPABILITY_MATRIX.md) and [To Do Next](../../planning/TO_DO_NEXT.md)
+> [capability matrix](../../planning/CAPABILITY_MATRIX.md) and [Roadmap & Status](../../ROADMAP_AND_STATUS.md)
 > for current Skai status and priorities.
 
 ## Scope and reading guide
@@ -170,7 +170,7 @@ OpenAI has also announced Codex usage profiles for eligible users as a gradual r
 | The user can choose local or cloud surfaces where enabled, with plan/workspace controls affecting the available paths. | Skai's model path is local-only. File access is bound to explicitly selected folders, protected names and bounded operations are enforced, and no hosted fallback is offered. |
 | An account-based workflow allows cloud sync and remote access, but can involve cloud storage of conversation/task context. | Locality reduces cloud dependence and supports offline/local-runtime workflows, but users manage local model installation, hardware fit, and local backups themselves. |
 
-**Sources:** OpenAI [Codex app security overview](https://openai.com/index/introducing-the-codex-app/), [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex). Skai: [ARCHITECTURE.md](../../engineering/ARCHITECTURE.md), [README.md](../../../README.md).
+**Sources:** OpenAI [Codex app security overview](https://openai.com/index/introducing-the-codex-app/), [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex). Skai: [ARCHITECTURE.md](../../ARCHITECTURE.md), [README.md](../../../README.md).
 
 ### 14. Extensibility and customization
 
@@ -189,7 +189,7 @@ OpenAI has also announced Codex usage profiles for eligible users as a gradual r
 | Account-based cloud work can continue across eligible devices; Codex has local and cloud environments. | Skai runs an Electron shell plus a persistent local .NET Agent Host and optional separate companion window. Closing the main window may leave the host/tray/pet resident, depending on platform. |
 | OpenAI manages desktop updates and service/model availability. | Skai packages and updates its own application from its repository/release pipeline; local model runtimes and model files have separate install/update lifecycles. |
 
-**Sources:** OpenAI [Moving to the new ChatGPT desktop app](https://help.openai.com/en/articles/20001276-moving-to-the-new-chatgpt-desktop-app). Skai: [README.md](../../../README.md), [ARCHITECTURE.md](../../engineering/ARCHITECTURE.md), [RELEASE_READINESS.md](../../operations/RELEASE_READINESS.md).
+**Sources:** OpenAI [Moving to the new ChatGPT desktop app](https://help.openai.com/en/articles/20001276-moving-to-the-new-chatgpt-desktop-app). Skai: [README.md](../../../README.md), [ARCHITECTURE.md](../../ARCHITECTURE.md), [RELEASE_READINESS.md](../../operations/RELEASE_READINESS.md).
 
 ### 16. Visual language and density
 
@@ -238,7 +238,7 @@ The full evidence-backed status is maintained in [CAPABILITY_MATRIX.md](../../pl
 ### Skai source and product documentation
 
 - [README.md](../../../README.md) — product boundary, local-first positioning, current product surfaces, supported installation notes.
-- [ARCHITECTURE.md](../../engineering/ARCHITECTURE.md) — Electron/renderer/preload/Agent Host/Core boundaries.
+- [ARCHITECTURE.md](../../ARCHITECTURE.md) — Electron/renderer/preload/Agent Host/Core boundaries.
 - [CAPABILITY_MATRIX.md](../../planning/CAPABILITY_MATRIX.md) — current working/partial/planned status and remaining gaps.
 - [FUTURE_FEATURES.md](../../planning/FUTURE_FEATURES.md) — explicit product boundary, unfinished coding-agent and workspace features.
 - [UI_REFERENCE_GUIDE.md](../../planning/UI_REFERENCE_GUIDE.md) — screenshot references and product interaction goals.

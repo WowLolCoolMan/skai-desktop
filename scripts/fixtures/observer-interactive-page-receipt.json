@@ -1,0 +1,49 @@
+{
+  "artifactHtml": "<!doctype html><html><head><title>Interactive fixture</title></head><body><main><button id=\"move\">Move right</button><output id=\"position\">Player x=0</output></main><script>let x=0;document.addEventListener('keydown',event=>{if(event.key==='ArrowRight'){x+=1;document.querySelector('#position').textContent=`Player x=${x}`}})</script></body></html>\n",
+  "previewChecks": [
+    {
+      "criterion": "boot",
+      "validator": "skai-sandbox-observer-v1",
+      "artifactPath": "index.html",
+      "artifactSha256": "fixture-hash-is-bound-by-test",
+      "verdict": "pass",
+      "schemaVersion": 1,
+      "projectId": "observer-interactive-page-project",
+      "taskId": "observer-interactive-page-task",
+      "runId": "observer-interactive-page-run"
+    },
+    {
+      "criterion": "movement",
+      "validator": "skai-sandbox-observer-v1",
+      "artifactPath": "index.html",
+      "artifactSha256": "fixture-hash-is-bound-by-test",
+      "verdict": "pass",
+      "interactionEvidence": {
+        "schemaVersion": 1,
+        "action": {
+          "kind": "keyboard",
+          "input": "ArrowRight",
+          "dispatched": true
+        },
+        "before": {
+          "visibleState": "Player x=0"
+        },
+        "after": {
+          "visibleState": "Player x=1"
+        },
+        "projectId": "observer-interactive-page-project",
+        "taskId": "observer-interactive-page-task",
+        "runId": "observer-interactive-page-run"
+      },
+      "schemaVersion": 1,
+      "projectId": "observer-interactive-page-project",
+      "taskId": "observer-interactive-page-task",
+      "runId": "observer-interactive-page-run"
+    }
+  ],
+  "binding": {
+    "projectId": "observer-interactive-page-project",
+    "taskId": "observer-interactive-page-task",
+    "runId": "observer-interactive-page-run"
+  }
+}

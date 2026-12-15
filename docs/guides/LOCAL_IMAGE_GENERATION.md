@@ -57,6 +57,23 @@ were not inspected, so this does not yet confirm which device performed
 inference. ComfyUI remains a separate local service and is not required for the
 built-in Diffusers path.
 
+## Optional 3D workflow for Coding
+
+Coding Agent can request 3D asset generation when a separate ComfyUI API
+workflow is configured in **Settings → Image Generation → 3D workflow JSON**.
+That workflow must accept Skai's `{{prompt}}` input and return a GLB; Skai
+validates the GLB and saves it inside the selected project. Image-generation
+and 3D-generation workflows are stored separately so an image graph is not
+used as a mesh workflow by mistake.
+
+Optional rigging uses the locally installed SkinTokens CLI and model files,
+configured for the Agent Host with `SKAI_SKINTOKENS_CLI` and
+`SKAI_SKINTOKENS_MODEL_DIR`. Skai does not bundle or automatically install the
+ComfyUI 3D nodes, model files, SkinTokens runtime, or weights. Install and
+configure those with the local runtime before requesting 3D generation or
+rigging. Live 3D workflow and hardware acceptance remains open; see the
+[Capability Matrix](../planning/CAPABILITY_MATRIX.md).
+
 ## Current boundaries and next work
 
 - The built-in worker currently supports `stabilityai/sd-turbo` only. The UI does

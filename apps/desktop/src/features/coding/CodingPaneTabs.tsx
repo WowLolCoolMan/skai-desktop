@@ -1,5 +1,5 @@
 import type { CodingPanePage, CodingPanePanel, CodingPanePreset } from "./useCodingPaneWorkspace";
-import { codingPanePageTitle } from "./useCodingPaneWorkspace";
+import { canRestoreCodingSplit, codingPanePageTitle } from "./useCodingPaneWorkspace";
 import { OverflowMenu } from "../../components/ui/OverflowMenu";
 import { NavIcon } from "../../components/ui/NavIcon";
 
@@ -9,11 +9,13 @@ type CodingPaneTabsProps = {
   changeCount: number;
   contextLabel: string;
   isSplitOpen: boolean;
+  activePreset?: CodingPanePreset | null;
   onSelect: (page: CodingPanePage) => void;
   onClose: (pageId: string) => void;
   onReorder: (sourceId: string, targetId: string) => void;
   onOpenPanel: (panel: CodingPanePanel, filePath?: string) => void;
   onApplyPreset: (preset: CodingPanePreset) => void;
+  onRestoreSplit: () => void;
   onCloseSplit: () => void;
 };
 
@@ -36,12 +38,12 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
     { label: "Scratchpad", onSelect: () => onOpenPanel("scratchpad") },
     { label: "Preview", onSelect: () => onOpenPanel("preview") },
   ];
-  const presets = [
-    { label: "Single pane", onSelect: () => onApplyPreset("single") },
-    { label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
-    { label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
-    { label: "Review changes", onSelect: () => onApplyPreset("review") },
-    { label: "Research notes", onSelect: () => onApplyPreset("research") },
+  const presets: Array<{ id: CodingPanePreset; label: string; onSelect: () => void }> = [
+    { id: "single", label: "Single pane", onSelect: () => onApplyPreset("single") },
+    { id: "chat-files", label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
+    { id: "chat-terminal", label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
+    { id: "review", label: "Review changes", onSelect: () => onApplyPreset("review") },
+    { id: "research", label: "Research notes", onSelect: () => onApplyPreset("research") },
   ];
 
   if (!isSplitOpen) {
@@ -62,7 +64,7 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
           <NavIcon name={icon} />
           <span>{page.panel === "files-changes" && changeCount ? `Files & Changes · ${changeCount}` : title}</span>
         </button>
-        <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onClick={() => closePage(page.id)}><NavIcon name="close" /></button>
+        <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); closePage(page.id); }} onClick={() => closePage(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
     <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} portalMenu items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />

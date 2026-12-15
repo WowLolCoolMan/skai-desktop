@@ -232,12 +232,13 @@ public sealed class OperationJournal
     }
 
     /// <summary>Reconciles one interrupted run without changing unrelated queued or approval-waiting work.</summary>
-    public OperationRun? ReconcileRunAfterRestart(string runId, string actor = "recovery")
+    public OperationRun? ReconcileRunAfterRestart(string runId, string actor = "recovery", bool includeQueued = false)
     {
         ValidateEventText(runId, 128, nameof(runId));
         var snapshot = Load();
         var run = snapshot.Runs.SingleOrDefault(item => item.RunId == runId);
-        if (run is null || run.Status is not (OperationRunStatuses.Validating or OperationRunStatuses.Running or OperationRunStatuses.Verifying or OperationRunStatuses.Cancelling)) return null;
+        if (run is null || run.Status is not (OperationRunStatuses.Validating or OperationRunStatuses.Running or OperationRunStatuses.Verifying or OperationRunStatuses.Cancelling)
+            && !(includeQueued && run.Status is OperationRunStatuses.Draft or OperationRunStatuses.Queued)) return null;
         var previousStatus = run.Status;
         run.Status = OperationRunStatuses.NeedsReconciliation;
         run.LastEventSequence++;

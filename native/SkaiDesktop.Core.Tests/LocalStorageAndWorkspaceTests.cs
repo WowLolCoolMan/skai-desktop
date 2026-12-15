@@ -66,6 +66,12 @@ internal static class LocalStorageAndWorkspaceTests
             Check(reloaded.PinnedModels.SequenceEqual(["persisted-model", "second-model"]), "pinned model hotswapper selection survives settings save and reload");
             Check(reloaded.ModelProvider == "LM Studio" && reloaded.PinnedModelConnections.Count == 2 && reloaded.PinnedModelConnections[1].Endpoint.EndsWith(":11434/v1", StringComparison.Ordinal), "pinned model endpoints survive settings save and reload");
             Check(reloaded.LocalModelPerformance["http://127.0.0.1:1234/v1\npersisted-model"].Samples == 3, "local model benchmark measurements survive settings save and reload");
+            var concurrencySettingsPath = Path.Combine(Path.GetTempPath(), "skai-concurrency-" + Guid.NewGuid().ToString("N") + ".json");
+            var concurrencyStore = new JsonSettingsStore(concurrencySettingsPath);
+            concurrencyStore.Save(new AppSettings { ObservedLocalConcurrency = 2, ObservedLocalConcurrencyAtUtc = DateTimeOffset.Parse("2026-12-10T00:00:00Z") });
+            var concurrencyReload = concurrencyStore.Load();
+            Check(concurrencyReload.ObservedLocalConcurrency == 2 && concurrencyReload.ObservedLocalConcurrencyAtUtc == DateTimeOffset.Parse("2026-12-10T00:00:00Z"), "observed local concurrency telemetry survives settings save and reload");
+            File.Delete(concurrencySettingsPath);
             Check(reloaded.VisionApiFormat == "ollama", "vision API format selection survives save and reload");
             Check(reloaded.VisionCapabilityOverride == "supported", "vision capability override survives save and reload");
             Check(reloaded.ComfyEndpoint == "http://127.0.0.1:8188" && reloaded.ImageWorkflow.Contains("{{prompt}}", StringComparison.Ordinal), "local ComfyUI image workflow settings survive save and reload");

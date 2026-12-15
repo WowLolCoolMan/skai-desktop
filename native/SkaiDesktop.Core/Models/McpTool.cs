@@ -22,6 +22,11 @@ public sealed class McpConnection
     public string Transport { get; set; } = "stdio";
     public string State { get; set; } = McpConnectionStates.Configured;
     public string ManifestDigest { get; set; } = "";
+    /// <summary>Reviewed package identity when the connection was created from a pinned catalog artifact.</summary>
+    public string PackageVersion { get; set; } = "";
+    public string PackageSource { get; set; } = "";
+    public string PackageIntegrity { get; set; } = "";
+    public long? PackageSizeBytes { get; set; }
     public string LastError { get; set; } = "";
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }

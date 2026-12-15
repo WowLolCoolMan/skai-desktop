@@ -3,6 +3,7 @@
 // Depends on: AppSettings, ChatMessage, ChatAttachmentPolicy, BoundedHttpContent.
 // Used by: Agent Host chat, connection checks, prompt rewriting, and model benchmarks.
 
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -12,7 +13,7 @@ using SkaiDesktop.Core.Models;
 namespace SkaiDesktop.Core.Services;
 
 /// <summary>Transport for local and compatible chat-completions servers.</summary>
-public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
+public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool includeChatErrorDetails = true)
 {
     private const int MaxMessages = 500;
     private const int MaxMessageCharacters = 1_000_000;
@@ -61,20 +62,21 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         if (messages.Count is < 1 or > MaxMessages || tools.Count is < 1 or > 32)
             throw new InvalidOperationException("The Ollama tool request exceeds its bounded message or tool limit.");
 
+        var nativeOptions = new Dictionary<string, object?>
+        {
+            ["num_predict"] = Math.Clamp(maxTokens, 1, 8192),
+            ["temperature"] = settings.Temperature,
+        };
+        if (settings.OllamaContextWindowTokens > 0) nativeOptions["num_ctx"] = settings.OllamaContextWindowTokens;
         var payload = new Dictionary<string, object?>
         {
             ["model"] = settings.Model,
             ["messages"] = messages.Select(message => BuildOllamaToolMessage(message)).ToArray(),
             ["tools"] = tools,
             ["stream"] = false,
-            ["options"] = new Dictionary<string, object?>
-            {
-                ["num_ctx"] = settings.OllamaContextWindowTokens,
-                ["num_predict"] = Math.Clamp(maxTokens, 1, 4096),
-                ["temperature"] = settings.Temperature,
-            },
+            ["options"] = nativeOptions,
         };
-        if (IsQwen3Model(settings.Model)) payload["think"] = false;
+        if (IsQwenThinkingModel(settings.Model)) payload["think"] = false;
         var requestJson = JsonSerializer.Serialize(payload, JsonOptions);
         if (Encoding.UTF8.GetByteCount(requestJson) > MaxRequestBytes)
             throw new InvalidOperationException("The local tool request exceeds the 32 MB payload limit.");
@@ -122,6 +124,10 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         }
         return new OllamaToolChatResponse(content, toolCalls);
     }
+
+    public static bool IsNativeToolCallFormatFailure(HttpRequestException error) =>
+        error.StatusCode == HttpStatusCode.InternalServerError
+        && error.Message.Contains("invalid tool call arguments", StringComparison.OrdinalIgnoreCase);
 
     private static object BuildOllamaToolMessage(OllamaToolChatMessage message)
     {
@@ -180,6 +186,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         if (!response.IsSuccessStatusCode)
         {
+            if (!includeChatErrorDetails) throw RedactedChatHttpError(response);
             var body = await BoundedHttpContent.ReadTextAsync(response.Content, timeout.Token, "Model server error", BoundedHttpContent.MaxTextBytes);
             throw new HttpRequestException(
                 $"The model server returned {(int)response.StatusCode} {response.ReasonPhrase}. {body}",
@@ -274,8 +281,8 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
                 content = BuildModelContent(message, UsesOllamaImageUrlString(settings))
             }).ToArray()
         };
-        if (maxTokens is > 0) requestBody["max_tokens"] = Math.Clamp(maxTokens.Value, 1, 4096);
-        if (IsQwen3Model(settings.Model)) requestBody["think"] = false;
+        if (maxTokens is > 0) requestBody["max_tokens"] = Math.Clamp(maxTokens.Value, 1, 8192);
+        if (IsQwenThinkingModel(settings.Model)) requestBody["think"] = false;
         if (ParseResponseSchema(settings) is { } schema)
             requestBody["response_format"] = new Dictionary<string, object?> { ["type"] = "json_schema", ["json_schema"] = new Dictionary<string, object?> { ["name"] = "structured_reply", ["strict"] = true, ["schema"] = schema } };
         return JsonSerializer.Serialize(requestBody, JsonOptions);
@@ -296,6 +303,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
+            if (!includeChatErrorDetails) throw RedactedChatHttpError(response);
             var body = await BoundedHttpContent.ReadTextAsync(response.Content, timeout.Token, "Ollama error", BoundedHttpContent.MaxTextBytes).ConfigureAwait(false);
             throw new HttpRequestException($"Ollama returned {(int)response.StatusCode} {response.ReasonPhrase}. {body}", null, response.StatusCode);
         }
@@ -311,7 +319,9 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
             if (string.IsNullOrWhiteSpace(line)) continue;
             using var chunk = JsonDocument.Parse(line);
             if (chunk.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
-                throw new InvalidOperationException($"Ollama could not run this context window: {error.GetString()}");
+                throw new InvalidOperationException(includeChatErrorDetails
+                    ? $"Ollama could not run this context window: {error.GetString()}"
+                    : "The local model reported a streaming error. Try again or check the local model service.");
             if (!chunk.RootElement.TryGetProperty("message", out var message)) continue;
             if (TryGetPublicSummary(message, out var summary)) onPublicSummary?.Invoke(summary);
             // Ollama's "thinking" field can be private chain-of-thought. It is
@@ -329,6 +339,10 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
         if (!receivedContent) throw new InvalidOperationException("Ollama closed the stream without returning a response.");
     }
 
+    private static HttpRequestException RedactedChatHttpError(HttpResponseMessage response) =>
+        new($"The local model server returned HTTP {(int)response.StatusCode}. Try again or check the local model service.",
+            null, response.StatusCode);
+
     private static bool TryGetPublicSummary(JsonElement source, out string summary)
     {
         summary = string.Empty;
@@ -345,7 +359,8 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
 
     private static string SerializeOllamaNativeRequest(AppSettings settings, IReadOnlyList<ChatMessage> messages, int? maxTokens)
     {
-        var options = new Dictionary<string, object?> { ["num_ctx"] = settings.OllamaContextWindowTokens, ["temperature"] = settings.Temperature };
+        var options = new Dictionary<string, object?> { ["temperature"] = settings.Temperature };
+        if (settings.OllamaContextWindowTokens > 0) options["num_ctx"] = settings.OllamaContextWindowTokens;
         if (maxTokens is > 0) options["num_predict"] = Math.Clamp(maxTokens.Value, 1, 4096);
         var payload = new Dictionary<string, object?>
         {
@@ -354,12 +369,12 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
             ["stream"] = true,
             ["options"] = options,
         };
-        // Qwen3 exposes internal reasoning on a separate "thinking" channel and
+        // Qwen3 and Qwen4 expose internal reasoning on a separate "thinking" channel and
         // enables it by default. Skai streams only message.content, so a short
         // completion budget can be spent entirely on hidden reasoning and look
         // like an empty or failed chat. Keep responses directly usable here;
         // users can still choose a dedicated reasoning model when needed.
-        if (IsQwen3Model(settings.Model)) payload["think"] = false;
+        if (IsQwenThinkingModel(settings.Model)) payload["think"] = false;
         // Ollama's structured outputs: constrained decoding makes even small models return valid JSON.
         if (ParseResponseSchema(settings) is { } schema) payload["format"] = schema;
         return JsonSerializer.Serialize(payload, JsonOptions);
@@ -374,8 +389,9 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null)
 
     // Ollama's downloaded Hugging Face IDs put the model family after a publisher
     // path (for example hf.co/vendor/Qwen3.8-27B), so do not only inspect a prefix.
-    private static bool IsQwen3Model(string model) =>
-        model.Contains("qwen3", StringComparison.OrdinalIgnoreCase);
+    private static bool IsQwenThinkingModel(string model) =>
+        model.Contains("qwen3", StringComparison.OrdinalIgnoreCase)
+        || model.Contains("qwen4", StringComparison.OrdinalIgnoreCase);
 
     private static object BuildOllamaNativeMessage(ChatMessage message)
     {
