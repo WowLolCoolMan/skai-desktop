@@ -13,6 +13,15 @@ export type NavigationState = {
   length: number;
 };
 
+function decodeNavigationSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch (error) {
+    if (!(error instanceof URIError)) throw error;
+    return null;
+  }
+}
+
 export function routeFromLocation(): Route {
   const hashRoute = window.location.protocol === "file:" ? window.location.hash.replace(/^#\/?/, "").split("/")[0] : window.location.pathname.split("/").filter(Boolean)[0] ?? "";
   if (hashRoute === "workbench") return "chat";
@@ -21,7 +30,7 @@ export function routeFromLocation(): Route {
   if (hashRoute === "persona-workshop") return "persona-workshop";
   if (isRoute(hashRoute)) return hashRoute;
   const pathSegments = window.location.pathname.split("/").filter(Boolean);
-  const route = decodeURIComponent(pathSegments.find((segment) => isRoute(segment)) ?? pathSegments[pathSegments.length - 1] ?? "") as Route;
+  const route = decodeNavigationSegment(pathSegments.find((segment) => isRoute(segment)) ?? pathSegments[pathSegments.length - 1] ?? "") ?? "";
   if (route === "workbench") return "chat";
   if (route === "plugins") return "marketplace";
   if (route === "personas" || route === "persona-groups") return "persona-workshop";
@@ -48,8 +57,8 @@ export function personaWorkshopLocation(): PersonaWorkshopLocation {
   }
   return {
     page: validPages.includes(page) ? page : "library",
-    personaId: personaPart && personaPart !== "-" ? decodeURIComponent(personaPart) : null,
-    conversationId: conversationPart && conversationPart !== "-" ? decodeURIComponent(conversationPart) : null,
+    personaId: personaPart && personaPart !== "-" ? decodeNavigationSegment(personaPart) : null,
+    conversationId: conversationPart && conversationPart !== "-" ? decodeNavigationSegment(conversationPart) : null,
   };
 }
 
