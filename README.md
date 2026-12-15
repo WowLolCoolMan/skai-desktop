@@ -1,21 +1,6 @@
-# Support reflection timeline
+# Skai Desktop
 
-In-memory reflection timeline used by the local Support Persona in the Personas workshop. The parent owns its event state; the component does not write storage, call models, or open popups.
-
-Files:
-
-- `supportReflectionModel.ts` — typed event model and correction/forget validation.
-- `apps/desktop/src/features/personas/SupportReflectionTimeline.tsx` — inline disclosure, editable rows, explicit Forget confirmation, keyboard shortcuts, compact prop, and memory-status gate.
-- `supportReflectionModel.test.ts` — focused model tests (Vitest syntax).
-
-> **Published testing release:** [v0.1.6 (2026-12-06)](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6). The release lists Windows and Ubuntu packages, checksums, signature metadata, and a Windows install-lifecycle evidence file. The checked-in [Release Readiness](docs/operations/RELEASE_READINESS.md) report is dated 2026-12-03 and predates publication; read it as historical evidence, not current publication status. Publication alone does not establish every acceptance gate.
-
-1. The Personas workshop mounts the timeline below the local Support Persona response with `events` held by the parent.
-2. Keep the memory status explicit until encrypted persistence is implemented. Do not replace this with localStorage.
-3. Keep chat scroll anchoring in the parent and preserve focus on the disclosure after closing.
-4. Keep the timeline styles scoped to the Support surface; move them to shared theme tokens as a separate visual pass.
-
-Acceptance targets: three field labels remain distinct, Correct edits one row, Forget requires inline Keep/Forget confirmation, Escape cancels edits, Ctrl/Cmd+Enter applies, and 1024px compact mode has no horizontal overflow.
+Skai is a local-first desktop workspace for Chat, Coding, projects, models and creative tools. It is under active development. For public builds, see [GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases). For what has actually been tested, what is blocked and what is next, start with [the current TODO and evidence](todo.md). A source feature or an offline fixture does not imply it ships.
 
 - **Bring your own models.** Connect a supported local runtime and choose which model handles the work. Chat prompts stay on your machine in the current release; Skai does not silently switch to a hosted model.
 - **Take an idea through to a result.** Keep project context with the conversation, inspect and edit files, review agent changes, and keep or undo the work.
@@ -42,7 +27,7 @@ See the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) for what has bee
 
 ## What we want to build next
 
-The [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) page separates current
+The [current TODO](todo.md) owns priorities and acceptance. The [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) page provides historical context on
 capabilities, release gates, and proposals. The [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md)
 tracks evidence and limits; the [future features list](docs/planning/FUTURE_FEATURES.md)
 holds longer-term proposals. Plans are not release-date promises.
@@ -96,7 +81,7 @@ See the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) for acceptance e
 To build and run Skai from source, install:
 
 - Windows 10 or 11
-- Node.js 20 or newer
+- Node.js 24 (the CI baseline)
 - .NET 10 SDK
 - Ollama, LM Studio, or another supported local model runtime for AI responses (optional for interface work)
 
