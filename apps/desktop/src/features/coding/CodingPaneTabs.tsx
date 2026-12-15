@@ -21,10 +21,16 @@ type CodingPaneTabsProps = {
 
 export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel, isSplitOpen, onSelect, onClose, onReorder, onOpenPanel, onApplyPreset, onCloseSplit }: CodingPaneTabsProps) {
   const closePage = (pageId: string) => {
-    onClose(pageId);
+    const isLastPage = pages.length === 1;
+    if (isLastPage) onCloseSplit();
+    else onClose(pageId);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        document.querySelector<HTMLButtonElement>('.coding-pane-tab-strip button.workspace-tab-select[aria-current="page"]')?.focus();
+        const focusTarget = isLastPage
+          ? '.coding-split-launcher button[aria-label="Add to split"]'
+          : '.coding-pane-tab-strip button.workspace-tab-select[aria-current="page"]';
+        Array.from(document.querySelectorAll<HTMLButtonElement>(focusTarget))
+          .find((button) => button.getClientRects().length > 0)?.focus({ preventScroll: true });
       });
     });
   };
@@ -64,7 +70,7 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
           <NavIcon name={icon} />
           <span>{page.panel === "files-changes" && changeCount ? `Files & Changes · ${changeCount}` : title}</span>
         </button>
-        <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); closePage(page.id); }} onClick={() => closePage(page.id)}><NavIcon name="close" /></button>
+        <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); closePage(page.id); }} onClick={() => closePage(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
     <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} portalMenu items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />

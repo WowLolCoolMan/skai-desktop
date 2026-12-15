@@ -139,3 +139,8 @@ at 1024×768 and 103 to 212 px at 1440×900. Desktop TypeScript and Vite build p
 See [split regression](docs/DEVELOPMENT_AND_QA.md#coding-split-regression-skai-101).
 Release QA still needs the pinned Windows build, real Chat and disposable-project Coding proof.
 Blocked at both sizes: the last Editor close button is disabled in CodingPaneTabs.tsx. Chat/Coding QA must route last-tab close through the existing close-split behavior and recheck draft retention.
+
+**SKAI-101 last Editor close follow-up:** Last-tab X now uses Close split without removing the
+retained pane page or changing file state. In the inert mounted fixture, clicking it at
+1024×768 and 1440×900 restored the chat-only layout with the draft intact, and Editor reopened.
+Space also closed it at 1440×900. Real file drafts and scroll retention still need coverage.
