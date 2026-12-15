@@ -45,6 +45,9 @@
     },
     "minimatch": "^11.0.1",
     "cross-spawn": "7.1.2",
-    "tar": "8.0.5"
+    "tar": "8.0.5",
+    "electron-updater@6.8.11": {
+      "semver": "7.8.6"
+    }
   }
 }
