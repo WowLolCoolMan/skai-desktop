@@ -59,7 +59,10 @@ export type LocalCapacitySnapshot = {
     effectiveAvailableRamBytes?: number | null;
     effectiveAvailableGpuBytes?: number | null;
     estimateBasis?: string;
-    queuePolicy?: string;
+    queuePolicy?: "fifo" | "oldest-project-first" | string;
+    observedPeakConcurrency?: number | null;
+    observedPeakAtUtc?: string | null;
+    observedPeakStatus?: "recent" | "historical" | "unknown";
   };
   runtime?: {
     loadedModelsKnown: boolean;
@@ -147,7 +150,7 @@ export type DesktopConversation = {
   personaIds?: string[];
   isPersonaGroup?: boolean;
   airLlmCompatible?: boolean;
-  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; createdAtUtc?: string }>;
+  messages: Array<{ role: "user" | "assistant" | "system"; content: string; attachments?: ChatAttachment[]; sources?: MessageSource[]; artifacts?: ChatArtifact[]; artifactRunId?: string; artifactRunStatus?: "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"; createdAtUtc?: string; model?: string; modelDisplayName?: string; modelProvider?: string; requestedModel?: string; requestedModelProvider?: string; modelFallback?: boolean }>;
   projectId?: string | null;
   projectName?: string | null;
   includeProjectFilesInChat?: boolean;
@@ -156,6 +159,13 @@ export type DesktopConversation = {
   archived: boolean;
   tags: string[];
   folderName?: string | null;
+};
+
+export type MessageSource = {
+  title: string; url: string; snippet: string;
+  kind?: "remote" | "local"; sourceId?: string; projectId?: string; answerId?: string;
+  state?: "current" | "deleted" | "excluded" | "changed" | "unavailable" | "unknown";
+  revision?: string; line?: number; capturedExcerpt?: string;
 };
 
 export type DesktopPersonaSource = {
@@ -217,6 +227,7 @@ export type DesktopPersona = {
 };
 
 export type ChatAttachment = { fileName: string; content: string; mediaType?: string | null; ocr?: boolean; sizeBytes?: number };
+export type ChatArtifact = { kind: "download"; fileName: string; mediaType: string; contentBase64: string; sizeBytes: number; sha256: string };
 
 export type DesktopConversationSearchResult = DesktopConversation & {
   display: string;
@@ -248,6 +259,9 @@ export type DesktopTask = {
   resultSummary?: string | null;
   artifactLabels?: string[];
   requiresApproval?: boolean;
+  elapsedMilliseconds?: number;
+  completionMilliseconds?: number | null;
+  timingBasis?: "execution" | "planned";
   activity?: Array<{ sequence: number; type: string; actor: string; timestamp: string; payload: Record<string, string> }>;
   verificationEvidence?: {
     checkId: string;
@@ -455,11 +469,12 @@ export interface AppearanceBridge {
 }
 
 export interface AgentBridge {
+  benchmark?: { mode: true; previewUrl: string; shutdown(): Promise<boolean> };
   request(method: string, params?: Record<string, unknown>): Promise<AgentResponse>;
   browserPreview?: {
     onRequest(handler: (parameters: { projectId?: string; url?: string | null } | undefined) => unknown | Promise<unknown>): () => void;
   };
-  onProgress?(handler: (message: { channel: string; delta: string; reset?: boolean }) => void): () => void;
+  onProgress?(handler: (message: { channel: string; delta?: string; reset?: boolean; activityType?: "status" | "summary" | "tool"; text?: string }) => void): () => void;
   computer?: {
     capture(): Promise<Array<{ id: string; name: string; displayId: string; display: { x: number; y: number; width: number; height: number; scaleFactor: number } | null; previewWidth: number; previewHeight: number; content: string; mediaType: "image/png" }>>;
     action(action: { action: "click" | "scroll" | "type" | "key"; displayId: string; x?: number; y?: number; button?: "left" | "right"; delta?: number; text?: string; key?: string }): Promise<{ ok: true }>;

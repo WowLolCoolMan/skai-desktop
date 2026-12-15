@@ -31,6 +31,24 @@ if (args.Length == 1 && args[0].Equals("--instruction-conflicts", StringComparis
     Console.WriteLine("Selected instruction-conflict checks passed.");
     return;
 }
+if (args.Length == 1 && args[0].Equals("--image-generation", StringComparison.OrdinalIgnoreCase))
+{
+    await ImageGenerationTests.RunAsync();
+    Console.WriteLine("Selected image-generation checks passed.");
+    return;
+}
+if (args.Length == 1 && args[0].Equals("--chat-message", StringComparison.OrdinalIgnoreCase))
+{
+    ChatMessageTests.Run();
+    Console.WriteLine("Selected chat-message checks passed.");
+    return;
+}
+if (args.Length == 1 && args[0].Equals("--local-artifact-runs", StringComparison.OrdinalIgnoreCase))
+{
+    LocalArtifactRunStoreTests.Run();
+    Console.WriteLine("Selected local artifact run checks passed.");
+    return;
+}
 
 await DiagnosticsTests.RunAsync();
 ProductIdentityTests.Run();
@@ -61,6 +79,7 @@ PromptVariableTests.Run();
 OpenApiToolDiscoveryTests.Run();
 ExternalLinkTests.Run();
 OperationJournalTests.Run();
+LocalArtifactRunStoreTests.Run();
 OperationServiceTests.Run();
 InstructionConflictTests.Run();
 WorkflowServiceTests.Run();
@@ -76,10 +95,13 @@ NavigationHistoryTests.Run();
 ModelComparisonPolicyTests.Run();
 ModelCouncilPolicyTests.Run();
 SkillPackageInstallerTests.Run();
+SkillReviewPreviewExport.Run();
 McpToolPermissionGateTests.Run();
 await McpStdioClientTests.RunAsync();
 McpConnectionRegistryTests.Run();
 await McpStreamableHttpClientTests.RunAsync();
+await McpMarketplaceDownloadTests.RunAsync();
+McpReaProcessClientTests.Run();
 AtomicFileWriterTests.Run();
 await ReleaseManifestVerifierTests.RunAsync();
 ConversationContextPlannerTests.Run();
@@ -92,4 +114,7 @@ await AgentTaskArtifactTests.RunAsync();
 ProjectVerificationTests.Run();
 StartupRecoveryTests.Run();
 
+ModelFitQueueTests.Run();
+await ModelFitCapacityProbeTests.RunAsync();
+await ModelFitCapacityAdapterTests.RunAsync();
 Console.WriteLine("Native core checks passed.");

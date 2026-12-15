@@ -3,6 +3,10 @@ const { spawn } = require("node:child_process");
 const fsSync = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { initializeBenchmarkLaunch, runStartupService } = require("./benchmark-launch.cjs");
+// Apply the explicit disposable app-data override before any profile path,
+// instance lease, tray, updater, or Agent Host is resolved.
+const benchmarkLaunch = initializeBenchmarkLaunch({ app, env: process.env, pathApi: path, fsApi: fsSync });
 const { createHash, randomUUID } = require("node:crypto");
 const { autoUpdater } = require("electron-updater");
 const { CancellationToken } = require("builder-util-runtime");
@@ -24,16 +28,22 @@ const { registerPetIpc } = require("./pet-ipc.cjs");
 const { registerWorkspaceIpc } = require("./workspace-ipc.cjs");
 const { createThemeService } = require("./theme-service.cjs");
 const { createAgentHostClient } = require("./agent-host-client.cjs");
-const { createPetStateStore } = require("./pet-state-store.cjs");
+const { createPetStateStore, shouldShowPetOnStartup } = require("./pet-state-store.cjs");
+const { restorePetBounds } = require("./pet-bounds.cjs");
+const { createPetDisplayRecovery } = require("./pet-display-recovery.cjs");
+const { createPetVisibilityController } = require("./pet-visibility.cjs");
 const { createTrayController } = require("./tray-controller.cjs");
 const { createPetWindowController } = require("./pet-window.cjs");
 const { createSingleInstanceLease } = require("./single-instance-lease.cjs");
 const { readWindowState, restoreWindowBounds, writeWindowState } = require("./window-state.cjs");
 
+const { createBenchmarkHostEnvironment } = require("./benchmark-host-environment.cjs");
+const { createBenchmarkPreviewServer } = require("./benchmark-preview-server.cjs");
+
 // Packaged smoke tests need an isolated cross-build instance lease as well as an
 // isolated Chromium profile, so they never collide with the user's open app.
 const smokeAppDataPath = app.commandLine.getSwitchValue("skai-isolated-smoke-app-data");
-if (process.env.SKAI_ELECTRON_SMOKE === "true" && smokeAppDataPath) {
+if (!benchmarkLaunch.enabled && process.env.SKAI_ELECTRON_SMOKE === "true" && smokeAppDataPath) {
   app.setPath("appData", path.resolve(smokeAppDataPath));
 }
 
@@ -61,7 +71,7 @@ if (!electronSingleInstanceLock) {
   if (!hasSingleInstanceLock) {
     app.quit();
   } else {
-    app.on("second-instance", () => showMainWindow());
+    if (!benchmarkLaunch.enabled) app.on("second-instance", () => showMainWindow());
     process.once("exit", () => instanceLease.release());
   }
 }
@@ -96,6 +106,8 @@ const rendererRoot = packagedRuntime ? runtimeRoot : path.join(runtimeRoot, "app
 const globalLauncherAccelerator = "CommandOrControl+Alt+Space";
 let isQuitting = false;
 let mainWindow;
+let benchmarkPreviewServer;
+let benchmarkPreview;
 let petWindow;
 let petReady = false;
 let petDragOffset = null;
@@ -162,6 +174,9 @@ ipcMain.on("browser-preview:response", (event, response) => {
 });
 
 function requestBrowserPreview(parameters) {
+  if (benchmarkLaunch.enabled && (!benchmarkPreview || parameters?.projectId !== benchmarkLaunch.projectId
+    || (parameters?.url != null && parameters.url !== benchmarkPreview.url)))
+    return Promise.resolve({ error: "Benchmark preview is limited to the private index.html URL for the granted project." });
   if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed())
     return Promise.resolve({ error: "Open the Coding workspace to use its in-app browser preview." });
   const id = `browser-preview-${randomUUID()}`;
@@ -254,25 +269,16 @@ function decodeDroppedAttachment(attachment) {
   return { fileName, mediaType: null, content, byteLength: bytes.length, textLength: content.length, sizeBytes: bytes.length };
 }
 
-function petBounds() {
-  const stored = petStateStore.read().bounds;
-  const width = PET_WINDOW_WIDTH;
-  const height = PET_WINDOW_HEIGHT;
-  const workArea = screen.getPrimaryDisplay().workArea;
-  if (!stored || ![stored.x, stored.y].every(Number.isFinite)) {
-    return { x: workArea.x + workArea.width - width - 28, y: workArea.y + workArea.height - height - 28, width, height };
-  }
-
-  // A saved position can outlive a monitor being disconnected. Keep Percy
-  // recoverable instead of creating an invisible companion window.
-  const display = screen.getAllDisplays().find(({ workArea: area }) => stored.x < area.x + area.width && stored.x + width > area.x && stored.y < area.y + area.height && stored.y + height > area.y) ?? screen.getPrimaryDisplay();
-  const area = display.workArea;
-  return {
-    x: Math.min(Math.max(stored.x, area.x + PET_WINDOW_MARGIN), area.x + area.width - width - PET_WINDOW_MARGIN),
-    y: Math.min(Math.max(stored.y, area.y + PET_WINDOW_MARGIN), area.y + area.height - height - PET_WINDOW_MARGIN),
+function petBounds(savedBounds = petStateStore.read().bounds, width = PET_WINDOW_WIDTH, height = PET_WINDOW_HEIGHT) {
+  return restorePetBounds({
+    savedBounds,
+    displays: screen.getAllDisplays(),
+    primaryDisplay: screen.getPrimaryDisplay(),
     width,
     height,
-  };
+    margin: PET_WINDOW_MARGIN,
+    defaultInset: 28,
+  });
 }
 
 function stopPetWander() {
@@ -833,6 +839,7 @@ function persistPetState() {
   if (!petWindow || petWindow.isDestroyed()) return;
   const state = petStateStore.read();
   state.visible = petWindow.isVisible();
+  state.visibilityVersion = 2;
   // getBounds() reports 0,0 on native Wayland; keep the last real position.
   if (windowPositioningAvailable && !petEntranceMoving) state.bounds = petWindow.getBounds();
   void petStateStore.write(state).catch(() => {});
@@ -933,27 +940,21 @@ function startPetEntrance() {
   return true;
 }
 
-function setPetVisible(visible) {
-  if (!petWindow || petWindow.isDestroyed()) return;
-  if (visible) {
-    const wasVisible = petWindow.isVisible();
-    const entering = !wasVisible && startPetEntrance();
-    if (!wasVisible && !entering) petWindow.showInactive();
-    if (!entering) {
-      schedulePetWander();
-      schedulePetBehaviorAttack();
-    }
-  } else {
-    stopPetEntrance(true);
-    stopPetBehavior(true);
-    stopPetWander();
-    petWindow.hide();
-  }
-  if (visible && petReady) flushPetMessages();
-  persistPetState();
-  sendPetVisibility(visible);
-  void refreshTrayMenu();
-}
+const petVisibilityController = createPetVisibilityController({
+  getPetWindow: () => petWindow,
+  getPetReady: () => petReady,
+  startEntrance: startPetEntrance,
+  stopEntrance: stopPetEntrance,
+  stopBehavior: stopPetBehavior,
+  stopWander: stopPetWander,
+  scheduleWander: schedulePetWander,
+  scheduleBehaviorAttack: schedulePetBehaviorAttack,
+  flushMessages: flushPetMessages,
+  persistState: persistPetState,
+  sendVisibility: sendPetVisibility,
+  refreshTrayMenu,
+});
+function setPetVisible(visible) { return petVisibilityController.setVisible(visible); }
 
 function flushPetMessages() {
   if (!petWindow || petWindow.isDestroyed() || !petReady || !petWindow.isVisible()) return;
@@ -1054,7 +1055,7 @@ const petWindowController = createPetWindowController({
   onClose: () => setPetVisible(false),
   onClosed: () => { petReady = false; stopPetDrag(); petWindow = undefined; },
   onReadyToShow: (savedState) => {
-    if (savedState.visible !== false) {
+    if (shouldShowPetOnStartup(savedState)) {
       const entering = startPetEntrance();
       if (!entering) {
         petWindow?.showInactive();
@@ -1071,7 +1072,20 @@ const petWindowController = createPetWindowController({
 });
 const resolvePetSurface = () => petWindowController.resolveSurface();
 const createPetWindow = () => petWindowController.create();
-
+const petDisplayRecovery = createPetDisplayRecovery({
+  screen,
+  getPetWindow: () => petWindow,
+  resolveBounds: (bounds) => petBounds(bounds, bounds.width, bounds.height),
+  persistBounds: persistPetState,
+  onBeforeRecovery: () => {
+    stopPetEntrance(true);
+    stopPetBehavior(false);
+    stopPetWander();
+    stopPetDrag();
+  },
+  onRecovered: () => { if (petWindow?.isVisible()) schedulePetWander(); },
+  canPosition: windowPositioningAvailable,
+});
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow();
@@ -1128,23 +1142,25 @@ function createTray() { return trayController.createTray(); }
 const allowedMethods = new Set([
     "runtime.health", "github.status", "github.repositories.list", "github.auth.begin", "github.auth.poll", "github.auth.cancel", "github.repositories.clone.start", "github.repositories.clone.status", "github.repositories.clone.cancel", "harness.adapters.list", "security.overview", "security.project.revoke", "support.bundle.preview", "support.bundle.export", "workspace.backup.preview", "workspace.backup.export", "workspace.backup.restore.preview", "workspace.backup.restore.apply", "workspace.storage.overview", "models.list", "models.runtime.status", "models.pull.start", "models.pull.status", "models.pull.cancel", "projects.list", "project.save", "project.files",
     "project.file.read", "project.preview.read", "project.activity.list", "tasks.list", "scheduled.list", "scheduled.create", "scheduled.pause", "scheduled.resume", "scheduled.cancel", "scheduled.runNow",
-    "tasks.plan", "tasks.delegate", "tasks.queue", "tasks.execute", "tasks.cancel", "tasks.retry", "tasks.steer", "tasks.worktree.release", "project.preflight", "project.checks.list", "project.check.run", "asset.generate3d", "image.generate.start",
+    "tasks.plan", "tasks.delegate", "tasks.queue", "tasks.approve", "tasks.deny", "tasks.execute", "tasks.cancel", "tasks.retry", "tasks.steer", "tasks.worktree.release", "project.preflight", "project.checks.list", "project.check.run", "asset.generate3d", "image.generate.start",
     "image.generate.status", "image.generate.cancel", "project.terminal.start", "project.terminal.read", "project.terminal.write", "project.terminal.close", "project.git.status",
     "project.git.diff", "project.git.commit", "project.git.push", "project.git.pullRequest", "conversations.list", "conversations.search", "conversation.save",
     "conversation.metadata.save", "conversations.export", "conversations.import.preview", "conversations.import.apply", "conversation.fork", "memory.list", "memory.search",
     "memory.save", "memory.remove", "memory.enabled", "memory.export", "settings.get", "persona.list", "persona.discover", "persona.research", "persona.research.force",
     "persona.draft", "persona.save", "persona.restoreVersion", "persona.remove", "persona.activate", "persona.memory.list", "persona.memory.clear", "persona.group.complete", "persona.source.add",
-    "persona.source.remove", "settings.save", "profile.get", "profile.save", "image.generate", "image.models.list", "image.runtime.status", "image.runtime.install.start",
+    "persona.source.remove", "support.persona.install", "support.persona.remove", "support.persona.status", "settings.save", "profile.get", "profile.save", "image.generate", "image.models.list", "image.runtime.status", "image.runtime.install.start",
     "image.runtime.install.status", "image.runtime.install.cancel", "pet.background.remove", "project.file.write", "project.file.undo", "project.command.run", "project.ssh.run", "chat.queue.list",
     "chat.queue.enqueue", "chat.queue.remove", "chat.queue.update", "chat.queue.move", "chat.complete", "skills.list", "skills.read", "skills.remove", "mcp.connections.list", "mcp.connection.connect", "mcp.connection.disconnect",
     "mcp.connection.revoke", "mcp.tools.list", "mcp.marketplace.download", "mcp.tool.call", "workspace.attachment.extract", "workspace.attachment.extractSpreadsheet", "voice.models",
     "voice.speak", "voice.credentials.save", "voice.credentials.status", "voice.credentials.remove", "voice.stop", "voice.status", "marketplace.catalog",
     "marketplace.image-assets.search", "marketplace.image-assets.list", "marketplace.image-assets.install", "marketplace.image-assets.remove", "marketplace.models.search",
     "marketplace.models.install.start", "marketplace.models.install.status", "marketplace.models.install.cancel", "marketplace.models.remove", "system.capacity", "airllm.status",
-    "airllm.install.start", "airllm.install.status", "airllm.install.cancel", "corpus.list", "corpus.search", "corpus.upsert", "corpus.remove", "voice.kokoro.install.start",
+    "airllm.install.start", "airllm.install.status", "airllm.install.cancel", "airllm.remove", "corpus.list", "corpus.search", "corpus.upsert", "corpus.remove", "voice.kokoro.install.start",
     "voice.kokoro.install.status", "voice.chatterbox.install.start", "voice.chatterbox.install.status", "voice.chatterbox.remove", "voice.piper.install.start", "voice.piper.install.status",
     "voice.pocket.install.start", "voice.pocket.install.status", "voice.qwen3.install.start", "voice.qwen3.install.status", "voice.qwen3.remove", "voice.whisper.install.start",
     "voice.whisper.install.status", "voice.whisper.transcribe", "voice.whisper.transcribe.cancel", "workspace.pickFolder", "model.transformers.list", "model.transformers.plan", "model.transformers.start", "model.transformers.status", "model.transformers.cancel", "marketplace.internet.search",
+    "model.benchmark", "artifact.local.start", "artifact.local.complete", "artifact.local.status", "artifact.local.fail", "artifact.local.retry",
+    "model.fit.capacity", "model.fit.queue.list", "model.fit.queue.enqueue", "model.fit.queue.cancel", "model.fit.queue.release", "support.notes.status",
     "workspace.pickFolder",
   ]);
 allowedMethods.add("chat.cancel");
@@ -1169,6 +1185,7 @@ const agentHostClient = createAgentHostClient({
       ? requestMcpToolApproval(parameters)
       : { error: "That host-to-desktop operation is not supported." },
   spawn,
+  getHostEnvironment: () => createBenchmarkHostEnvironment({ policy: benchmarkLaunch, previewUrl: benchmarkPreview?.url, app, fsApi: fsSync, pathApi: path }),
   longRequestTimeouts: {
     "chat.complete": 5 * 60_000,
     "persona.group.complete": 15 * 60_000,
@@ -1287,10 +1304,18 @@ function createWindow() {
     webPreferences.webviewTag = false;
   });
   mainWindow.webContents.on("did-attach-webview", (_event, guest) => {
-    const enforcePreviewOrigin = (event, url) => { if (!isAllowedPreviewUrl(url)) event.preventDefault(); };
+    const enforcePreviewOrigin = (event, url) => {
+      const allowed = benchmarkLaunch.enabled ? url === benchmarkPreview?.url : isAllowedPreviewUrl(url);
+      if (!allowed) event.preventDefault();
+    };
     guest.on("will-navigate", enforcePreviewOrigin);
     guest.on("will-redirect", enforcePreviewOrigin);
     guest.setWindowOpenHandler(() => ({ action: "deny" }));
+    if (benchmarkLaunch.enabled) {
+      guest.session.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (details, callback) => {
+        callback({ cancel: details.url !== benchmarkPreview?.url });
+      });
+    }
   });
 
   const devUrl = process.env.SKAI_DESKTOP_RENDERER_URL;
@@ -1298,7 +1323,7 @@ function createWindow() {
   else mainWindow.loadFile(path.join(rendererRoot, "dist", "index.html"));
   mainWindow.once("ready-to-show", () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.show();
+    if (benchmarkLaunch.showInitialWindow !== false) mainWindow.show();
     console.log(`[startup] Main workspace window ready (${devUrl ? `dev server ${devUrl}` : "built renderer"}).`);
   });
   mainWindow.webContents.on("did-fail-load", (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
@@ -1429,10 +1454,21 @@ function applyProductionContentSecurityPolicy() {
   });
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (relaunchingForDisplayBackend || !hasSingleInstanceLock) return;
+  petDisplayRecovery.start();
+  if (benchmarkLaunch.enabled) {
+    benchmarkPreviewServer = createBenchmarkPreviewServer({ projectRoot: benchmarkLaunch.grantedProjectRoot });
+    benchmarkPreview = await benchmarkPreviewServer.listen();
+    process.env.SKAI_BENCHMARK_PREVIEW_URL = benchmarkPreview.url;
+  }
   Menu.setApplicationMenu(null);
-  startAgentHost();
+  runStartupService(benchmarkLaunch, "agentHost", startAgentHost);
+  if (benchmarkLaunch.enabled) ipcMain.handle("benchmark:shutdown", (event) => {
+    if (!BrowserWindow.fromWebContents(event.sender)) return false;
+    app.quit();
+    return true;
+  });
   registerLocalMediaIpc({ ipcMain, app, fs, fsSync, path, pathToFileURL, randomUUID, isMp4, isWebm, isAudioSignature });
   registerClipboardIpc({ ipcMain, clipboard, getMainWindow: () => mainWindow });
   registerComputerUseIpc({ ipcMain, desktopCapturer, screen, process, getMainWindow: () => mainWindow });
@@ -1520,11 +1556,13 @@ app.whenReady().then(() => {
     },
   });
   createWindow();
-  registerGlobalLauncher();
-  void resolvePetSurface().finally(createPetWindow);
-  createTray();
-  updateManager.configureAutoUpdater();
-  void updateManager.readUpdatePreference().then(() => updateManager.scheduleUpdateCheck());
+  runStartupService(benchmarkLaunch, "globalLauncher", registerGlobalLauncher);
+  runStartupService(benchmarkLaunch, "pet", () => { void resolvePetSurface().finally(createPetWindow); });
+  runStartupService(benchmarkLaunch, "tray", createTray);
+  runStartupService(benchmarkLaunch, "updater", () => {
+    updateManager.configureAutoUpdater();
+    void updateManager.readUpdatePreference().then(() => updateManager.scheduleUpdateCheck());
+  });
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -1537,10 +1575,12 @@ app.on("window-all-closed", () => {
 
 app.on("before-quit", () => {
   isQuitting = true;
+  petDisplayRecovery.dispose();
   updateManager.dispose();
   globalShortcut.unregister(globalLauncherAccelerator);
   stopPetWander();
   stopPetBehavior(false);
   if (petWindow && !petWindow.isDestroyed()) petWindow.destroy();
   stopAgentHost();
+  if (benchmarkPreviewServer) void benchmarkPreviewServer.close();
 });

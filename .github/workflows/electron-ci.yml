@@ -30,6 +30,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Check contributor docs and active backlog
+        run: node scripts/check-project-docs.cjs
+
       - name: Install Electron dependencies
         run: npm ci --prefix apps/desktop
 
@@ -56,6 +59,12 @@ jobs:
           npm run audit:bridge-methods
           npm run audit:local-only
 
+      - name: Model fit contracts
+        run: npm run test:model-fit
+
+      - name: Test offline Comfy preview recovery
+        run: npm run test:comfy-history-offline
+
       - name: Electron main-process unit checks
         run: |
           npm run test:pet
@@ -80,7 +89,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install --yes bubblewrap python3 xvfb
+          sudo apt-get install --yes bubblewrap dbus-daemon gnome-keyring libsecret-tools python3 xvfb
 
       - name: Smoke packaged Electron artifact
         run: xvfb-run -a npm run smoke:electron:artifact
@@ -95,10 +104,12 @@ jobs:
         run: npm run agent-host:build
 
       - name: Core tests
-        run: npm test
+        shell: bash
+        run: bash scripts/ci-with-disposable-secret-service.sh npm test
 
       - name: Smoke replacement protocol
-        run: npm run smoke:agent-host
+        shell: bash
+        run: bash scripts/ci-with-disposable-secret-service.sh npm run smoke:agent-host
 
       - name: Smoke bounded project browser
         run: npm run smoke:project-browser
@@ -108,6 +119,9 @@ jobs:
 
       - name: Smoke task journal and explicit project checks
         run: npm run smoke:task-journal
+
+      - name: Test Coding run output replay
+        run: npm run test:coding-run-output-replay
 
       - name: Smoke reviewed project editor
         run: npm run smoke:project-editor
@@ -138,6 +152,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
+
+      - name: Check contributor docs and active backlog
+        run: node scripts/check-project-docs.cjs
 
       - name: Install Electron dependencies
         run: npm ci --prefix apps/desktop

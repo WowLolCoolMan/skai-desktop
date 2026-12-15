@@ -51,7 +51,10 @@ public static partial class AgentHostLoop
             airLlmAutoFallbackEnabled = settings.AirLlmAutoFallbackEnabled,
             ollamaContextWindowTokens = settings.OllamaContextWindowTokens,
             localRamBudgetBytes = settings.LocalRamBudgetBytes,
+            observedLocalConcurrency = settings.ObservedLocalConcurrency,
+            observedLocalConcurrencyAtUtc = settings.ObservedLocalConcurrencyAtUtc,
             localGpuBudgetBytes = settings.LocalGpuBudgetBytes,
+            taskQueuePolicy = settings.TaskQueuePolicy,
             themeMode = settings.ThemeMode,
             accentColor = settings.AccentColor,
             interfaceDensity = settings.InterfaceDensity,
@@ -65,6 +68,18 @@ public static partial class AgentHostLoop
             taskRetentionDays = settings.TaskRetentionDays,
             taskLogRetentionDays = settings.TaskLogRetentionDays,
             githubAppClientId = settings.GitHubAppClientId,
+            localModelPerformance = settings.LocalModelPerformance
+                .Take(128)
+                .Select(entry => new
+                {
+                    key = entry.Key,
+                    samples = entry.Value.Samples,
+                    estimatedTokensPerSecond = entry.Value.EstimatedTokensPerSecond,
+                    timeToFirstTokenMilliseconds = entry.Value.TimeToFirstTokenMilliseconds,
+                    averageGenerationMilliseconds = entry.Value.AverageGenerationMilliseconds,
+                    lastMeasuredAt = entry.Value.LastMeasuredAt,
+                })
+                .ToArray(),
             presets = settings.SavedPresets.Select(preset => new { id = preset.Id, name = preset.Name }).ToArray(),
         });
     }
@@ -213,7 +228,8 @@ public static partial class AgentHostLoop
             }
         }
         store.Save(settings);
-        return new(ProtocolVersion, request.Id, true, new { endpoint = settings.Endpoint, model = settings.Model, provider = settings.ModelProvider, comfyEndpoint = settings.ComfyEndpoint, imageWorkflow = settings.ImageWorkflow, threeDWorkflow = settings.ThreeDWorkflow, subagentModel = settings.SubagentModel, subagentModelProvider = settings.SubagentModelProvider, subagentModelSizeBytes = settings.SubagentModelSizeBytes, subagentModelContextLength = settings.SubagentModelContextLength, codingModel = settings.CodingModel, codingModelProvider = settings.CodingModelProvider, codingModelSizeBytes = settings.CodingModelSizeBytes, codingModelContextLength = settings.CodingModelContextLength, airLlmAutoFallbackEnabled = settings.AirLlmAutoFallbackEnabled, ollamaContextWindowTokens = settings.OllamaContextWindowTokens, localRamBudgetBytes = settings.LocalRamBudgetBytes, localGpuBudgetBytes = settings.LocalGpuBudgetBytes, themeMode = settings.ThemeMode, accentColor = settings.AccentColor, interfaceDensity = settings.InterfaceDensity, backdropPreset = settings.BackdropPreset, reduceMotion = settings.ReduceMotion, developerMode = settings.DeveloperMode, memoryInjectionEnabled = settings.MemoryInjectionEnabled, smartPromptRewritingEnabled = settings.SmartPromptRewritingEnabled, personaConversationRetentionMinutes = settings.PersonaConversationRetentionMinutes, chatRetentionDays = settings.ChatRetentionDays, taskRetentionDays = settings.TaskRetentionDays, githubAppClientId = settings.GitHubAppClientId, presets = settings.SavedPresets.Select(preset => new { id = preset.Id, name = preset.Name }).ToArray() });
+        return new(ProtocolVersion, request.Id, true, new { endpoint = settings.Endpoint, model = settings.Model, provider = settings.ModelProvider, comfyEndpoint = settings.ComfyEndpoint, imageWorkflow = settings.ImageWorkflow, threeDWorkflow = settings.ThreeDWorkflow, subagentModel = settings.SubagentModel, subagentModelProvider = settings.SubagentModelProvider, subagentModelSizeBytes = settings.SubagentModelSizeBytes, subagentModelContextLength = settings.SubagentModelContextLength, codingModel = settings.CodingModel, codingModelProvider = settings.CodingModelProvider, codingModelSizeBytes = settings.CodingModelSizeBytes, codingModelContextLength = settings.CodingModelContextLength, airLlmAutoFallbackEnabled = settings.AirLlmAutoFallbackEnabled, ollamaContextWindowTokens = settings.OllamaContextWindowTokens, localRamBudgetBytes = settings.LocalRamBudgetBytes, localGpuBudgetBytes = settings.LocalGpuBudgetBytes,
+            observedLocalConcurrency = settings.ObservedLocalConcurrency, observedLocalConcurrencyAtUtc = settings.ObservedLocalConcurrencyAtUtc, taskQueuePolicy = settings.TaskQueuePolicy, themeMode = settings.ThemeMode, accentColor = settings.AccentColor, interfaceDensity = settings.InterfaceDensity, backdropPreset = settings.BackdropPreset, reduceMotion = settings.ReduceMotion, developerMode = settings.DeveloperMode, memoryInjectionEnabled = settings.MemoryInjectionEnabled, smartPromptRewritingEnabled = settings.SmartPromptRewritingEnabled, personaConversationRetentionMinutes = settings.PersonaConversationRetentionMinutes, chatRetentionDays = settings.ChatRetentionDays, taskRetentionDays = settings.TaskRetentionDays, githubAppClientId = settings.GitHubAppClientId, presets = settings.SavedPresets.Select(preset => new { id = preset.Id, name = preset.Name }).ToArray() });
     }
 
     private static int ValidateRetentionDays(int days, string label) => days is 0 or 7 or 30 or 90 or 365

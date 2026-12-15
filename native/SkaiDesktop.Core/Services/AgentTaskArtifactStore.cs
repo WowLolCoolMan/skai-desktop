@@ -53,7 +53,7 @@ public sealed class AgentTaskArtifactStore
         var task = new AgentTaskArtifact
         {
             Title = Normalize(title, MaxTitleCharacters, "task title"),
-            Instruction = Normalize(instruction, MaxInstructionCharacters, "task instruction"),
+            Instruction = NormalizeMultiline(instruction, MaxInstructionCharacters, "task instruction"),
             ResponseMode = ChatResponseModes.IsValid(responseMode) ? responseMode : throw new ArgumentException("The response mode is invalid.", nameof(responseMode)),
             Environment = NormalizeEnvironment(environment),
             Model = NormalizeOptional(model, 512, "model"),
@@ -274,7 +274,7 @@ public sealed class AgentTaskArtifactStore
     }
 
     /// <summary>
-    /// Reconciles tasks that were running when the process stopped. This is a
+    /// Reconciles tasks that were running or verifying when the process stopped. This is a
     /// local metadata transition only: it does not retry handlers, release
     /// worktrees, or invoke tools. Retained worktrees remain attached for an
     /// explicit review decision.
@@ -282,13 +282,28 @@ public sealed class AgentTaskArtifactStore
     public IReadOnlyList<AgentTaskArtifact> ReconcileAfterRestart()
     {
         var tasks = Load().ToList();
-        var interrupted = tasks.Where(task => task.Status == AgentTaskStatuses.Running).ToList();
+        var interrupted = tasks.Where(task => task.Status is AgentTaskStatuses.Running or AgentTaskStatuses.Verifying).ToList();
         if (interrupted.Count == 0) return [];
         var now = DateTimeOffset.UtcNow;
         foreach (var task in interrupted)
         {
+            var wasVerifying = task.Status == AgentTaskStatuses.Verifying;
+            var recoveryNotice = wasVerifying
+                ? "Verification was interrupted by an application restart; review recorded changes before retrying."
+                : "Execution was interrupted by an application restart; review the task before retrying.";
+            if (wasVerifying && !string.IsNullOrWhiteSpace(task.ResultSummary))
+            {
+                const string separator = " — ";
+                var previousSummary = task.ResultSummary.Trim();
+                var maxPreviousLength = MaxResultCharacters - recoveryNotice.Length - separator.Length;
+                if (previousSummary.Length > maxPreviousLength) previousSummary = previousSummary[..maxPreviousLength];
+                task.ResultSummary = Normalize($"{previousSummary}{separator}{recoveryNotice}", MaxResultCharacters, "task recovery summary");
+            }
+            else
+            {
+                task.ResultSummary = recoveryNotice;
+            }
             task.Status = AgentTaskStatuses.Blocked;
-            task.ResultSummary = "Execution was interrupted by an application restart; review the task before retrying.";
             task.UpdatedAtUtc = now;
         }
         Save(tasks);
@@ -296,12 +311,14 @@ public sealed class AgentTaskArtifactStore
     }
 
     /// <summary>Claims one ready queued task for a future executor; this method performs no external work.</summary>
-    public AgentTaskArtifact? TryClaimReady(DateTimeOffset? now = null)
+    public AgentTaskArtifact? TryClaimReady(DateTimeOffset? now = null, string queuePolicy = "fifo")
     {
         var tasks = Load().ToList();
         var current = now ?? DateTimeOffset.UtcNow;
-        var task = tasks.Where(item => IsReady(item, tasks))
-            .OrderBy(item => item.CreatedAtUtc).FirstOrDefault();
+        var ready = tasks.Where(item => IsReady(item, tasks));
+        var task = queuePolicy.Equals("oldest-project-first", StringComparison.OrdinalIgnoreCase)
+            ? ready.OrderBy(item => item.ProjectId is null ? 1 : 0).ThenBy(item => item.CreatedAtUtc).FirstOrDefault()
+            : ready.OrderBy(item => item.CreatedAtUtc).FirstOrDefault();
         if (task is null) return null;
         return Claim(tasks, task, current);
     }
@@ -327,6 +344,7 @@ public sealed class AgentTaskArtifactStore
     {
         task.Status = AgentTaskStatuses.Running;
         task.CapacityWaitReason = null;
+        task.ExecutionStartedAtUtc ??= now;
         task.UpdatedAtUtc = now;
         Save(tasks);
         return Copy(task);
@@ -365,7 +383,8 @@ public sealed class AgentTaskArtifactStore
         if (string.IsNullOrWhiteSpace(task.ResultSummary)) throw new InvalidOperationException("Verification failed because the task returned no result.");
         if (task.ArtifactLabels.Count == 0) throw new InvalidOperationException("Verification failed because the task returned no artifact record.");
         task.Status = AgentTaskStatuses.Completed;
-        task.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        task.ExecutionCompletedAtUtc ??= DateTimeOffset.UtcNow;
+        task.UpdatedAtUtc = task.ExecutionCompletedAtUtc.Value;
         Save(tasks);
         return Copy(task);
         }
@@ -452,7 +471,8 @@ public sealed class AgentTaskArtifactStore
         task.Status = status;
         task.ResultSummary = Normalize(resultSummary, MaxResultCharacters, "task result");
         task.ArtifactLabels = NormalizeLabels(artifactLabels);
-        task.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        task.ExecutionCompletedAtUtc ??= DateTimeOffset.UtcNow;
+        task.UpdatedAtUtc = task.ExecutionCompletedAtUtc.Value;
         Save(tasks);
         return Copy(task);
         }
@@ -476,7 +496,7 @@ public sealed class AgentTaskArtifactStore
         foreach (var task in tasks)
         {
             Normalize(task.Title, MaxTitleCharacters, "task title");
-            Normalize(task.Instruction, MaxInstructionCharacters, "task instruction");
+            NormalizeMultiline(task.Instruction, MaxInstructionCharacters, "task instruction");
             task.FollowUpInstructions ??= [];
             if (task.FollowUpInstructions.Count > MaxFollowUpInstructions) throw new InvalidDataException("The agent task has too many follow-up instructions.");
             task.FollowUpInstructions = task.FollowUpInstructions.Select(NormalizeFollowUpInstruction).ToList();
@@ -517,6 +537,13 @@ public sealed class AgentTaskArtifactStore
     private static string Normalize(string value, int maxLength, string label)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > maxLength || value.Any(char.IsControl)) throw new ArgumentException($"The {label} is invalid.", label);
+        return value.Trim();
+    }
+
+    private static string NormalizeMultiline(string value, int maxLength, string label)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > maxLength || value.Any(character => char.IsControl(character) && character is not ('\r' or '\n' or '\t')))
+            throw new ArgumentException($"The {label} is invalid.", label);
         return value.Trim();
     }
 
@@ -601,6 +628,8 @@ public sealed class AgentTaskArtifactStore
         WorktreeBranch = source.WorktreeBranch,
         WorktreeRepositoryRoot = source.WorktreeRepositoryRoot,
         CreatedAtUtc = source.CreatedAtUtc,
+        ExecutionStartedAtUtc = source.ExecutionStartedAtUtc,
+        ExecutionCompletedAtUtc = source.ExecutionCompletedAtUtc,
         UpdatedAtUtc = source.UpdatedAtUtc
     };
 }

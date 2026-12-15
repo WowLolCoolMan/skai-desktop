@@ -2,14 +2,12 @@
    enough room for their controls. On compact desktop windows the rail moves
    below the transcript so it cannot squeeze the composer into collisions. */
 @media (min-width: 901px) and (max-width: 1100px) {
-  .app-content-chat .chat-layout.has-thread-activity,
   .app-content-chat .chat-layout.has-chat-details,
   .app-content-chat .chat-layout.has-chat-tools {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
   }
 
-  .app-content-chat .chat-layout.has-thread-activity .chat-rail,
   .app-content-chat .chat-layout.has-chat-details .chat-rail,
   .app-content-chat .chat-layout.has-chat-tools .chat-rail {
     display: grid;
@@ -40,4 +38,158 @@
   .app-content-chat .chat-page .composer-card .composer-hint {
     display: none;
   }
+}
+
+/* Ordinary Chat keeps the message field first and its essential controls in
+   predictable rows when the main pane is narrow. The project and response
+   mode actions stay available through the sidebar and Chat options. */
+.chat-run-activity {
+  width: min(100%, 780px);
+  justify-self: start;
+  overflow: hidden;
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-lg);
+  color: var(--skai-color-text-muted);
+  background: color-mix(in srgb, var(--skai-color-surface-soft) 72%, transparent);
+}
+.chat-run-activity > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 8px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.chat-run-activity > summary::-webkit-details-marker { display: none; }
+.chat-run-activity > summary strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
+.chat-run-activity > summary > span:nth-of-type(1) { overflow: hidden; font-size: var(--skai-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.chat-run-activity-indicator { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--skai-color-border); }
+.chat-run-activity.is-waiting .chat-run-activity-indicator,
+.chat-run-activity.is-streaming .chat-run-activity-indicator { background: var(--skai-color-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--skai-color-accent) 15%, transparent); }
+.chat-run-activity.is-waiting .chat-run-activity-indicator { animation: chat-activity-pulse 1.6s ease-in-out infinite; }
+.chat-run-activity-chevron { margin-left: auto; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); transition: transform 120ms ease; }
+.chat-run-activity[open] .chat-run-activity-chevron { transform: rotate(180deg); }
+.chat-run-activity-body { padding: 0 12px 11px 29px; }
+.chat-run-activity-body ol { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.chat-run-activity-body li { display: grid; gap: 3px; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); line-height: 1.45; overflow-wrap: anywhere; }
+.chat-run-activity-body li strong { color: var(--skai-color-text); font-size: var(--skai-text-2xs); }
+.chat-run-activity-body > p { margin: 0; font-size: var(--skai-text-xs); }
+.chat-run-activity-body .chat-run-activity-error { color: var(--skai-color-danger); }
+.chat-run-activity-preparing { margin: 0; padding: 5px 2px; color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
+@keyframes chat-activity-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .chat-run-activity.is-waiting .chat-run-activity-indicator { animation: none; } }
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-card {
+  container-type: inline-size;
+}
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-card > textarea {
+  min-height: 104px;
+  height: 104px;
+  padding: 18px 20px 14px;
+  line-height: 1.55;
+}
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-card > textarea:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--skai-color-accent) 64%, transparent);
+  outline-offset: -2px;
+  border-radius: var(--skai-radius-lg);
+}
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-actions {
+  align-items: center;
+}
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-add-button {
+  min-width: 42px;
+  min-height: 38px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-pill);
+  color: var(--skai-color-text);
+  background: var(--skai-color-surface-soft);
+}
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-right .model-picker-trigger {
+  min-height: 40px;
+  border-color: color-mix(in srgb, var(--skai-color-accent) 35%, var(--skai-color-border));
+  background: color-mix(in srgb, var(--skai-color-accent) 5%, var(--skai-color-surface-soft));
+}
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-right .composer-tool-button {
+  min-width: 38px;
+  min-height: 38px;
+}
+
+.app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-right .composer-send-button {
+  width: 42px;
+  height: 42px;
+  flex-basis: 42px;
+}
+
+@container (max-width: 720px) {
+  .app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-left,
+  .app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-right {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-left {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-right {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    justify-content: stretch;
+  }
+
+  .app-content-chat .chat-page:not(.is-coding-agent):not(.project-task-chat) .composer-action-right .model-picker {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+/* Project Coding already states its project in the workspace header and its
+   agent mode in the thread heading. Keep the composer focused on adding work,
+   access scope, privacy and the selected model. */
+.app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-project-switcher,
+.app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-mode-chip {
+  display: none;
+}
+
+.app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-locality-indicator {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 26px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--skai-color-success) 32%, var(--skai-color-border));
+  border-radius: var(--skai-radius-pill);
+  color: var(--skai-color-success);
+  background: color-mix(in srgb, var(--skai-color-success) 8%, var(--skai-color-surface-raised));
+  font-size: var(--skai-text-2xs);
+  white-space: nowrap;
+}
+
+.app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-locality-indicator > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.app-content-coding .project-thread-panel .chat-page.is-coding-agent .composer-locality-indicator.is-remote {
+  border-color: color-mix(in srgb, var(--skai-color-warning) 38%, var(--skai-color-border));
+  color: var(--skai-color-warning-text, var(--skai-color-warning));
+  background: color-mix(in srgb, var(--skai-color-warning) 8%, var(--skai-color-surface-raised));
 }

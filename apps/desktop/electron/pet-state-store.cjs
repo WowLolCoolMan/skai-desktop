@@ -19,4 +19,10 @@ function createPetStateStore({ app, fs, fsSync, path }) {
   return { read, write };
 }
 
-module.exports = { createPetStateStore };
+function shouldShowPetOnStartup(state) {
+  // Older releases wrote visible=true as their default. Only trust a value
+  // written after the hidden-by-default preference migration.
+  return Boolean(state && typeof state === "object" && state.visibilityVersion === 2 && state.visible === true);
+}
+
+module.exports = { createPetStateStore, shouldShowPetOnStartup };

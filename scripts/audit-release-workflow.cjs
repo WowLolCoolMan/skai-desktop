@@ -1,11 +1,30 @@
 const fs = require("node:fs");
 const path = require("node:path");
-
 const root = path.resolve(__dirname, "..");
 const workflowPath = path.join(root, ".github", "workflows", "release.yml");
 const electronWorkflowPath = path.join(root, ".github", "workflows", "electron-ci.yml");
 const installerSmokePath = path.join(root, "scripts", "smoke-windows-installer.cjs");
+const disposableSecretServicePath = path.join(root, "scripts", "ci-with-disposable-secret-service.sh");
 const errors = [];
+const namedStepText = (source, name) => {
+  const lines = source.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === `- name: ${name}`);
+  if (start < 0) return "";
+  const indentation = lines[start].match(/^\s*/)?.[0].length ?? 0;
+  let end = lines.length;
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (/^\s*-\s/.test(lines[index]) && (lines[index].match(/^\s*/)?.[0].length ?? 0) === indentation) {
+      end = index;
+      break;
+    }
+  }
+  return lines.slice(start, end).join("\n");
+};
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, "apps", "desktop", "package.json"), "utf8"));
+const [releaseMajor, releaseMinor, releasePatch] = packageJson.version.split(".").map(Number);
+const currentVersion = packageJson.version;
+const previousVersion = `${releaseMajor}.${releaseMinor}.${releasePatch - 1}`;
 
 let workflow = "";
 try {
@@ -42,7 +61,8 @@ requireContract("Windows executable and Agent Host are signed", /targets\s*=\s*@
 requireContract("Windows manifest hashes refresh after signing", /artifact-manifest\.json[\s\S]*manifest\.files\.executable[\s\S]*manifest\.files\.agentHost[\s\S]*Get-FileHash/);
 requireContract("Signed per-user NSIS installer is built", /package:windows:installer/);
 requireContract("Installer and uninstaller signatures are verified", /SKAI_REQUIRE_SIGNED_INSTALLER:\s*'true'[\s\S]*Get-AuthenticodeSignature/);
-requireContract("Previous release installer is used for upgrade smoke", /ref:\s+v0\.1\.4[\s\S]*smoke-windows-installer\.cjs/);
+requireContract("Root and desktop package versions match", { test: () => desktopPackage.version === currentVersion });
+requireContract("Previous release installer is used for upgrade smoke", new RegExp(`ref:\\s+v${previousVersion.replaceAll(".", "\\.")}[\\s\\S]*smoke-windows-installer\\.cjs`));
 requireContract("Clean install, upgrade, uninstall evidence is published", /windows-install-lifecycle-evidence\.json/);
 requireContract("Updater-enabled previous-version fixture exercises the local feed and installer", /smoke-windows-update-feed\.cjs/);
 requireContract("Linux signing material", /RELEASE_GPG_PRIVATE_KEY/);
@@ -54,12 +74,20 @@ requireContract("Electron Windows signature evidence", /SIGNATURES-electron-win-
 requireContract("Electron Linux signature evidence", /SIGNATURES-electron-linux-x64\.txt/);
 requireContract("Linux updater-compatible AppImage build", /package:linux:appimage/);
 requireContract("Windows updater metadata is attached", /dist\/installer\/win-x64\/latest\.yml/);
-requireContract("Linux updater metadata and AppImage are attached", /latest-linux\.yml[\s\S]*Skai-Desktop-0\.1\.5-x64\.AppImage/);
+requireContract("Windows installer and Linux AppImage use the package version", { test: (text) => text.includes(`Skai-Desktop-${currentVersion}-Setup-x64.exe`) && text.includes(`Skai-Desktop-${currentVersion}-x64.AppImage`) });
+requireContract("Linux updater metadata and AppImage are attached", new RegExp(`latest-linux\\.yml[\\s\\S]*Skai-Desktop-${currentVersion.replaceAll(".", "\\.")}-x64\\.AppImage`));
 requireContract("AppImage metadata validator checks artifact integrity", /validate-update-metadata\.cjs/);
 requireContract("Electron release readiness gate", /ELECTRON_PACKAGED_READY/);
 requireContract("Release waits for Electron packaging", /needs:\s*\[electron\]/);
 requireContract("no legacy Uno packaging", { test: (text) => !/SkaiDesktop\.Native|NATIVE_MIGRATION_COMPLETE|\n  package:/.test(text) });
-requireContract("verify job runs Core tests", /run:\s+npm test/);
+const releaseCoreTestStep = namedStepText(workflow, "Core tests");
+const releaseLinuxDepsStep = namedStepText(workflow, "Install Linux sandbox and credential test dependencies");
+if (!/^\s+shell:\s*bash\s*$/m.test(releaseCoreTestStep) || !/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(releaseCoreTestStep)) {
+  errors.push("Release Core tests must run inside the disposable unlocked Linux Secret Service.");
+}
+for (const packageName of ["dbus-daemon", "gnome-keyring", "libsecret-tools"]) {
+  if (!releaseLinuxDepsStep.includes(packageName)) errors.push(`Release verify job must install ${packageName} for its Secret Service fixture.`);
+}
 requireContract("Release downloads Electron artifacts", /pattern:\s+Skai-Desktop-\*/);
 requireContract("release signature evidence gate", /Require signed artifact evidence/);
 requireContract("release requires lifecycle evidence", /missing clean Windows install\/upgrade\/uninstall evidence/);
@@ -79,6 +107,38 @@ if (installerSmoke && !/Import-Module \$module -ErrorAction Stop[\s\S]*Get-Authe
 }
 if (installerSmoke && !/if \(!parsed\.status\) throw new Error\(/.test(installerSmoke)) {
   errors.push("Missing installer contract: absent Authenticode status fails the lifecycle smoke.");
+}
+
+let disposableSecretService = "";
+try {
+  disposableSecretService = fs.readFileSync(disposableSecretServicePath, "utf8");
+} catch (error) {
+  errors.push(`Unable to read scripts/ci-with-disposable-secret-service.sh: ${error.message}`);
+}
+let electronCi = "";
+try {
+  electronCi = fs.readFileSync(electronWorkflowPath, "utf8");
+} catch (error) {
+  errors.push(`Unable to read .github/workflows/electron-ci.yml: ${error.message}`);
+}
+const coreTestStep = namedStepText(electronCi, "Core tests");
+const protocolSmokeStep = namedStepText(electronCi, "Smoke replacement protocol");
+if (!/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(coreTestStep)) {
+  errors.push("Electron Core tests must run inside the disposable unlocked Linux Secret Service.");
+}
+if (!/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm run smoke:agent-host\s*$/m.test(protocolSmokeStep)) {
+  errors.push("The replacement protocol smoke must share the disposable Linux Secret Service fixture.");
+}
+for (const [label, pattern] of [
+  ["fresh temporary HOME", /HOME=\"\$scratch\/home\"/],
+  ["isolated XDG runtime", /XDG_RUNTIME_DIR=\"\$scratch\/runtime\"/],
+  ["unlocked disposable GNOME keyring", /gnome-keyring-daemon --unlock --components=secrets/],
+  ["fixture readiness probe", /disposable fixture probe[\s\S]*secret-tool lookup application skaidesktop-ci-fixture/],
+  ["fixture probe verification and cleanup", /secret-tool store[\s\S]*secret-tool lookup[\s\S]*secret-tool clear/],
+  ["no ambient GitHub credential", /Unexpected GitHub credential in the disposable keyring/],
+  ["temporary fixture cleanup", /cleanup\(\)[\s\S]*rm -rf \"\$scratch\"[\s\S]*trap cleanup EXIT/],
+]) {
+  if (disposableSecretService && !pattern.test(disposableSecretService)) errors.push(`Missing disposable Secret Service contract: ${label}.`);
 }
 
 if (errors.length > 0) {

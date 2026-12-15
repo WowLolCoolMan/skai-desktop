@@ -18,6 +18,15 @@ internal static class LocalRuntimeCapacityTests
         Check(loaded.Known && loaded.Models.Count == 2, "Ollama loaded-model telemetry parses bounded model entries");
         Check(loaded.Models[0].RamBytes == 34359738368 && loaded.Models[0].GpuBytes == 17179869184, "loaded-model telemetry preserves reported RAM and VRAM sizes");
 
+        var unknownSize = new LocalRuntimeCapacityProbe(new HttpClient(new StubHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"models\":[{\"name\":\"unknown-size\"}]}")
+            }))));
+        var unknown = await unknownSize.ReadOllamaLoadedModelsAsync("http://127.0.0.1:11434");
+        Check(unknown.Known && unknown.Models.Count == 1 && unknown.Models[0].RamBytes is null && unknown.Note?.Contains("without a bounded size", StringComparison.Ordinal) == true,
+            "unknown loaded-model size stays known-but-unbounded with an actionable note");
+
         var remote = await probe.ReadOllamaLoadedModelsAsync("https://models.example.test/v1");
         Check(!remote.Known && remote.Models.Count == 0, "loaded-model telemetry refuses non-local endpoints");
     }

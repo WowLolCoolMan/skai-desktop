@@ -1,64 +1,54 @@
 # Skai Desktop
 
 <div align="center">
-  <img src="assets/branding/skaiwolficon.png" width="112" alt="Skai Desktop wolf icon" />
-  <h1>Skai Desktop</h1>
-  <p><strong>One desktop for everything you want to do with AI.</strong></p>
-  <p>Bring your models, projects, and ideas into one workspace—whether you code, create, explore, or just want a capable AI on your own machine.</p>
+  <img src="assets/branding/skai-workspace-banner.svg" width="880" alt="Skai Desktop: a workspace for local AI" />
+
+  <p><strong>Your local AI workspace for chat, coding, and creative tools.</strong></p>
+  <p>Bring your models. Keep conversations, project context, and creative tools together.</p>
+  <p><a href="https://github.com/WowLolCoolMan/skai-desktop/releases">Releases</a> &nbsp;·&nbsp; <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp; <a href="docs/README.md">Documentation</a> &nbsp;·&nbsp; <a href="todo.md">Current backlog</a></p>
 </div>
 
-<p align="center">
-  <img src="assets/branding/skai-desktop-hero.png" alt="Skai Desktop workspace" />
-</p>
+## Explore the workspace
 
-Skai Desktop is built for people who want AI to fit their work, instead of reshaping their work around a single chat box. Start with a question, a codebase, a document, or a creative idea. Choose a model, bring in context, work through the task, and stay in control of the result.
-
-> **Try the 0.1.5 testing release:** [Download from GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases/latest). The Windows release is unsigned; production code signing is deferred while the app is in active development. See [release readiness](docs/operations/RELEASE_READINESS.md) for verified status and remaining limits.
-
-## Why switch to Skai?
-
-If your AI setup is scattered across a chat app, a model launcher, a coding tool, and a folder of creative utilities, Skai is an attempt to bring that work together. It is for developers who want an agent beside their project, hobbyists exploring local models, and creative users moving between ideas and media.
-
-- **Bring your own models.** Connect a supported local runtime and choose which model handles the work. Chat prompts stay on your machine in the current release; Skai does not silently switch to a hosted model.
-- **Take an idea through to a result.** Keep project context with the conversation, inspect and edit files, review agent changes, and keep or undo the work.
-- **Stay in the loop.** Agent actions are bounded and reviewable, with approvals, cancellation, and undo. Supported project commands use OS isolation and fail closed when Skai cannot establish it.
-- **Use AI for more than coding.** Chat, documents, images, audio, personas, local creative tools, and desktop companions share the same app.
-- **Help make the bigger idea real.** Skai is early and still has rough edges. Users and contributors can help decide what gets better next.
-
-**The idea:** ask → bring context → work → review → keep or undo.
-
-## What you can do
-
-| Area | Skai Desktop today |
+| Workspace | What you can do |
 | --- | --- |
-| **Chat** | Persistent conversations, local memory, search, folders, tags, split view, attachments, document-grounded turns, queued follow-ups, and conversation export/import. |
-| **Coding and projects** | Project-linked chats and tasks, Monaco editor, bounded previews, reviewable file changes, guarded terminal actions, cancellation, undo, and task activity. |
-| **Models** | Local runtime discovery, model library, explicit model switching, capability checks, comparisons, and reviewed downloads for supported catalog formats. |
-| **Voice and media** | Local speech output, local audio transcription, hands-free controls, image generation/editing, and local video-frame sampling. Microphone dictation depends on the operating system's speech pack. |
-| **Marketplace and tools** | Search supported catalogs, review installs, manage installed items, and connect local MCP tools. Support varies by category; the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) lists current boundaries. |
-| **Personal workspace** | Themes, keyboard shortcuts, in-app documentation, saved personas, and seven built-in animated companions. |
+| Chat | Keep conversations, attach context, and revisit saved threads. |
+| Coding | Connect a project, inspect files, and review proposed changes. |
+| Models | Discover local runtimes and choose a model explicitly. |
+| Media | Explore local image and speech workflows with supported runtimes. |
+| Marketplace | Browse supported catalogs and review installations. |
 
-See the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) for what has been verified and what still has limits.
+See the [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md) for tested paths and limits. Companion calls remain a prototype. Check the current backlog for routes and runtimes that still need live verification.
 
-## What we want to build next
+## Get started
 
-The long-term goal is an AI desktop that can grow with what people want to do: bring their own models, tools, context, and ideas, then move from the first question to a finished result. We are prioritizing useful workflows and trustworthy foundations over feature checklists.
+1. Check [Releases](https://github.com/WowLolCoolMan/skai-desktop/releases) and the [release readiness evidence](docs/operations/RELEASE_READINESS.md) for your platform.
+2. Start a supported local model runtime and select its model in Skai.
+3. Open Chat for a conversation or connect a folder to start a Coding project.
 
-- **Talk to your AI naturally:** improve real-time voice, interruption, local speech, and workflows that combine text, images, audio, and video.
-- **Build and create in one flow:** bring project planning, implementation, checks, previews, and change review together, with useful browser and Python tools as they are ready.
-- **Get more from local models:** broaden runtime support, improve hardware-aware scheduling, and explore local model training and fine-tuning.
-- **Make the workspace yours:** expand reusable personas, voice choices, skills, integrations, and creative workflows while keeping model and tool choices in the user's hands.
+For setup details, see the [User Guide](docs/USER_GUIDE.md) and [local model library](docs/guides/MODEL_LIBRARY.md).
 
-These are goals, not release-date promises. Some work is underway; other ideas need design, engineering, and real-world testing. The [future features list](docs/planning/FUTURE_FEATURES.md) tracks proposals, and the [active work queue](docs/planning/TO_DO_NEXT.md) shows near-term work and evidence.
+## Build from source
 
-## Help build the AI desktop you want
+Windows 10 or 11, Node.js 24, and the .NET 10 SDK are the documented development prerequisites. Local AI responses also require a supported runtime.
 
-The best way to back Skai is to try it and tell us what feels useful, confusing, or broken. If you build software, improve a feature or fix a rough edge. If you use AI for something else, show us the workflow you wish your desktop could handle.
+```sh
+npm ci --prefix apps/desktop
+npm run desktop:dev
+```
 
-- [Try the latest release](https://github.com/WowLolCoolMan/skai-desktop/releases/latest)
-- [See current capabilities and gaps](docs/planning/CAPABILITY_MATRIX.md)
-- [Find active work](docs/planning/TO_DO_NEXT.md)
-- [Read the contributor guide](CONTRIBUTING.md)
+Follow [Development & QA](docs/DEVELOPMENT_AND_QA.md) for verification and [Architecture](docs/ARCHITECTURE.md) for the process boundaries.
+
+## Project status
+
+The [current backlog](todo.md) records active priorities and acceptance gates. The [Roadmap & Status](docs/ROADMAP_AND_STATUS.md) contains dated context. The [future features list](docs/planning/FUTURE_FEATURES.md) describes proposals.
+
+## Contribute
+
+Read [Contributing](CONTRIBUTING.md) and the [agent instructions](AGENTS.md) before making changes. Include evidence for user-facing changes and follow the documented review process.
+
+<details>
+<summary><strong>Platform, privacy, and licensing notes</strong></summary>
 
 ## License and reference use
 
@@ -82,7 +72,7 @@ before reusing anything from the repository.
 
 Chat inference in the shipped release runs through the local model runtime you select. Skai does not send chat prompts to hosted model providers or silently fall back to a cloud model. Skai does not sell model access; you choose and configure your own runtimes.
 
-Some actions connect to their own services—for example, web search, GitHub operations, or catalog and model downloads. Those integrations use the network to perform the action you selected. Optional user-connected cloud and hybrid **chat model** routes are planned, but are not available in the current release. Before those routes ship, the provider gateway must provide explicit routing, protected credentials, clear data disclosure, and an offline-only mode.
+Some actions connect to their own services, for example,, web search, GitHub operations, or catalog and model downloads. Those integrations use the network to perform the action you selected. Optional user-connected cloud and hybrid **chat model** routes are planned, but are not available in the current release. Before those routes ship, the provider gateway must provide explicit routing, protected credentials, clear data disclosure, and an offline-only mode.
 
 ## Safer project commands
 
@@ -95,36 +85,15 @@ Coding Agent commands are isolated by the operating system:
 
 See the [capability matrix](docs/planning/CAPABILITY_MATRIX.md) for acceptance evidence and remaining platform gaps.
 
-## Run from source
-
-To build and run Skai from source, install:
-
-- Windows 10 or 11
-- Node.js 20 or newer
-- .NET 10 SDK
-- Ollama, LM Studio, or another supported local model runtime for AI responses (optional for interface work)
-
-```sh
-npm run desktop:install
-npm run desktop:dev
-```
-
-To build the renderer and open the desktop shell:
-
-```sh
-npm run desktop:build
-npm run open:desktop
-```
-
 ## Linux desktop notes
 
 Linux x64 packages use a per-user installer and do not require root for installation. Extract the `Skai-Desktop-electron-linux-x64` archive and run `./install.sh`; `./uninstall.sh` removes the app while keeping your data. The current package and update acceptance status is in the [release readiness report](docs/operations/RELEASE_READINESS.md).
 
 Window behavior depends on your desktop environment:
 
-- **Wayland:** Skai uses XWayland by default so companion windows can be positioned. Set `SKAI_OZONE_PLATFORM=wayland` to use native Wayland; the compositor then controls pet placement and dragging.
+- **Wayland:** Skai uses XWayland by default so pet windows can be positioned. Set `SKAI_OZONE_PLATFORM=wayland` to use native Wayland; the compositor then controls pet placement and dragging.
 - **Tiling window managers:** Pets request a floating window. Add a window rule if your manager tiles them.
-- **X11 without a compositor:** Transparent companion windows may appear black. Run a compositor such as `picom`, or hide companions from the tray or Settings.
+- **X11 without a compositor:** Transparent pet windows may appear black. Run a compositor such as `picom`, or hide desktop pets from the tray or Settings.
 - **System tray:** Closing the window keeps Skai running only when a tray host is available. Without one, closing quits the app.
 
 macOS is not yet covered by the release acceptance matrix, and Coding Agent commands are disabled there.
@@ -135,39 +104,8 @@ macOS is not yet covered by the release acceptance matrix, and Coding Agent comm
 apps/desktop/              Electron + React desktop app
 services/agent-host/       Persistent .NET host and protocol boundary
 native/SkaiDesktop.Core/   Shared provider, persistence, workflow, and safety logic
-assets/                    Branding and built-in companion assets
+assets/                    Branding and built-in desktop pet assets
 docs/                      Guides, plans, release evidence, and research
 ```
 
-## Documentation
-
-- [Documentation index](docs/README.md) — guides, engineering notes, operations, and research
-- [Capability matrix](docs/planning/CAPABILITY_MATRIX.md) — current features and limits
-- [To Do Next](docs/planning/TO_DO_NEXT.md) — active contributor work
-- [Future features](docs/planning/FUTURE_FEATURES.md) — longer-term proposals
-- [Local model library](docs/guides/MODEL_LIBRARY.md) — supported runtimes and model installation
-- [Local image generation](docs/guides/LOCAL_IMAGE_GENERATION.md) — setup and acceptance boundaries
-
-## Contributing
-
-Keep changes incremental and verifiable. Preserve the Electron → isolated IPC → .NET Agent Host boundary, keep provider secrets out of the renderer, and include evidence for user-facing changes. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Contributions are welcome when you have the rights to submit the work and have
-documented any third-party source, assets, models, or documentation. See
-[CONTRIBUTING.md](CONTRIBUTING.md) for the review process and
-[CONTRIBUTOR_LICENSE_AGREEMENT.md](CONTRIBUTOR_LICENSE_AGREEMENT.md) for the
-contribution terms.
-
-## Development checks
-
-Run the checks that match your change before opening a pull request:
-
-```sh
-npm run check:syntax
-npm run check:hygiene
-npm run audit:electron-runtime
-npm run audit:local-only
-npm test
-npm run desktop:typecheck
-npm run desktop:build
-```
+</details>

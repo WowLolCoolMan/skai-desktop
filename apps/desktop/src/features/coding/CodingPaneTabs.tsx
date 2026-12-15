@@ -1,5 +1,5 @@
 import type { CodingPanePage, CodingPanePanel, CodingPanePreset } from "./useCodingPaneWorkspace";
-import { codingPanePageTitle } from "./useCodingPaneWorkspace";
+import { canRestoreCodingSplit, codingPanePageTitle } from "./useCodingPaneWorkspace";
 import { OverflowMenu } from "../../components/ui/OverflowMenu";
 import { NavIcon } from "../../components/ui/NavIcon";
 
@@ -9,15 +9,25 @@ type CodingPaneTabsProps = {
   changeCount: number;
   contextLabel: string;
   isSplitOpen: boolean;
+  activePreset?: CodingPanePreset | null;
   onSelect: (page: CodingPanePage) => void;
   onClose: (pageId: string) => void;
   onReorder: (sourceId: string, targetId: string) => void;
   onOpenPanel: (panel: CodingPanePanel, filePath?: string) => void;
   onApplyPreset: (preset: CodingPanePreset) => void;
+  onRestoreSplit: () => void;
   onCloseSplit: () => void;
 };
 
 export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel, isSplitOpen, onSelect, onClose, onReorder, onOpenPanel, onApplyPreset, onCloseSplit }: CodingPaneTabsProps) {
+  const closePage = (pageId: string) => {
+    onClose(pageId);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.querySelector<HTMLButtonElement>('.coding-pane-tab-strip button.workspace-tab-select[aria-current="page"]')?.focus();
+      });
+    });
+  };
   const actions = [
     { label: "Activity", onSelect: () => onOpenPanel("activity") },
     { label: "Editor", onSelect: () => onOpenPanel("editor") },
@@ -28,16 +38,16 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
     { label: "Scratchpad", onSelect: () => onOpenPanel("scratchpad") },
     { label: "Preview", onSelect: () => onOpenPanel("preview") },
   ];
-  const presets = [
-    { label: "Single pane", onSelect: () => onApplyPreset("single") },
-    { label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
-    { label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
-    { label: "Review changes", onSelect: () => onApplyPreset("review") },
-    { label: "Research notes", onSelect: () => onApplyPreset("research") },
+  const presets: Array<{ id: CodingPanePreset; label: string; onSelect: () => void }> = [
+    { id: "single", label: "Single pane", onSelect: () => onApplyPreset("single") },
+    { id: "chat-files", label: "Chat + files", onSelect: () => onApplyPreset("chat-files") },
+    { id: "chat-terminal", label: "Chat + terminal", onSelect: () => onApplyPreset("chat-terminal") },
+    { id: "review", label: "Review changes", onSelect: () => onApplyPreset("review") },
+    { id: "research", label: "Research notes", onSelect: () => onApplyPreset("research") },
   ];
 
   if (!isSplitOpen) {
-    return <div className="coding-split-launcher"><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={[...actions, ...presets]} /></div>;
+    return <div className="coding-split-launcher"><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} /></div>;
   }
 
   return <div className="workspace-tab-strip coding-pane-tab-strip is-split-open" role="group" aria-label={contextLabel}>
@@ -49,14 +59,14 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
         onDragStart={(event) => { event.dataTransfer.setData("text/skai-coding-pane", page.id); event.dataTransfer.effectAllowed = "move"; }}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { event.preventDefault(); const sourceId = event.dataTransfer.getData("text/skai-coding-pane"); if (sourceId) onReorder(sourceId, page.id); }}
-        onAuxClick={(event) => { if (event.button === 1) onClose(page.id); }}>
-        <button className="workspace-tab-select" type="button" aria-current={page.id === activePageId ? "page" : undefined} title={title} onClick={() => onSelect(page)}>
+        onAuxClick={(event) => { if (event.button === 1) closePage(page.id); }}>
+        <button className="workspace-tab-select" type="button" aria-current={page.id === activePageId ? "page" : undefined} title={title} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); onSelect(page); }} onClick={() => onSelect(page)}>
           <NavIcon name={icon} />
           <span>{page.panel === "files-changes" && changeCount ? `Files & Changes · ${changeCount}` : title}</span>
         </button>
-        <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onClick={() => onClose(page.id)}><NavIcon name="close" /></button>
+        <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" disabled={pages.length <= 1} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); closePage(page.id); }} onClick={() => closePage(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
-    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} items={actions} />
+    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} portalMenu items={[...presets, { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />
   </div>;
 }
