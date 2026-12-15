@@ -3532,9 +3532,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .app-content-chat .chat-layout.has-chat-details .chat-rail { display: grid; }
 .app-content-chat .chat-layout.has-thread-activity .chat-rail { min-width: 0; }
 .app-content-chat .chat-activity-rail { display: grid; align-content: start; gap: 10px; min-width: 0; max-height: calc(100vh - 190px); overflow-y: auto; scrollbar-gutter: stable; padding: 12px; border: 1px solid color-mix(in srgb, var(--skai-color-border-strong) 72%, var(--skai-color-border)); border-radius: var(--skai-radius-xl); background: color-mix(in srgb, var(--skai-color-surface) 86%, transparent); }
-.app-content-chat .chat-activity-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 2px 1px 9px; border-bottom: 1px solid var(--skai-color-border); }
-.app-content-chat .chat-activity-heading strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); font-weight: 620; }
-.app-content-chat .chat-activity-heading > span { flex: 0 0 auto; color: var(--skai-color-text-muted); font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); }
+:is(.app-content-chat, .coding-session-grid) .chat-activity-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 2px 1px 9px; border-bottom: 1px solid var(--skai-color-border); }
+:is(.app-content-chat, .coding-session-grid) .chat-activity-heading strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); font-weight: 620; }
+:is(.app-content-chat, .coding-session-grid) .chat-activity-heading > span { flex: 0 0 auto; color: var(--skai-color-text-muted); font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); }
 .app-content-chat .chat-activity-inline { display: grid; gap: 10px; width: min(100%, 1040px); margin: 14px auto 22px; padding: 12px; border: 1px solid color-mix(in srgb, var(--skai-color-border-strong) 68%, var(--skai-color-border)); border-radius: var(--skai-radius-xl); background: color-mix(in srgb, var(--skai-color-surface) 86%, transparent); }
 .app-content-chat .chat-activity-inline .thread-run-current,
 .app-content-chat .chat-activity-inline .thread-run-history { width: 100%; margin: 0; }
