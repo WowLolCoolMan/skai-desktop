@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { spawnSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..");
 const desktopRoot = path.join(root, "apps", "desktop");
@@ -60,15 +60,17 @@ function run(command, args) {
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}.`);
 }
 
-function resolveInstalledPackage(packageName, sourceNodeModules) {
+function resolveInstalledPackage(packageName, sourceNodeModules, optional = false) {
   let searchDirectory = sourceNodeModules;
   while (true) {
     const candidate = path.join(searchDirectory, packageName);
     if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
-    const parent = path.dirname(searchDirectory);
-    if (parent === searchDirectory) break;
-    searchDirectory = path.join(parent, "node_modules");
+    const parent = path.dirname(path.dirname(searchDirectory));
+    const nextDirectory = path.join(parent, "node_modules");
+    if (nextDirectory === searchDirectory) break;
+    searchDirectory = nextDirectory;
   }
+  if (optional) return null;
   throw new Error(`Offline packaging could not find installed dependency ${packageName}.`);
 }
 
@@ -76,14 +78,19 @@ function stageOfflineProductionDependencies() {
   const sourceNodeModules = path.join(desktopRoot, "node_modules");
   const destinationNodeModules = path.join(appRoot, "node_modules");
   if (!fs.existsSync(sourceNodeModules)) throw new Error("Offline packaging requires apps/desktop/node_modules.");
-  const pending = Object.keys(desktopPackage.dependencies ?? {});
+  const pending = Object.keys(desktopPackage.dependencies ?? {}).map((name) => ({ name, optional: false }));
+  for (const name of Object.keys(desktopPackage.optionalDependencies ?? {})) {
+    if (!Object.hasOwn(desktopPackage.dependencies ?? {}, name)) pending.push({ name, optional: true });
+  }
   const copied = new Set();
   fs.mkdirSync(destinationNodeModules, { recursive: true });
 
   while (pending.length > 0) {
-    const packageName = pending.pop();
+    const dependency = pending.pop();
+    const packageName = dependency?.name;
     if (!packageName || copied.has(packageName)) continue;
-    const sourcePackage = resolveInstalledPackage(packageName, sourceNodeModules);
+    const sourcePackage = resolveInstalledPackage(packageName, sourceNodeModules, dependency.optional);
+    if (!sourcePackage) continue;
     const manifest = JSON.parse(fs.readFileSync(path.join(sourcePackage, "package.json"), "utf8"));
     const destinationPackage = path.join(destinationNodeModules, packageName);
     fs.mkdirSync(path.dirname(destinationPackage), { recursive: true });
@@ -93,7 +100,12 @@ function stageOfflineProductionDependencies() {
       filter: (source) => path.basename(source) !== "node_modules",
     });
     copied.add(packageName);
-    for (const dependency of Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies })) pending.push(dependency);
+    const requiredDependencies = manifest.dependencies ?? {};
+    const optionalDependencies = manifest.optionalDependencies ?? {};
+    for (const name of Object.keys(requiredDependencies)) pending.push({ name, optional: false });
+    for (const name of Object.keys(optionalDependencies)) {
+      if (!Object.hasOwn(requiredDependencies, name)) pending.push({ name, optional: true });
+    }
   }
   console.warn(`Offline dependency staging used the existing installed production graph (${copied.size} packages).`);
 }
@@ -162,11 +174,18 @@ if (!fs.existsSync(publishedHost)) throw new Error(`The self-contained Agent Hos
 if (!fs.existsSync(path.join(airLlmWorkerTarget, "skai_airllm.py"))) throw new Error(`The packaged AirLLM worker was not staged at ${path.join(airLlmWorkerTarget, "skai_airllm.py")}.`);
 if (!fs.existsSync(path.join(diffusersWorkerTarget, "skai_diffusers.py")) || !fs.existsSync(path.join(diffusersWorkerTarget, "skai_pet_background.py"))) throw new Error(`The packaged Diffusers workers were not staged at ${diffusersWorkerTarget}.`);
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+const gitRevision = (() => {
+  try { return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(); } catch { return process.env.GITHUB_SHA || "unknown"; }
+})();
+const worktreeDirty = (() => {
+  try { return execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" }).trim().length > 0; } catch { return true; }
+})();
 fs.writeFileSync(path.join(outputRoot, "artifact-manifest.json"), JSON.stringify({
   product: "Skai Desktop",
   version: desktopPackage.version,
   platform: process.platform,
   architecture: "x64",
+  source: { commit: gitRevision, dirty: worktreeDirty },
   executable: packagedBinary,
   files: {
     executable: sha256(path.join(outputRoot, packagedBinary)),
@@ -175,6 +194,25 @@ fs.writeFileSync(path.join(outputRoot, "artifact-manifest.json"), JSON.stringify
     diffusersWorker: sha256(path.join(diffusersWorkerTarget, "skai_diffusers.py")),
     petBackgroundWorker: sha256(path.join(diffusersWorkerTarget, "skai_pet_background.py")),
   },
+}, null, 2) + "\n", "utf8");
+const rendererManifest = [];
+const walk = (directory, relative = "") => {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    const rel = path.join(relative, entry.name).replaceAll(path.sep, "/");
+    if (entry.isDirectory()) walk(file, rel);
+    else rendererManifest.push(`${sha256(file)}  ${rel}`);
+  }
+};
+walk(path.join(appRoot, "dist"));
+rendererManifest.sort();
+fs.writeFileSync(path.join(outputRoot, "renderer-manifest.tsv"), rendererManifest.join("\n") + "\n", "utf8");
+fs.writeFileSync(path.join(outputRoot, "provenance.json"), JSON.stringify({
+  sourceCommit: gitRevision,
+  dirty: worktreeDirty,
+  packagePath: path.basename(finalOutputRoot),
+  artifactManifestSha256: sha256(path.join(outputRoot, "artifact-manifest.json")),
+  rendererManifestSha256: sha256(path.join(outputRoot, "renderer-manifest.tsv")),
 }, null, 2) + "\n", "utf8");
 // Linux: ship a per-user installer, app-launcher entry and icon alongside the portable folder.
 if (process.platform === "linux") {

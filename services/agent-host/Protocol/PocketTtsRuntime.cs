@@ -266,7 +266,7 @@ internal static class PocketTtsRuntime
         var temporary = path + ".partial";
         try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("SkaiDesktop", "0.1.5"));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("SkaiDesktop", "0.1.6"));
         using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength is { } length && (length > maxBytes || length == 0))

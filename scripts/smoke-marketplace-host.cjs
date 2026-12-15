@@ -293,6 +293,9 @@ async function run() {
     if (entry.localOnly !== true || entry.installable !== expectedInstallable || entry.adapter !== expectedAdapter) {
       throw new Error(`Marketplace adapter boundary is inconsistent for ${entry.name}.`);
     }
+    if (entry.installable === true && (!entry.installReview || !entry.runtime || !entry.source || !entry.license)) {
+      throw new Error(`Installable Marketplace entry is missing review metadata: ${entry.id}.`);
+    }
   }
   const backedEntries = curated.filter(entry => entry.installable === true);
   const minimumBackedEntries = 43;

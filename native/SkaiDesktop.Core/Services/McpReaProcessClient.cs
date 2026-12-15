@@ -9,6 +9,7 @@ namespace SkaiDesktop.Core.Services;
 public sealed class McpReaProcessClient : IMcpClient
 {
     public const string PackageVersion = "6.7.0";
+    public sealed record VerifiedPackage(string FilePath, string Version, string Sha256, string Integrity);
     private readonly Process _process;
     private readonly McpStdioClient _client;
     private readonly StringBuilder _diagnostics = new();
@@ -59,6 +60,24 @@ public sealed class McpReaProcessClient : IMcpClient
             throw new InvalidOperationException("REA needs Node.js and npm on PATH. Install a supported Node.js release, then reconnect REA.", error);
         }
         return new McpReaProcessClient(process, registry);
+    }
+
+    /// <summary>
+    /// Validates the package identity required before a future local-archive
+    /// launcher is allowed to replace the current npx path. This method does
+    /// not start a process or unpack untrusted content.
+    /// </summary>
+    internal static void ValidateVerifiedPackage(VerifiedPackage package)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        if (string.IsNullOrWhiteSpace(package.FilePath) || !Path.IsPathFullyQualified(package.FilePath) || !File.Exists(package.FilePath))
+            throw new InvalidDataException("The verified MCP package artifact is missing.");
+        if (!string.Equals(package.Version, PackageVersion, StringComparison.Ordinal))
+            throw new InvalidDataException("The verified MCP package version is not the pinned version.");
+        if (package.Sha256.Length != 64 || package.Sha256.Any(character => !Uri.IsHexDigit(character)))
+            throw new InvalidDataException("The verified MCP package SHA-256 digest is invalid.");
+        if (!package.Integrity.StartsWith("sha512-", StringComparison.Ordinal) || package.Integrity.Length > 256)
+            throw new InvalidDataException("The verified MCP package integrity value is invalid.");
     }
 
     public Task InitializeAsync(CancellationToken cancellationToken = default) => RunWithDiagnosticsAsync(() => _client.InitializeAsync(cancellationToken));

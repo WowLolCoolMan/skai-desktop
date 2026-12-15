@@ -170,6 +170,8 @@ internal static class ChatProviderTests
         var pdfContent = "The rollback checklist has an explicit owner and verification window.";
         var sourceMessage = new ChatMessage("user", "Find the rollback checklist", [new ChatAttachment("release-notes.pdf", pdfContent)], [new ChatSource("Local index", "https://local.invalid", "must not be sent")]);
         string? nativeOllamaPayload = null;
+        var nativeOllamaStatuses = new List<string>();
+        var nativeOllamaSummaries = new List<string>();
         var nativeOllamaProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>
         {
             Check(request.RequestUri?.AbsolutePath == "/api/chat", "native Ollama routes local attachment chat through its native API");
@@ -181,7 +183,13 @@ internal static class ChatProviderTests
         })));
         await nativeOllamaProvider.StreamChatAsync(
             new AppSettings { Endpoint = "http://localhost:11434", Model = "vision-local", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 },
-            [sourceMessage], _ => { }, CancellationToken.None);
+            [sourceMessage], _ => { }, CancellationToken.None,
+            onPublicSummary: nativeOllamaSummaries.Add,
+            onStatus: nativeOllamaStatuses.Add);
+        Check(nativeOllamaStatuses.Contains("Connected to the local Ollama model")
+            && nativeOllamaStatuses.Contains("The model is streaming its reply")
+            && nativeOllamaSummaries.Count == 0,
+            "Ollama streams truthful status when no public summary is available");
         using (var nativeOllamaRequest = JsonDocument.Parse(nativeOllamaPayload!))
         {
             var nativeMessage = nativeOllamaRequest.RootElement.GetProperty("messages").EnumerateArray()
@@ -194,6 +202,21 @@ internal static class ChatProviderTests
         }
         Check(sourceMessage.Content == "Find the rollback checklist" && sourceMessage.Attachments is [{ FileName: "release-notes.pdf" }],
             "provider attachment prompt construction does not mutate the saved conversation message");
+
+        var summaryOutput = new StringBuilder();
+        var publicSummaries = new List<string>();
+        var privateThinkingStream = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"message\":{\"thinking\":\"private internal thought\",\"reasoning\":\"private chain of thought\",\"reasoning_summary\":\"I checked the available context.\",\"content\":\"Here is the answer.\"}}\n", Encoding.UTF8, "application/x-ndjson")
+        }))));
+        await privateThinkingStream.StreamChatAsync(
+            new AppSettings { Endpoint = "http://localhost:11434", Model = "summary-local", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 },
+            [new ChatMessage("user", "Answer briefly")], chunk => summaryOutput.Append(chunk), CancellationToken.None,
+            onPublicSummary: publicSummaries.Add);
+        Check(summaryOutput.ToString() == "Here is the answer."
+            && publicSummaries.SequenceEqual(["I checked the available context."])
+            && !publicSummaries.Any(item => item.Contains("private", StringComparison.OrdinalIgnoreCase)),
+            "Ollama exposes the explicitly public summary field while filtering private thinking and reasoning fields");
 
         string? toolPayload = null;
         var ollamaToolProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>
@@ -217,6 +240,60 @@ internal static class ChatProviderTests
             Check(toolRequest.RootElement.GetProperty("think").ValueKind == JsonValueKind.False
                 && toolRequest.RootElement.GetProperty("tools").GetArrayLength() == 1,
                 "Qwen3 native tool requests disable thinking and include bounded tool schemas");
+            Check(!toolRequest.RootElement.GetProperty("options").TryGetProperty("num_ctx", out _),
+                "Ollama native tool requests omit an unset context window instead of sending num_ctx=0");
+        }
+
+        string? qwen4ToolPayload = null;
+        var qwen4ToolProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>
+        {
+            qwen4ToolPayload = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"message\":{\"content\":\"\",\"tool_calls\":[{\"id\":\"call_write\",\"function\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"index.html\",\"content\":\"<!doctype html>\"}}}]}}", Encoding.UTF8, "application/json")
+            };
+        })));
+        var qwen4ToolReply = await qwen4ToolProvider.CompleteOllamaToolChatAsync(
+            new AppSettings { Endpoint = "http://localhost:11434/v1", Model = "hf.co/mradermacher/Qwen4-35B-A3B-heretic-uncensored-i1-GGUF:IQ2_XXS", ModelProvider = "Ollama" },
+            [new OllamaToolChatMessage("system", "Use the provided coding action."), new OllamaToolChatMessage("user", "Create the file.")],
+            [new { type = "function", function = new { name = "write_file", parameters = new { type = "object" } } }],
+            CancellationToken.None,
+            maxTokens: 8192);
+        using (var qwen4ToolRequest = JsonDocument.Parse(qwen4ToolPayload!))
+        {
+            Check(qwen4ToolRequest.RootElement.GetProperty("think").ValueKind == JsonValueKind.False
+                && qwen4ToolRequest.RootElement.GetProperty("options").GetProperty("num_predict").GetInt32() == 8192
+                && !qwen4ToolRequest.RootElement.GetProperty("options").TryGetProperty("num_ctx", out _)
+                && qwen4ToolReply.ToolCalls is [{ Name: "write_file", Id: "call_write" }],
+                "Qwen4 Ollama Coding requests suppress private thinking, preserve the runtime context default, and parse its native file action");
+        }
+        Check(OpenAiCompatibleProvider.IsNativeToolCallFormatFailure(new HttpRequestException(
+                "Ollama returned 500 Internal Server Error. {\"error\":\"llama-server returned invalid tool call arguments for \\\"write_file\\\": unexpected end of JSON input\"}",
+                null,
+                HttpStatusCode.InternalServerError))
+            && !OpenAiCompatibleProvider.IsNativeToolCallFormatFailure(new HttpRequestException("Ollama returned 500 Internal Server Error: model not found", null, HttpStatusCode.InternalServerError))
+            && !OpenAiCompatibleProvider.IsNativeToolCallFormatFailure(new HttpRequestException("Ollama returned 400 Bad Request: invalid tool call arguments", null, HttpStatusCode.BadRequest)),
+            "only Ollama's native tool-argument parser error qualifies for same-model JSON-action fallback");
+
+        string? defaultContextStreamPayload = null;
+        var defaultContextStream = new OpenAiCompatibleProvider(new HttpClient(new StubHandler(async (request, cancellationToken) =>
+        {
+            Check(request.RequestUri?.AbsolutePath == "/v1/chat/completions", "Ollama chat without a configured context uses the compatible route");
+            defaultContextStreamPayload = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("data: {\"choices\":[{\"delta\":{\"content\":\"ready\"}}]}\n\ndata: [DONE]\n\n", Encoding.UTF8, "text/event-stream")
+            };
+        })));
+        await defaultContextStream.StreamChatAsync(
+            new AppSettings { Endpoint = "http://localhost:11434", Model = "qwen4-local", ModelProvider = "Ollama" },
+            [new ChatMessage("user", "Check the default context behavior")], _ => { }, CancellationToken.None, maxTokens: 8192);
+        using (var defaultContextRequest = JsonDocument.Parse(defaultContextStreamPayload!))
+        {
+            Check(!defaultContextRequest.RootElement.TryGetProperty("options", out _),
+                "Ollama chat without an explicit context uses compatible routing without a zero context option");
+            Check(defaultContextRequest.RootElement.GetProperty("max_tokens").GetInt32() == 8192,
+                "bounded Ollama coding output budgets remain intact on the JSON-action fallback route");
         }
 
         string? qwenPayload = null;
@@ -320,6 +397,65 @@ internal static class ChatProviderTests
         {
             Check(error.Message.Contains("503", StringComparison.Ordinal), "provider HTTP errors include status");
             Check(error.Message.Contains("model server unavailable", StringComparison.Ordinal), "provider HTTP errors include a readable response body");
+        }
+
+        const string redactionCredential = "sk-fixture-secret-credential";
+        const string redactionPrompt = "fixture private prompt must stay private";
+        const string redactionBody = "raw provider payload fixture";
+        const string redactionUrl = "https://fixture-user:fixture-password@example.test/path?access_token=fixture-secret";
+        const string redactionReason = "provider reason fixture-secret";
+        var redactionCases = new[]
+        {
+            (Name: "OpenAI-compatible", Settings: new AppSettings { Endpoint = "http://localhost:11434/v1", Model = "fixture", ModelProvider = "OpenAI" }, ExpectedPath: "/v1/chat/completions"),
+            (Name: "Ollama native", Settings: new AppSettings { Endpoint = "http://localhost:11434", Model = "fixture", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 }, ExpectedPath: "/api/chat"),
+        };
+        foreach (var redactionCase in redactionCases)
+        {
+            var redactedProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((request, _) =>
+            {
+                Check(request.RequestUri?.AbsolutePath == redactionCase.ExpectedPath, $"{redactionCase.Name} reaches its expected chat route for redaction coverage");
+                Check(request.Headers.Authorization?.Parameter == redactionCredential, $"{redactionCase.Name} sends the synthetic credential only to the request handler");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadGateway)
+                {
+                    ReasonPhrase = redactionReason,
+                    Content = new StringContent($"{redactionBody}; {redactionPrompt}; {redactionUrl}; {redactionCredential}")
+                });
+            })), includeChatErrorDetails: false);
+            try
+            {
+                await redactedProvider.StreamChatAsync(redactionCase.Settings, [new ChatMessage("user", redactionPrompt)], _ => { }, CancellationToken.None, apiKey: redactionCredential);
+                throw new Exception($"Expected {redactionCase.Name} HTTP errors to be redacted.");
+            }
+            catch (HttpRequestException error)
+            {
+                Check(error.StatusCode == HttpStatusCode.BadGateway, $"{redactionCase.Name} redacted error preserves HTTP status");
+                Check(error.Message.Contains("HTTP 502", StringComparison.Ordinal) && error.Message.Contains("Try again", StringComparison.Ordinal),
+                    $"{redactionCase.Name} redacted error gives the status and a useful generic recovery hint");
+                Check(new[] { redactionCredential, redactionPrompt, redactionBody, redactionUrl, redactionReason }
+                    .All(marker => !error.Message.Contains(marker, StringComparison.Ordinal)),
+                    $"{redactionCase.Name} redacted error excludes credentials, prompt, raw body, reason phrase, and sensitive URL");
+            }
+        }
+
+        const string nativeStreamDiagnostic = "fixture prompt and raw Ollama stream failure";
+        var redactedNativeStream = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { error = nativeStreamDiagnostic }) + "\n", Encoding.UTF8, "application/x-ndjson"),
+            }))), includeChatErrorDetails: false);
+        try
+        {
+            await redactedNativeStream.StreamChatAsync(
+                new AppSettings { Endpoint = "http://localhost:11434", Model = "fixture", ModelProvider = "Ollama", OllamaContextWindowTokens = 4096 },
+                [new ChatMessage("user", "synthetic support prompt")], _ => { }, CancellationToken.None);
+            throw new Exception("Expected Ollama native stream errors to be redacted for Support.");
+        }
+        catch (InvalidOperationException error)
+        {
+            Check(error.Message.Contains("local model reported a streaming error", StringComparison.OrdinalIgnoreCase)
+                && error.Message.Contains("Try again", StringComparison.Ordinal)
+                && !error.Message.Contains(nativeStreamDiagnostic, StringComparison.Ordinal),
+                "Support redacts provider text from Ollama native streaming errors and gives recovery guidance");
         }
 
         // Local endpoint check and error messages (moved from the former desktop shell into Core).

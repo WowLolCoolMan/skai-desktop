@@ -41,7 +41,9 @@ type ChatComposerProps = {
   queuedMessages: DesktopQueuedMessage[];
   onDraftChange: (draft: string) => void;
   onSubmit: (selectedToolIds?: string[]) => void;
-  onStop: () => Promise<boolean>;
+  onStop: (stopButton?: HTMLButtonElement) => Promise<boolean>;
+  stopFocusScope?: string | null;
+  stopFocusEpoch?: number;
   onQueueRemove: (index: number) => void;
   onUpdateQueued: (index: number, text: string) => Promise<boolean>;
   onMoveQueued: (fromIndex: number, toIndex: number) => Promise<boolean>;
@@ -109,7 +111,7 @@ function parsePlannedComputerAction(value: Record<string, unknown>): PlannedComp
 
 
 
-export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, airLlmReady = null, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
+export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, stopFocusScope = null, stopFocusEpoch = 0, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, airLlmReady = null, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
   const [commandIndex, setCommandIndex] = useState(0);
   const [dragActive, setDragActive] = useState(false);
   const [editingQueueIndex, setEditingQueueIndex] = useState<number | null>(null);
@@ -162,6 +164,8 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
   const computerStopRef = useRef(false);
   const computerApprovalResolver = useRef<((approved: boolean) => void) | null>(null);
   const draftTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const currentStopFocusScopeRef = useRef({ scope: stopFocusScope, epoch: stopFocusEpoch });
+  currentStopFocusScopeRef.current = { scope: stopFocusScope, epoch: stopFocusEpoch };
   const draftSelectionRef = useRef({ start: draft.length, end: draft.length });
   const attachmentCountRef = useRef(attachments.length);
   const addMenuRef = useRef<HTMLDivElement>(null);
@@ -213,6 +217,29 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     });
   }, [attachments.length]);
   const rememberDraftSelection = (textarea: HTMLTextAreaElement) => { draftSelectionRef.current = { start: textarea.selectionStart, end: textarea.selectionEnd }; };
+  const stopFromComposer = async (stopButton: HTMLButtonElement) => {
+    const originatingScope = currentStopFocusScopeRef.current;
+    let focusMoved = false;
+    const trackFocus = (event: FocusEvent) => {
+      if (event.target !== stopButton && event.target !== document.body && event.target !== document.documentElement) focusMoved = true;
+    };
+    document.addEventListener("focusin", trackFocus, true);
+    let stopped = false;
+    try { stopped = await onStop(stopButton); }
+    finally { document.removeEventListener("focusin", trackFocus, true); }
+    const currentScope = currentStopFocusScopeRef.current;
+    if (!stopped || taskMode || !originatingScope.scope || currentScope.scope !== originatingScope.scope || currentScope.epoch !== originatingScope.epoch || focusMoved) return stopped;
+    const activeElement = document.activeElement;
+    const focusStayedAtStop = activeElement === stopButton || (!stopButton.isConnected && (activeElement === document.body || activeElement === document.documentElement));
+    if (!focusStayedAtStop) return stopped;
+    const openDialog = [...document.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]')].some((dialog) => {
+      const style = getComputedStyle(dialog);
+      const rect = dialog.getBoundingClientRect();
+      return !dialog.hidden && style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+    });
+    if (!openDialog) draftTextareaRef.current?.focus({ preventScroll: true });
+    return stopped;
+  };
   const commandMatches = useMemo(() => commandQuery === null ? [] : [...composerCommands, ...workflowPreferences.savedPrompts.map((prompt) => ({ id: prompt.id, label: prompt.name, detail: prompt.prompt.slice(0, 100) || "Saved prompt template", shortcut: `/${prompt.alias}`, prompt: prompt.prompt }))].filter((command) => `${command.label} ${command.detail} ${command.shortcut}`.toLowerCase().includes(commandQuery.toLowerCase())), [commandQuery, workflowPreferences.savedPrompts]);
   const contextMatches = useMemo(() => {
     if (contextQuery === null) return [];
@@ -324,6 +351,10 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     return () => { cancelled = true; };
   }, [omniOpen, toolPickerOpen]);
   useEffect(() => {
+    if (!omniOpen || toolPickerOpen) return;
+    window.requestAnimationFrame(() => addMenuRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]:not([disabled])')?.focus());
+  }, [omniOpen, toolPickerOpen]);
+  useEffect(() => {
     if (commandQuery === null && contextQuery === null) return;
     const activeId = commandQuery !== null ? activeCommandId : activeContextId;
     window.requestAnimationFrame(() => document.getElementById(activeId ?? "")?.scrollIntoView({ block: "nearest" }));
@@ -331,6 +362,36 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
 
 
 
+
+  const handleOmniMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const menuItem = target?.closest<HTMLButtonElement>('[role^="menuitem"]');
+    // The Skills/tools picker is a nested form-like surface. Do not let the
+    // outer menu consume spaces, arrows, or button keys from its search,
+    // select, checkboxes, or Back/Done controls. Escape returns to the parent
+    // menu without closing the composer, preserving the nested focus path.
+    if (toolPickerOpen) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeToolPicker();
+      }
+      if (!menuItem) return;
+    }
+    const actions = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not([disabled])'));
+    const current = menuItem ?? (document.activeElement as HTMLButtonElement | null);
+    const index = current ? actions.indexOf(current) : -1;
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOmniOpen(false); addTriggerRef.current?.focus(); return; }
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); current?.click(); return; }
+    const nextIndex = event.key === "ArrowDown" ? (index + 1) % actions.length
+      : event.key === "ArrowUp" ? (index - 1 + actions.length) % actions.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? actions.length - 1
+      : -1;
+    if (nextIndex < 0 || !actions.length) return;
+    event.preventDefault();
+    actions[nextIndex]?.focus();
+  };
 
   const openFilePickerFromOmni = () => {
     setOmniOpen(false);
@@ -579,6 +640,11 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     setOneTurnToolIds((current) => current.includes(skillId) ? current.filter((id) => id !== skillId) : [...current, skillId].slice(-12));
   };
   const closeToolPicker = () => { setToolPickerOpen(false); setToolQuery(""); };
+  const handleNestedButtonKeyDown = (event: KeyboardEvent<HTMLButtonElement>, onActivate: () => void) => {
+    if (event.repeat || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    onActivate();
+  };
   const removeDuplicateAttachments = () => {
     const seen = new Set<string>();
     onSetAttachments(attachments.filter((attachment) => {
@@ -673,15 +739,15 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
     <div className="composer-actions">
       <div className="composer-action-left">
         <div className="composer-add-anchor" ref={addMenuRef}>
-          <button ref={addTriggerRef} className="composer-tool-button composer-add-button" type="button" onClick={() => setOmniOpen((open) => !open)} disabled={rewriteBusy} aria-label="Add to message" title="Add to message" aria-haspopup="menu" aria-expanded={omniOpen}><NavIcon name="plus" /><span className="composer-toolbar-label">Add</span></button>
-          {omniOpen && <div className="composer-add-menu" role="menu" aria-label="Add to message">
+          <button ref={addTriggerRef} className="composer-tool-button composer-add-button" type="button" onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); setOmniOpen((open) => !open); }} onClick={() => setOmniOpen((open) => !open)} disabled={rewriteBusy} aria-label="Add to message" title="Add to message" aria-haspopup="menu" aria-expanded={omniOpen}><NavIcon name="plus" /><span className="composer-toolbar-label">Add</span></button>
+          {omniOpen && <div className="composer-add-menu" role="menu" aria-label="Add to message" onKeyDown={handleOmniMenuKeyDown}>
             {toolPickerOpen ? <div className="composer-tool-picker" role="group" aria-label="Skills and tools for the next turn">
-              <div className="composer-tool-picker-heading"><button type="button" className="composer-tool-picker-back" onClick={closeToolPicker} aria-label="Back to add menu">‹</button><div><strong>Skills and tools</strong><small>{selectedToolIds.length ? `${selectedToolIds.length} selected` : "None selected"} · {modeLabel} mode · {toolPolicyLabel}</small></div></div>
+              <div className="composer-tool-picker-heading"><button type="button" className="composer-tool-picker-back" onKeyDown={(event) => handleNestedButtonKeyDown(event, closeToolPicker)} onClick={closeToolPicker} aria-label="Back to add menu">‹</button><div><strong>Skills and tools</strong><small>{selectedToolIds.length ? `${selectedToolIds.length} selected` : "None selected"} · {modeLabel} mode · {toolPolicyLabel}</small></div></div>
               <input className="composer-tool-search" value={toolQuery} onChange={(event) => setToolQuery(event.target.value)} placeholder="Search installed skills…" aria-label="Search installed skills" autoFocus />
               <label className="composer-tool-scope"><span>Apply selection</span><select value={toolScope} onChange={(event) => setToolScope(event.target.value as "turn" | "persistent")} aria-label="Tool selection scope"><option value="turn">This turn only</option><option value="persistent">Remember for future turns</option></select></label>
               <div className="composer-tool-list">{filteredSkills.map((skill) => { const blocked = skillBlockedByMode(skill); const checked = selectedToolIds.includes(skill.id); return <label className={`composer-tool-row${checked ? " is-selected" : ""}${blocked ? " is-blocked" : ""}`} key={skill.id}><input type="checkbox" checked={checked} disabled={blocked} onChange={() => toggleComposerSkill(skill.id)} /><span><strong>{skill.name}</strong><small>{blocked ? "Unavailable in this read-only mode" : skill.description || skill.category || skill.id}</small></span><em>{blocked ? "Read-only" : skill.permissions?.length ? "Approval" : (skill.source || "Local")}</em></label>; })}</div>
               {toolLoadStatus && <p className="composer-tool-empty" role="status">{toolLoadStatus}</p>}
-              <div className="composer-tool-picker-actions"><button type="button" onClick={() => { closeToolPicker(); onNavigate("marketplace"); }}>Browse Marketplace</button><button type="button" onClick={closeToolPicker}>Done</button></div>
+              <div className="composer-tool-picker-actions"><button type="button" onKeyDown={(event) => handleNestedButtonKeyDown(event, () => { closeToolPicker(); onNavigate("marketplace"); })} onClick={() => { closeToolPicker(); onNavigate("marketplace"); }}>Browse Marketplace</button><button type="button" onKeyDown={(event) => handleNestedButtonKeyDown(event, closeToolPicker)} onClick={closeToolPicker}>Done</button></div>
             </div> : <>
               <p className="composer-menu-label">Add to this message</p>
               <button className="composer-menu-option" type="button" role="menuitem" onClick={openFilePickerFromOmni} disabled={attachments.length >= 5}><NavIcon name="document" /><span><strong>Files and folders</strong><small>Attach up to 5 images, documents, PDFs, or videos · {imageCapabilityHint}</small></span></button>
@@ -721,6 +787,9 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
             {projectId && <p className="composer-capability-footnote">Project context is limited to the connected folders shown above.</p>}
           </section>}
         </div>
+        <span className={`composer-locality-indicator${isLocalEndpoint(endpoint) ? " is-local" : " is-remote"}`} role="status" aria-label={isLocalEndpoint(endpoint) ? "Model endpoint is local-only" : "Model endpoint is remote"} title={isLocalEndpoint(endpoint) ? "This model request stays on this device." : "This model endpoint is outside this device."}>
+          <span aria-hidden="true" />{isLocalEndpoint(endpoint) ? "Local-only" : "Remote endpoint"}
+        </span>
         {documentsOnly && <span className="composer-docs-chip"><NavIcon name="document" /> Docs only</span>}
         <button type="button" className={`composer-context-meter${contextBudgetPercent >= 85 || omittedHistoryCount > 0 ? " is-near-limit" : ""}`} aria-expanded={contextPreviewOpen} aria-haspopup="dialog" onClick={() => setContextPreviewOpen((open) => !open)} title="Show the approximate context budget and likely omitted history"><span role="meter" aria-label={contextBudgetLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={contextBudgetPercent} aria-valuetext={`${contextBudgetLabel}; approximate estimate based on this draft and attached content`}><span className="composer-context-meter-label">{contextBudgetLabel}</span><span className="composer-context-meter-track" aria-hidden="true"><span style={{ width: `${contextBudgetPercent}%` }} /></span></span><span className="sr-only">{contextPreviewLabel}</span></button>
         {contextPreviewOpen && <div className="composer-context-preview" role="dialog" aria-label="Context budget preview"><strong>{contextPreviewLabel}</strong><p>Skai keeps the newest turns first. This is an estimate based on message and attachment text; the runtime may reserve additional space for instructions and tools.</p>{omittedHistoryPreview.length > 0 && <ul>{omittedHistoryPreview.map((item) => <li key={item}>{item}</li>)}</ul>}{omittedHistoryCount === 0 && <span>Nothing is currently expected to be omitted from this conversation history.</span>}</div>}
@@ -728,7 +797,7 @@ export function ChatComposer({ draft, busy, rewriteBusy = false, documentsOnly, 
       </div>
       <div className="composer-action-right">
         {modelControl}
-        {busy && modeLabel !== "Coding" && <button className="composer-tool-button composer-stop-button" type="button" onClick={() => void onStop()} aria-label="Stop local response" title="Stop the active local response"><NavIcon name="stop" /><span className="composer-toolbar-label">Stop</span></button>}
+        {busy && modeLabel !== "Coding" && <button className="composer-tool-button composer-stop-button" type="button" onClick={(event) => void stopFromComposer(event.currentTarget)} aria-label="Stop local response" title="Stop the active local response"><NavIcon name="stop" /><span className="composer-toolbar-label">Stop</span></button>}
         <button className={`composer-tool-button composer-microphone-button${voiceListening ? " is-active" : ""}`} type="button" onClick={toggleVoiceInput} disabled={rewriteBusy || handsFreeActive || audioTranscribing} aria-pressed={voiceListening} aria-label={voiceListening ? "Stop dictation" : "Dictate a message"} title={voiceListening ? "Stop dictation" : "Dictate a message on this device"}><NavIcon name={voiceListening ? "stop" : "microphone"} /><span className="composer-toolbar-label">{voiceListening ? "Stop" : "Dictate"}</span></button>
         {!hasMessageContent ? <button className={`composer-send-button composer-voice-mode-button${handsFreeActive ? " is-active" : ""}`} type="button" disabled={rewriteBusy || (busy && !handsFreeActive) || (voiceListening && !handsFreeActive) || audioTranscribing} onClick={toggleHandsFree} aria-pressed={handsFreeActive} aria-keyshortcuts="Control+Alt+V Meta+Alt+V" aria-label={handsFreeActive ? "End voice mode" : "Start voice mode"} title={handsFreeActive ? "End voice conversation · Ctrl+Alt+V" : busy ? "Voice Mode is available after the response finishes" : "Start a hands-free voice conversation · Ctrl+Alt+V"}><NavIcon name={handsFreeActive ? "stop" : "microphone"} /><span className="composer-toolbar-label">{handsFreeActive ? "End voice" : "Voice"}</span></button> : <button className="composer-send-button" type="button" disabled={rewriteBusy || attachmentProcessingCount > 0 || (documentsOnly && attachments.length === 0)} onClick={() => { onSubmit(selectedToolIds); setOneTurnToolIds([]); }} aria-label={rewriteBusy ? "Rewriting message" : busy ? "Queue message" : "Send message"} title={`${attachmentProcessingCount > 0 ? "Processing attachment…" : rewriteBusy ? "Rewriting…" : busy ? "Queue message" : "Send message"} · ${workflowPreferences.sendBehavior === "enter-sends" ? "Enter" : "Shift+Enter"}`}>{rewriteBusy ? <NavIcon name="stop" /> : <span aria-hidden="true">↑</span>}</button>}
       </div>

@@ -22,22 +22,70 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
     if (!window.skaiAgent?.window || window.skaiAgent.window.platform !== "win32") return;
     const root = document.documentElement;
     let queued = false;
+    let generation = 0;
+    let confirmed = { background: "", foreground: "" };
+    const toolbar = () => root.querySelector<HTMLElement>(".app-toolbar");
+    const applyInlinePair = (pair: { background: string; foreground: string }) => {
+      toolbar()?.style.setProperty("background", pair.background, "important");
+      root.querySelectorAll<HTMLElement>(".app-toolbar .app-menu-trigger").forEach((trigger) => {
+        trigger.style.setProperty("color", pair.foreground, "important");
+        trigger.style.setProperty("transition", "none", "important");
+      });
+    };
+    const clearInlinePair = () => {
+      toolbar()?.style.removeProperty("background");
+      root.querySelectorAll<HTMLElement>(".app-toolbar .app-menu-trigger").forEach((trigger) => {
+        trigger.style.removeProperty("color");
+        trigger.style.removeProperty("transition");
+      });
+    };
     const sync = () => {
       queued = false;
       const style = getComputedStyle(root);
       const background = style.getPropertyValue("--skai-color-canvas").trim();
       const foreground = style.getPropertyValue("--skai-color-text").trim();
-      if (/^#[0-9a-f]{6}$/i.test(background) && /^#[0-9a-f]{6}$/i.test(foreground)) {
-        void window.skaiAgent?.window?.setTitleBarTheme(background, foreground);
-      }
+      if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(foreground)) return;
+      const requestGeneration = generation;
+      // Stage the new DOM palette before asking Electron to update the native
+      // title bar. The two surfaces then change in the same compositor frame.
+      applyInlinePair({ background, foreground });
+      void window.skaiAgent?.window?.setTitleBarTheme(background, foreground).then((applied) => {
+        if (requestGeneration !== generation) return;
+        if (applied) {
+          // The native title-bar surface has changed. Keep the matching colors
+          // on the DOM toolbar until its theme styles can resume in the same frame.
+          root.style.setProperty("--skai-native-titlebar-background", background);
+          root.style.setProperty("--skai-native-titlebar-foreground", foreground);
+          confirmed = { background, foreground };
+          clearInlinePair();
+          delete root.dataset.nativeTitlebarSyncing;
+          return;
+        }
+        applyInlinePair(confirmed);
+      }).catch(() => {
+        if (requestGeneration === generation) applyInlinePair(confirmed);
+      });
     };
     const scheduleSync = () => {
       if (queued) return;
       queued = true;
+      generation += 1;
+      if (confirmed.background && confirmed.foreground) {
+        root.style.setProperty("--skai-native-titlebar-background", confirmed.background);
+        root.style.setProperty("--skai-native-titlebar-foreground", confirmed.foreground);
+        root.dataset.nativeTitlebarSyncing = "true";
+        applyInlinePair(confirmed);
+      }
       requestAnimationFrame(sync);
     };
     const observer = new MutationObserver(scheduleSync);
-    observer.observe(root, { attributes: true, attributeFilter: ["style", "data-scheme"] });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-scheme", "data-theme-id"] });
+    const initialStyle = getComputedStyle(root);
+    confirmed = {
+      background: initialStyle.getPropertyValue("--skai-color-canvas").trim(),
+      foreground: initialStyle.getPropertyValue("--skai-color-text").trim(),
+    };
+    generation += 1;
     sync();
     return () => observer.disconnect();
   }, []);

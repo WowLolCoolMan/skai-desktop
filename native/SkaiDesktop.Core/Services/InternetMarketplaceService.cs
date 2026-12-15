@@ -55,7 +55,7 @@ public sealed class InternetMarketplaceService(HttpClient? httpClient = null)
         var providers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var searches = new List<Task<(string Provider, IReadOnlyList<InternetMarketplaceItem> Items)>>();
 
-        if (normalizedCategory is "all" or "llm" or "image" or "voice")
+        if (normalizedCategory is "all" or "llm" or "image" or "voice" or "video" or "3d")
             searches.Add(SearchHuggingFaceAsync(normalizedCategory, normalizedQuery, page, timeout.Token));
         if (normalizedCategory is "all" or "skills" or "tools" or "mcp")
             searches.Add(SearchGitHubAsync(normalizedCategory, normalizedQuery, page, timeout.Token));
@@ -70,7 +70,7 @@ public sealed class InternetMarketplaceService(HttpClient? httpClient = null)
                 providers[providerResult.Provider] = "ready";
                 items.AddRange(providerResult.Items);
             }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { providers[ProviderFor(search)] = "Timed out"; }
             catch (HttpRequestException error) { providers[ProviderFor(search)] = error.Message; }
             catch (JsonException error) { providers[ProviderFor(search)] = error.Message; }
             catch (InvalidDataException error) { providers[ProviderFor(search)] = error.Message; }
@@ -91,7 +91,10 @@ public sealed class InternetMarketplaceService(HttpClient? httpClient = null)
             providers,
             distinct,
             DateTimeOffset.UtcNow);
-        Cache[cacheKey] = new(searchResult, DateTimeOffset.UtcNow.AddSeconds(45));
+        // Do not pin a complete outage or throttled response in the short cache;
+        // a user retry should be able to recover immediately.
+        if (providers.Values.Any(status => string.Equals(status, "ready", StringComparison.OrdinalIgnoreCase)) || distinct.Length > 0)
+            Cache[cacheKey] = new(searchResult, DateTimeOffset.UtcNow.AddSeconds(45));
         return searchResult;
     }
 
@@ -102,6 +105,8 @@ public sealed class InternetMarketplaceService(HttpClient? httpClient = null)
             "llm" => new[] { "text-generation" },
             "image" => new[] { "text-to-image", "image-to-image", "image-to-video" },
             "voice" => new[] { "text-to-speech", "automatic-speech-recognition", "text-to-audio" },
+            "video" => new[] { "text-to-video", "image-to-video" },
+            "3d" => new[] { "text-to-3d", "image-to-3d" },
             _ => new[] { "text-generation", "text-to-image", "text-to-speech" },
         };
         var searches = tags.Select(tag => SearchHuggingFaceTagAsync(category, tag, query, page, cancellationToken));
@@ -185,7 +190,7 @@ public sealed class InternetMarketplaceService(HttpClient? httpClient = null)
         var name = id.Split('/').Last();
         var downloads = LongProperty(item, "downloads");
         var likes = IntProperty(item, "likes");
-        return new($"huggingface:{id}", name, category switch { "llm" => "LLM models", "image" => "Image models", _ => "Voice models" }, "Hugging Face", $"{description} · {string.Join(" · ", tags.Take(6))}", $"https://huggingface.co/{id}", license, downloads, likes, tags, false);
+        return new($"huggingface:{id}", name, category switch { "llm" => "LLM models", "image" => "Image models", "video" => "Video models", "3d" => "3D models", _ => "Voice models" }, "Hugging Face", $"{description} · {string.Join(" · ", tags.Take(6))}", $"https://huggingface.co/{id}", license, downloads, likes, tags, false);
     }
 
     private static InternetMarketplaceItem? ParseGitHubItem(JsonElement item, string category)
@@ -221,11 +226,13 @@ public sealed class InternetMarketplaceService(HttpClient? httpClient = null)
         "llm" or "llms" or "models" => "llm",
         "image" or "images" => "image",
         "voice" or "voices" or "audio" => "voice",
+        "video" or "videos" => "video",
+        "3d" or "3d models" or "three-dimensional" => "3d",
         "skill" or "skills" => "skills",
         "tool" or "tools" or "plugin" or "plugins" => "tools",
         "mcp" or "mcp servers" or "servers" => "mcp",
         "all" or "" => "all",
-        _ => throw new ArgumentException("Choose all, LLM, image, voice, skills, tools, or MCP.", nameof(value)),
+        _ => throw new ArgumentException("Choose all, LLM, image, voice, video, 3D, skills, tools, or MCP.", nameof(value)),
     };
 
     private static string NormalizeQuery(string value)

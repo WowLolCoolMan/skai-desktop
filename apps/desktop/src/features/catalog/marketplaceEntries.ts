@@ -18,7 +18,7 @@ export type Tool = {
   status: string;
 };
 
-export type MarketplaceCatalogSection = "Discover" | "Internet" | "Staff Picks" | "Models" | "Voices" | "MCP Servers" | "External apps" | "Skills" | "Plugins" | "Installed" | "Updates" | "Skai built-ins" | "Compatible plugins";
+export type MarketplaceCatalogSection = "Discover" | "Internet" | "Staff Picks" | "Models" | "Image models" | "Image workflows" | "Video" | "3D" | "Voices" | "MCP Servers" | "External apps" | "Skills" | "Plugins" | "Installed" | "Updates" | "Skai built-ins" | "Compatible plugins";
 
 export type MarketplaceEntry = {
   id: string;
@@ -34,6 +34,7 @@ export type MarketplaceEntry = {
   source: string;
   sourceUrl?: string;
   license?: string;
+  runtime?: string;
   installReview?: string;
   adapter?: string;
   remote?: boolean;
@@ -131,7 +132,7 @@ export function createMarketplaceEntries(
         ? `License review · ${item.license}`
         : `${statusLabel} · ${item.license}`,
       availability: localVoiceInstalled ? "Ready for local speech" : item.adapter === "local-model-search" ? "Search and install local model files" : item.adapter?.startsWith("local-voice-") ? "Install isolated local speech runtime" : item.adapter?.startsWith("model-transform-") ? "Run against a selected local model folder" : localNpmPackage ? "Install local package and connect" : "Connect to a running local service", installed: Boolean(localVoiceInstalled), tone: restrictedLicense && !localVoiceInstalled ? "warning" : "success", source: `${item.provider} · ${item.source}`,
-      license: item.license, installReview: item.installReview, adapter: item.adapter,
+      license: item.license, runtime: item.runtime, installReview: item.installReview, adapter: item.adapter,
     };
   });
   const internetEntries: MarketplaceEntry[] = internet.map((item) => ({
@@ -162,6 +163,7 @@ export function filterMarketplaceEntries(
 ): MarketplaceEntry[] {
   return entries.filter((entry) => {
     if (section === "Internet") return entry.remote === true;
+    if (section === "Video" || section === "3D" || section === "Image models" || section === "Image workflows") return false;
     if (section === "Voices") return entry.kind === "Catalog" && entry.category === "Voice (TTS/STT)";
     if (section === "Skills") return entry.kind === "Skills";
     if (section === "MCP Servers") return (entry.kind === "Tools" && (entry.id === "tool:rea" || /mcp/i.test(entry.category))) || (entry.kind === "Catalog" && entry.category === "MCP Servers");

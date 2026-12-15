@@ -3,6 +3,7 @@ import type { PetBehaviorSettings } from "../../../shared/contracts";
 import { PetFrameEditor } from "./PetFrameEditor";
 import { blobAsDataUrl, loadImage } from "./petWorkshopImageUtils";
 import { Button, PageHeader } from "../../components/ui/Primitives";
+import { applyPetVisibilityPreference, readPetVisibilityPreference } from "./petPreferences";
 import { defaultPetBehavior, deletePetSpriteProfile, listPetSpriteProfiles, normalizePetBehavior, PET_ACTIONS, PET_ANIMATIONS, PET_BLINK_DURATION_DEFAULT_MS, PET_BLINK_DURATION_MAX_MS, PET_BLINK_DURATION_MIN_MS, PET_FRAME_COUNT, readPetBehavior, readPetBlinkDuration, savePetBehavior, savePetBlinkDuration, savePetSpriteProfile, validatePetProfileImport, validatePetStrip, type PetActionId, type PetAnimationId, type PetSpriteProfile, type PetStrip } from "../settings/petSprites";
 
 const BUILTIN_NAMES = ["percy", "byte", "ember", "blaze", "nova", "rocky", "sprout"] as const;
@@ -112,7 +113,7 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
   const [saving, setSaving] = useState(false);
   const [selectedAnimation, setSelectedAnimation] = useState<PetAnimationId>("idle");
   const [editorOpen, setEditorOpen] = useState(false);
-  const [petVisible, setPetVisible] = useState(() => localStorage.getItem("skai.pet.visible") !== "false");
+  const [petVisible, setPetVisible] = useState(() => readPetVisibilityPreference(localStorage));
   const profile = profiles.find((item) => item.id === selectedId) ?? null;
   const builtinProfile = BUILTIN_PROFILES.find((item) => item.id === selectedId) ?? null;
   const activeProfile = profile ?? builtinProfile;
@@ -125,9 +126,7 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
     window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.character", newValue: character }));
   };
   const setCompanionVisible = (visible: boolean) => {
-    setPetVisible(visible);
-    localStorage.setItem("skai.pet.visible", String(visible));
-    window.skaiAgent?.pet?.setVisible(visible);
+    applyPetVisibilityPreference(visible, localStorage, setPetVisible, window.skaiAgent?.pet);
     window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.visible", newValue: String(visible) }));
   };
   const revealEditor = (targetId: string) => {

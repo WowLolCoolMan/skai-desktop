@@ -18,6 +18,7 @@ public sealed record VoiceModelDefinition(
     public bool SupportsVoiceCloning { get; init; }
     public bool SupportsEmotion { get; init; }
     public bool SupportsAudioEffects { get; init; }
+    public IReadOnlyList<string> SupportedSpeechCues { get; init; } = [];
     public string AvailabilityNote { get; init; } = "Catalog entry; adapter not connected.";
 }
 
@@ -49,10 +50,10 @@ public static class VoiceModelCatalog
         {
             SupportsStreaming = false, SupportsEmotion = false, AvailabilityNote = "Install the local runtime and checksum-verified model files from Marketplace."
         },
-        new("chatterbox", "Chatterbox Nano", "Expressive English speech with native laugh, chuckle, cough, and breath cues using its built-in voice.", "Chatterbox-TTS 0.1.7 · PyTorch 2.6 CPU", "MIT model / MIT runtime", "~1.9 GB weights; 6 GB free disk recommended", false, false, "https://huggingface.co/ResembleAI/chatterbox-nano")
+        new("chatterbox", "Chatterbox Nano", "Expressive English speech with a native laugh cue using its built-in voice.", "Chatterbox-TTS 0.1.7 · PyTorch 2.6 CPU", "MIT model / MIT runtime", "~1.9 GB weights; 6 GB free disk recommended", false, false, "https://huggingface.co/ResembleAI/chatterbox-nano")
         {
-            AdapterAvailable = true, SupportsVoiceCloning = false, SupportsEmotion = false, SupportsAudioEffects = true,
-            AvailabilityNote = "Installed through Skai's isolated CPU runtime with pinned and verified local weights. Native paralinguistic cues are supported; this adapter uses the model's built-in voice and does not expose reference-audio cloning."
+            AdapterAvailable = true, SupportsVoiceCloning = false, SupportsEmotion = false, SupportsAudioEffects = true, SupportedSpeechCues = ["laugh"],
+            AvailabilityNote = "Installed through Skai's isolated CPU runtime with pinned and verified local weights. The laugh cue is supported; this adapter uses the model's built-in voice and does not expose reference-audio cloning."
         },
         new("qwen3-tts", "Qwen3-TTS 0.6B CustomVoice", "Offline multilingual speech with nine preset speakers and sampling-based vocal variation. This Skai adapter synthesizes complete audio clips; it does not expose cloning or audio streaming.", "qwen-tts 0.1.1 · PyTorch 2.6 CPU", "Apache-2.0 model / Apache-2.0 runtime", "~2.5 GB weights + isolated Python runtime; 8 GB free disk recommended", false, false, "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice")
         {

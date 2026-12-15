@@ -9,6 +9,7 @@
     <Compile Remove=".build\**" />
     <EmbeddedResource Remove=".build\**" />
     <None Remove=".build\**" />
+    <EmbeddedResource Include="..\..\supportOfflineSources.json" LogicalName="SupportOfflineSources.json" />
     <ProjectReference Include="..\..\native\SkaiDesktop.Core\SkaiDesktop.Core.csproj" />
   </ItemGroup>
 </Project>

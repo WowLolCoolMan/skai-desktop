@@ -44,6 +44,9 @@ function createPetWindowController({
       // _NET_WM_WINDOW_TYPE_TOOLBAR makes tiling X11 window managers float Percy.
       ...(process.platform === "linux" ? { type: "toolbar" } : {}),
       title: "Skai Desktop · Pets",
+      // Prevent Electron's default eager show before the saved opt-in is read
+      // and applied in the ready-to-show handler.
+      show: false,
       transparent: !opaque,
       frame: false,
       resizable: false,

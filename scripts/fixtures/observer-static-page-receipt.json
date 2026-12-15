@@ -1,0 +1,49 @@
+{
+  "artifactHtml": "<!doctype html><html><head><title>Static fixture</title></head><body><main>Static page only.</main></body></html>\n",
+  "previewChecks": [
+    {
+      "criterion": "boot",
+      "validator": "skai-sandbox-observer-v1",
+      "artifactPath": "index.html",
+      "artifactSha256": "fixture-hash-is-bound-by-test",
+      "verdict": "pass",
+      "schemaVersion": 1,
+      "projectId": "observer-static-page-project",
+      "taskId": "observer-static-page-task",
+      "runId": "observer-static-page-run"
+    },
+    {
+      "criterion": "movement",
+      "validator": "skai-sandbox-observer-v1",
+      "artifactPath": "index.html",
+      "artifactSha256": "fixture-hash-is-bound-by-test",
+      "verdict": "fail",
+      "interactionEvidence": {
+        "schemaVersion": 1,
+        "action": {
+          "kind": "keyboard",
+          "input": "ArrowRight",
+          "dispatched": true
+        },
+        "before": {
+          "visibleState": "Static page only."
+        },
+        "after": {
+          "visibleState": "Static page only."
+        },
+        "projectId": "observer-static-page-project",
+        "taskId": "observer-static-page-task",
+        "runId": "observer-static-page-run"
+      },
+      "schemaVersion": 1,
+      "projectId": "observer-static-page-project",
+      "taskId": "observer-static-page-task",
+      "runId": "observer-static-page-run"
+    }
+  ],
+  "binding": {
+    "projectId": "observer-static-page-project",
+    "taskId": "observer-static-page-task",
+    "runId": "observer-static-page-run"
+  }
+}

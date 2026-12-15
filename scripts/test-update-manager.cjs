@@ -18,11 +18,11 @@ function createUpdater() {
   updater.installCalls = 0;
   updater.checkForUpdates = async () => {
     updater.emit("checking-for-update");
-    updater.emit("update-available", { version: "0.1.5" });
+    updater.emit("update-available", { version: "0.1.6" });
   };
   updater.downloadUpdate = async () => { updater.downloadCalls += 1; };
   updater.quitAndInstall = (...args) => { updater.installCalls += 1; updater.installArgs = args; };
-  updater.updateInfo = { version: "0.1.5" };
+  updater.updateInfo = { version: "0.1.6" };
   return updater;
 }
 
@@ -30,7 +30,7 @@ async function run() {
   const userData = await fs.mkdtemp(path.join(os.tmpdir(), "skai-update-manager-"));
   try {
     const updater = createUpdater();
-    const app = { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.5" };
+    const app = { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.6" };
     const sent = [];
     let intervalCallback;
     let clearedInterval = false;
@@ -63,7 +63,7 @@ async function run() {
     assert.equal(manager.beginUpdateDownload(), true, "the user can start a download explicitly");
     assert.equal(manager.getSnapshot().status, "downloading");
     assert.equal(manager.cancelUpdateDownload(), true, "active download can be cancelled");
-    updater.emit("update-cancelled", { version: "0.1.5" });
+    updater.emit("update-cancelled", { version: "0.1.6" });
     assert.equal(manager.getSnapshot().status, "available");
     assert(sent.some(([name]) => name === "updates:available"), "availability is sent through the existing UI event");
 
@@ -73,7 +73,7 @@ async function run() {
     assert.equal(manager.getSnapshot().status, "downloading");
     updater.emit("download-progress", { percent: 47.6, transferred: 100, total: 211 });
     assert.equal(manager.getSnapshot().percent, 48, "download progress is rounded for the existing UI contract");
-    updater.emit("update-downloaded", { version: "0.1.5" });
+    updater.emit("update-downloaded", { version: "0.1.6" });
     assert.equal(manager.getSnapshot().status, "downloaded");
     assert.equal(manager.installDownloadedUpdate(), true, "a verified download can be installed");
     assert.deepEqual(updater.installArgs, [true, true]);
@@ -87,20 +87,20 @@ async function run() {
     clearedInterval = false;
     manager.dispose();
     assert.equal(clearedInterval, true, "disposing the app clears the updater's interval so shutdown can finish");
-    assert.equal(sent.every(([, state]) => state.currentVersion === "0.1.5"), true, "published update states include the running app version");
+    assert.equal(sent.every(([, state]) => state.currentVersion === "0.1.6"), true, "published update states include the running app version");
 
     const appImageDirectory = path.join(userData, "appimages");
     await fs.mkdir(appImageDirectory);
     const previousAppImage = path.join(appImageDirectory, "Skai-Desktop-0.1.4-x64.AppImage");
-    const nextAppImage = path.join(appImageDirectory, "Skai-Desktop-0.1.5-x64.AppImage");
+    const nextAppImage = path.join(appImageDirectory, "Skai-Desktop-0.1.6-x64.AppImage");
     await fs.writeFile(previousAppImage, "previous-appimage-bytes");
     const linuxUpdater = createUpdater();
     linuxUpdater.quitAndInstall = () => {
       fsSync.unlinkSync(previousAppImage);
       fsSync.writeFileSync(nextAppImage, "updated-appimage-bytes");
     };
-    linuxUpdater.updateInfo.version = "0.1.5";
-    const appImageApp = { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.5" };
+    linuxUpdater.updateInfo.version = "0.1.6";
+    const appImageApp = { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.6" };
     const rollbackLaunches = [];
     const appImageManager = createUpdateManager({
       app: appImageApp, autoUpdater: linuxUpdater, CancellationToken: FakeCancellationToken, fs, path,
@@ -108,15 +108,15 @@ async function run() {
       getMainWindow: () => null,
     });
     appImageManager.configureAutoUpdater();
-    linuxUpdater.emit("update-available", { version: "0.1.5" });
-    linuxUpdater.emit("update-downloaded", { version: "0.1.5" });
+    linuxUpdater.emit("update-available", { version: "0.1.6" });
+    linuxUpdater.emit("update-downloaded", { version: "0.1.6" });
     assert.equal(appImageManager.installDownloadedUpdate(), true, "a Linux AppImage update starts after preserving its previous version");
-    const rollbackPath = path.join(appImageDirectory, ".skai-desktop-rollback-0.1.5.AppImage");
+    const rollbackPath = path.join(appImageDirectory, ".skai-desktop-rollback-0.1.6.AppImage");
     assert.equal(await fs.readFile(rollbackPath, "utf8"), "previous-appimage-bytes", "rollback artifact survives electron-updater deleting the old image");
-    assert.equal(JSON.parse(await fs.readFile(path.join(userData, "appimage-rollback.json"), "utf8")).installedVersion, "0.1.5", "rollback manifest identifies the verified target version");
+    assert.equal(JSON.parse(await fs.readFile(path.join(userData, "appimage-rollback.json"), "utf8")).installedVersion, "0.1.6", "rollback manifest identifies the verified target version");
 
     const upgradedAppImageManager = createUpdateManager({
-      app: { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.5" },
+      app: { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.6" },
       autoUpdater: createUpdater(), CancellationToken: FakeCancellationToken, fs, path,
       platform: "linux", environment: { APPIMAGE: nextAppImage }, spawnProcess: (...args) => { rollbackLaunches.push(args); return { unref() {} }; },
       getMainWindow: () => null,
@@ -138,12 +138,12 @@ async function run() {
 
     const unbackedUpdater = createUpdater();
     const noRollbackManager = createUpdateManager({
-      app: { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.5" }, autoUpdater: unbackedUpdater,
+      app: { isPackaged: true, getPath: () => userData, getVersion: () => "0.1.6" }, autoUpdater: unbackedUpdater,
       CancellationToken: FakeCancellationToken, fs, path, platform: "linux", environment: {}, getMainWindow: () => null,
     });
     noRollbackManager.configureAutoUpdater();
     await noRollbackManager.checkForUpdates(true);
-    unbackedUpdater.emit("update-downloaded", { version: "0.1.5" });
+    unbackedUpdater.emit("update-downloaded", { version: "0.1.6" });
     assert.equal(noRollbackManager.installDownloadedUpdate(), false, "Linux update installation fails closed when APPIMAGE is unavailable");
     assert.equal(unbackedUpdater.installCalls, 0, "the updater is not allowed to replace the current image without a recovery copy");
     assert.match(noRollbackManager.getSnapshot().message, /rollback copy/i, "the unavailable rollback condition is explained");

@@ -1,6 +1,6 @@
 {
   "name": "skai-desktop",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Skai Desktop — a local-first Electron workspace for chat, coding, projects, and local AI models",
   "author": "Skai Desktop",
   "license": "MIT",
@@ -41,7 +41,7 @@
   },
   "overrides": {
     "monaco-editor": {
-      "dompurify": "3.4.18"
+      "dompurify": "3.5.0"
     },
     "minimatch": "^11.0.1",
     "cross-spawn": "7.1.2",

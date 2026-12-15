@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { beginLocalTransition, measureLocalTransition } from "../features/usage/performanceInstrumentation";
 import { normalizeShortcut, readCommandPreferences } from "../features/commands/preferences";
 import type { AgentResponse, DesktopPersona, DesktopProject, DesktopProjectPreflight, DesktopScheduledTask, DesktopTask, DesktopTaskWorkerDraft, LocalCapacitySnapshot, RuntimeHealth, ScheduledTaskDraft, TaskEnvironment } from "../../shared/contracts";
 import { PRODUCT_DISPLAY_NAME } from "../../shared/productIdentity";
@@ -11,10 +12,13 @@ import { defaultEndpoint, defaultModel, defaultProvider, MAX_SIDEBAR_WIDTH, MIN_
 import { createAgentClient } from "../services/agentClient";
 import { isAirLlmProvider, isLocalEndpoint, LOCAL_ENDPOINT_ERROR, localEndpointOrFallback, localProviderOrFallback } from "../services/localOnly";
 import { useChatWorkspace } from "../features/chat/useChatWorkspace";
+import { chatRunActivityScopeKey } from "../features/chat/chatRunActivity";
 import { useCodingWorkspace } from "../features/coding/useCodingWorkspace";
 import { loadImageHistory, pruneImageHistoryBefore, saveImageHistory, type ImageHistoryEntry } from "../features/catalog/imageHistory";
 import { useThemeEngine } from "../theme/useThemeEngine";
 import { useWorkspaceSessionTabs } from "./useWorkspaceSessionTabs";
+import { runModelDiscoveryRequest } from "./modelDiscoveryRequest";
+import { applyPetVisibilityPreference, readPetCharacterPreference, readPetVisibilityPreference, syncPetCharacterPreference } from "../features/pets/petPreferences";
 
 export type { WorkspaceSessionTab } from "./workspaceTabStore";
 export type { DesktopWorkspace } from "./desktopWorkspaceTypes";
@@ -41,6 +45,21 @@ function findDiscoveredRuntimeForModel(models: Model[], selectedModel: string, s
   return matches.find((entry) => entry.provider === "Ollama") ?? matches[0];
 }
 
+function normalizeLocalModelPerformance(value: unknown): Record<string, { samples: number; estimatedTokensPerSecond: number; timeToFirstTokenMilliseconds: number; averageGenerationMilliseconds?: number | null; lastMeasuredAt: string }> {
+  if (!Array.isArray(value)) return {};
+  return Object.fromEntries(value.slice(0, 128).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Record<string, unknown>;
+    const key = typeof item.key === "string" ? item.key : "";
+    const samples = typeof item.samples === "number" ? item.samples : NaN;
+    const rate = typeof item.estimatedTokensPerSecond === "number" ? item.estimatedTokensPerSecond : NaN;
+    const firstToken = typeof item.timeToFirstTokenMilliseconds === "number" ? item.timeToFirstTokenMilliseconds : NaN;
+    const generation = typeof item.averageGenerationMilliseconds === "number" && Number.isFinite(item.averageGenerationMilliseconds) && item.averageGenerationMilliseconds >= 0 ? item.averageGenerationMilliseconds : undefined;
+    const lastMeasuredAt = typeof item.lastMeasuredAt === "string" ? item.lastMeasuredAt : "";
+    return key && Number.isFinite(samples) && samples >= 1 && Number.isFinite(rate) && rate > 0 && Number.isFinite(firstToken) && firstToken >= 0 && lastMeasuredAt ? [[key, { samples, estimatedTokensPerSecond: rate, timeToFirstTokenMilliseconds: firstToken, ...(generation === undefined ? {} : { averageGenerationMilliseconds: generation }), lastMeasuredAt }]] : [];
+  }));
+}
+
 export function useDesktopWorkspace(): DesktopWorkspace {
   const agent = useMemo(() => createAgentClient((method, params) => {
     const bridge = window.skaiAgent;
@@ -58,11 +77,16 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [agentMode, setAgentModeState] = useState(readAgentMode);
   const [connection, setConnection] = useState<ConnectionState>("checking");
   const [capacity, setCapacity] = useState<LocalCapacitySnapshot | null>(null);
+  const [benchmarkByKey, setBenchmarkByKey] = useState<Record<string, { samples: number; estimatedTokensPerSecond: number; timeToFirstTokenMilliseconds: number; averageGenerationMilliseconds?: number | null; lastMeasuredAt: string }>>({});
   const [health, setHealth] = useState<RuntimeHealth | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [endpoint, setEndpoint] = useState(defaultEndpoint);
   const [model, setModel] = useState(defaultModel);
   const [provider, setProvider] = useState(defaultProvider);
+  const endpointRef = useRef(endpoint);
+  const providerRef = useRef(provider);
+  endpointRef.current = endpoint;
+  providerRef.current = provider;
   const [requestedProvider, setRequestedProvider] = useState<string | undefined>(undefined);
   const [requestedModel, setRequestedModel] = useState<string | null>(null);
   const requestedProviderRef = useRef<string | undefined>(undefined);
@@ -80,30 +104,35 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [ollamaContextWindowTokens, setOllamaContextWindowTokens] = useState(0);
   const [localRamBudgetBytes, setLocalRamBudgetBytes] = useState(0);
   const [localGpuBudgetBytes, setLocalGpuBudgetBytes] = useState(0);
+  const [taskQueuePolicy, setTaskQueuePolicy] = useState<"fifo" | "oldest-project-first">("fifo");
   const [models, setModels] = useState<Model[]>([]);
   const modelInventoryLoadedRef = useRef(false);
+  const modelDiscoveryRequestRef = useRef(0);
   const [personas, setPersonas] = useState<DesktopPersona[]>([]);
   const [tasks, setTasks] = useState<DesktopTask[]>([]);
   const [scheduledTasks, setScheduledTasks] = useState<DesktopScheduledTask[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [tasksError, setTasksError] = useState<string | null>(null);
   const [taskBusy, setTaskBusy] = useState<string | null>(null);
+  const taskExecutionRequestsRef = useRef(new Map<string, Promise<void>>());
   const [memoryEntries, setMemoryEntries] = useState<MemoryEntry[]>([]);
   const [memoryBusy, setMemoryBusy] = useState(false);
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState<string | null>(null);
+  const memoryRequestRef = useRef(0);
   const [corpusDocuments, setCorpusDocuments] = useState<CorpusDocument[]>([]);
   const [corpusLoading, setCorpusLoading] = useState(false);
   const [corpusError, setCorpusError] = useState<string | null>(null);
+  const corpusRequestRef = useRef(0);
   const [themeMode, setThemeMode] = useState<ThemeMode>(readThemeMode);
   const [accentColor, setAccentColor] = useState(() => localStorage.getItem("skai.accentColor") ?? "cyan");
   const [density, setDensity] = useState(() => localStorage.getItem("skai.density") ?? "comfortable");
   const [backdrop, setBackdrop] = useState(() => localStorage.getItem("skai.backdrop") ?? "none");
   const [reduceMotion, setReduceMotion] = useState(() => readStoredBoolean("skai.reduceMotion", false));
-  const [petVisible, setPetVisible] = useState(localStorage.getItem("skai.pet.visible") !== "false");
+  const [petVisible, setPetVisible] = useState(() => readPetVisibilityPreference(localStorage));
   const [petWander, setPetWander] = useState(localStorage.getItem("skai.pet.wander") !== "false");
   const [petInteractionDemo, setPetInteractionDemo] = useState(readPetInteractionDemoPreference);
-  const [petCharacter] = useState(() => { const saved = localStorage.getItem("skai.pet.character"); return saved && (["percy", "byte", "ember", "blaze", "nova", "rocky", "sprout"].includes(saved) || saved.startsWith("custom:")) ? saved : "percy"; });
+  const [petCharacter, setPetCharacter] = useState(() => readPetCharacterPreference(localStorage));
   const [petSpriteDataUrl, setPetSpriteDataUrl] = useState(() => localStorage.getItem("skai.pet.sprite") ?? "");
   const [developerMode, setDeveloperMode] = useState(false);
   const [memoryInjectionEnabled, setMemoryInjectionEnabled] = useState(false);
@@ -117,6 +146,15 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const [imageCancelRequested, setImageCancelRequested] = useState(false);
   const [imageProgress, setImageProgress] = useState<string[]>([]);
   const [generatedImages, setGeneratedImages] = useState<ImageHistoryEntry[]>([]);
+  const [imageHistorySaveErrors, setImageHistorySaveErrors] = useState<Record<string, string>>({});
+  const imageProviderRef = useRef(imageProvider);
+  const imageEndpointRef = useRef(imageEndpoint);
+  const imageWorkflowRef = useRef(imageWorkflow);
+  imageProviderRef.current = imageProvider;
+  imageEndpointRef.current = imageEndpoint;
+  imageWorkflowRef.current = imageWorkflow;
+  const imageGenerationRequestRef = useRef(0);
+  const imageGenerationContextRef = useRef<{ provider: string; endpoint: string; workflow: string; usesWorkflow: boolean } | null>(null);
   const dismissError = useCallback(() => setError(null), []);
 
   useEffect(() => {
@@ -150,10 +188,12 @@ export function useDesktopWorkspace(): DesktopWorkspace {
 
   useEffect(() => {
     let active = true;
-    void loadImageHistory().then((images) => {
+    const refresh = () => { void loadImageHistory().then((images) => {
       if (active) setGeneratedImages(images);
-    });
-    return () => { active = false; };
+    }); };
+    refresh();
+    window.addEventListener("skai:image-history-updated", refresh);
+    return () => { active = false; window.removeEventListener("skai:image-history-updated", refresh); };
   }, []);
 
   const onNavigate = useCallback((nextRoute: Route) => {
@@ -168,7 +208,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const goBack = useCallback(() => { if (navigation.index > 0) window.history.back(); }, [navigation.index]);
   const goForward = useCallback(() => { if (navigation.index < navigation.length - 1) window.history.forward(); }, [navigation.index, navigation.length]);
   const coding = useCodingWorkspace({ request, connection, onError: setError, onNavigate, route });
-  const chat = useChatWorkspace({ request, connection, provider, endpoint, model, modelMetadata: models.find((entry) => entry.model === model && (!entry.provider || localProviderOrFallback(entry.provider) === provider) && (!entry.endpoint || entry.endpoint === endpoint)) ?? models.find((entry) => entry.model === model), mode: agentMode, project: route === "coding" ? coding.selectedProject : null, onConversationModelRestore: (savedModel, savedProvider) => { if ((savedProvider && isAirLlmProvider(savedProvider)) || requestedProviderRef.current === "AirLLM") { setRequestedProvider("AirLLM"); setRequestedModel(savedModel || null); setModel(""); } else { setRequestedModel(null); if (savedModel) setModel(savedModel); if (savedProvider) applyProvider(savedProvider); } }, onError: setError });
+  const chat = useChatWorkspace({ request, connection, provider, endpoint, model, imageProvider, imageEndpoint, imageWorkflow, modelMetadata: models.find((entry) => entry.model === model && (!entry.provider || localProviderOrFallback(entry.provider) === provider) && (!entry.endpoint || entry.endpoint === endpoint)) ?? models.find((entry) => entry.model === model), mode: agentMode, project: route === "coding" ? coding.selectedProject : null, onConversationModelRestore: (savedModel, savedProvider) => { if ((savedProvider && isAirLlmProvider(savedProvider)) || requestedProviderRef.current === "AirLLM") { setRequestedProvider("AirLLM"); setRequestedModel(savedModel || null); setModel(""); } else { setRequestedModel(null); if (savedModel) setModel(savedModel); if (savedProvider) applyProvider(savedProvider); } }, onError: setError });
   const workspaceSession = useWorkspaceSessionTabs({ chat, coding, route, connection, onNavigate, agentMode, setAgentModeState, setModel, setProvider: applyProvider, setEndpoint, setError });
   const { workspaceTabs, activeWorkspaceTabId, canRestoreWorkspaceTab, openNewWorkspaceTab, openNewProjectThread, openSideChat, sideChatRequest, startNewChat, selectConversation, selectWorkspaceTab, closeWorkspaceTab, closeWorkspaceTabs, reorderWorkspaceTab, restoreWorkspaceTab, openProjectTab } = workspaceSession;
   const openCommandPalette = useCallback(() => setCommandOpen(true), []);
@@ -189,7 +229,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     localStorage.setItem("skai.agentMode", mode);
     const matchingConversation = chat.conversations.find((conversation) => (conversation.mode ?? "ChatBot") === mode);
     if (matchingConversation) chat.selectConversation(matchingConversation.id);
-    else { chat.startNewChat(); chat.setResponseMode(mode === "Coding Agent" ? "coding" : "think"); }
+    else { chat.startNewChat(activeWorkspaceTabId); chat.setResponseMode(mode === "Coding Agent" ? "coding" : "think", ""); }
     onNavigate("chat");
   }, [agentMode, chat, onNavigate]);
 
@@ -207,6 +247,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   useEffect(() => {
+    const transition = beginLocalTransition(`skai.route.transition:${route}`);
     const mainContent = document.getElementById("main-content");
     const resetScroll = () => {
       if (mainContent instanceof HTMLElement) mainContent.scrollTop = 0;
@@ -216,7 +257,10 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     resetScroll();
     const frame = window.requestAnimationFrame(resetScroll);
     const timer = window.setTimeout(resetScroll, 80);
-    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
+    const settled = window.setTimeout(() => {
+      if (transition) measureLocalTransition(transition.name, transition.startedAt);
+    }, 0);
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); window.clearTimeout(settled); };
   }, [route]);
   useThemeEngine(request, themeMode);
   useEffect(() => { document.title = `${PRODUCT_DISPLAY_NAME} · ${route}`; document.documentElement.dataset.theme = themeMode; document.documentElement.dataset.accent = accentColor; document.documentElement.dataset.density = density; document.documentElement.dataset.backdrop = backdrop; document.documentElement.dataset.reduceMotion = reduceMotion ? "true" : "false"; }, [route, themeMode, accentColor, density, backdrop, reduceMotion]);
@@ -225,15 +269,26 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   useEffect(() => { localStorage.setItem("skai.pet.wander", String(petWander)); }, [petWander]);
   useEffect(() => { localStorage.setItem("skai.pet.interactionDemo", String(petInteractionDemo)); }, [petInteractionDemo]);
   useEffect(() => { localStorage.setItem("skai.pet.character", petCharacter); }, [petCharacter]);
+  useEffect(() => {
+    const syncPetCharacter = (event: StorageEvent) => {
+      syncPetCharacterPreference(event, setPetCharacter);
+    };
+    window.addEventListener("storage", syncPetCharacter);
+    return () => window.removeEventListener("storage", syncPetCharacter);
+  }, []);
   useEffect(() => { if (petSpriteDataUrl.length <= 7_000_000) localStorage.setItem("skai.pet.sprite", petSpriteDataUrl); }, [petSpriteDataUrl]);
   useEffect(() => {
     const pet = window.skaiAgent?.pet;
     if (!pet) return;
     pet.setVisible(petVisible);
-    pet.setMotion({ wander: petWander, reduceMotion, interactionDemo: petInteractionDemo });
     const removeVisibility = pet.onVisibilityChange(setPetVisible);
     return removeVisibility;
-  }, [petVisible, petWander, petInteractionDemo, reduceMotion]);
+  }, []);
+  useEffect(() => {
+    const pet = window.skaiAgent?.pet;
+    if (!pet) return;
+    pet.setMotion({ wander: petWander, reduceMotion, interactionDemo: petInteractionDemo });
+  }, [petWander, petInteractionDemo, reduceMotion]);
   useEffect(() => { window.skaiAgent?.pet?.setState(taskBusy ? "coding" : chat.busy ? "thinking" : "idle"); }, [taskBusy, chat.busy]);
   useEffect(() => {
     const dispatchShortcut = (event: KeyboardEvent) => {
@@ -262,15 +317,20 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   useEffect(() => {
     if (connection !== "ready" || modelInventoryLoadedRef.current) return;
     modelInventoryLoadedRef.current = true;
+    const inventoryRequestId = ++modelDiscoveryRequestRef.current;
+    let inventoryProvider = provider;
+    let inventoryEndpoint = endpoint;
     void request("settings.get").then((settingsResponse: AgentResponse) => {
       if (!settingsResponse.ok) return null;
       const settings = settingsResponse.result as { endpoint?: string; provider?: string };
       const selectedEndpoint = settings.endpoint && isLocalEndpoint(settings.endpoint) ? settings.endpoint : endpoint;
       const selectedProvider = localProviderOrFallback(settings.provider ?? provider);
       if (!isLocalEndpoint(selectedEndpoint)) return null;
+      inventoryEndpoint = selectedEndpoint;
+      inventoryProvider = selectedProvider;
       return request("models.list", { provider: selectedProvider, endpoint: selectedEndpoint });
     }).then((response: AgentResponse | null) => {
-      if (!response?.ok) return;
+      if (!response?.ok || modelDiscoveryRequestRef.current !== inventoryRequestId || providerRef.current !== inventoryProvider || endpointRef.current !== inventoryEndpoint) return;
       setModels((response.result as Model[]) ?? []);
     }).catch(() => { /* Model discovery remains available from Settings if the runtime is offline. */ });
   }, [connection, endpoint, provider, request]);
@@ -289,7 +349,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     void request("settings.save", { endpoint: nextEndpoint, provider: nextProvider, model }).catch(() => undefined);
     setError(null);
   }, [connection, endpoint, model, models, request]);
-  useEffect(() => { if (connection !== "ready") return; void request("settings.get").then((settingsResponse) => { if (settingsResponse.ok) { const settings = settingsResponse.result as { endpoint?: string; model?: string; provider?: string; comfyEndpoint?: string; imageWorkflow?: string; threeDWorkflow?: string; subagentModel?: string; subagentModelProvider?: string; subagentModelSizeBytes?: number | null; subagentModelContextLength?: number | null; airLlmAutoFallbackEnabled?: boolean; ollamaContextWindowTokens?: number; localRamBudgetBytes?: number; localGpuBudgetBytes?: number; themeMode?: string; accentColor?: string; interfaceDensity?: string; backdropPreset?: string; reduceMotion?: boolean; developerMode?: boolean; memoryInjectionEnabled?: boolean; smartPromptRewritingEnabled?: boolean }; if (settings.endpoint && isLocalEndpoint(settings.endpoint)) setEndpoint(settings.endpoint); else if (settings.endpoint) setError(LOCAL_ENDPOINT_ERROR); if (settings.provider) { const persistedProvider = localProviderOrFallback(settings.provider); setRequestedProvider(persistedProvider); if (settings.model && persistedProvider === "AirLLM") { setRequestedModel(settings.model); setModel(""); } else { setRequestedModel(null); if (settings.model) setModel(settings.model); } setProvider(persistedProvider === "AirLLM" ? "Ollama" : persistedProvider); } else if (settings.model) { setRequestedModel(null); setModel(settings.model); } if (typeof settings.airLlmAutoFallbackEnabled === "boolean") setAirLlmAutoFallbackEnabled(settings.airLlmAutoFallbackEnabled); if (settings.comfyEndpoint && isLocalEndpoint(settings.comfyEndpoint)) { setImageEndpoint(settings.comfyEndpoint); localStorage.setItem("skai.imageEndpoint", settings.comfyEndpoint); } else if (settings.comfyEndpoint) setError(LOCAL_ENDPOINT_ERROR); if (typeof settings.imageWorkflow === "string" && (settings.imageWorkflow.length > 0 || !localStorage.getItem("skai.imageWorkflow"))) { setImageWorkflow(settings.imageWorkflow); localStorage.setItem("skai.imageWorkflow", settings.imageWorkflow); } if (typeof settings.threeDWorkflow === "string" && (settings.threeDWorkflow.length > 0 || !localStorage.getItem("skai.threeDWorkflow"))) { setThreeDWorkflow(settings.threeDWorkflow); localStorage.setItem("skai.threeDWorkflow", settings.threeDWorkflow); } setSubagentModel(settings.subagentModel ?? ""); setSubagentModelProvider(settings.subagentModelProvider ?? ""); setSubagentModelSizeBytes(settings.subagentModelSizeBytes ?? null); setSubagentModelContextLength(settings.subagentModelContextLength ?? null); if ([0, 32768, 131072, 1048576].includes(settings.ollamaContextWindowTokens ?? 0)) setOllamaContextWindowTokens(settings.ollamaContextWindowTokens ?? 0); if (Number.isFinite(settings.localRamBudgetBytes) && (settings.localRamBudgetBytes ?? 0) >= 0) setLocalRamBudgetBytes(settings.localRamBudgetBytes ?? 0); if (Number.isFinite(settings.localGpuBudgetBytes) && (settings.localGpuBudgetBytes ?? 0) >= 0) setLocalGpuBudgetBytes(settings.localGpuBudgetBytes ?? 0); if (settings.themeMode === "light" || settings.themeMode === "dark" || settings.themeMode === "system") setThemeMode(settings.themeMode); if (settings.accentColor) setAccentColor(settings.accentColor); if (settings.interfaceDensity) setDensity(settings.interfaceDensity); if (settings.backdropPreset) setBackdrop(settings.backdropPreset); if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion); if (typeof settings.developerMode === "boolean") setDeveloperMode(settings.developerMode); if (typeof settings.memoryInjectionEnabled === "boolean") setMemoryInjectionEnabled(settings.memoryInjectionEnabled); if (typeof settings.smartPromptRewritingEnabled === "boolean") { setSmartPromptRewritingEnabled(settings.smartPromptRewritingEnabled); localStorage.setItem("skai.smartPromptRewriting", String(settings.smartPromptRewritingEnabled)); } } else setError(settingsResponse.error?.message ?? "Workspace settings could not be loaded."); }).catch(() => setError("Workspace settings could not be loaded.")); }, [connection, request]);
+  useEffect(() => { if (connection !== "ready") return; void request("settings.get").then((settingsResponse) => { if (settingsResponse.ok) { const settings = settingsResponse.result as { endpoint?: string; model?: string; provider?: string; comfyEndpoint?: string; imageWorkflow?: string; threeDWorkflow?: string; subagentModel?: string; subagentModelProvider?: string; subagentModelSizeBytes?: number | null; subagentModelContextLength?: number | null; airLlmAutoFallbackEnabled?: boolean; ollamaContextWindowTokens?: number; localRamBudgetBytes?: number; localGpuBudgetBytes?: number; taskQueuePolicy?: string; themeMode?: string; accentColor?: string; interfaceDensity?: string; backdropPreset?: string; reduceMotion?: boolean; developerMode?: boolean; memoryInjectionEnabled?: boolean; smartPromptRewritingEnabled?: boolean }; if (settings.endpoint && isLocalEndpoint(settings.endpoint)) setEndpoint(settings.endpoint); else if (settings.endpoint) setError(LOCAL_ENDPOINT_ERROR); if (settings.provider) { const persistedProvider = localProviderOrFallback(settings.provider); setRequestedProvider(persistedProvider); if (settings.model && persistedProvider === "AirLLM") { setRequestedModel(settings.model); setModel(""); } else { setRequestedModel(null); if (settings.model) setModel(settings.model); } setProvider(persistedProvider === "AirLLM" ? "Ollama" : persistedProvider); } else if (settings.model) { setRequestedModel(null); setModel(settings.model); } if (typeof settings.airLlmAutoFallbackEnabled === "boolean") setAirLlmAutoFallbackEnabled(settings.airLlmAutoFallbackEnabled); if (settings.comfyEndpoint && isLocalEndpoint(settings.comfyEndpoint)) { setImageEndpoint(settings.comfyEndpoint); localStorage.setItem("skai.imageEndpoint", settings.comfyEndpoint); } else if (settings.comfyEndpoint) setError(LOCAL_ENDPOINT_ERROR); if (typeof settings.imageWorkflow === "string" && (settings.imageWorkflow.length > 0 || !localStorage.getItem("skai.imageWorkflow"))) { setImageWorkflow(settings.imageWorkflow); localStorage.setItem("skai.imageWorkflow", settings.imageWorkflow); } if (typeof settings.threeDWorkflow === "string" && (settings.threeDWorkflow.length > 0 || !localStorage.getItem("skai.threeDWorkflow"))) { setThreeDWorkflow(settings.threeDWorkflow); localStorage.setItem("skai.threeDWorkflow", settings.threeDWorkflow); } setSubagentModel(settings.subagentModel ?? ""); setSubagentModelProvider(settings.subagentModelProvider ?? ""); setSubagentModelSizeBytes(settings.subagentModelSizeBytes ?? null); setSubagentModelContextLength(settings.subagentModelContextLength ?? null); if ([0, 32768, 131072, 1048576].includes(settings.ollamaContextWindowTokens ?? 0)) setOllamaContextWindowTokens(settings.ollamaContextWindowTokens ?? 0); if (Number.isFinite(settings.localRamBudgetBytes) && (settings.localRamBudgetBytes ?? 0) >= 0) setLocalRamBudgetBytes(settings.localRamBudgetBytes ?? 0); if (Number.isFinite(settings.localGpuBudgetBytes) && (settings.localGpuBudgetBytes ?? 0) >= 0) setLocalGpuBudgetBytes(settings.localGpuBudgetBytes ?? 0); if (settings.taskQueuePolicy === "fifo" || settings.taskQueuePolicy === "oldest-project-first") setTaskQueuePolicy(settings.taskQueuePolicy); if (settings.themeMode === "light" || settings.themeMode === "dark" || settings.themeMode === "system") setThemeMode(settings.themeMode); if (settings.accentColor) setAccentColor(settings.accentColor); if (settings.interfaceDensity) setDensity(settings.interfaceDensity); if (settings.backdropPreset) setBackdrop(settings.backdropPreset); if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion); if (typeof settings.developerMode === "boolean") setDeveloperMode(settings.developerMode); if (typeof settings.memoryInjectionEnabled === "boolean") setMemoryInjectionEnabled(settings.memoryInjectionEnabled); if (typeof settings.smartPromptRewritingEnabled === "boolean") { setSmartPromptRewritingEnabled(settings.smartPromptRewritingEnabled); localStorage.setItem("skai.smartPromptRewriting", String(settings.smartPromptRewritingEnabled)); } } else setError(settingsResponse.error?.message ?? "Workspace settings could not be loaded."); }).catch(() => setError("Workspace settings could not be loaded.")); }, [connection, request]);
   useEffect(() => {
     if (connection !== "ready" || requestedProvider !== "AirLLM") return;
     let active = true;
@@ -301,6 +361,14 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     }).catch(() => undefined);
     return () => { active = false; };
   }, [connection, requestedModel, requestedProvider, request]);
+  useEffect(() => {
+    if (connection !== "ready") return;
+    let active = true;
+    void request("settings.get").then((response) => {
+      if (active && response.ok) setBenchmarkByKey(normalizeLocalModelPerformance((response.result as { localModelPerformance?: unknown }).localModelPerformance));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [connection, request]);
   useEffect(() => {
     if (connection !== "ready" || requestedProvider !== "AirLLM" || !model || models.length === 0) return;
     const normalizedModel = model.trim().toLocaleLowerCase();
@@ -342,7 +410,26 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     return true;
   };
   const runProjectPreflight = async (projectId: string): Promise<DesktopProjectPreflight | null> => { const response = await request("project.preflight", { id: projectId }); if (!response.ok) { setError(response.error?.message ?? "Project preflight could not run."); return null; } setError(null); return response.result as DesktopProjectPreflight; };
-  const executeTask = async (id: string) => { setTaskBusy(id); const response = await request("tasks.execute", { id }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "The local task could not be started."); return; } setError(null); await loadTaskState(); };
+  const executeTask = async (id: string) => {
+    const existingRequest = taskExecutionRequestsRef.current.get(id);
+    if (existingRequest) return existingRequest;
+
+    setTaskBusy(id);
+    const execution = Promise.resolve().then(async () => {
+      const response = await request("tasks.execute", { id });
+      if (!response.ok) { setError(response.error?.message ?? "The local task could not be started."); return; }
+      setError(null);
+      await loadTaskState();
+    });
+    taskExecutionRequestsRef.current.set(id, execution);
+
+    try {
+      await execution;
+    } finally {
+      if (taskExecutionRequestsRef.current.get(id) === execution) taskExecutionRequestsRef.current.delete(id);
+      setTaskBusy((current) => current === id ? null : current);
+    }
+  };
   const openTaskWorktree = async (id: string): Promise<boolean> => {
     const bridge = window.skaiAgent?.worktree;
     if (!bridge) { setError("Opening retained worktree folders is unavailable in this app session."); return false; }
@@ -416,19 +503,178 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   };
   const transitionScheduledTask = async (id: string, operation: "pause" | "resume" | "cancel" | "runNow" | "resolveMissed", choice?: "run_once" | "skip") => { setTaskBusy(id); const response = await request(`scheduled.${operation}`, { id, ...(choice ? { choice } : {}) }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Scheduled task could not be updated."); return false; } await loadTaskState(); return true; };
   const planTask = async (title: string, instruction: string, environment: TaskEnvironment, conversationId?: string | null, requiresApproval = true, projectId?: string | null, gitHubIssueUrl?: string | null, acceptanceCriteria?: string | null) => { setTaskBusy("planning"); const response = await request("tasks.plan", { title, instruction, environment, conversationId: conversationId ?? null, projectId: projectId ?? null, requiresApproval, gitHubIssueUrl: gitHubIssueUrl ?? null, acceptanceCriteria: acceptanceCriteria ?? null }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Task could not be planned."); return false; } setError(null); await loadTaskState(false); return true; };
-  const loadMemory = async (query?: string) => { setMemoryLoading(true); setMemoryError(null); try { const response = await request(query?.trim() ? "memory.search" : "memory.list", query?.trim() ? { query: query.trim() } : undefined); if (!response.ok) throw new Error(response.error?.message ?? "Memory could not be loaded."); setMemoryEntries((response.result as MemoryEntry[]) ?? []); } catch (loadError) { setMemoryError(loadError instanceof Error ? loadError.message : "Memory could not be loaded."); } finally { setMemoryLoading(false); } };
-  const saveMemory = async (content: string, scope: string, tags: string, id?: string) => { setMemoryBusy(true); const response = await request("memory.save", { ...(id ? { id } : {}), content, scope, source: "user", approvalId: `electron-${Date.now()}`, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); setMemoryBusy(false); if (!response.ok) { setError(response.error?.message ?? "Memory could not be saved."); return false; } await loadMemory(); return true; };
-  const toggleMemory = async (entry: MemoryEntry) => { setMemoryBusy(true); const response = await request("memory.enabled", { id: entry.id, enabled: !entry.enabled }); setMemoryBusy(false); if (!response.ok) setError(response.error?.message ?? "Memory state could not be changed."); else await loadMemory(); };
-  const removeMemory = async (entry: MemoryEntry) => { setMemoryBusy(true); const response = await request("memory.remove", { id: entry.id }); setMemoryBusy(false); if (!response.ok) { setError(response.error?.message ?? "Memory could not be removed."); return false; } await loadMemory(); return true; };
+  const loadMemory = async (query?: string) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryLoading(true);
+    setMemoryError(null);
+    try {
+      const normalizedQuery = query?.trim();
+      const response = await request(normalizedQuery ? "memory.search" : "memory.list", normalizedQuery ? { query: normalizedQuery } : undefined);
+      if (!isCurrentRequest()) return;
+      if (!response.ok) throw new Error(response.error?.message ?? "Memory could not be loaded.");
+      setMemoryEntries((response.result as MemoryEntry[]) ?? []);
+    } catch (loadError) {
+      if (isCurrentRequest()) setMemoryError(loadError instanceof Error ? loadError.message : "Memory could not be loaded.");
+    } finally {
+      if (isCurrentRequest()) setMemoryLoading(false);
+    }
+  };
+  const saveMemory = async (content: string, scope: string, tags: string, id?: string) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryBusy(true);
+    const response = await request("memory.save", { ...(id ? { id } : {}), content, scope, source: "user", approvalId: `electron-${Date.now()}`, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) });
+    if (!isCurrentRequest()) return true;
+    setMemoryBusy(false);
+    if (!response.ok) { setError(response.error?.message ?? "Memory could not be saved."); return false; }
+    await loadMemory();
+    return true;
+  };
+  const toggleMemory = async (entry: MemoryEntry) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryBusy(true);
+    const response = await request("memory.enabled", { id: entry.id, enabled: !entry.enabled });
+    if (!isCurrentRequest()) return;
+    setMemoryBusy(false);
+    if (!response.ok) setError(response.error?.message ?? "Memory state could not be changed.");
+    else await loadMemory();
+  };
+  const removeMemory = async (entry: MemoryEntry) => {
+    const requestId = ++memoryRequestRef.current;
+    const isCurrentRequest = () => memoryRequestRef.current === requestId;
+    setMemoryBusy(true);
+    const response = await request("memory.remove", { id: entry.id });
+    if (!isCurrentRequest()) return true;
+    setMemoryBusy(false);
+    if (!response.ok) { setError(response.error?.message ?? "Memory could not be removed."); return false; }
+    await loadMemory();
+    return true;
+  };
   const exportMemory = async () => { const response = await request("memory.export"); if (!response.ok) { setError(response.error?.message ?? "Memory export failed."); return; } const result = response.result as { fileName: string; json: string }; const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([result.json], { type: "application/json" })); link.download = result.fileName; link.click(); URL.revokeObjectURL(link.href); };
-  const loadCorpus = async (query?: string, scope = "all") => { setCorpusLoading(true); setCorpusError(null); try { const scoped = scope !== "all" ? { scope } : {}; const response = await request(query?.trim() ? "corpus.search" : "corpus.list", query?.trim() ? { query: query.trim(), ...scoped } : scoped); if (!response.ok) throw new Error(response.error?.message ?? "Document corpus could not be loaded."); const result = response.result as Array<CorpusDocument | { document: CorpusDocument }>; setCorpusDocuments(result.map((item) => "document" in item ? item.document : item)); } catch (loadError) { setCorpusError(loadError instanceof Error ? loadError.message : "Document corpus could not be loaded."); } finally { setCorpusLoading(false); } };
-  const saveCorpus = async (title: string, source: string, content: string, tags: string, scope: string, id?: string) => { setCorpusLoading(true); setCorpusError(null); try { const response = await request("corpus.upsert", { ...(id ? { id } : {}), title, source, content, scope, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) }); if (!response.ok) throw new Error(response.error?.message ?? "Document could not be added to the local corpus."); await loadCorpus(undefined, scope); return true; } catch (saveError) { setCorpusError(saveError instanceof Error ? saveError.message : "Document could not be added to the local corpus."); return false; } finally { setCorpusLoading(false); } };
-  const removeCorpus = async (document: CorpusDocument) => { setCorpusLoading(true); setCorpusError(null); try { const response = await request("corpus.remove", { id: document.id }); if (!response.ok) throw new Error(response.error?.message ?? "Document could not be removed from the local corpus."); await loadCorpus(); return true; } catch (removeError) { setCorpusError(removeError instanceof Error ? removeError.message : "Document could not be removed from the local corpus."); return false; } finally { setCorpusLoading(false); } };
+  const loadCorpus = async (query?: string, scope = "all") => {
+    const requestId = ++corpusRequestRef.current;
+    const isCurrentRequest = () => corpusRequestRef.current === requestId;
+    setCorpusLoading(true);
+    setCorpusError(null);
+    try {
+      const scoped = scope !== "all" ? { scope } : {};
+      const normalizedQuery = query?.trim();
+      const response = await request(normalizedQuery ? "corpus.search" : "corpus.list", normalizedQuery ? { query: normalizedQuery, ...scoped } : scoped);
+      if (!isCurrentRequest()) return;
+      if (!response.ok) throw new Error(response.error?.message ?? "Document corpus could not be loaded.");
+      const result = response.result as Array<CorpusDocument | { document: CorpusDocument }>;
+      setCorpusDocuments(result.map((item) => "document" in item ? item.document : item));
+    } catch (loadError) {
+      if (isCurrentRequest()) setCorpusError(loadError instanceof Error ? loadError.message : "Document corpus could not be loaded.");
+    } finally {
+      if (isCurrentRequest()) setCorpusLoading(false);
+    }
+  };
+  const saveCorpus = async (title: string, source: string, content: string, tags: string, scope: string, id?: string) => {
+    const requestId = ++corpusRequestRef.current;
+    const isCurrentRequest = () => corpusRequestRef.current === requestId;
+    setCorpusLoading(true);
+    setCorpusError(null);
+    try {
+      const response = await request("corpus.upsert", { ...(id ? { id } : {}), title, source, content, scope, tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean) });
+      if (!isCurrentRequest()) return true;
+      if (!response.ok) throw new Error(response.error?.message ?? "Document could not be added to the local corpus.");
+      await loadCorpus(undefined, scope);
+      return true;
+    } catch (saveError) {
+      if (isCurrentRequest()) setCorpusError(saveError instanceof Error ? saveError.message : "Document could not be added to the local corpus.");
+      return false;
+    } finally {
+      if (isCurrentRequest()) setCorpusLoading(false);
+    }
+  };
+  const removeCorpus = async (document: CorpusDocument) => {
+    const requestId = ++corpusRequestRef.current;
+    const isCurrentRequest = () => corpusRequestRef.current === requestId;
+    setCorpusLoading(true);
+    setCorpusError(null);
+    try {
+      const response = await request("corpus.remove", { id: document.id });
+      if (!isCurrentRequest()) return true;
+      if (!response.ok) throw new Error(response.error?.message ?? "Document could not be removed from the local corpus.");
+      await loadCorpus();
+      return true;
+    } catch (removeError) {
+      if (isCurrentRequest()) setCorpusError(removeError instanceof Error ? removeError.message : "Document could not be removed from the local corpus.");
+      return false;
+    } finally {
+      if (isCurrentRequest()) setCorpusLoading(false);
+    }
+  };
   const importCorpus = async (scope: string) => { const response = await request("workspace.pickFiles"); if (!response.ok) { setCorpusError(response.error?.message ?? "Local files could not be selected."); return; } const attachments = (response.result as { attachments?: Array<{ fileName: string; mediaType?: string | null; content: string }> }).attachments ?? []; if (!attachments.length) return; setCorpusLoading(true); setCorpusError(null); try { for (const attachment of attachments) { if (attachment.mediaType?.startsWith("image/")) throw new Error(`${attachment.fileName}: OCR is not available in the local corpus yet; add extracted text instead.`); let content = attachment.content; if (attachment.fileName.toLowerCase().endsWith(".pdf")) { const extracted = await request("workspace.attachment.extract", { fileName: attachment.fileName, content }); if (!extracted.ok) throw new Error(extracted.error?.message ?? `Could not extract ${attachment.fileName}.`); content = (extracted.result as { content?: string }).content ?? ""; } await request("corpus.upsert", { title: attachment.fileName, source: attachment.fileName, content, scope, tags: [attachment.fileName.toLowerCase().endsWith(".pdf") ? "pdf" : "imported"] }); } await loadCorpus(undefined, scope); } catch (importError) { setCorpusError(importError instanceof Error ? importError.message : "Local files could not be imported."); } finally { setCorpusLoading(false); } };
-  const discoverModels = async (): Promise<boolean> => { if (!isLocalEndpoint(endpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("models.list", { provider, endpoint }); if (!response.ok) { setError(response.error?.message ?? "Model discovery failed."); return false; } setModels((response.result as Model[]) ?? []); setError(null); return true; };
+  const discoverModels = async (): Promise<boolean> => {
+    if (!isLocalEndpoint(endpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; }
+    const requestedProvider = provider;
+    const requestedEndpoint = endpoint;
+    const requestId = ++modelDiscoveryRequestRef.current;
+    const isCurrentRequest = () => modelDiscoveryRequestRef.current === requestId
+      && providerRef.current === requestedProvider
+      && endpointRef.current === requestedEndpoint;
+    return runModelDiscoveryRequest({
+      request: () => request("models.list", { provider: requestedProvider, endpoint: requestedEndpoint }),
+      isCurrent: isCurrentRequest,
+      onModels: (inventory) => { setModels(inventory); setError(null); },
+      onError: setError,
+    });
+  };
   const activeModelPullId = useRef<string | null>(null);
-  const pullModel = async (modelId: string, onProgress: (message: string) => void): Promise<boolean> => { if (!isLocalEndpoint(endpoint) || provider !== "Ollama") { setError("Model downloads are currently available only through a local Ollama endpoint."); return false; } const started = await request("models.pull.start", { endpoint, model: modelId }); if (!started.ok) { setError(started.error?.message ?? "Local model download could not start."); return false; } const operationId = (started.result as { id?: string }).id; if (!operationId) { setError("Local model download did not return an operation ID."); return false; } activeModelPullId.current = operationId; for (let attempt = 0; attempt < 600; attempt += 1) { await new Promise((resolve) => window.setTimeout(resolve, 500)); const status = await request("models.pull.status", { id: operationId }); if (!status.ok) { setError(status.error?.message ?? "Local model download status was unavailable."); activeModelPullId.current = null; return false; } const result = status.result as { status: string; progress?: string[]; error?: string }; for (const message of result.progress ?? []) onProgress(message); if (result.status === "completed") { setError(null); activeModelPullId.current = null; return true; } if (result.status === "failed" || result.status === "cancelled") { setError(result.error ?? "Local model download did not complete."); activeModelPullId.current = null; return false; } } setError("Local model download timed out; the local operation may still be running."); return false; };
-  const cancelModelPull = async (): Promise<boolean> => { const id = activeModelPullId.current; if (!id) return false; const response = await request("models.pull.cancel", { id }); if (!response.ok) { setError(response.error?.message ?? "Local model cancellation failed."); return false; } setError(null); return true; };
+  const modelPullRequestRef = useRef(0);
+  useEffect(() => {
+    const operationId = activeModelPullId.current;
+    if (!operationId) return;
+    modelPullRequestRef.current += 1;
+    activeModelPullId.current = null;
+    void request("models.pull.cancel", { id: operationId }).catch(() => undefined);
+  }, [endpoint, provider, request]);
+  const pullModel = async (modelId: string, onProgress: (message: string) => void): Promise<boolean> => {
+    const pullEndpoint = endpoint;
+    const pullProvider = provider;
+    const requestId = ++modelPullRequestRef.current;
+    const isCurrentPull = () => modelPullRequestRef.current === requestId
+      && endpointRef.current === pullEndpoint
+      && providerRef.current === pullProvider;
+    if (!isLocalEndpoint(pullEndpoint) || pullProvider !== "Ollama") { if (isCurrentPull()) setError("Model downloads are currently available only through a local Ollama endpoint."); return false; }
+    const started = await request("models.pull.start", { endpoint: pullEndpoint, model: modelId });
+    if (!isCurrentPull()) return false;
+    if (!started.ok) { setError(started.error?.message ?? "Local model download could not start."); return false; }
+    const operationId = (started.result as { id?: string }).id;
+    if (!operationId) { setError("Local model download did not return an operation ID."); return false; }
+    if (!isCurrentPull()) { await request("models.pull.cancel", { id: operationId }).catch(() => undefined); return false; }
+    activeModelPullId.current = operationId;
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 500));
+      if (!isCurrentPull()) return false;
+      const status = await request("models.pull.status", { id: operationId });
+      if (!isCurrentPull()) return false;
+      if (!status.ok) { setError(status.error?.message ?? "Local model download status was unavailable."); activeModelPullId.current = null; return false; }
+      const result = status.result as { status: string; progress?: string[]; error?: string };
+      for (const message of result.progress ?? []) onProgress(message);
+      if (result.status === "completed") { setError(null); activeModelPullId.current = null; return true; }
+      if (result.status === "failed" || result.status === "cancelled") { setError(result.error ?? "Local model download did not complete."); activeModelPullId.current = null; return false; }
+    }
+    if (!isCurrentPull()) return false;
+    setError("Local model download timed out; the local operation may still be running.");
+    return false;
+  };
+  const cancelModelPull = async (): Promise<boolean> => {
+    const id = activeModelPullId.current;
+    if (!id) return false;
+    const requestId = modelPullRequestRef.current;
+    const cancelEndpoint = endpointRef.current;
+    const cancelProvider = providerRef.current;
+    const response = await request("models.pull.cancel", { id });
+    if (activeModelPullId.current !== id || modelPullRequestRef.current !== requestId || endpointRef.current !== cancelEndpoint || providerRef.current !== cancelProvider) return false;
+    if (!response.ok) { setError(response.error?.message ?? "Local model cancellation failed."); return false; }
+    setError(null);
+    return true;
+  };
   const compareModel = async (selectedModel: Model, prompt: string): Promise<string> => {
     const selectedProvider = isAirLlmProvider(selectedModel.provider) ? "AirLLM" : selectedModel.provider === "LM Studio" ? "LM Studio" : selectedModel.provider === "Ollama" ? "Ollama" : "Local API";
     const selectedEndpoint = selectedModel.endpoint || endpoint;
@@ -439,14 +685,42 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     if (typeof content !== "string") throw new Error(`${selectedModel.model} returned an invalid response.`);
     return content;
   };
-  const saveSettings = async () => { const selectedProvider = localProviderOrFallback(provider); if (!isLocalEndpoint(endpoint) || !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("settings.save", { provider: selectedProvider, endpoint, model, comfyEndpoint: imageEndpoint, imageWorkflow, threeDWorkflow, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, airLlmAutoFallbackEnabled, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, themeMode, accentColor, interfaceDensity: density, backdropPreset: backdrop, reduceMotion, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled }); if (!response.ok) { setError(response.error?.message ?? "Workspace settings could not be saved."); return false; } setRequestedModel(selectedProvider === "AirLLM" ? model : null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); localStorage.setItem("skai.endpoint", endpoint); localStorage.setItem("skai.model", model); localStorage.setItem("skai.themeMode", themeMode); localStorage.setItem("skai.accentColor", accentColor); localStorage.setItem("skai.density", density); localStorage.setItem("skai.backdrop", backdrop); localStorage.setItem("skai.reduceMotion", String(reduceMotion)); localStorage.setItem("skai.smartPromptRewriting", String(smartPromptRewritingEnabled)); localStorage.setItem("skai.imageEndpoint", imageEndpoint); localStorage.setItem("skai.imageWorkflow", imageWorkflow); localStorage.setItem("skai.threeDWorkflow", threeDWorkflow); localStorage.setItem("skai.imageProvider", imageProvider); setError(null); return true; };
+  const saveSettings = async () => { const selectedProvider = localProviderOrFallback(provider); if (!isLocalEndpoint(endpoint) || !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("settings.save", { provider: selectedProvider, endpoint, model, comfyEndpoint: imageEndpoint, imageWorkflow, threeDWorkflow, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, airLlmAutoFallbackEnabled, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, taskQueuePolicy, themeMode, accentColor, interfaceDensity: density, backdropPreset: backdrop, reduceMotion, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled }); if (!response.ok) { setError(response.error?.message ?? "Workspace settings could not be saved."); return false; } setRequestedModel(selectedProvider === "AirLLM" ? model : null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); localStorage.setItem("skai.endpoint", endpoint); localStorage.setItem("skai.model", model); localStorage.setItem("skai.themeMode", themeMode); localStorage.setItem("skai.accentColor", accentColor); localStorage.setItem("skai.density", density); localStorage.setItem("skai.backdrop", backdrop); localStorage.setItem("skai.reduceMotion", String(reduceMotion)); localStorage.setItem("skai.smartPromptRewriting", String(smartPromptRewritingEnabled)); localStorage.setItem("skai.imageEndpoint", imageEndpoint); localStorage.setItem("skai.imageWorkflow", imageWorkflow); localStorage.setItem("skai.threeDWorkflow", threeDWorkflow); localStorage.setItem("skai.imageProvider", imageProvider); setError(null); return true; };
   const activeImageGenerationId = useRef<string | null>(null);
-  const generateImage = async (source?: import("../../shared/contracts").ChatAttachment, options?: { provider: "comfyui" | "diffusers"; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }): Promise<boolean> => {
+  useEffect(() => {
+    if (!imageBusy) return;
+    const context = imageGenerationContextRef.current;
+    if (!context) return;
+    const changed = imageProviderRef.current !== context.provider
+      || imageEndpointRef.current !== context.endpoint
+      || (context.usesWorkflow && imageWorkflowRef.current !== context.workflow);
+    if (!changed) return;
+    imageGenerationRequestRef.current += 1;
+    const operationId = activeImageGenerationId.current;
+    activeImageGenerationId.current = null;
+    if (operationId) void request("image.generate.cancel", { id: operationId }).catch(() => undefined);
+    imageGenerationContextRef.current = null;
+    setImageBusy(false);
+    setImageCancelRequested(false);
+    setImageProgress([]);
+  }, [imageEndpoint, imageProvider, imageWorkflow, request]);
+  const generateImage = async (source?: import("../../shared/contracts").ChatAttachment, options?: { provider: "comfyui" | "diffusers"; prompt: string; workflow?: string; model?: string; seed?: number; width?: number; height?: number }): Promise<{ status: "completed" } | { status: "cancelled" } | { status: "failed"; error?: string }> => {
     const generationProvider = options?.provider ?? imageProvider;
     const generationPrompt = options?.prompt ?? imagePrompt;
     const sourceWorkflow = options?.workflow ?? imageWorkflow;
     const generationSeed = generationProvider === "comfyui" ? options?.seed : undefined;
     const generationWorkflow = generationProvider === "comfyui" ? generationSeed === undefined ? sourceWorkflow : sourceWorkflow.replaceAll("{{seed}}", String(generationSeed)) : "";
+    const generationEndpoint = imageEndpoint;
+    const requestId = ++imageGenerationRequestRef.current;
+    imageGenerationContextRef.current = { provider: imageProvider, endpoint: generationEndpoint, workflow: sourceWorkflow, usesWorkflow: generationProvider === "comfyui" && options?.workflow === undefined };
+    const isCurrentGeneration = () => {
+      const context = imageGenerationContextRef.current;
+      return imageGenerationRequestRef.current === requestId
+        && context !== null
+        && imageProviderRef.current === context.provider
+        && imageEndpointRef.current === context.endpoint
+        && (!context.usesWorkflow || imageWorkflowRef.current === context.workflow);
+    };
     let workflowModel: string | undefined;
     let workflowWidth: number | undefined;
     let workflowHeight: number | undefined;
@@ -465,58 +739,120 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     const generationModel = options?.model ?? (generationProvider === "diffusers" ? "Stable Diffusion Turbo" : workflowModel ?? "ComfyUI workflow");
     const generationWidth = options?.width ?? workflowWidth ?? (generationProvider === "diffusers" ? 512 : undefined);
     const generationHeight = options?.height ?? workflowHeight ?? (generationProvider === "diffusers" ? 512 : undefined);
-    if (generationProvider === "comfyui" && !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; }
+    if (generationProvider === "comfyui" && !isLocalEndpoint(generationEndpoint)) { if (isCurrentGeneration()) setError(LOCAL_ENDPOINT_ERROR); return { status: "failed", error: LOCAL_ENDPOINT_ERROR }; }
+    const previousOperationId = activeImageGenerationId.current;
+    activeImageGenerationId.current = null;
+    if (previousOperationId) void request("image.generate.cancel", { id: previousOperationId }).catch(() => undefined);
     setImageBusy(true);
     setImageCancelRequested(false);
     setImageProgress([]);
     setError(null);
-    localStorage.setItem("skai.imageEndpoint", imageEndpoint);
+    localStorage.setItem("skai.imageEndpoint", generationEndpoint);
     localStorage.setItem("skai.imageProvider", generationProvider);
       localStorage.setItem("skai.imageWorkflow", sourceWorkflow);
     try {
-      const started = await request("image.generate.start", { provider: generationProvider, ...(generationProvider === "comfyui" ? { endpoint: imageEndpoint, workflow: generationWorkflow } : {}), ...(source ? { sourceImage: source.content, sourceImageMediaType: source.mediaType } : {}), prompt: generationPrompt });
-      if (!started.ok) { setError(started.error?.message ?? "Image generation failed to start."); return false; }
+      const started = await request("image.generate.start", { provider: generationProvider, ...(generationProvider === "comfyui" ? { endpoint: generationEndpoint, workflow: generationWorkflow } : {}), ...(source ? { sourceImage: source.content, sourceImageMediaType: source.mediaType } : {}), prompt: generationPrompt });
+      if (!isCurrentGeneration()) return { status: "cancelled" };
+      if (!started.ok) { const message = started.error?.message ?? "Image generation failed to start."; setError(message); return { status: "failed", error: message }; }
       const operationId = (started.result as { id?: string }).id;
-      if (!operationId) { setError("Image generation did not return an operation ID."); return false; }
+      if (!operationId) { const message = "Image generation did not return an operation ID."; setError(message); return { status: "failed", error: message }; }
+      if (!isCurrentGeneration()) { await request("image.generate.cancel", { id: operationId }).catch(() => undefined); return { status: "cancelled" }; }
       activeImageGenerationId.current = operationId;
       let result: { status: string; progress?: string[]; images?: Array<{ url: string; fileName: string; mediaType?: "image" | "video" | "audio" }>; error?: string } = { status: "running" };
       while (result.status === "running") {
         await new Promise((resolve) => window.setTimeout(resolve, 500));
+        if (!isCurrentGeneration()) return { status: "cancelled" };
         const status = await request("image.generate.status", { id: operationId });
-        if (!status.ok) { setError(status.error?.message ?? "Image generation status was unavailable."); return false; }
+        if (!isCurrentGeneration()) return { status: "cancelled" };
+        if (!status.ok) { const message = status.error?.message ?? "Image generation status was unavailable."; setError(message); return { status: "failed", error: message }; }
         result = status.result as typeof result;
         setImageProgress(result.progress ?? []);
       }
-      if (result.status === "cancelled") { setError("Image generation cancelled."); return false; }
-      if (result.status === "failed") { setError(result.error ?? "Image generation failed."); return false; }
-      if (result.status !== "completed") { setError("Image generation ended without a completed result."); return false; }
+      if (result.status === "cancelled") { setError(null); return { status: "cancelled" }; }
+      if (result.status === "failed") { const message = result.error ?? "Image generation failed."; setError(message); return { status: "failed", error: message }; }
+      if (result.status !== "completed") { const message = "Image generation ended without a completed result."; setError(message); return { status: "failed", error: message }; }
       const createdAt = new Date().toISOString();
       const imageSource = generationProvider === "comfyui" ? "comfyui" : "diffusers";
-      const images: ImageHistoryEntry[] = (result.images ?? []).map((image) => ({ ...image, mediaType: image.mediaType ?? "image", createdAt, provider: imageSource, origin: source ? "edited" : "generated", prompt: generationPrompt.trim(), model: generationModel, seed: generationSeed, width: generationWidth, height: generationHeight, ...(generationWorkflow ? { workflow: generationWorkflow } : {}) }));
+      const images: ImageHistoryEntry[] = (result.images ?? []).map((image) => ({ ...image, operationId, mediaType: image.mediaType ?? "image", createdAt, provider: imageSource, origin: source ? "edited" : "generated", prompt: generationPrompt.trim(), model: generationModel, seed: generationSeed, width: generationWidth, height: generationHeight, ...(generationWorkflow ? { workflow: generationWorkflow } : {}) }));
+      if (!isCurrentGeneration()) return { status: "cancelled" };
       setGeneratedImages((current) => [...images, ...current].slice(0, 24));
-      void saveImageHistory(images);
-      return true;
+      try {
+        await saveImageHistory(images);
+        setImageHistorySaveErrors((current) => { const next = { ...current }; delete next[operationId]; return next; });
+      } catch (saveError) {
+        setImageHistorySaveErrors((current) => ({ ...current, [operationId]: saveError instanceof Error ? saveError.message : "The generated media could not be saved locally." }));
+      }
+      return { status: "completed" };
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Image generation failed.");
-      return false;
+      const message = error instanceof Error ? error.message : "Image generation failed.";
+      if (isCurrentGeneration()) setError(message);
+      return { status: "failed", error: message };
     } finally {
-      activeImageGenerationId.current = null;
-      setImageBusy(false);
-      setImageCancelRequested(false);
+      if (isCurrentGeneration()) {
+        activeImageGenerationId.current = null;
+        imageGenerationContextRef.current = null;
+        setImageBusy(false);
+        setImageCancelRequested(false);
+      }
     }
+  };
+  const generate3DAsset = async (source: import("../../shared/contracts").ChatAttachment | undefined, prompt: string, workflow: string): Promise<boolean> => {
+    if (!isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; }
+    if (!workflow.trim()) { setError("Import a ComfyUI API workflow that produces a GLB before generating."); return false; }
+    if (workflow.includes("{{image}}") && !source) { setError("Add a source image for this TRELLIS.2 workflow."); return false; }
+    setImageBusy(true); setImageCancelRequested(false); setImageProgress(["Starting the local ComfyUI 3D workflow…"]); setError(null);
+    try {
+      const started = await request("asset.generate3d.start", { endpoint: imageEndpoint, workflow, prompt: prompt.trim(), ...(source ? { sourceImage: source.content, sourceImageMediaType: source.mediaType } : {}), ...(coding.selectedProject?.id ? { projectId: coding.selectedProject.id } : {}) });
+      if (!started.ok) throw new Error(started.error?.message ?? "The 3D generation could not start.");
+      const operationId = (started.result as { id?: string }).id;
+      if (!operationId) throw new Error("The 3D generation did not return an operation ID.");
+      activeImageGenerationId.current = operationId;
+      let result: { status: string; progress?: string[]; assets?: Array<{ url: string; fileName: string; mediaType?: string; workspacePath?: string | null }>; error?: string } = { status: "running" };
+      while (result.status === "running") {
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        const status = await request("image.generate.status", { id: operationId });
+        if (!status.ok) throw new Error(status.error?.message ?? "The 3D generation status is unavailable.");
+        result = status.result as typeof result;
+        setImageProgress(result.progress ?? []);
+      }
+      if (result.status === "cancelled") throw new Error("3D generation cancelled.");
+      if (result.status === "failed") throw new Error(result.error ?? "3D generation failed.");
+      if (result.status !== "completed" || !result.assets?.length) throw new Error("ComfyUI finished without a GLB model.");
+      const createdAt = new Date().toISOString();
+      const assets: ImageHistoryEntry[] = result.assets.map((asset) => ({ url: asset.url, fileName: asset.fileName, mediaType: "model", createdAt, provider: "comfyui", prompt: prompt.trim(), model: "TRELLIS.2 / ComfyUI workflow", workflow, origin: "generated" }));
+      setGeneratedImages((current) => [...assets, ...current].slice(0, 24));
+      void saveImageHistory(assets);
+      if (result.assets.some((asset) => asset.workspacePath)) setError(null);
+      return true;
+    } catch (generationError) { setError(generationError instanceof Error ? generationError.message : "3D generation failed."); return false; }
+    finally { activeImageGenerationId.current = null; setImageBusy(false); setImageCancelRequested(false); }
   };
   const cancelImageGeneration = async (): Promise<boolean> => {
     const id = activeImageGenerationId.current;
     if (!id) return false;
+    const requestId = imageGenerationRequestRef.current;
     const response = await request("image.generate.cancel", { id });
+    if (activeImageGenerationId.current !== id || imageGenerationRequestRef.current !== requestId) return false;
     if (!response.ok) { setError(response.error?.message ?? "Image generation cancellation failed."); return false; }
     setImageCancelRequested(true);
     setError(null);
     return true;
   };
+  const retryGeneratedMediaSave = async (operationId: string): Promise<boolean> => {
+    const pending = generatedImages.filter((image) => image.operationId === operationId);
+    if (pending.length === 0) return false;
+    try {
+      await saveImageHistory(pending);
+      setImageHistorySaveErrors((current) => { const next = { ...current }; delete next[operationId]; return next; });
+      return true;
+    } catch (saveError) {
+      setImageHistorySaveErrors((current) => ({ ...current, [operationId]: saveError instanceof Error ? saveError.message : "The generated media could not be saved locally." }));
+      return false;
+    }
+  };
   const pickImageSource = async () => { const response = await request("workspace.pickFiles"); if (!response.ok) throw new Error(response.error?.message ?? "Image selection failed."); const attachments = (response.result as { attachments?: import("../../shared/contracts").ChatAttachment[] }).attachments ?? []; const source = attachments.find((item) => item.mediaType === "image/png" || item.mediaType === "image/jpeg"); if (!source) return null; return source; };
   const importImageWorkflow = async () => { const response = await request("workspace.pickFiles"); if (!response.ok) throw new Error(response.error?.message ?? "A local workflow file could not be selected."); const attachments = (response.result as { attachments?: Array<{ fileName: string; content: string }> }).attachments ?? []; const workflowFile = attachments.find((attachment) => /\.(json|json5)$/i.test(attachment.fileName)); if (!workflowFile) throw new Error("Choose a ComfyUI API workflow file (.json or .json5)."); let parsed: unknown; try { parsed = JSON.parse(workflowFile.content); } catch { throw new Error("The selected workflow is not valid JSON."); } if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("The selected workflow must be a JSON object."); return { name: workflowFile.fileName.replace(/\.(json|json5)$/i, ""), workflow: JSON.stringify(parsed, null, 2) }; };
-  const routeState: AppRouteState = { route: route === "settings" ? settingsReturnRoute : route, workspaceTabId: activeWorkspaceTabId, sideChatRequest, conversations: chat.conversations, provider, requestedProvider, model, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, responseMode: chat.responseMode, capacity, models, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, endpoint, messages: chat.messages, busy: chat.busy, attachments: chat.attachments, queuedMessages: chat.queuedMessages, conversationId: chat.conversationId, conversationTitle: chat.activeConversation?.title ?? "New chat", pinned: chat.activeConversation?.pinned ?? false, archived: chat.activeConversation?.archived ?? false, projects: coding.projects, selectedProject: coding.selectedProject, projectFiles: coding.projectFiles, selectedFile: coding.selectedFile, filePreview: coding.filePreview, filePreviewError: coding.filePreviewError, fileDraft: coding.fileDraft, fileOriginal: coding.fileOriginal, fileSummary: coding.fileSummary, fileBusy: coding.fileBusy, fileUndoAvailable: coding.fileUndoAvailable, terminalBusy: coding.terminalBusy, terminalOutput: coding.terminalOutput, terminalExitCode: coding.terminalExitCode, gitStatus: coding.gitStatus, gitBusy: coding.gitBusy, gitDiff: coding.gitDiff, gitDiffBusy: coding.gitDiffBusy, gitCommitBusy: coding.gitCommitBusy, gitPullRequestBusy: coding.gitPullRequestBusy, projectChecks: coding.projectChecks, projectChecksBusy: coding.projectChecksBusy, projectCheckBusy: coding.projectCheckBusy, projectActivity: coding.projectActivity, projectActivityBusy: coding.projectActivityBusy, themeMode, accentColor, density, backdrop, reduceMotion, petVisible, petWander, petInteractionDemo, petCharacter, petSpriteDataUrl, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled, airLlmAutoFallbackEnabled, imageProvider, imageEndpoint, imagePrompt, imageWorkflow, imageBusy, imageCancelRequested, imageProgress, generatedImages, tasks, harnessAdapters: coding.harnessAdapters, scheduledTasks, taskBusy, tasksLoading, tasksError, memoryEntries, memoryBusy, memoryLoading, memoryError, corpusDocuments, corpusLoading, corpusError };
+  const routeState: AppRouteState = { route: route === "settings" ? settingsReturnRoute : route, workspaceTabId: activeWorkspaceTabId, sideChatRequest, conversations: chat.conversations, provider, requestedProvider, model, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, responseMode: chat.responseMode, capacity, models, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, taskQueuePolicy, endpoint, messages: chat.messages, busy: chat.busy, runActivities: chat.runActivitiesByThread[chatRunActivityScopeKey(activeWorkspaceTabId, chat.conversationId)] ?? [], attachments: chat.attachments, queuedMessages: chat.queuedMessages, conversationId: chat.conversationId, conversationTitle: chat.activeConversation?.title ?? "New chat", pinned: chat.activeConversation?.pinned ?? false, archived: chat.activeConversation?.archived ?? false, projects: coding.projects, selectedProject: coding.selectedProject, projectFiles: coding.projectFiles, selectedFile: coding.selectedFile, filePreview: coding.filePreview, filePreviewError: coding.filePreviewError, fileDraft: coding.fileDraft, fileOriginal: coding.fileOriginal, fileSummary: coding.fileSummary, fileBusy: coding.fileBusy, fileUndoAvailable: coding.fileUndoAvailable, terminalBusy: coding.terminalBusy, terminalOutput: coding.terminalOutput, terminalExitCode: coding.terminalExitCode, gitStatus: coding.gitStatus, gitBusy: coding.gitBusy, gitDiff: coding.gitDiff, gitDiffBusy: coding.gitDiffBusy, gitCommitBusy: coding.gitCommitBusy, gitPullRequestBusy: coding.gitPullRequestBusy, projectChecks: coding.projectChecks, projectChecksBusy: coding.projectChecksBusy, projectCheckBusy: coding.projectCheckBusy, projectActivity: coding.projectActivity, projectActivityBusy: coding.projectActivityBusy, themeMode, accentColor, density, backdrop, reduceMotion, petVisible, petWander, petInteractionDemo, petCharacter, petSpriteDataUrl, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled, airLlmAutoFallbackEnabled, imageProvider, imageEndpoint, imagePrompt, imageWorkflow, imageBusy, imageCancelRequested, imageProgress, generatedImages, imageHistorySaveErrors, tasks, harnessAdapters: coding.harnessAdapters, scheduledTasks, taskBusy, tasksLoading, tasksError, memoryEntries, memoryBusy, memoryLoading, memoryError, corpusDocuments, corpusLoading, corpusError };
   routeState.threeDWorkflow = threeDWorkflow;
   const searchWorkspaceExtras = useCallback(async (query: string): Promise<WorkspaceSearchResult[]> => {
     const [conversationResponse, skillResponse, corpusResponse] = await Promise.all([
@@ -568,10 +904,11 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       setEndpoint(nextModel.endpoint);
       localStorage.setItem("skai.endpoint", nextModel.endpoint);
     }
-  };  const routeActions: AppRouteActions = { onNavigate, onSearchWorkspace: searchWorkspaceExtras, onOpenSearchFile: (project, path) => { void openSearchFile(project, path); }, onSelectProject: (project) => void coding.selectProject(project, false), onSelectConversation: selectConversation, onNewWorkspaceTab: openNewWorkspaceTab, onNewProjectThread: openNewProjectThread, onStartSubagent: startSubagentTask, onDelegateTask: delegateTask, onOpenTaskWorktree: openTaskWorktree, onSend: chat.sendMessage, onStop: chat.cancelMessage, onRewritePrompt: chat.rewritePrompt, onStartTemporaryChat: chat.startNewChat, onQueue: chat.queueMessage, onRemoveQueued: chat.removeQueuedMessage, onUpdateQueued: chat.updateQueuedMessage, onMoveQueued: chat.moveQueuedMessage, onAttach: chat.pickAttachments, onFilesDropped: chat.importDroppedFiles, onRemoveAttachment: (index) => chat.setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index)), onSetAttachments: (attachments) => chat.setAttachments(attachments), onModelChange: selectModel, onCompareModel: compareModel, onResponseModeChange: chat.setResponseMode, onProviderChange: (nextProvider) => { const selectedProvider = localProviderOrFallback(nextProvider); setRequestedModel(null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); if (!isLocalEndpoint(endpoint)) setEndpoint(defaultEndpoint); }, onExportConversations: chat.exportConversations, onPreviewConversationImport: chat.previewConversationImport, onApplyConversationImport: chat.applyConversationImport, onFork: () => void chat.forkConversation(), onForkFromMessage: (index) => void chat.forkConversation(index), onRetryMessage: (index, retryModel) => void chat.retryMessage(index, retryModel), onRestoreConversationMessages: (messages) => chat.restoreConversationMessages(messages), onEditMessage: chat.editMessage, onTogglePinned: () => void chat.updateConversationMetadata({ pinned: !(chat.activeConversation?.pinned ?? false) }), onArchive: () => void chat.updateConversationMetadata({ archived: !(chat.activeConversation?.archived ?? false) }), onRenameConversation: (title) => chat.updateConversationMetadata({ title }), onPickFolder: coding.pickProjectFolder, onSaveProject: coding.saveProject, onOpenProject: openProjectTab, onOpenFile: (path) => void coding.openProjectFile(path), onCloseFile: () => void coding.closeProjectFile(), onDraftChange: coding.setFileDraft, onSaveFile: coding.saveProjectFile, onUndoFile: () => void coding.undoProjectFile(), onRunTerminal: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRefreshGitStatus: () => void coding.refreshGitStatus(), onLoadGitDiff: (paths) => void coding.loadGitDiff(paths), onCommitGitChanges: coding.commitGitChanges, onPlanTask: planTask, onTaskAction: (id, operation) => void transitionTask(id, operation), onSettingsChange: (key, value) => { if (key === "themeMode") setThemeMode(value as ThemeMode); if (key === "accentColor") setAccentColor(String(value)); if (key === "density") setDensity(String(value)); if (key === "backdrop") setBackdrop(String(value)); if (key === "reduceMotion") setReduceMotion(Boolean(value)); if (key === "petVisible") setPetVisible(Boolean(value)); if (key === "petWander") setPetWander(Boolean(value)); if (key === "petInteractionDemo") setPetInteractionDemo(Boolean(value)); if (key === "petSpriteDataUrl") { setPetSpriteDataUrl(String(value)); localStorage.setItem("skai.pet.sprite", String(value)); } if (key === "developerMode") setDeveloperMode(Boolean(value)); if (key === "memoryInjectionEnabled") setMemoryInjectionEnabled(Boolean(value)); if (key === "smartPromptRewritingEnabled") setSmartPromptRewritingEnabled(Boolean(value)); if (key === "airLlmAutoFallbackEnabled") setAirLlmAutoFallbackEnabled(Boolean(value)); if (key === "provider") { const nextProvider = localProviderOrFallback(String(value)); setRequestedModel(nextProvider === "AirLLM" ? requestedModel : null); applyProvider(nextProvider); } if (key === "model") { const nextModel = String(value); setRequestedModel(requestedProvider === "AirLLM" ? nextModel : null); setModel(nextModel); } if (key === "endpoint") { setEndpoint(String(value)); localStorage.setItem("skai.endpoint", String(value)); } if (key === "ollamaContextWindowTokens") { const parsed = Number(value); if ([0, 32768, 131072, 1048576].includes(parsed)) setOllamaContextWindowTokens(parsed); } if (key === "localRamBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalRamBudgetBytes(parsed); } if (key === "localGpuBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalGpuBudgetBytes(parsed); } }, onSaveSettings: saveSettings, onDiscoverModels: () => void discoverModels(), onPullModel: pullModel, onSelectModel: (nextModel) => { selectModel(nextModel); onNavigate("chat"); }, onImageChange: (key, value) => { if (key === "provider") { const next = value === "diffusers" ? "diffusers" : "comfyui"; setImageProvider(next); localStorage.setItem("skai.imageProvider", next); } if (key === "endpoint") setImageEndpoint(value); if (key === "prompt") setImagePrompt(value); if (key === "workflow") setImageWorkflow(value); }, onRefreshHarnessAdapters: coding.refreshHarnessAdapters, onGenerateImage: (source, options) => generateImage(source, options), onRetryWorkbench: () => void loadWorkbench(), onTransitionTask: (id, operation) => void transitionTask(id, operation), onSteerTask: steerTask, onExecuteTask: (id) => void executeTask(id), onScheduleTask: scheduleTask, onPreviewScheduledTask: previewScheduledTask, onTransitionScheduledTask: transitionScheduledTask, onRetryMemory: () => void loadMemory(), onSearchMemory: (query) => void loadMemory(query), onSaveMemory: saveMemory, onToggleMemory: (entry) => void toggleMemory(entry), onRemoveMemory: removeMemory, onExportMemory: () => void exportMemory(), onRunProjectCommand: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRunProjectPreflight: runProjectPreflight };
+  };  const routeActions: AppRouteActions = { onNavigate, onSearchWorkspace: searchWorkspaceExtras, onOpenSearchFile: (project, path) => { void openSearchFile(project, path); }, onSelectProject: (project) => void coding.selectProject(project, false), onSelectConversation: selectConversation, onNewWorkspaceTab: openNewWorkspaceTab, onNewProjectThread: openNewProjectThread, onStartSubagent: startSubagentTask, onDelegateTask: delegateTask, onOpenTaskWorktree: openTaskWorktree, onSend: chat.sendMessage, onStop: chat.cancelMessage, onRewritePrompt: chat.rewritePrompt, onStartTemporaryChat: () => chat.startNewChat(activeWorkspaceTabId), onQueue: chat.queueMessage, onRemoveQueued: chat.removeQueuedMessage, onUpdateQueued: chat.updateQueuedMessage, onMoveQueued: chat.moveQueuedMessage, onAttach: chat.pickAttachments, onFilesDropped: chat.importDroppedFiles, onRemoveAttachment: (index) => chat.setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index)), onSetAttachments: (attachments) => chat.setAttachments(attachments), onModelChange: selectModel, onCompareModel: compareModel, onImageIntent: (prompt) => { setImagePrompt(prompt); onNavigate("images"); }, onResponseModeChange: chat.setResponseMode, onProviderChange: (nextProvider) => { const selectedProvider = localProviderOrFallback(nextProvider); setRequestedModel(null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); if (!isLocalEndpoint(endpoint)) setEndpoint(defaultEndpoint); }, onExportConversations: chat.exportConversations, onPreviewConversationImport: chat.previewConversationImport, onApplyConversationImport: chat.applyConversationImport, onFork: () => void chat.forkConversation(), onForkFromMessage: (index) => void chat.forkConversation(index), onRetryMessage: (index, retryModel) => void chat.retryMessage(index, retryModel), onRetryLocalArtifact: (index) => void chat.retryLocalArtifactRun(index), onRestoreConversationMessages: (messages) => chat.restoreConversationMessages(messages), onEditMessage: chat.editMessage, onTogglePinned: () => void chat.updateConversationMetadata({ pinned: !(chat.activeConversation?.pinned ?? false) }), onArchive: () => void chat.updateConversationMetadata({ archived: !(chat.activeConversation?.archived ?? false) }), onRenameConversation: (title) => chat.updateConversationMetadata({ title }), onPickFolder: coding.pickProjectFolder, onSaveProject: coding.saveProject, onOpenProject: openProjectTab, onOpenFile: (path) => void coding.openProjectFile(path), onCloseFile: () => void coding.closeProjectFile(), onDraftChange: coding.setFileDraft, onSaveFile: coding.saveProjectFile, onUndoFile: () => void coding.undoProjectFile(), onRunTerminal: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRefreshGitStatus: () => void coding.refreshGitStatus(), onLoadGitDiff: (paths) => void coding.loadGitDiff(paths), onCommitGitChanges: coding.commitGitChanges, onPlanTask: planTask, onTaskAction: (id, operation) => void transitionTask(id, operation), onSettingsChange: (key, value) => { if (key === "themeMode") setThemeMode(value as ThemeMode); if (key === "accentColor") setAccentColor(String(value)); if (key === "density") setDensity(String(value)); if (key === "backdrop") setBackdrop(String(value)); if (key === "reduceMotion") setReduceMotion(Boolean(value)); if (key === "petVisible") applyPetVisibilityPreference(Boolean(value), localStorage, setPetVisible, window.skaiAgent?.pet); if (key === "petCharacter") setPetCharacter(String(value)); if (key === "petWander") setPetWander(Boolean(value)); if (key === "petInteractionDemo") setPetInteractionDemo(Boolean(value)); if (key === "petSpriteDataUrl") { setPetSpriteDataUrl(String(value)); localStorage.setItem("skai.pet.sprite", String(value)); } if (key === "developerMode") setDeveloperMode(Boolean(value)); if (key === "memoryInjectionEnabled") setMemoryInjectionEnabled(Boolean(value)); if (key === "smartPromptRewritingEnabled") setSmartPromptRewritingEnabled(Boolean(value)); if (key === "airLlmAutoFallbackEnabled") setAirLlmAutoFallbackEnabled(Boolean(value)); if (key === "provider") { const nextProvider = localProviderOrFallback(String(value)); setRequestedModel(nextProvider === "AirLLM" ? requestedModel : null); applyProvider(nextProvider); } if (key === "model") { const nextModel = String(value); setRequestedModel(requestedProvider === "AirLLM" ? nextModel : null); setModel(nextModel); } if (key === "endpoint") { setEndpoint(String(value)); localStorage.setItem("skai.endpoint", String(value)); } if (key === "ollamaContextWindowTokens") { const parsed = Number(value); if ([0, 32768, 131072, 1048576].includes(parsed)) setOllamaContextWindowTokens(parsed); } if (key === "localRamBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalRamBudgetBytes(parsed); } if (key === "localGpuBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalGpuBudgetBytes(parsed); } }, onSaveSettings: saveSettings, onDiscoverModels: () => void discoverModels(), onPullModel: pullModel, onSelectModel: (nextModel) => { selectModel(nextModel); onNavigate("chat"); }, onImageChange: (key, value) => { if (key === "provider") { const next = value === "diffusers" ? "diffusers" : "comfyui"; setImageProvider(next); localStorage.setItem("skai.imageProvider", next); } if (key === "endpoint") setImageEndpoint(value); if (key === "prompt") setImagePrompt(value); if (key === "workflow") setImageWorkflow(value); }, onRefreshHarnessAdapters: coding.refreshHarnessAdapters, onGenerateImage: (source, options) => generateImage(source, options), onGenerate3D: generate3DAsset, onRetryGeneratedMediaSave: retryGeneratedMediaSave, onRetryWorkbench: () => void loadWorkbench(), onTransitionTask: (id, operation) => void transitionTask(id, operation), onSteerTask: steerTask, onExecuteTask: (id) => void executeTask(id), onScheduleTask: scheduleTask, onPreviewScheduledTask: previewScheduledTask, onTransitionScheduledTask: transitionScheduledTask, onRetryMemory: () => void loadMemory(), onSearchMemory: (query) => void loadMemory(query), onSaveMemory: saveMemory, onToggleMemory: (entry) => void toggleMemory(entry), onRemoveMemory: removeMemory, onExportMemory: () => void exportMemory(), onRunProjectCommand: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRunProjectPreflight: runProjectPreflight };
 
   const onImageChange = routeActions.onImageChange;
-  routeActions.onImageChange = (key, value) => { onImageChange(key, value); if (key === "threeDWorkflow") setThreeDWorkflow(value); };
+  routeState.onBenchmarkSaved = (key, measurement) => setBenchmarkByKey((current) => ({ ...current, [key]: measurement }));
+  routeActions.onImageChange = (key, value) => { onImageChange(key, value); if (key === "threeDWorkflow") { setThreeDWorkflow(value); localStorage.setItem("skai.threeDWorkflow", value); } };
   routeState.personas = personas;
   routeActions.onImportCorpus = (scope) => void importCorpus(scope);
   routeActions.onSearchCorpus = (query, scope) => void loadCorpus(query, scope);
@@ -590,5 +927,6 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   routeActions.onDiscoverModels = discoverModels;
   routeActions.onImportWorkflow = importImageWorkflow;
   routeActions.onCancelImageGeneration = cancelImageGeneration;
+  routeActions.onRetryGeneratedMediaSave = retryGeneratedMediaSave;
   return { routeState, routeActions, route, settingsReturnRoute, workspaceTabs, activeWorkspaceTabId, canRestoreWorkspaceTab, openNewWorkspaceTab, openNewProjectThread, openSideChat, sideChatRequest, selectWorkspaceTab, closeWorkspaceTab, closeWorkspaceTabs, reorderWorkspaceTab, restoreWorkspaceTab, connection, health, error, dismissError, retryConnection, conversations: chat.conversations, agentMode, setAgentMode, conversationQuery, setConversationQuery, sidebarWidth, resizeSidebar, commandOpen, openCommandPalette, closeCommandPalette, startNewChat, selectConversation, updateConversationMetadata: (id, patch) => chat.updateConversationMetadata(patch, id), onNavigate, canGoBack: navigation.index > 0, canGoForward: navigation.index < navigation.length - 1, goBack, goForward, petVisible, petWander, petInteractionDemo, setPetVisible, setPetWander };
 }
