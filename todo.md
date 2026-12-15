@@ -2,22 +2,24 @@
 
 <!-- work-gate: OPEN -->
 
-**Negative CI probe only. This branch does not authorize product work.**
+**Work gate: OPEN for SKAI-101 only.** Use an isolated checkout and a pinned Windows candidate. The documented evidence and isolation requirements still apply. Voice/Companion and app-wide UI remain held until separately opened. This is not authorization for release, branch cleanup, live microphone use, or work in real profiles. [Contributor and agent rules](AGENTS.md) apply.
 
-**Work gate: HOLD (docs first).** Do not start new feature, packaging or release work. Preserve pending changes. Review the canonical records, run the docs gate and get the documentation PR accepted on GitHub; the maintainer then records who reopened the gate and when. Until then, only the DOC records below are active. [Contributor and agent rules](AGENTS.md) apply.
+Gate reopening record: 2026-12-14 | Maintainer-approved | https://github.com/WowLolCoolMan/skai-desktop/pull/38
+
+DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-desktop/pull/39) is required on main by [ruleset 29538825](https://github.com/WowLolCoolMan/skai-desktop/rules/29538825), scoped to GitHub Actions without bypass. An open, conflict-free [reopening PR](https://github.com/WowLolCoolMan/skai-desktop/pull/40) was blocked while its [required check failed](https://github.com/WowLolCoolMan/skai-desktop/actions/runs/49442625701/job/152195641924) for a missing reopening record. The docs validator checks record format; the maintainer approval itself was recorded separately.
 
 | ID | Order | State | Owner | Definition of done |
 |---|---:|---|---|---|
-| DOC-01 | 0 | In review | Docs maintainer | Clean README; all agent entry points agree; one active backlog; historical snapshots labeled; automated links/index check green. |
-| DOC-02 | 0 | Ready | Repo maintainer | Reconcile tracked changes, long-lived branches/worktrees and open PRs against exact main; keep unique work and produce a reviewed branch disposition list. |
-| DOC-03 | 0 | Blocked by DOC-01 / DOC-02 | Repo maintainer | Docs-only PR accepted and docs check required by maintainer; approval and date recorded here before reopening feature work. |
-| SKAI-101 | 1 | Held | Unassigned | One pinned Windows build passes real local Chat, a tiny approved Coding edit, cancel/retry, and no writes outside the disposable project. |
+| DOC-01 | 0 | Done | Docs maintainer | Clean README; all agent entry points agree; one active backlog; historical snapshots labeled; automated links/index check green. |
+| DOC-02 | 0 | Reviewed; cleanup deferred | Repo maintainer | Reconcile tracked changes, long-lived branches/worktrees and open PRs against exact main; keep unique work and produce a reviewed branch disposition list. |
+| DOC-03 | 0 | Done | Repo maintainer | Docs-only PR accepted and docs check required by maintainer; approval and date recorded here before reopening feature work. |
+| SKAI-101 | 1 | Ready | Release and Chat/Coding QA | One pinned Windows build passes real local Chat, a tiny approved Coding edit, cancel/retry, and no writes outside the disposable project. |
 | SKAI-201 | 2 | Held | Unassigned | Same build passes user-start local two-way voice and optional genuine blocked-question popup, with scoped answer and no implicit approval. |
 | SKAI-301 | 3 | Held | Unassigned | Same build passes app-wide keyboard/compact layouts and maintainer walkthrough; visible issues logged against real routes. |
 
 **Task record (for any new ID or proof update):** ID and user outcome; owner/state; baseline and allowed files; acceptance steps; date, exact command/exit and artifact identity; evidence grade; blockers/next action. An item is only Done when it meets the proof declared here. One task record, not competing checklists.
 
-**Merged-doc baseline has not yet been verified.** The audit below is a dated observation, not the latest GitHub release.
+**Merged-doc baseline:** `d77ab1c4` (PR #38); standalone check added at `caf0855d` (PR #39). Repository inventory reviewed for DOC-02; preserve dirty, divergent, missing and stale worktrees, and keep cleanup separate. The audit below is a dated observation, not the latest GitHub release.
 
 **Audit date:** December 14, 2026 (Windows). **Workspace:** app manifest 0.1.6, local Git HEAD `4ecec91cd99743bf7814617ef7ee5cd12ff69dde` plus existing working changes. This is not a release claim. Remote Marketplace fix `727111229ad02f2932349dbfcf091b324c9ee216`, the packaged b97 renderer, and the local compiled renderer snapshot are separate inputs. A passing test on one does not certify another.
 
