@@ -4,6 +4,8 @@ Start with one of the five primary guides below. The repository is the detailed
 source of truth; the [project site](https://wowlolcoolman.github.io/skai-desktop/)
 is a short introduction.
 
+Start any work with [AGENTS.md](../AGENTS.md) and the [active TODO and evidence](../todo.md). The TODO owns current status, priorities, and the work gate; the guides below explain usage and architecture. Planning, research, archives and release snapshots are historical/reference evidence unless linked by an active task.
+
 ## Five primary guides
 
 | Need | Start here |
@@ -12,7 +14,7 @@ is a short introduction.
 | Use Chat, projects, models, Images, Voice, and desktop pets | [User Guide](USER_GUIDE.md) |
 | Understand the renderer, Electron, Agent Host, Core, and trust boundaries | [Architecture](ARCHITECTURE.md) |
 | Set up a development environment and select QA checks | [Development & QA](DEVELOPMENT_AND_QA.md) |
-| See tested, partial, planned, and release-gated work | [Roadmap & Status](ROADMAP_AND_STATUS.md) |
+| See what is next and what is proven today | [Active TODO](../todo.md) |
 
 ## User and feature guides
 

@@ -5,6 +5,10 @@ This guide is the working entry point for contributors and coding agents. Read
 or command-isolation boundaries. Use [Roadmap & Status](ROADMAP_AND_STATUS.md)
 for the current product snapshot, and keep completed claims tied to evidence.
 
+## Required first and last checks
+
+Read [AGENTS.md](../AGENTS.md), then choose an active [TODO task](../todo.md) and honor its work gate. Run `node scripts/check-project-docs.cjs` and `git diff --check` at handoff. The docs check validates canonical entry points, local links and task IDs, not feature claims; record command, exit status, artifact and evidence grade in the TODO and PR. Test live work only in an approved isolated environment. On Windows, if the npm wrapper cannot find the compiler, run `node apps/desktop/node_modules/typescript/bin/tsc --project apps/desktop/tsconfig.json --noEmit` after dependencies are present.
+
 ## Prerequisites
 
 - Windows 10/11 x64 or Ubuntu 24.04 x64 for the checked desktop workflows.

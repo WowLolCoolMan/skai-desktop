@@ -1,5 +1,7 @@
 # Roadmap & Status
 
+> Historical product snapshot. For the active queue, work gate and current acceptance evidence see [todo.md](../todo.md). This page does not override the current ledger.
+
 This page is a compact status snapshot for the repository at commit
 `d265a8cba46a7d4de5151671574d032a5c2b1d4e`, the clean main tip used for this
 documentation pass. It distinguishes released work, tested paths, known gaps,

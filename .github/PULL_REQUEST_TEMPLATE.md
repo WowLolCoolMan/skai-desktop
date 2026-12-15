@@ -10,6 +10,13 @@ Describe the user-visible outcome.
 
 ## Validation
 
+- Active [TODO](../todo.md) task ID and owner:
+- Baseline commit and candidate/renderer/Host identity if relevant:
+- User-visible acceptance and evidence grade:
+- Blocked or not run (name the next step):
+- [ ] `node scripts/check-project-docs.cjs` and `git diff --check` pass.
+- [ ] The TODO record and affected guide describe this same change and its limits.
+
 - [ ] Checks run and results are listed below.
 - [ ] User-facing changes include screenshots or a short recording where useful.
 - [ ] No secrets, private user data, local credentials, or generated build output are included.

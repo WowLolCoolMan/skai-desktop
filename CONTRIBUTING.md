@@ -5,6 +5,8 @@ issue or pull request.
 
 ## Before you start
 
+- Follow [the repository instructions](AGENTS.md) and choose a task from [the active TODO](todo.md). Only the active TODO controls the work gate. Run the docs check, keep the task and evidence up to date, and use the PR template.
+
 - Check [Roadmap & Status](docs/ROADMAP_AND_STATUS.md), the [capability
   matrix](docs/planning/CAPABILITY_MATRIX.md), and [future features](docs/planning/FUTURE_FEATURES.md)
   to see current plans and avoid duplicate work. Follow [Development & QA](docs/DEVELOPMENT_AND_QA.md)
