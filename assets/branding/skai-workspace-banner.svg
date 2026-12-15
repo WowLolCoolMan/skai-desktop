@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 284" role="img" aria-labelledby="title desc">
+ <title id="title">Skai Desktop</title>
+ <desc id="desc">A desktop workspace for local AI, with chat, coding and creation.</desc>
+ <defs>
+  <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#0d1117"/><stop offset="1" stop-color="#17253a"/></linearGradient>
+  <linearGradient id="line" x2="1" y2="0" gradientUnits="objectBoundingBox"><stop stop-color="#58a6ff"/><stop offset="1" stop-color="#82edc3"/></linearGradient>
+ </defs>
+ <rect x="1" y="1" width="958" height="282" rx="22" fill="url(#bg)" stroke="#303c50"/>
+ <g font-family="system-ui,sans-serif">
+  <text x="53" y="56" fill="#8ed5ff" font-size="15" letter-spacing="3">LOCAL AI WORKSPACE</text>
+  <text x="51" y="124" fill="#f0f6fc" font-size="58" font-weight="700">Skai Desktop</text>
+  <text x="54" y="166" fill="#c0ccdc" font-size="22">Chat, code, and create.</text>
+  <text x="54" y="197" fill="#aebbd0" font-size="18">A desktop home for the models you choose.</text>
+  <path d="M54 230h214" stroke="url(#line)" stroke-width="3" stroke-linecap="round"/>
+  <g transform="translate(601 45)">
+   <rect width="304" height="194" rx="14" fill="#0e1521" stroke="#3b516a"/>
+   <path d="M0 34h304M63 34v160M207 34v160" stroke="#344760"/>
+   <circle cx="16" cy="17" r="3" fill="#ff978d"/><circle cx="27" cy="17" r="3" fill="#f6cb7c"/><circle cx="38" cy="17" r="3" fill="#80e0b1"/>
+   <rect x="11" y="50" width="41" height="14" rx="4" fill="#294768"/><path d="M13 80h34m-34 14h26m-26 14h31" stroke="#667b96" stroke-width="3" stroke-linecap="round"/>
+   <rect x="77" y="50" width="112" height="32" rx="7" fill="#1d2b3f"/><rect x="99" y="94" width="91" height="32" rx="7" fill="#243f55"/>
+   <path d="M88 62h63m-63 8h43m21 35h49m-49 8h31" stroke="#a3c0d9" stroke-width="3" stroke-linecap="round"/>
+   <rect x="77" y="153" width="114" height="24" rx="6" fill="#18263a" stroke="#3a5670"/>
+   <path d="M220 56h37m-29 14h56m-56 14h28m-36 14h41m-33 14h49m-57 14h26" stroke="#77dcb7" stroke-width="3" stroke-linecap="round"/>
+  </g>
+ </g>
+</svg>
