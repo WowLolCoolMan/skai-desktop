@@ -1,6 +1,8 @@
 # Skai Desktop: execution backlog and evidence
 
-<!-- work-gate: HOLD -->
+<!-- work-gate: OPEN -->
+
+**Negative CI probe only. This branch does not authorize product work.**
 
 **Work gate: HOLD (docs first).** Do not start new feature, packaging or release work. Preserve pending changes. Review the canonical records, run the docs gate and get the documentation PR accepted on GitHub; the maintainer then records who reopened the gate and when. Until then, only the DOC records below are active. [Contributor and agent rules](AGENTS.md) apply.
 
