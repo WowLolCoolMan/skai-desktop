@@ -134,4 +134,4 @@ Node `24.20.0`, current Windows working tree, not a clean release artifact. Root
 
 ## Windows acceptance review
 
-See [Windows candidate acceptance](docs/WINDOWS_CANDIDATE_ACCEPTANCE.md). Keep SKAI-101 open until real local acceptance. [Coding draft #44](https://github.com/WowLolCoolMan/skai-desktop/pull/44) provides CI evidence; mounted fixtures are not live acceptance. Personal launcher and live provider remain unverified.
+See [Windows candidate acceptance](docs/WINDOWS_CANDIDATE_ACCEPTANCE.md). Keep SKAI-101 open until real local acceptance. Mounted fixtures and unrelated CI are not live acceptance. Native Windows contrast and toolbar synchronization must pass on the exact artifact. The personal launcher and live provider remain unverified.

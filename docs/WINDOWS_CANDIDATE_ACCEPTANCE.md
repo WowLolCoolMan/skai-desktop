@@ -4,7 +4,7 @@ Candidate evidence below refers to the documented artifact or test, not a releas
 
 | Area | Visual criterion | Workflow | Failure and recovery | Evidence |
 | --- | --- | --- | --- | --- |
-| Chat and Coding | One composer, aligned split tabs, readable compact activity | Send local chat, approve a tiny project edit, close editor and return to draft | Cancel and retry without duplicate turns or writes outside project | MOUNTED a separate browser fixture rendered candidate be191dd8 and retained an unsaved edit across Editor close and reopen; [Coding draft #44](https://github.com/WowLolCoolMan/skai-desktop/pull/44) mock routing and CI passed. LIVE blocked pending pinned Windows acceptance. Newest Coding patch remains isolated evidence. |
+| Chat and Coding | One composer, aligned split tabs, readable compact activity | Send local chat, approve a tiny project edit, close editor and return to draft | Cancel and retry without duplicate turns or writes outside project | MOUNTED a browser fixture retained an unsaved edit across Editor close and reopen. This proves only the fixture, not a packaged Windows artifact. LIVE is blocked pending pinned Windows acceptance. |
 | Voice and Companion | Clear recording and consent indicators | User starts local voice and stops playback | Denied microphone shows recovery without recording | FIXTURE evidence only; LIVE held pending authorization and device test. |
 | Create | Visible output and download controls | Generate with supported local workflow and reopen saved output | Offline provider shows retry without regeneration | FIXTURE only; LIVE untested on candidate. |
 | Marketplace and Installed | Readable filters and install review | Browse, inspect installed item and review action | Failed catalog request offers retry | FIXTURE only; live installation untested. |
@@ -12,6 +12,12 @@ Candidate evidence below refers to the documented artifact or test, not a releas
 | Settings and profile | Footer reachable at compact width | Open Settings from another route and save preference | Failed save retains previous setting | MOUNTED route evidence only; native persistence untested. |
 
 Release and Chat/Coding QA own pinned candidate acceptance. Other lanes remain held pending maintainer authorization. Personal launcher targeting and live providers remain unverified. CI cannot establish the installed target.
+
+## Windows release gate
+
+- Record the exact source commit and tree, build or CI job, executable, Agent Host, complete package inventory, and renderer manifest hashes. The candidate must have clean provenance; fixture or renderer results transfer only when their artifact identity is proven.
+- Run the native Windows accessibility smoke with both directions of Settings-to-Workbench theme transitions. Keep the 4.5:1 minimum for every covered frame and confirm the Windows toolbar foreground and background are synchronized. [The prior Windows smoke](https://github.com/WowLolCoolMan/skai-desktop/actions/runs/49662655282/job/152965184507) measured a failing 1.16:1 frame and stale native palette during the transition. This docs-only change does not fix that behavior.
+- Record the check outcome and exact tested candidate. If the same-artifact native test fails, is unavailable, or was not run, Windows acceptance stays blocked. A documentation check, browser smoke, or successful build is not a substitute. Do not lower the threshold, omit native synchronization, or treat a passing run on a different artifact as approval.
 
 ## Beginner acceptance steps
 
