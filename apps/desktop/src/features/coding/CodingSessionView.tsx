@@ -313,9 +313,15 @@ export function CodingSessionView({ workspaceTabId = "workspace-home", conversat
     setWorkspaceView("chat");
   };
   const closeActiveCodingPane = () => {
-    codingPane.closePage(activeCodingPanePageId);
+    const lastPage = codingPanePages.length <= 1;
+    if (lastPage) codingPane.closeSplitView();
+    else codingPane.closePage(activeCodingPanePageId);
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      document.querySelector<HTMLButtonElement>('.coding-pane-tab-strip button.workspace-tab-select[aria-current="page"]')?.focus();
+      const target = lastPage
+        ? '.coding-split-launcher button[aria-label="Add to split"]'
+        : '.coding-pane-tab-strip button.workspace-tab-select[aria-current="page"]';
+      Array.from(document.querySelectorAll<HTMLButtonElement>(target))
+        .find((button) => button.getClientRects().length > 0)?.focus({ preventScroll: true });
     }));
   };
   const applyCodingPanePreset = (preset: CodingPanePreset) => {

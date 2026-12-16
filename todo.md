@@ -138,9 +138,9 @@ With Editor open and a rejected synthetic send, the message viewport grew from 2
 at 1024×768 and 103 to 212 px at 1440×900. Desktop TypeScript and Vite build passed.
 See [split regression](docs/DEVELOPMENT_AND_QA.md#coding-split-regression-skai-101).
 Release QA still needs the pinned Windows build, real Chat and disposable-project Coding proof.
-Blocked at both sizes: the last Editor close button is disabled in CodingPaneTabs.tsx. Chat/Coding QA must route last-tab close through the existing close-split behavior and recheck draft retention.
+The initial layout slice had a disabled last-tab close button. See the follow-up for the fixed behavior.
 
 **SKAI-101 last Editor close follow-up:** Last-tab X now uses Close split without removing the
 retained pane page or changing file state. In the inert mounted fixture, clicking it at
 1024×768 and 1440×900 restored the chat-only layout with the draft intact, and Editor reopened.
-Space also closed it at 1440×900. Real file drafts and scroll retention still need coverage.
+Space also closed it at 1440×900. The Editor options menu now uses the same hide-split path for the last pane. The inert Windows workflow retains a synthetic dirty Monaco buffer, separate Coding chat draft, and the same visible message after close/reopen. It does not save a file or run a task. Native typing, actual local inference and edits, and installed-build acceptance remain pending.

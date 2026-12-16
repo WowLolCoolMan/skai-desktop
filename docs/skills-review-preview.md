@@ -13,6 +13,8 @@ This is an isolated, local-only fixture. It is not a production route and does n
 
    `node scripts/test-skill-review-preview.cjs`
 
+   The browser and test harness use the same checked-in `scripts/skill-review-preview.js` file. The test imports its binder with a small DOM and crypto fixture; it does not extract or execute HTML source.
+
 3. Open `scripts/skill-review-preview.html` in a local browser and optionally load a native `preview.json` fixture when one is exported by a fixture harness. The file input reads JSON locally; it does not make a network request.
 
 ## What is authoritative

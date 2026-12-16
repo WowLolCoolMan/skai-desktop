@@ -5,6 +5,7 @@ const http = require("node:http");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
+const { invokeFunction } = require("./lib/cdp-function-call.cjs");
 
 const desktopRoot = path.resolve(__dirname, "../apps/desktop");
 const sandbox = path.resolve(process.argv[2] ?? "");
@@ -114,6 +115,9 @@ async function evaluate(socket, expression) {
 }
 
 async function run() {
+async function evaluateFunction(socket, callback, args = []) {
+  return invokeFunction((method, params) => cdp(socket, method, params), callback, args);
+}
   let socket;
   let shutdownRequested = false;
   try {
@@ -174,7 +178,21 @@ async function run() {
       assert.ok(plannerSnapshot, "the actual task planner form becomes available");
       if (mode === "prepare-task") {
         const prompt = pinnedBenchmarkPrompt();
-        const plan = await evaluate(socket, `(() => { const form = document.querySelector('#chat-task-composer-fields'); if (!form) return null; const setReactValue = (node, value, prototype) => { Object.getOwnPropertyDescriptor(prototype, 'value').set.call(node, value); node._valueTracker?.setValue(''); node.dispatchEvent(new Event('input', { bubbles: true })); }; const titleField = [...form.querySelectorAll('input')].find((node) => node.closest('label')?.innerText.trim() === 'Task title'); const briefField = [...form.querySelectorAll('textarea')].find((node) => node.closest('label')?.innerText.trim() === 'Task brief'); if (!titleField || !briefField) return null; setReactValue(titleField, 'Create a self-contained browser wilderness adventure', HTMLInputElement.prototype); setReactValue(briefField, ${JSON.stringify(prompt)}, HTMLTextAreaElement.prototype); return true; })()`);
+        const plan = await evaluateFunction(socket, function (prompt) {
+          const form = document.querySelector("#chat-task-composer-fields");
+          if (!form) return null;
+          const setReactValue = (node, value, prototype) => {
+            Object.getOwnPropertyDescriptor(prototype, "value").set.call(node, value);
+            node._valueTracker?.setValue("");
+            node.dispatchEvent(new Event("input", { bubbles: true }));
+          };
+          const titleField = [...form.querySelectorAll("input")].find((node) => node.closest("label")?.innerText.trim() === "Task title");
+          const briefField = [...form.querySelectorAll("textarea")].find((node) => node.closest("label")?.innerText.trim() === "Task brief");
+          if (!titleField || !briefField) return null;
+          setReactValue(titleField, "Create a self-contained browser wilderness adventure", HTMLInputElement.prototype);
+          setReactValue(briefField, prompt, HTMLTextAreaElement.prototype);
+          return true;
+        }, [prompt]);
         assert.equal(plan, true, "the Coding planner fields can be filled");
         const planState = await evaluate(socket, "(() => { const form = document.querySelector('#chat-task-composer-fields'); const title = [...form.querySelectorAll('input')].find((node) => node.closest('label')?.innerText.trim() === 'Task title'); const brief = [...form.querySelectorAll('textarea')].find((node) => node.closest('label')?.innerText.trim() === 'Task brief'); const approval = [...form.querySelectorAll('input[type=checkbox]')].find((node) => node.closest('label')?.innerText.includes('Require approval')); return { title: title?.value, brief: brief?.value, scope: [...form.querySelectorAll('.task-scope-options input[type=checkbox]')].filter((node) => node.checked).map((node) => node.closest('label')?.innerText.trim()), environment: [...form.querySelectorAll('input[type=radio]')].find((node) => node.checked)?.value, requiresApproval: approval?.checked, saveDisabled: form.querySelector('button[type=submit]')?.disabled }; })()");
         assert.equal(planState?.title, "Create a self-contained browser wilderness adventure", `the UI contains the exact task title (${JSON.stringify(planState)})`);
@@ -217,15 +235,36 @@ async function run() {
       assert.equal(task.modelProvider, "Ollama");
       assert.equal(task.environment, "local");
       assert.equal(task.requiresApproval, true);
-      const openThread = await evaluate(socket, `(() => { const button = document.querySelector('.sidebar-project-thread[data-conversation-id=${JSON.stringify(task.conversationId)}]'); if (!button) return { found: false, text: document.body.innerText.slice(0, 6000) }; button.click(); return { found: true }; })()`);
+      const openThread = await evaluateFunction(socket, function (conversationId) {
+        const button = [...document.querySelectorAll(".sidebar-project-thread")]
+          .find((node) => node.dataset.conversationId === conversationId);
+        if (!button) return { found: false, text: document.body.innerText.slice(0, 6000) };
+        button.click();
+        return { found: true };
+      }, [task.conversationId]);
       assert.equal(openThread?.found, true, `the saved benchmark Coding thread is reachable in its project sidebar: ${JSON.stringify(openThread)}`);
       await delay(500);
-      const activeThread = await evaluate(socket, `Boolean(document.querySelector('.sidebar-project-thread[data-conversation-id=${JSON.stringify(task.conversationId)}].is-active'))`);
+      const activeThread = await evaluateFunction(socket, function (conversationId) {
+        return Boolean([...document.querySelectorAll(".sidebar-project-thread")]
+          .some((node) => node.dataset.conversationId === conversationId && node.classList.contains("is-active")));
+      }, [task.conversationId]);
       assert.equal(activeThread, true, "the exact saved task conversation is active before the right-side pane opens");
       const splitTab = mode === "start-task" || mode === "preview-ready" || mode === "preview-retention-check" ? "Preview" : "Activity";
       const openActivity = await evaluate(socket, "(() => { const button = [...document.querySelectorAll('button')].find((node) => node.getAttribute('aria-label') === 'Add to split'); if (!button) return { found: false, text: document.body.innerText.slice(0, 6000) }; button.click(); return { found: true }; })()");
       assert.equal(openActivity?.found, true, `the Coding workspace Add to split action is reachable: ${JSON.stringify(openActivity)}`);
-      const activityItem = await evaluate(socket, `(() => { const item = [...document.querySelectorAll('[role=menuitem],button')].find((node) => node.innerText.trim() === ${JSON.stringify(splitTab)} && node.getClientRects().length); if (!item) return { found: false, buttons: [...document.querySelectorAll('button,[role=menuitem]')].filter((node) => node.getClientRects().length).map((node) => node.innerText.trim()).slice(-30) }; item.click(); return { found: true }; })()`);
+      const activityItem = await evaluateFunction(socket, function (splitTab) {
+        const item = [...document.querySelectorAll("[role=menuitem],button")]
+          .find((node) => node.innerText.trim() === splitTab && node.getClientRects().length);
+        if (!item) return {
+          found: false,
+          buttons: [...document.querySelectorAll("button,[role=menuitem]")]
+            .filter((node) => node.getClientRects().length)
+            .map((node) => node.innerText.trim())
+            .slice(-30),
+        };
+        item.click();
+        return { found: true };
+      }, [splitTab]);
       assert.equal(activityItem?.found, true, `the task ${splitTab} pane is available from Add to split: ${JSON.stringify(activityItem)}`);
       if (splitTab === "Preview") {
         const previewUrl = await evaluate(socket, "window.skaiAgent.benchmark.previewUrl");
@@ -240,7 +279,10 @@ async function run() {
         assert.equal(previewState?.url, previewUrl, `the visible Skai preview loaded only the granted local page: ${JSON.stringify(previewState)}`);
         assert.equal(previewState?.loading, false, "the sandboxed webview finished loading before Coding starts");
         const gameProbeScript = "({ title: document.title, text: document.body.innerText, buttons: [...document.querySelectorAll('button')].map((node) => ({ text: node.innerText.trim(), disabled: node.disabled })), inputs: [...document.querySelectorAll('input,textarea,select')].map((node) => ({ tag: node.tagName, type: node.type, placeholder: node.placeholder, value: node.value })), canvases: [...document.querySelectorAll('canvas')].map((node) => ({ width: node.width, height: node.height })), scripts: document.scripts.length, interactiveElements: document.querySelectorAll('button,a,input,textarea,select,[tabindex],[onclick]').length, visibleBlocks: [...document.body.children].map((node) => ({ tag: node.tagName, text: node.innerText.trim(), width: Math.round(node.getBoundingClientRect().width), height: Math.round(node.getBoundingClientRect().height) })), localStorageKeys: Object.keys(localStorage) })";
-        const gameDom = await evaluate(socket, `document.querySelector('webview.skai-browser-guest')?.executeJavaScript(${JSON.stringify(gameProbeScript)}) ?? null`);
+        const gameDom = await evaluateFunction(socket, function (probeScript) {
+          const guest = document.querySelector("webview.skai-browser-guest");
+          return guest ? guest.executeJavaScript(probeScript) : null;
+        }, [gameProbeScript]);
         const guestMethods = await evaluate(socket, "(() => { const guest = document.querySelector('webview.skai-browser-guest'); return guest ? Object.getOwnPropertyNames(Object.getPrototypeOf(guest)).filter((name) => typeof guest[name] === 'function') : []; })()");
         let gameScreenshot = null;
         if (guestMethods.includes("capturePage")) {
@@ -296,7 +338,15 @@ async function run() {
         }
       }
       if ((mode === "start-task" || mode === "retry-task") && task.status === "failed") {
-        const retryButton = await evaluate(socket, `(() => { const item = [...document.querySelectorAll('.coding-task-item')].find((node) => node.innerText.includes(${JSON.stringify(task.title)})); const button = [...(item?.querySelectorAll('button') ?? [])].find((node) => node.innerText.trim() === 'Create new approval-gated plan'); if (!button) return { found: false, text: item?.innerText ?? '' }; const rect = button.getBoundingClientRect(); return { found: true, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, disabled: button.disabled }; })()`);
+        const retryButton = await evaluateFunction(socket, function (taskTitle) {
+          const item = [...document.querySelectorAll(".coding-task-item")]
+            .find((node) => node.innerText.includes(taskTitle));
+          const button = [...(item?.querySelectorAll("button") ?? [])]
+            .find((node) => node.innerText.trim() === "Create new approval-gated plan");
+          if (!button) return { found: false, text: item?.innerText ?? "" };
+          const rect = button.getBoundingClientRect();
+          return { found: true, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, disabled: button.disabled };
+        }, [task.title]);
         assert.equal(retryButton?.found, true, `the failed first run offers the normal approval-gated retry control: ${JSON.stringify(retryButton)}`);
         await cdp(socket, "Input.dispatchMouseEvent", { type: "mouseMoved", x: retryButton.x, y: retryButton.y });
         await cdp(socket, "Input.dispatchMouseEvent", { type: "mousePressed", x: retryButton.x, y: retryButton.y, button: "left", clickCount: 1 });
@@ -318,7 +368,10 @@ async function run() {
         task = retryPlan;
         const retryCardStarted = Date.now();
         while (Date.now() - retryCardStarted < 5_000) {
-          const visible = await evaluate(socket, `Boolean([...document.querySelectorAll('.coding-task-item')].some((node) => node.innerText.includes(${JSON.stringify(task.title)})))`);
+          const visible = await evaluateFunction(socket, function (taskTitle) {
+            return [...document.querySelectorAll(".coding-task-item")]
+              .some((node) => node.innerText.includes(taskTitle));
+          }, [task.title]);
           if (visible) break;
           await delay(150);
         }
@@ -326,7 +379,22 @@ async function run() {
       let queueAction = null;
       const replayRunId = mode === "start-task" ? crypto.randomUUID() : null;
       const clickTaskAction = async (buttonLabel, acceptableStatuses) => {
-        const action = await evaluate(socket, `(() => { const task = [...document.querySelectorAll('.coding-task-item')].find((node) => node.innerText.includes(${JSON.stringify(task.title)})); const button = [...(task?.querySelectorAll('button') ?? [])].find((node) => node.innerText.trim() === ${JSON.stringify(buttonLabel)}); if (!button) return { found: false, text: task?.innerText ?? '' }; const rect = button.getBoundingClientRect(); return { found: true, action: ${JSON.stringify(buttonLabel)}, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, disabled: button.disabled, target: document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.outerHTML.slice(0, 500) }; })()`);
+        const action = await evaluateFunction(socket, function (taskTitle, buttonLabel) {
+          const task = [...document.querySelectorAll(".coding-task-item")]
+            .find((node) => node.innerText.includes(taskTitle));
+          const button = [...(task?.querySelectorAll("button") ?? [])]
+            .find((node) => node.innerText.trim() === buttonLabel);
+          if (!button) return { found: false, text: task?.innerText ?? "" };
+          const rect = button.getBoundingClientRect();
+          return {
+            found: true,
+            action: buttonLabel,
+            x: rect.x + rect.width / 2,
+            y: rect.y + rect.height / 2,
+            disabled: button.disabled,
+            target: document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)?.outerHTML.slice(0, 500),
+          };
+        }, [task.title, buttonLabel]);
         assert.equal(action?.found, true, `the saved plan exposes its standard ${buttonLabel} control: ${JSON.stringify(action)}`);
         assert.equal(action.disabled, false, `${buttonLabel} is enabled before the user action`);
         await cdp(socket, "Input.dispatchMouseEvent", { type: "mouseMoved", x: action.x, y: action.y });
@@ -404,7 +472,9 @@ async function run() {
           await delay(2_000);
         }
         assert.ok(finalTask && ["completed", "failed", "blocked", "cancelled", "interrupted"].includes(finalTask.status), "the single Qwen run ended within the 20-minute cap");
-        const fileResponse = await evaluate(socket, `window.skaiAgent.request('project.files', { id: ${JSON.stringify(projectId)} })`);
+         const fileResponse = await evaluateFunction(socket, function (projectId) {
+           return window.skaiAgent.request("project.files", { id: projectId });
+         }, [projectId]);
         assert.equal(fileResponse?.ok, true, `the granted project files remain inspectable after the task: ${JSON.stringify(fileResponse)}`);
         executionSnapshot = { task: { id: finalTask.id, status: finalTask.status, model: finalTask.model, modelProvider: finalTask.modelProvider, projectId: finalTask.projectId, conversationId: finalTask.conversationId, changedFiles: finalTask.changedFiles, resultSummary: finalTask.resultSummary, activity: finalTask.activity }, files: fileResponse.result, elapsedMs: Date.now() - runStartedAt };
         fs.writeFileSync(path.join(evidence, "qwen-task-result.json"), JSON.stringify(executionSnapshot, null, 2));

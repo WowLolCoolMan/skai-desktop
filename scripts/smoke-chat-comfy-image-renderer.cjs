@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
+const { invokeFunctionFromRawCdp } = require("./lib/cdp-function-call.cjs");
 
 async function main() {
   const root = path.resolve(__dirname, '..');
@@ -21,11 +22,11 @@ async function main() {
     '7': { class_type: 'SaveImage', inputs: { filename_prefix: 'Skai', images: ['6', 0] } },
   });
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pXcAAAAASUVORK5CYII=';
-  fs.writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}#root{height:calc(100vh - 56px)}#root>.app-content-chat{height:100%}</style><div id="root"></div><script type="module">
+  fs.writeFileSync(html, `<!doctype html><meta charset="utf-8"><style>html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}#root{height:calc(100vh - 56px)}#root>.app-content-chat{height:100%}</style><div id="root"></div><script id="fixture-workflow" type="application/json">${workflow.replace(/</g, "\\u003c")}</script><script type="module">
     import React, {useState} from 'react'; import {createRoot} from 'react-dom/client'; import {flushSync} from 'react-dom';
     import '/src/design-system/tokens.css'; import '/src/styles.css'; import '/src/design-system/essential-text.css';
     import {ChatComposer} from '/src/features/chat/ChatComposer.tsx'; import {ChatMessageList} from '/src/features/chat/ChatMessageList.tsx'; import {useChatWorkspace} from '/src/features/chat/useChatWorkspace.ts'; import {chatRunActivityScopeKey} from '/src/features/chat/chatRunActivity.ts';
-    const root=createRoot(document.querySelector('#root')); const imageRuns=new Map(); let sequence=0; window.__calls=[]; window.__errors=[]; window.__status='success'; window.__sentDraft=''; window.__mode='ChatBot'; window.__tab='fixture-tab'; window.__downloads=[]; window.__imageProvider='comfyui'; window.__imageEndpoint='http://127.0.0.1:8188'; window.__imageWorkflow=${JSON.stringify(workflow)}; const blobStore=new Map(); const originalCreateObjectURL=URL.createObjectURL.bind(URL); URL.createObjectURL=blob=>{const url=originalCreateObjectURL(blob);blobStore.set(url,blob);return url;}; HTMLAnchorElement.prototype.click=function(){window.__downloads.push({url:this.href,fileName:this.download});};
+    const root=createRoot(document.querySelector('#root')); const imageRuns=new Map(); let sequence=0; window.__calls=[]; window.__errors=[]; window.__status='success'; window.__sentDraft=''; window.__mode='ChatBot'; window.__tab='fixture-tab'; window.__downloads=[]; window.__imageProvider='comfyui'; window.__imageEndpoint='http://127.0.0.1:8188'; window.__imageWorkflow=JSON.parse(document.querySelector("#fixture-workflow").textContent); const blobStore=new Map(); const originalCreateObjectURL=URL.createObjectURL.bind(URL); URL.createObjectURL=blob=>{const url=originalCreateObjectURL(blob);blobStore.set(url,blob);return url;}; HTMLAnchorElement.prototype.click=function(){window.__downloads.push({url:this.href,fileName:this.download});};
     window.skaiAgent={request:async(method,params={})=>method==='skills.list'?{ok:true,result:[]}:method==='runtime.health'?{ok:true,result:{}}:{ok:true,result:{}},onProgress:()=>()=>{}};
     const readSaved=()=>{try{return JSON.parse(localStorage.getItem('fixture.conversations')||'[]')}catch{return[]}};
     async function request(method,params={}){window.__calls.push({method,params}); if(method==='conversations.list')return{ok:true,result:readSaved()}; if(method==='chat.queue.list')return{ok:true,result:[]}; if(method==='conversation.save'){const id=params.id||'image-thread-'+crypto.randomUUID();const value={...params,id,updatedAt:new Date().toISOString(),pinned:false,archived:false,tags:[]};const saved=[value,...readSaved().filter(x=>x.id!==id)];localStorage.setItem('fixture.conversations',JSON.stringify(saved));return{ok:true,result:{id}};} if(method==='image.generate.start'){const id='image-fixture-'+(++sequence);imageRuns.set(id,{status:'running',polls:0,progress:['Queued on fixture ComfyUI']});if(window.__delayImageStart)await new Promise(resolve=>setTimeout(resolve,400));return{ok:true,result:{id,status:'running'}};} if(method==='image.generate.status'){const run=imageRuns.get(params.id);if(!run)return{ok:false,error:{message:'Unknown fixture run'}};run.polls++;if(window.__status==='cancel')return{ok:true,result:{status:'running',progress:['Loading fixture checkpoint','Sampling image']}};if(window.__status==='fail')return run.polls>1?{ok:true,result:{status:'failed',error:'Synthetic Comfy failure'}}:{ok:true,result:{status:'running',progress:['Loading fixture checkpoint']}};if(run.polls<4)return{ok:true,result:{status:'running',progress:['Loading fixture checkpoint','Sampling image']}};return{ok:true,result:{status:'completed',progress:['Saved PNG output'],images:[{url:'data:image/png;base64,${png}',fileName:'skai-fixture.png',mediaType:'image'}]}};} if(method==='image.generate.cancel'){const run=imageRuns.get(params.id);if(run)run.status='cancelled';return{ok:true,result:{id:params.id,status:'cancelled',cancelled:true}};} if(method==='chat.complete')return{ok:true,result:{content:'Ordinary local response'}}; if(method.startsWith('tasks.')||method.startsWith('project.'))return{ok:true,result:{id:'unexpected'}}; return{ok:true,result:{}};}
@@ -53,14 +54,26 @@ async function main() {
     let id=0;const pending=new Map();const runtimeErrors=[];socket.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==='Runtime.exceptionThrown')runtimeErrors.push(m.params.exceptionDetails?.exception?.description||m.params.exceptionDetails?.text);if(m.id&&pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);}};
     const cdp=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,resolve);socket.send(JSON.stringify({id:n,method,params}));setTimeout(()=>{if(pending.has(n)){pending.delete(n);reject(Error(`Timed out ${method}`));}},10000);});
     const evaluate=async expression=>{const x=await cdp('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(x.error)throw Error(x.error.message);if(x.result?.exceptionDetails)throw Error(x.result.exceptionDetails.exception?.description||x.result.exceptionDetails.text);const r=x.result?.result;if(r?.subtype==='error')throw Error(r.description);return r?.value;};
+    const evaluateFunction = (callback, args = []) => invokeFunctionFromRawCdp(cdp, callback, args);
     for(let i=0;i<100&&!await evaluate('Boolean(window.__ready&&window.__workspace?.conversationsLoaded)').catch(()=>false);i++)await new Promise(r=>setTimeout(r,100));
     if(!await evaluate('Boolean(window.__render&&window.__workspace?.conversationsLoaded)').catch(()=>false)) throw Error(`Renderer mount failed; runtime errors: ${JSON.stringify(runtimeErrors)}`);
     await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
     const submit = async (prompt, mode) => {
-      await evaluate(`window.__render(${JSON.stringify(mode)})`);
-      const textarea = await evaluate(`document.querySelector('textarea[aria-label="${mode==='Coding Agent'?'Message your coding agent':'Message your model'}"]')?.getAttribute('aria-label')`);
+      await evaluateFunction(function (mode) { window.__render(mode); }, [mode]);
+      const textarea = await evaluateFunction(function (modeLabel) {
+        return [...document.querySelectorAll("textarea")]
+          .find((node) => node.getAttribute("aria-label") === modeLabel)?.getAttribute("aria-label");
+      }, [mode === "Coding Agent" ? "Message your coding agent" : "Message your model"]);
       if(!textarea) throw Error(`Composer did not mount for ${mode}`);
-      await cdp('Runtime.evaluate',{expression:`(()=>{const t=document.querySelector('textarea[aria-label="${mode==='Coding Agent'?'Message your coding agent':'Message your model'}"]');const setter=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set;setter.call(t,${JSON.stringify(prompt)});t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));})()`});
+      await evaluateFunction(function (modeLabel, prompt) {
+        const target = [...document.querySelectorAll("textarea")]
+          .find((node) => node.getAttribute("aria-label") === modeLabel);
+        if (!target) throw new Error("The expected composer was not found.");
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+        setter.call(target, prompt);
+        target.dispatchEvent(new Event("input", { bubbles: true }));
+        target.dispatchEvent(new Event("change", { bubbles: true }));
+      }, [mode === "Coding Agent" ? "Message your coding agent" : "Message your model", prompt]);
       await evaluate(`document.querySelector('button[aria-label="Send message"]')?.click()`);
     };
     const waitFor = async expression => {for(let i=0;i<100;i++){const value=await evaluate(expression).catch(()=>false);if(value)return value;await new Promise(r=>setTimeout(r,50));}throw Error(`Timed out waiting for ${expression}; state=${JSON.stringify(await evaluate("(()=>({errors:window.__errors,calls:window.__calls.map(x=>x.method),body:document.body.innerText.slice(-1200),draft:document.querySelector('textarea')?.value,last:window.__lastSendOk,activities:window.__workspace?.runActivitiesByThread,conversation:window.__workspace?.conversationId,exceptions:"+JSON.stringify(runtimeErrors)+"}))()"))}`);};
@@ -88,7 +101,13 @@ async function main() {
     await waitFor("window.__lastSendOk===false");
     const unsafe=await evaluate("({calls:window.__calls.map(x=>x.method),error:window.__errors.at(-1)})");
     if(unsafe.calls.some(x=>x==='image.generate.start'||x==='chat.complete')||!unsafe.error?.includes('supported built-in'))throw Error(`Unsupported workflow was sent to ComfyUI or fell back: ${JSON.stringify(unsafe)}`);
-    await evaluate(`window.__calls=[];window.__errors=[];window.__imageWorkflow=${JSON.stringify(workflow)};window.__render('Coding Agent');window.__workspace.startNewChat('fixture-tab')`);
+    await evaluateFunction(function (workflow, mode) {
+      window.__calls = [];
+      window.__errors = [];
+      window.__imageWorkflow = workflow;
+      window.__render(mode);
+      window.__workspace.startNewChat("fixture-tab");
+    }, [workflow, "Coding Agent"]);
     await submit('Write code to generate an image of a fox','Coding Agent');
     await waitFor("window.__calls.some(x=>x.method==='tasks.plan')");
     if(await evaluate("window.__calls.some(x=>x.method==='image.generate.start')"))throw Error('Coding request was incorrectly routed to image generation.');
@@ -117,11 +136,19 @@ async function main() {
     await submit(retryPrompt,'Coding Agent');
     await waitFor("window.__lastSendOk===false && window.__errors.length>0");
     const failedBeforeRetry=await evaluate("window.__workspace.messages.filter(m=>m.role==='user').length");
-    await evaluate(`window.__calls=[];window.__status='success';window.__lastRetryPromise=window.__workspace.sendMessage(${JSON.stringify(retryPrompt)},[],false,false,false,[],true,'fixture-tab').then(ok=>{window.__retryOk=ok})`);
+    await evaluateFunction(function (prompt) {
+      window.__calls = [];
+      window.__status = "success";
+      window.__lastRetryPromise = window.__workspace.sendMessage(prompt, [], false, false, false, [], true, "fixture-tab")
+        .then((ok) => { window.__retryOk = ok; });
+    }, [retryPrompt]);
     await waitFor("window.__retryOk===true && Boolean(document.querySelector('.chat-artifact-card'))");
     const retried=await evaluate("(()=>({users:window.__workspace.messages.filter(m=>m.role==='user').length,artifacts:window.__workspace.messages.filter(m=>m.artifacts?.length).length,starts:window.__calls.filter(x=>x.method==='image.generate.start').length,cloud:window.__calls.some(x=>x.method==='chat.complete')}))()");
     if(failedBeforeRetry!==1||retried.users!==1||retried.artifacts!==1||retried.starts!==1||retried.cloud)throw Error(`Explicit image retry duplicated the turn or routed to chat: ${JSON.stringify({failedBeforeRetry,retried})}`);
-    await evaluate(`window.__render('ChatBot');window.__workspace.selectConversation(${JSON.stringify(threadId)})`);
+    await evaluateFunction(function (threadId) {
+      window.__render("ChatBot");
+      window.__workspace.selectConversation(threadId);
+    }, [threadId]);
     const beforeReload=await evaluate("Boolean(document.querySelector('.chat-artifact-card'))");
     if(!beforeReload)throw Error('Saved image artifact disappeared after switching to and reopening its Chat thread.');
     await cdp('Page.reload');

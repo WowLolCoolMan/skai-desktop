@@ -132,4 +132,4 @@ Use an inert project in the renderer at 1024×768 and 1440×900. Simulate an act
 a rejected send with the draft preserved. Open Editor from Add to split. Verify the message list
 has at least 130 CSS pixels of height and the composer stays on screen without horizontal page
 overflow. Scroll Thread work independently, focus Stop without activating it, then close Editor
-and verify the same draft. This fixture tests layout, not real task execution.
+and verify the same draft. With an already-loaded disposable file and a dirty synthetic Monaco buffer, close the last Editor both with X and via Editor options → Close editor, then reopen. Verify the file draft, separate chat draft, focused Add to split control, and logical message position. This fixture tests layout and in-memory editor state, not native typing, real file writes or task execution.
