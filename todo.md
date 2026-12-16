@@ -2,7 +2,7 @@
 
 <!-- work-gate: OPEN -->
 
-**Work gate: OPEN for SKAI-101 only.** Use an isolated checkout and a pinned Windows candidate. The documented evidence and isolation requirements still apply. Voice/Companion and app-wide UI remain held until separately opened. This is not authorization for release, branch cleanup, live microphone use, or work in real profiles. [Contributor and agent rules](AGENTS.md) apply.
+**Work gate: OPEN for isolated SKAI-101, SKAI-201, and SKAI-301 implementation and testing.** Use an isolated checkout and a pinned candidate. The documented evidence and isolation requirements still apply. The maintainer explicitly opened Companion/Voice and app-wide workflows for isolated work on 2026-12-16. Live device and release acceptance still require separate approval. This is not authorization for release, branch cleanup, live microphone use, or work in real profiles. [Contributor and agent rules](AGENTS.md) apply.
 
 Gate reopening record: 2026-12-14 | Maintainer-approved | https://github.com/WowLolCoolMan/skai-desktop/pull/38
 
@@ -14,8 +14,8 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 | DOC-02 | 0 | Reviewed; cleanup deferred | Repo maintainer | Reconcile tracked changes, long-lived branches/worktrees and open PRs against exact main; keep unique work and produce a reviewed branch disposition list. |
 | DOC-03 | 0 | Done | Repo maintainer | Docs-only PR accepted and docs check required by maintainer; approval and date recorded here before reopening feature work. |
 | SKAI-101 | 1 | Ready | Release and Chat/Coding QA | One pinned Windows build passes real local Chat, a tiny approved Coding edit, cancel/retry, and no writes outside the disposable project. |
-| SKAI-201 | 2 | Held | Unassigned | Same build passes user-start local two-way voice and optional genuine blocked-question popup, with scoped answer and no implicit approval. |
-| SKAI-301 | 3 | Held | Unassigned | Same build passes app-wide keyboard/compact layouts and maintainer walkthrough; visible issues logged against real routes. |
+| SKAI-201 | 2 | Open for isolated work | Companion and Voice QA | Same build passes user-start local two-way voice and optional genuine blocked-question popup, with scoped answer and no implicit approval. |
+| SKAI-301 | 3 | Open for isolated work | App-wide workflow QA | Same build passes app-wide keyboard/compact layouts and maintainer walkthrough; visible issues logged against real routes. |
 
 **Task record (for any new ID or proof update):** ID and user outcome; owner/state; baseline and allowed files; acceptance steps; date, exact command/exit and artifact identity; evidence grade; blockers/next action. An item is only Done when it meets the proof declared here. One task record, not competing checklists.
 
