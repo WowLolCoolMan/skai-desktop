@@ -1,6 +1,6 @@
 # Windows candidate acceptance
 
-Candidate evidence below refers to the documented artifact or test, not a release. SKAI-101 remains open. SKAI-201 and SKAI-301 require separate authorization.
+Candidate evidence below refers to the documented artifact or test, not a release. SKAI-101 remains open. On 2026-12-16 the maintainer opened SKAI-201 and SKAI-301 for isolated implementation and testing. Live-device and final release acceptance remain separate.
 
 | Area | Visual criterion | Workflow | Failure and recovery | Evidence |
 | --- | --- | --- | --- | --- |
@@ -11,7 +11,7 @@ Candidate evidence below refers to the documented artifact or test, not a releas
 | Projects and GitHub | Active project and permission errors visible | Open project and inspect repository list | 403 retains error and permits retry | FIXTURE only; authenticated live access untested. |
 | Settings and profile | Footer reachable at compact width | Open Settings from another route and save preference | Failed save retains previous setting | MOUNTED route evidence only; native persistence untested. |
 
-Release and Chat/Coding QA own pinned candidate acceptance. Other lanes remain held pending maintainer authorization. Personal launcher targeting and live providers remain unverified. CI cannot establish the installed target.
+Release and Chat/Coding QA own pinned candidate acceptance. Companion/Voice and app-wide workflow lanes can proceed in isolated fixtures; no installed-profile or live-device changes are approved. Personal launcher targeting and live providers remain unverified. CI cannot establish the installed target.
 
 ## Windows release gate
 
@@ -33,4 +33,4 @@ For the Skai Profiler, place Settings left of the avatar, identity and status in
 
 Verify Tab and Shift+Tab order, visible focus, Enter and Escape in Settings. Change a non-sensitive preference in a disposable profile, save, restart and verify the saved value. A failed save should retain the previous value and explain recovery. Check compact and wide layouts on the same pinned Windows build.
 
-SKAI-301 remains held. Its remaining work includes app-wide keyboard and compact layout coverage, reduced motion, and a maintainer walkthrough. The maintainer records review and explicitly authorizes SKAI-301 before implementation. Preserve the previous verified candidate for rollback. Record Windows acceptance and candidate hashes before proposing a switch.
+SKAI-301 is open for isolated work. Its remaining acceptance includes app-wide keyboard and compact layout coverage, reduced motion, and a maintainer walkthrough. Isolated work is not a substitute for that walkthrough. Preserve the previous verified candidate for rollback. Record Windows acceptance and candidate hashes before proposing a switch.

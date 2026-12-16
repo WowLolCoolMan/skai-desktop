@@ -62,7 +62,8 @@ function harness(options: { gateModel?: boolean; gateGreeting?: boolean; release
   let greetingPlays = 0;
   let capacityCall = 0;
   const capacity: CompanionCapacityProvider = {
-    async reserve({ modelId, signal }) {
+    async reserve({ route, modelId, signal }) {
+      assert.equal(route, "local-only");
       calls.push({ requestedModelId: modelId, signal });
       events.push(`reserve.request:${modelId}`);
       const result = options.capacityResults?.[capacityCall++];
@@ -289,6 +290,129 @@ async function releaseFailureBlocksNewCallsUntilExplicitRecovery() {
   assert.equal(h.releasesByModel.get("companion-4b"), 1);
 }
 
+async function lateReleaseFailureBlocksUntilExactLeaseIsReconciled(mode: "cancel" | "timeout") {
+  const late = new Deferred<CompanionCapacityResult>();
+  const heldRelease = new Deferred<void>();
+  let releases = 0;
+  const h = harness({ capacityResults: [late, { status: "unavailable", message: "No more capacity." }] });
+  const start = h.call.start("companion-4b");
+  await flush();
+  if (mode === "cancel") await h.call.cancel();
+  else h.clock.tick(1_000);
+  await start;
+  assert.equal(h.call.snapshot.state, mode === "cancel" ? "cancelled" : "failed");
+  assert.equal(h.calls[0].signal.aborted, true);
+  assert.equal(await h.call.retryRelease(), false, "an unsettled Host request is not a confirmed release");
+  await h.call.retry();
+  assert.equal(h.calls.length, 1, "no retry while the original request may still grant a lease");
+
+  late.resolve({ status: "reserved", reservation: {
+    reservationId: "late-lease",
+    modelId: "companion-4b",
+    prepare: async () => { assert.fail("a stale lease must never warm"); },
+    createGreeting: async () => { assert.fail("a stale lease must never greet"); },
+    release: () => {
+      releases += 1;
+      if (releases === 1) {
+        if (mode === "cancel") throw new Error("synchronous release fault");
+        return Promise.reject(new Error("asynchronous release fault"));
+      }
+      return heldRelease.promise;
+    },
+  } });
+  await flush();
+  assert.equal(h.call.snapshot.state, "release-failed");
+  assert.equal(h.call.snapshot.reservationId, null, "a late lease is not advertised as an active call");
+  assert.equal(h.call.snapshot.localOnly, true);
+  assert.equal(h.ringStarts, 0);
+  assert.equal(h.adapterFactoryCalls, 0);
+  assert.equal(h.micStarts, 0);
+  await h.call.start("");
+  await h.call.start("companion-2b");
+  assert.equal(h.call.snapshot.state, "release-failed");
+  assert.equal(h.calls.length, 1);
+
+  const retryOne = h.call.retryRelease();
+  const retryTwo = h.call.retryRelease();
+  await flush();
+  assert.equal(releases, 2, "concurrent retries share the same idempotent release");
+  await h.call.start("companion-2b");
+  assert.equal(h.calls.length, 1, "retry in flight does not grant another call");
+  heldRelease.resolve();
+  assert.deepEqual(await Promise.all([retryOne, retryTwo]), [true, true]);
+  assert.equal(h.call.snapshot.state, mode === "cancel" ? "cancelled" : "failed");
+  await h.call.start("companion-2b");
+  assert.equal(h.calls.length, 2, "a different explicit model is available after cleanup only");
+  assert.equal(h.adapterFactoryCalls, 0);
+}
+
+async function retryReleaseCannotReleaseActiveCallOrHideItWithEmptyModel() {
+  const h = harness({ gateModel: true });
+  await h.call.start("companion-4b");
+  await flush();
+  assert.equal(h.call.snapshot.state, "connecting");
+  await h.call.start("");
+  assert.equal(h.call.snapshot.state, "connecting", "an empty second request must not hide an active call");
+  assert.equal(await h.call.retryRelease(), false, "a repair request cannot release a healthy active lease");
+  assert.equal(h.releaseAttemptsByModel.get("companion-4b"), undefined);
+  await h.call.end();
+  assert.equal(h.releasesByModel.get("companion-4b"), 1);
+}
+
+async function cancellationCanRecoverOnlyFromConfirmedNoLease() {
+  const late = new Deferred<CompanionCapacityResult>();
+  const h = harness({ capacityResults: [late] });
+  const pending = h.call.start("companion-4b");
+  await flush();
+  await h.call.cancel();
+  await pending;
+  assert.equal(await h.call.retryRelease(), false);
+  late.resolve({ status: "unavailable", message: "Cancellation acknowledged, no lease acquired." });
+  await flush();
+  assert.equal(await h.call.retryRelease(), true);
+  assert.equal(h.call.snapshot.state, "cancelled");
+  await h.call.retry();
+  assert.equal(h.calls.length, 2);
+  await h.call.end();
+}
+
+async function lostHostReplyDoesNotMeanNoLease() {
+  const lost = new Deferred<CompanionCapacityResult>();
+  const h = harness({ capacityResults: [lost] });
+  const pending = h.call.start("companion-4b");
+  await flush();
+  await h.call.cancel();
+  lost.reject(new Error("Lost host reply; ownership not known"));
+  await pending;
+  await flush();
+  assert.equal(h.call.snapshot.state, "release-failed");
+  assert.equal(await h.call.retryRelease(), false);
+  await h.call.retry();
+  assert.equal(h.calls.length, 1);
+  assert.equal(h.adapterFactoryCalls, 0);
+}
+
+async function lateReservationAfterDisposeGetsExactReleaseWithoutStartingVoice() {
+  const late = new Deferred<CompanionCapacityResult>();
+  const h = harness({ capacityResults: [late] });
+  const pending = h.call.start("companion-4b");
+  await flush();
+  await h.call.dispose();
+  await pending;
+  let releases = 0;
+  late.resolve({ status: "reserved", reservation: {
+    reservationId: "disposed-lease", modelId: "companion-4b",
+    prepare: async () => { assert.fail("disposed session must not warm"); },
+    createGreeting: async () => { assert.fail("disposed session must not greet"); },
+    release: () => { releases += 1; },
+  } });
+  await flush();
+  assert.equal(releases, 1);
+  assert.equal(h.adapterFactoryCalls, 0);
+  await h.call.start("companion-2b");
+  assert.equal(h.calls.length, 1);
+}
+
 await capacityIsAcquiredBeforeRingAndGreetingBeforeMic();
 await pressureOffersOnlyExplicitlyConfiguredSmallerChoices();
 await retryAfterPressureKeepsRequestedModelAndRecoversWithoutAutoSwap();
@@ -296,4 +420,10 @@ await capacityTimeoutAndLateLeaseAreReleasedWithoutRinging();
 await cancellingReservationAndStaleVoiceCallbacksCannotPickUp();
 await unavailableCapacityRemainsFailClosed();
 await releaseFailureBlocksNewCallsUntilExplicitRecovery();
-console.log("Companion call session passed: reserve-before-ring, greeting/mic ordering, capacity pressure and explicit smaller choice, same-model retry, timeout/cancel with late lease cleanup, stale callback suppression, and hangup release");
+await lateReleaseFailureBlocksUntilExactLeaseIsReconciled("cancel");
+await lateReleaseFailureBlocksUntilExactLeaseIsReconciled("timeout");
+await retryReleaseCannotReleaseActiveCallOrHideItWithEmptyModel();
+await cancellationCanRecoverOnlyFromConfirmedNoLease();
+await lostHostReplyDoesNotMeanNoLease();
+await lateReservationAfterDisposeGetsExactReleaseWithoutStartingVoice();
+console.log("Companion call session passed: reserve-before-ring, greeting/mic ordering, capacity pressure and explicit smaller choice, same-model retry, timeout/cancel/dispose with late lease reconciliation, ambiguous ownership fencing, stale callback suppression, and hangup release");

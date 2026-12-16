@@ -36,6 +36,7 @@ export type SupportVoiceLocalAdapter = {
   /** Resolves only when the greeting can play without waiting for synthesis or decoding. */
   prepareGreeting(text: string, token: number, signal: AbortSignal): Promise<PreparedSupportVoiceGreeting>;
   /** Called only after the greeting playback completion gate opens. */
+  /** Resolves only once the capture and local speech input adapter are ready. */
   startMicrophone(token: number, signal: AbortSignal): void | Promise<void>;
   cancel(token: number): void;
   dispose(): void;
@@ -63,6 +64,7 @@ export function createSupportVoiceCallSession(options: {
   clock?: SupportVoiceCallClock;
   greeting?: string;
   timeoutMs?: number;
+  captureTimeoutMs?: number;
   callSoundsEnabled?: boolean;
   onEvent?: (event: SupportVoiceCallEvent) => void;
 }): SupportVoiceCallSession {
@@ -161,8 +163,10 @@ export function createSupportVoiceCallSession(options: {
       return;
     }
     if (event.type === "mic.start") {
+      if (!isCurrent(event.token)) return;
       try {
         await options.adapter.startMicrophone(event.token, abortController.signal);
+        if (isCurrent(event.token)) controller.captureReady(event.token);
       } catch (error) {
         failAdapter(event.token, error);
       }
@@ -172,6 +176,7 @@ export function createSupportVoiceCallSession(options: {
   const controller = createSupportVoiceCallController({
     clock: options.clock,
     timeoutMs: options.timeoutMs,
+    captureTimeoutMs: options.captureTimeoutMs,
     callSoundsEnabled: options.callSoundsEnabled,
     onEvent: event => {
       options.onEvent?.(event);
@@ -181,7 +186,7 @@ export function createSupportVoiceCallSession(options: {
 
   const start = () => {
     const active = controller.state === "connecting" || controller.state === "picked-up"
-      || controller.state === "greeting" || controller.state === "listening";
+      || controller.state === "greeting" || controller.state === "starting-capture" || controller.state === "listening";
     if (disposed || active) return controller.token;
     abortController = new AbortController();
     const signal = abortController.signal;

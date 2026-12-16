@@ -1,0 +1,66 @@
+.settings-page.settings-workspace .settings-window { grid-template-columns: clamp(166px, 20vw, 208px) minmax(0, 1fr); }
+.settings-workspace .settings-nav { padding: 12px; min-width: 0; }
+.settings-workspace .settings-search-wrap { margin: 0 0 10px; }
+.settings-workspace .settings-search-status { margin: 5px 0; }
+.settings-workspace .settings-search-jump { margin: 0 0 8px; width: 100%; }
+.settings-workspace .settings-category-list { gap: 2px; }
+.settings-workspace .settings-category-list button { min-height: 34px; padding: 4px 8px; min-width: 0; }
+.settings-workspace .settings-category-list button span { min-width: 0; overflow-wrap: anywhere; }
+.settings-workspace .settings-content-scroll { padding: 18px clamp(16px, 3vw, 40px) 20px; }
+.settings-workspace .settings-section-heading { margin: 0; padding-bottom: 12px; }
+.settings-workspace .settings-section-heading h1 { margin: 0 0 4px; font-size: clamp(1.25rem, 2.2vw, 1.7rem); }
+.settings-workspace .settings-section-heading p { max-inline-size: 62ch; }
+.settings-workspace .settings-nav .settings-workspace-toggle { display: none; }
+.settings-page.settings-workspace { container: skai-settings / inline-size; }
+@container skai-settings (max-width: 740px) {
+  .settings-overlay-panel .settings-workspace .settings-window, .settings-page.settings-workspace .settings-window { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .settings-workspace .settings-nav { display: block; padding: 8px 12px; max-height: none; border-inline-end: 0; border-block-end: 1px solid var(--skai-color-border); overflow: visible; }
+  .settings-workspace .settings-nav .settings-workspace-toggle {
+    display: flex; justify-content: space-between; min-width: 0; gap: 8px; padding: 5px 8px; min-height: 32px;
+    border: 1px solid var(--skai-color-border); color: var(--skai-color-text);
+  }
+  .settings-workspace-toggle small { color: var(--skai-color-text-muted); }
+  .settings-workspace [data-sections-open="false"] .settings-category-list { display: none; }
+  .settings-workspace .settings-category-list { grid-template-columns: repeat(auto-fit,minmax(min(100%, 126px),1fr)); max-height: min(25vh, 180px); overflow: auto; margin-top: 6px; }
+  .settings-workspace .settings-content-scroll { padding: 14px 12px 16px; }
+}
+
+/* Keep category titles separate from the first control, even after a search jump. */
+.settings-workspace .settings-content-scroll {
+  scroll-padding-block: 14px;
+}
+.settings-workspace .settings-content-scroll > .settings-section-heading {
+  margin-bottom: 16px;
+  padding-bottom: 0;
+  border: 0;
+}
+.settings-workspace .settings-content-scroll > .settings-section-heading h1 {
+  width: fit-content;
+  max-width: 100%;
+  line-height: 1.26;
+  font-weight: 650;
+  letter-spacing: -.025em;
+  border-radius: var(--skai-radius-xs);
+}
+.settings-workspace .settings-section-heading h1:focus-visible,
+.settings-workspace .settings-nav button:focus-visible {
+  outline: 2px solid var(--skai-color-accent);
+  outline-offset: 2px;
+}
+.settings-workspace .settings-category-list {
+  padding: 4px;
+  margin-inline: -4px;
+  scroll-padding-block: 4px;
+}
+.settings-workspace .settings-nav .settings-category-list button.is-active {
+  font-weight: 600;
+  box-shadow: none;
+}
+.settings-workspace .settings-nav .settings-workspace-toggle {
+  border-radius: var(--skai-radius-md);
+}
+.settings-workspace .settings-workspace-toggle small {
+  color: var(--skai-color-accent-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

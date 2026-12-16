@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { inventoryRouteKey } from "../../services/localRouteEvidence";
+import { isLocalEndpoint } from "../../services/localOnly";
 import type { AgentResponse } from "../../../shared/contracts";
 import type { Model } from "../../app/types";
 import { canonicalMarketplaceProvider, countActiveMarketplaceModelFilters, filterMarketplaceModels, isMarketplaceModelInstallRouteAvailable, marketplaceModelFilterOptions, type MarketplaceModel } from "./marketplaceModelFilters";
@@ -10,6 +12,9 @@ type MarketplacePreference = <T>(key: string, fallback: T) => T;
 
 type UseMarketplaceModelSearchOptions = {
   section: MarketplaceSection;
+  runtimeProvider: string;
+  runtimeEndpoint: string;
+  installedModels: Array<{ model: string; vision: string; capabilities: string[]; provider?: string; endpoint?: string | null }>;
   query: string;
   setSection: (section: MarketplaceSection) => void;
   setQuery: (query: string) => void;
@@ -22,7 +27,27 @@ type UseMarketplaceModelSearchOptions = {
   marketplacePreference: MarketplacePreference;
 };
 
-export function useMarketplaceModelSearch({ section, query, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference }: UseMarketplaceModelSearchOptions) {
+type InstallReceiptScope = { id?: string; source: string; repository: string };
+type InstallReceipt = Required<InstallReceiptScope> & {
+  status: "running" | "completed" | "failed" | "cancelled";
+  progress?: string[];
+  error?: string;
+};
+
+function scopedInstallReceipt(value: unknown, scope: InstallReceiptScope): InstallReceipt | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<InstallReceipt>;
+  if (typeof row.id !== "string" || !row.id.trim() || row.id.length > 64 ||
+      (scope.id && row.id !== scope.id) || row.source !== scope.source || row.repository !== scope.repository ||
+      !row.status || !["running", "completed", "failed", "cancelled"].includes(row.status)) return null;
+  return {
+    id: row.id, source: scope.source, repository: scope.repository, status: row.status,
+    progress: Array.isArray(row.progress) ? row.progress.filter((item) => typeof item === "string").slice(-1) : undefined,
+    error: typeof row.error === "string" ? row.error : undefined,
+  };
+}
+
+export function useMarketplaceModelSearch({ section, query, installedModels, runtimeProvider, runtimeEndpoint, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference }: UseMarketplaceModelSearchOptions) {
   const [models, setModels] = useState<MarketplaceModel[]>([]);
   const [modelLoading, setModelLoading] = useState(false);
   const modelSearchRequestRef = useRef(0);
@@ -43,11 +68,18 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
   const [contextFilter, setContextFilter] = useState(() => marketplacePreference("models.context", "Any context"));
   const [installing, setInstalling] = useState<string | null>(null);
   const [installStatus, setInstallStatus] = useState<string | null>(null);
+  const [installNeedsInventoryReview, setInstallNeedsInventoryReview] = useState(false);
+  const installInFlight = useRef(false);
   const [installOperationId, setInstallOperationId] = useState<string | null>(null);
   const [reviewModel, setReviewModel] = useState<MarketplaceModel | null>(null);
-  const [installedModels, setInstalledModels] = useState<Array<{ model: string; vision: string; capabilities: string[]; provider?: string; endpoint?: string | null }>>([]);
   const [airLlmReady, setAirLlmReady] = useState<boolean | null>(null);
-  const [activeRuntimeAvailable, setActiveRuntimeAvailable] = useState<boolean | null>(null);
+  const runtimeRouteKey = inventoryRouteKey(runtimeProvider, runtimeEndpoint);
+  const [activeRuntime, setActiveRuntime] = useState<{ route: string; available: boolean } | null>(null);
+  const activeRuntimeAvailable = activeRuntime?.route === runtimeRouteKey ? activeRuntime.available : null;
+  useLayoutEffect(() => {
+    setActiveRuntime(null);
+    setReviewModel(null);
+  }, [runtimeRouteKey]);
   const [localCapacity, setLocalCapacity] = useState<LocalCapacity | null>(null);
 
   useEffect(() => {
@@ -70,14 +102,15 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
   useEffect(() => {
     if (section !== "Models") return;
     let active = true;
-    setActiveRuntimeAvailable(null);
-    const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
-    const runtime = localStorage.getItem("skai.provider") ?? "Ollama";
-    void request("models.runtime.status", { endpoint, provider: runtime }).then((response) => {
-      if (active) setActiveRuntimeAvailable(Boolean(response.ok && (response.result as { available?: boolean })?.available));
-    }).catch(() => { if (active) setActiveRuntimeAvailable(false); });
+    const publish = (available: boolean) => { if (active) setActiveRuntime({ route: runtimeRouteKey, available }); };
+    if (!isLocalEndpoint(runtimeEndpoint)) { publish(false); return; }
+    void request("models.runtime.status", { endpoint: runtimeEndpoint, provider: runtimeProvider }).then((response) => {
+      const evidence = response.ok ? response.result as { provider?: string; available?: boolean; status?: string } : null;
+      publish(Boolean(evidence?.available && (evidence.status === undefined || evidence.status === "ready") &&
+        (evidence.provider === undefined || evidence.provider.toLowerCase() === runtimeProvider.toLowerCase())));
+    }).catch(() => publish(false));
     return () => { active = false; };
-  }, [request, section]);
+  }, [request, section, runtimeProvider, runtimeEndpoint, runtimeRouteKey]);
 
   useEffect(() => {
     if (section !== "Models") return;
@@ -119,7 +152,7 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
     availableGpuBytes: localCapacity?.gpu?.availableBytes,
   }), [appFilter, contextFilter, libraryFilter, localCapacity?.gpu?.availableBytes, localCapacity?.ramAvailableBytes, provider, size, taskFilter, uncensored, visibleModels]);
   const activeModelFilterCount = countActiveMarketplaceModelFilters({ provider, size, task: taskFilter, library: libraryFilter, app: appFilter, context: contextFilter, uncensored });
-  const activeLocalRuntime = localStorage.getItem("skai.provider") ?? "Ollama";
+  const activeLocalRuntime = runtimeProvider;
   const providerOptions = useMemo(() => ["All providers", "Hugging Face", "ModelScope", ...(activeRuntimeAvailable && activeLocalRuntime === "Ollama" ? ["Ollama"] : []), ...(airLlmReady ? ["AirLLM"] : [])], [activeLocalRuntime, activeRuntimeAvailable, airLlmReady]);
   useEffect(() => {
     if (activeRuntimeAvailable === null || airLlmReady === null) return;
@@ -181,45 +214,66 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
   }
 
   async function installModel(model: MarketplaceModel) {
-    const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
+    if (installInFlight.current || !installRouteAvailable(model) || !isLocalEndpoint(runtimeEndpoint)) return;
+    const endpoint = runtimeEndpoint;
     const source = normalizeSource(model.source);
+    const scope = { source, repository: model.repository };
+    installInFlight.current = true;
     setInstalling(model.id);
-    setInstallStatus("Starting verified local download…");
-    const started = await request("marketplace.models.install.start", { source, repository: model.repository, name: model.name, endpoint, downloads: model.downloads, uncensored: model.uncensored, files: model.files });
-    if (!started.ok) {
-      setInstallStatus(started.error?.message ?? "The download could not start.");
-      setInstalling(null);
-      return;
-    }
-    const operationId = (started.result as { id?: string }).id;
-    if (!operationId) {
-      setInstallStatus("The host did not return a download operation.");
-      setInstalling(null);
-      return;
-    }
-    setInstallOperationId(operationId);
-    for (let attempt = 0; attempt < 600; attempt += 1) {
-      await new Promise((resolve) => window.setTimeout(resolve, 750));
-      const status = await request("marketplace.models.install.status", { id: operationId });
-      if (!status.ok) {
-        setInstallStatus(status.error?.message ?? "Download status was unavailable.");
-        break;
+    setInstallNeedsInventoryReview(false);
+    setInstallStatus("Starting local model download.");
+    try {
+      const started = await request("marketplace.models.install.start", { ...scope, name: model.name, endpoint, downloads: model.downloads, uncensored: model.uncensored, files: model.files });
+      if (!started.ok) {
+        setInstallStatus(started.error?.message ?? "The download could not start.");
+        return;
       }
-      const result = status.result as { status: string; progress?: string[]; error?: string };
-      setInstallStatus(result.progress?.at(-1) ?? result.status);
-      if (result.status === "completed" || result.status === "failed" || result.status === "cancelled") {
-        if (result.status === "completed") {
-          setInstallStatus("Install complete. Added to Installed.");
-          setSection("Installed");
-          setQuery("");
-          onSectionChange?.("Installed");
-        } else if (result.error) setInstallStatus(result.error);
-        else if (result.status === "cancelled") setInstallStatus("Download cancelled.");
-        break;
+      const operation = scopedInstallReceipt(started.result, scope);
+      if (!operation) {
+        setInstallStatus("The runtime download response did not match the requested model. Installation is not verified.");
+        return;
       }
+      setInstallOperationId(operation.id);
+      for (let attempt = 0; attempt < 600; attempt += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 750));
+        const response = await request("marketplace.models.install.status", { id: operation.id });
+        if (!response.ok) {
+          setInstallStatus(response.error?.message ?? "Download status was unavailable.");
+          return;
+        }
+        const receipt = scopedInstallReceipt(response.result, { ...scope, id: operation.id });
+        if (!receipt) {
+          setInstallStatus("Download status did not match this operation. Installation is not verified.");
+          return;
+        }
+        if (receipt.status === "completed") {
+          // The current Host reports a terminal download, not a receipt
+          // for an installed digest/variant at the original endpoint.
+          setInstallStatus("The runtime reported the download complete. The exact installed model is not verified.");
+          setInstallNeedsInventoryReview(true);
+          return;
+        }
+        if (receipt.status === "failed" || receipt.status === "cancelled") {
+          setInstallStatus(receipt.error ?? (receipt.status === "failed" ? "The runtime reported a failed download." : "Download cancelled."));
+          return;
+        }
+        setInstallStatus(receipt.progress?.at(-1) ?? "Downloading model.");
+      }
+      setInstallStatus("Skai stopped checking the download. It may still be running.");
+    } catch {
+      setInstallStatus("Skai could not check the download. Installation is not verified.");
+    } finally {
+      installInFlight.current = false;
+      setInstalling(null);
+      setInstallOperationId(null);
     }
-    setInstalling(null);
-    setInstallOperationId(null);
+  }
+
+  function reviewInstalledModels() {
+    if (!installNeedsInventoryReview) return;
+    setSection("Installed");
+    setQuery("");
+    onSectionChange?.("Installed");
   }
 
   async function cancelModelInstall() {
@@ -229,7 +283,7 @@ export function useMarketplaceModelSearch({ section, query, setSection, setQuery
     if (!response.ok) setInstallStatus(response.error?.message ?? "The download could not be stopped.");
   }
 
-  return { models, modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, reviewModel, setReviewModel, installedModels, setInstalledModels, airLlmReady, activeRuntimeAvailable, localCapacity, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall };
+  return { models, modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, installNeedsInventoryReview, reviewInstalledModels, reviewModel, setReviewModel, installedModels, airLlmReady, activeRuntimeAvailable, localCapacity, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall };
 }
 
 export type MarketplaceModelSearchState = ReturnType<typeof useMarketplaceModelSearch>;

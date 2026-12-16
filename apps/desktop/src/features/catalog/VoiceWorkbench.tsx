@@ -1,3 +1,6 @@
+import type { Model, Route } from "../../app/types";
+import { WorkbenchKokoroSample } from "./WorkbenchKokoroSample";
+import { VoiceSetupGuide } from "./VoiceSetupGuide";
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, StatusBadge } from "../../components/ui/Primitives";
 import { NavIcon } from "../../components/ui/NavIcon";
@@ -139,7 +142,7 @@ function saveWorkbenchProfiles(profiles: WorkbenchVoiceProfile[]) {
   localStorage.setItem(WORKBENCH_PROFILES_KEY, JSON.stringify(profiles.slice(0, 24)));
 }
 
-export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
+export function VoiceWorkbench({ onBack, onNavigate, models, returnLabel = "Back to Marketplace" }: { returnLabel?: string; onBack: () => void; onNavigate: (route: Route) => void; models: Model[] }) {
   const [settings, setSettings] = useState(selectedVoiceSettings);
   const [workbenchProfiles, setWorkbenchProfiles] = useState<WorkbenchVoiceProfile[]>(loadWorkbenchProfiles);
   const [activeWorkbenchId, setActiveWorkbenchId] = useState(() => loadWorkbenchProfiles()[0]?.id ?? "");
@@ -151,14 +154,14 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
   const [renamingClipKey, setRenamingClipKey] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [voicePreflight, setVoicePreflight] = useState<VoicePreflightCheck[]>([
-    { label: "Microphone", status: "idle", detail: "Not checked; the test asks only when you start it." },
+    { label: "Microphone", status: "idle", detail: "Not checked. Preflight does not open the microphone." },
     { label: "Speaker output", status: "idle", detail: "Not checked." },
     { label: "Selected runtime", status: "idle", detail: "Not checked." },
     { label: "Agent Host voice", status: "idle", detail: "Not checked." },
     { label: "Native fallback", status: "idle", detail: "Not checked." },
   ]);
   const [voicePreflightRunning, setVoicePreflightRunning] = useState(false);
-  const [voiceQualityTest, setVoiceQualityTest] = useState<{ status: "idle" | "running" | "pass" | "warn" | "fail"; detail: string }>({ status: "idle", detail: "Not run." });
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const previewUrls = useRef(new Set<string>());
   const makePreviewable = (clip: StoredVoiceClip): PreviewableVoiceClip => {
     const blob = clip.blob.type.startsWith("audio/")
@@ -174,7 +177,16 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
     const refresh = async () => { await refreshInstalledVoiceModels(); if (active) setSettings(selectedVoiceSettings()); };
     void refresh();
     window.addEventListener("skai:voice-models-updated", refresh);
-    return () => { active = false; window.removeEventListener("skai:voice-models-updated", refresh); };
+    const syncSettings = () => setSettings(selectedVoiceSettings());
+    const syncStorage = (event: StorageEvent) => { if (event.key?.startsWith("skai.voice.")) syncSettings(); };
+    window.addEventListener("skai:voice-settings-updated", syncSettings);
+    window.addEventListener("storage", syncStorage);
+    return () => {
+      active = false;
+      window.removeEventListener("skai:voice-models-updated", refresh);
+      window.removeEventListener("skai:voice-settings-updated", syncSettings);
+      window.removeEventListener("storage", syncStorage);
+    };
   }, []);
   const activeWorkbench = workbenchProfiles.find((item) => item.id === activeWorkbenchId) ?? null;
   const visibleClips = storedClips.filter((clip) => clip.name.toLocaleLowerCase().includes(clipQuery.trim().toLocaleLowerCase()));
@@ -332,46 +344,34 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
     ];
     setVoicePreflight(checks);
     try {
-      if (!navigator.mediaDevices?.getUserMedia) checks[0] = { label: "Microphone", status: "fail", detail: "This window does not expose microphone capture." };
-      else {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          stream.getTracks().forEach((track) => track.stop());
-          checks[0] = { label: "Microphone", status: "pass", detail: "Microphone permission and capture are available." };
-        } catch (error) {
-          checks[0] = { label: "Microphone", status: "fail", detail: error instanceof Error ? error.message : "Microphone permission was not granted." };
-        }
+      try {
+        const permission = await navigator.permissions?.query({ name: "microphone" as PermissionName });
+        checks[0] = permission?.state === "denied"
+          ? { label: "Microphone", status: "fail", detail: "Permission denied. No capture requested." }
+          : { label: "Microphone", status: "warn", detail: permission?.state === "granted"
+            ? "Permission granted, device untested. Use the separate microphone check in Voice Setup."
+            : "Permission or device not verified. No capture requested." };
+      } catch {
+        checks[0] = { label: "Microphone", status: "warn", detail: "Permission status unavailable. No capture requested." };
       }
-      checks[1] = typeof window.speechSynthesis === "object" ? { label: "Speaker output", status: "pass", detail: "Browser speech output is available for playback." } : { label: "Speaker output", status: "fail", detail: "Browser speech output is unavailable." };
-      checks[2] = activeRuntime ? { label: "Selected runtime", status: "pass", detail: `${activeRuntime.name} is installed and selected.` } : { label: "Selected runtime", status: "warn", detail: "No local voice runtime is installed; native fallback may still work." };
+      checks[1] = typeof Audio === "function"
+        ? { label: "Speaker output", status: "warn", detail: "Playback support is present. The speaker has not been tested." }
+        : { label: "Speaker output", status: "fail", detail: "Audio playback is unavailable in this window." };
+      checks[2] = activeRuntime
+        ? { label: "Selected runtime", status: "warn", detail: `${activeRuntime.name} is listed. Synthesis has not been verified.` }
+        : { label: "Selected runtime", status: "warn", detail: "No selected runtime was found in the local inventory." };
       try {
         const response = await request("voice.status");
-        checks[3] = response.ok ? { label: "Agent Host voice", status: "pass", detail: "Agent Host returned a local voice status." } : { label: "Agent Host voice", status: "fail", detail: response.error?.message ?? "Agent Host voice status failed." };
-      } catch (error) {
-        checks[3] = { label: "Agent Host voice", status: "fail", detail: error instanceof Error ? error.message : "Agent Host voice status failed." };
+        checks[3] = response.ok
+          ? { label: "Agent Host voice", status: "pass", detail: "Host status returned. Speech, device and call paths are untested." }
+          : { label: "Agent Host voice", status: "fail", detail: response.error?.message ?? "Agent Host voice status failed." };
+      } catch {
+        checks[3] = { label: "Agent Host voice", status: "fail", detail: "Agent Host voice status failed." };
       }
-      checks[4] = typeof window.speechSynthesis === "object" ? { label: "Native fallback", status: "pass", detail: "Native speech fallback is ready if the local runtime is unavailable." } : { label: "Native fallback", status: "fail", detail: "No native fallback is available in this window." };
+      checks[4] = { label: "Native fallback", status: "warn", detail: "Not tested. The exact Kokoro check never tries a fallback." };
       setVoicePreflight([...checks]);
     } finally {
       setVoicePreflightRunning(false);
-    }
-  };
-  const runVoiceQualityTest = async () => {
-    if (voiceQualityTest.status === "running") return;
-    if (!activeRuntime || settings.source !== "local") {
-      setVoiceQualityTest({ status: "warn", detail: settings.source !== "local" ? "Switch Voice source to Local before running this test." : "Install a local voice runtime before running this test." });
-      return;
-    }
-    setVoiceQualityTest({ status: "running", detail: "Starting a short local sample…" });
-    const startedAt = performance.now();
-    try {
-      const played = await speakNativeResponse("Skai local voice quality sample.", true);
-      const latencyMs = Math.round(performance.now() - startedAt);
-      if (!played) throw new Error("The selected local runtime did not start playback.");
-      setVoiceQualityTest({ status: "pass", detail: `Playback started locally in ${latencyMs} ms. Stop it any time.` });
-      window.setTimeout(() => stopNativeSpeech(), 2600);
-    } catch (error) {
-      setVoiceQualityTest({ status: "fail", detail: error instanceof Error ? error.message : "The local voice sample could not start." });
     }
   };
   return (
@@ -379,7 +379,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
       <header className="voice-workbench-header">
         <Button variant="ghost" onClick={onBack}>
           <NavIcon name="chevron-left" />
-          Back to Marketplace
+          {returnLabel}
         </Button>
         <div>
           <p className="eyebrow">MARKETPLACE · VOICE</p>
@@ -387,8 +387,12 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
           <p>Shape Skai’s local voice without leaving the catalog.</p>
         </div>
       </header>
+      <VoiceSetupGuide models={models} onNavigate={onNavigate} />
       {rightsNoticeOpen && <Card className="voice-workbench-notice"><p className="section-kicker">ONE-TIME NOTICE</p><h3>Use voice clips responsibly</h3><p>Only create an identifiable voice profile when you have the person’s permission or the rights to use the recordings. Skai keeps profile metadata local and does not treat a voice profile as proof of identity.</p><Button variant="primary" type="button" onClick={acknowledgeRightsNotice}>I understand</Button></Card>}
-      <Card className="voice-preflight-card"><div className="voice-preflight-heading"><div><p className="section-kicker">VOICE PREFLIGHT</p><h3>Check the voice path before starting a live session</h3><p className="marketplace-muted">This is an explicit local check. Microphone access is requested only after you press the button; no audio is recorded or uploaded.</p></div><Button variant="secondary" type="button" disabled={voicePreflightRunning} aria-busy={voicePreflightRunning} onClick={() => void runVoicePreflight()}>{voicePreflightRunning ? "Checking…" : "Run voice preflight"}</Button></div><div className="voice-preflight-grid">{voicePreflight.map((check) => <div className="voice-preflight-row" key={check.label}><span><strong>{check.label}</strong><small>{check.detail}</small></span><StatusBadge tone={check.status === "pass" ? "success" : check.status === "fail" ? "danger" : check.status === "warn" ? "warning" : "neutral"}>{check.status === "pass" ? "Ready" : check.status === "fail" ? "Blocked" : check.status === "warn" ? "Fallback" : check.status === "checking" ? "Checking" : "Not checked"}</StatusBadge></div>)}</div><div className="voice-quality-test"><div><strong>Local quality sample</strong><small>Measures startup time and plays one short phrase through the selected local runtime.</small></div><Button variant="ghost" type="button" disabled={voiceQualityTest.status === "running"} onClick={() => void runVoiceQualityTest()}>{voiceQualityTest.status === "running" ? "Testing…" : "Run quality sample"}</Button>{voiceQualityTest.status !== "idle" && <span role="status"><StatusBadge tone={voiceQualityTest.status === "pass" ? "success" : voiceQualityTest.status === "fail" ? "danger" : voiceQualityTest.status === "warn" ? "warning" : "neutral"}>{voiceQualityTest.status === "pass" ? "Passed" : voiceQualityTest.status === "fail" ? "Failed" : voiceQualityTest.status === "warn" ? "Needs setup" : "Testing"}</StatusBadge>{voiceQualityTest.detail}</span>}</div></Card>
+      <details onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}><summary>Advanced diagnostics</summary>
+      <Card className="voice-preflight-card"><div className="voice-preflight-heading"><div><p className="section-kicker">VOICE PREFLIGHT</p><h3>Check voice setup evidence</h3><p className="marketplace-muted">Inspect local status without opening a microphone or playing audio. These checks cannot enable live calling.</p></div><Button variant="secondary" type="button" disabled={voicePreflightRunning} aria-busy={voicePreflightRunning} onClick={() => void runVoicePreflight()}>{voicePreflightRunning ? "Checking…" : "Run voice preflight"}</Button></div><div className="voice-preflight-grid">{voicePreflight.map((check) => <div className="voice-preflight-row" key={check.label}><span><strong>{check.label}</strong><small>{check.detail}</small></span><StatusBadge tone={check.status === "pass" ? "success" : check.status === "fail" ? "danger" : check.status === "warn" ? "warning" : "neutral"}>{check.status === "pass" ? "Responded" : check.status === "fail" ? "Blocked" : check.status === "warn" ? "Not tested" : check.status === "checking" ? "Checking" : "Not checked"}</StatusBadge></div>)}</div><WorkbenchKokoroSample visible={diagnosticsOpen}
+        enabled={settings.source === "local" && !settings.lowResourceMode && activeRuntimeId === "kokoro-82m-onnx" && localStorage.getItem("skai.voice.primaryModel") === "kokoro-82m-onnx"} /></Card>
+      </details>
       <div className="voice-workbench-grid">
         <Card>
           <p className="section-kicker">VOICE PROFILES</p>
@@ -422,7 +426,7 @@ export function VoiceWorkbench({ onBack }: { onBack: () => void }) {
               variant="primary"
               onClick={() =>
                 void speakNativeResponse(
-                  "Skai voice preview. Your Voice Workbench settings are working.",
+                  "Skai voice preview.",
                   true,
                 )
               }

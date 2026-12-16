@@ -19,6 +19,8 @@ public sealed class JsonSettingsStore
             "SkaiDesktop", "AI", "settings.json");
     }
 
+    public BenchmarkHistoryStore BenchmarkHistory() => new(_path);
+
     public AppSettings Load()
     {
         try

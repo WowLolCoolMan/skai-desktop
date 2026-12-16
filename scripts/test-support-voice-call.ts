@@ -50,9 +50,12 @@ function coldStart() {
   assert.equal(controller.state, "greeting");
   assert.equal(controller.canCapture, false);
   controller.greetingEnded(token);
+  assert.equal(controller.state, "starting-capture");
+  assert.equal(controller.canCapture, false);
+  controller.captureReady(token);
   assert.equal(controller.state, "listening");
   assert.equal(controller.canCapture, true);
-  assert.equal(events.at(-1)?.type, "mic.start");
+  assert.equal(events.at(-2)?.type, "mic.start");
   assert.equal(clock.size, 0);
 }
 

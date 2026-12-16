@@ -1,11 +1,13 @@
+import type { Model } from "../../app/types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentResponse, DesktopConversation, DesktopPersona, DesktopPersonaSource } from "../../../shared/contracts";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
-import { navigatePersonaWorkshop, personaWorkshopLocation, type PersonaWorkshopPage as WorkshopPage } from "../../app/navigation";
+import { navigate, navigatePersonaWorkshop, personaWorkshopLocation, type PersonaWorkshopPage as WorkshopPage } from "../../app/navigation";
 import { voiceProfiles, speakNativeResponse, waitForLocalSpeechToFinish, selectedVoiceSettings } from "../../services/nativeTts";
 import { isLocalEndpoint } from "../../services/localOnly";
 import { PersonasPage } from "./PersonasPage";
-import { SupportVoiceCallSurface } from "./SupportVoiceCallSurface";
+import { SupportWorkbench } from "./SupportWorkbench";
+import { SUPPORT_ENABLED_KEY, SUPPORT_SHORTCUT_KEY } from "./supportVisibility";
 import { SupportReflectionTimeline, type SupportReflectionMemoryStatus } from "./SupportReflectionTimeline";
 import type { SupportReflection } from "../../../../../supportReflectionModel";
 import supportOfflineSources from "../../../../../supportOfflineSources.json";
@@ -17,7 +19,6 @@ type GroupResult = { turns?: Array<{ personaId: string; personaName: string; con
 const DEFAULT_OLLAMA_ENDPOINT = "http://127.0.0.1:11434/v1";
 const PERSONA_LIBRARY_SELECTION_KEY = "skai.persona.librarySelection";
 const LOCAL_SUPPORT_PERSONA_ID = "skai-local-support";
-const LOCAL_SUPPORT_DISCLOSURE_KEY = "skai.localSupportPersona.disclosure.v1";
 const supportDirectSources = supportOfflineSources.filter((source) => source.url);
 
 function SupportCitations({ ids }: { ids: string[] }) {
@@ -41,7 +42,7 @@ function isModelConnectionFailure(response: AgentResponse) {
   return !response.ok && /ECONNREFUSED|actively refused|connection refused|failed to fetch|fetch failed/i.test(response.error?.message ?? "");
 }
 
-export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model, provider }: { personas: DesktopPersona[]; endpoint: string; model: string; provider: string }) {
+export function PersonaWorkshopPage({ personas: initialPersonas, models = [], endpoint, model, provider }: { personas: DesktopPersona[]; models?: Model[]; endpoint: string; model: string; provider: string }) {
   const [personas, setPersonas] = useState(initialPersonas);
   const [personasLoading, setPersonasLoading] = useState(true);
   const [duplicatingPersonaId, setDuplicatingPersonaId] = useState<string | null>(null);
@@ -79,25 +80,34 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
   const [sandboxReply, setSandboxReply] = useState("");
   const [sandboxBusy, setSandboxBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
-  const [supportStatus, setSupportStatus] = useState<"unknown" | "installed" | "not-installed">("unknown");
+  const [supportStatus, setSupportStatus] = useState<"checking" | "unknown" | "installed" | "not-installed">("checking");
   const [supportBusy, setSupportBusy] = useState(false);
-  const [supportDisclosureVisible, setSupportDisclosureVisible] = useState(false);
+  const [supportEnabled, setSupportEnabled] = useState(() => { try { return localStorage.getItem(SUPPORT_ENABLED_KEY) === "1"; } catch { return false; } });
   const personasRequestRef = useRef(0);
   const threadsRequestRef = useRef(0);
   const supportDraftRevision = useRef(0);
   const supportRemovalEpoch = useRef(0);
   const request = useCallback((method: string, params?: Record<string, unknown>): Promise<AgentResponse> => window.skaiAgent?.request(method, params) ?? Promise.resolve({ v: 1, id: `persona-${method}`, ok: false, error: { code: "BRIDGE_UNAVAILABLE", message: "The Electron agent bridge is unavailable." } }), []);
   const supportPersona = personas.find((item) => item.id === LOCAL_SUPPORT_PERSONA_ID) ?? null;
-  const groupPersonas = personas.filter((item) => item.id !== LOCAL_SUPPORT_PERSONA_ID);
-  const supportIsLocalReady = Boolean(model.trim()) && isLocalEndpoint(endpoint) && isLocalSupportProvider(provider);
+  const supportAvailable = Boolean(supportPersona) && supportStatus === "installed";
+  const groupPersonas = useMemo(() => personas.filter((item) => item.id !== LOCAL_SUPPORT_PERSONA_ID), [personas]);
+  const inSupport = location.page === "support";
+  // The default model name can exist before any local models are installed.
+  // Require discovery evidence from this exact provider and address.
+  const supportIsLocalReady = Boolean(model.trim()) && isLocalEndpoint(endpoint) && isLocalSupportProvider(provider)
+    && models.some((item) => item.model === model && item.provider?.trim().toLowerCase() === provider.trim().toLowerCase()
+      && item.endpoint?.trim().replace(/\/$/, "") === endpoint.trim().replace(/\/$/, ""));
   const refreshSupportStatus = useCallback(async () => {
-    const response = await request("support.persona.status");
-    if (!response.ok) {
+    setSupportStatus("checking");
+    try {
+      const response = await request("support.persona.status");
+      const result = response.result as { installed?: unknown; localOnly?: unknown } | null;
+      setSupportStatus(response.ok && result?.localOnly === true && typeof result.installed === "boolean"
+        ? result.installed ? "installed" : "not-installed"
+        : "unknown");
+    } catch {
       setSupportStatus("unknown");
-      return;
     }
-    const result = response.result as { installed?: boolean };
-    setSupportStatus(result.installed ? "installed" : "not-installed");
   }, [request]);
   const refreshPersonas = useCallback(async () => {
     const requestId = ++personasRequestRef.current;
@@ -115,21 +125,24 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
     }
   }, [request]);
   const persona = personas.find((item) => item.id === location.personaId) ?? null;
-  const libraryPersona = personas.find((item) => item.id === selectedLibraryPersonaId) ?? personas[0] ?? null;
+  const libraryPersona = groupPersonas.find((item) => item.id === selectedLibraryPersonaId) ?? groupPersonas[0] ?? null;
   useEffect(() => {
-    if (personas.length === 0) return;
+    if (groupPersonas.length === 0) return;
     const routePersona = location.page === "library" ? location.personaId : null;
-    const candidate = (routePersona && personas.some((item) => item.id === routePersona) ? routePersona : null)
-      ?? (selectedLibraryPersonaId && personas.some((item) => item.id === selectedLibraryPersonaId) ? selectedLibraryPersonaId : null)
-      ?? personas[0].id;
+    const candidate = (routePersona && groupPersonas.some((item) => item.id === routePersona) ? routePersona : null)
+      ?? (selectedLibraryPersonaId && groupPersonas.some((item) => item.id === selectedLibraryPersonaId) ? selectedLibraryPersonaId : null)
+      ?? groupPersonas[0].id;
     if (candidate !== selectedLibraryPersonaId) setSelectedLibraryPersonaId(candidate);
     try { localStorage.setItem(PERSONA_LIBRARY_SELECTION_KEY, candidate); } catch { /* storage is best-effort */ }
-  }, [location.page, location.personaId, personas, selectedLibraryPersonaId]);
+  }, [location.page, location.personaId, groupPersonas, selectedLibraryPersonaId]);
   const selectLibraryPersona = (personaId: string) => {
     setSelectedLibraryPersonaId(personaId);
     try { localStorage.setItem(PERSONA_LIBRARY_SELECTION_KEY, personaId); } catch { /* storage is best-effort */ }
   };
-  const activeThread = threads.find((item) => item.id === location.conversationId) ?? null;
+  const activeThread = threads.find((item) => item.id === location.conversationId && (
+    inSupport ? supportEnabled && supportAvailable && item.personaId === LOCAL_SUPPORT_PERSONA_ID && item.id.startsWith("support-thread-") && !item.isPersonaGroup
+      : item.personaId !== LOCAL_SUPPORT_PERSONA_ID && !item.id.startsWith("support-thread-")
+  )) ?? null;
   // The Workshop route is explicitly scoped to a persona. Keep that identity as
   // a recovery path for older or partially migrated conversation records that
   // have lost their PersonaId metadata; group threads remain metadata-only.
@@ -156,7 +169,8 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
     setSpeakGroup(false);
     setIncludeReflectionsFor(null);
     setReflectionRequest(undefined);
-  }, [location.conversationId]);
+    setError(null);
+  }, [location.conversationId, inSupport]);
 
   useEffect(() => {
     const update = () => setLocation(personaWorkshopLocation());
@@ -192,14 +206,9 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       if (requestId === threadsRequestRef.current) setThreadLoading(false);
     }
   }, [request]);
-  useEffect(() => { void loadThreads(); }, [loadThreads]);
+  useEffect(() => { if (!inSupport) void loadThreads(); }, [inSupport, loadThreads]);
   useEffect(() => { void refreshPersonas(); }, [refreshPersonas]);
   useEffect(() => { void refreshSupportStatus(); }, [refreshSupportStatus]);
-  useEffect(() => {
-    if (!supportPersona) return;
-    try { setSupportDisclosureVisible(localStorage.getItem(LOCAL_SUPPORT_DISCLOSURE_KEY) !== "1"); }
-    catch { setSupportDisclosureVisible(true); }
-  }, [supportPersona?.id]);
   useEffect(() => {
     let active = true;
     void request("settings.get").then((response) => {
@@ -247,9 +256,10 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       await refreshPersonas();
       return;
     }
-    if (!group) selectLibraryPersona(selected[0].id);
+    if (!group && selected[0].id !== LOCAL_SUPPORT_PERSONA_ID) selectLibraryPersona(selected[0].id);
     const title = group ? (groupName.trim() || selected.map((item) => item.name).join(" + ")) : `Chat with ${selected[0].name}`;
     if (!group && personaIds[0] === LOCAL_SUPPORT_PERSONA_ID) {
+      if (!inSupport || !supportEnabled || !supportAvailable) return;
       if (!supportIsLocalReady) {
         setError("Skai Support needs a local Ollama or LM Studio model before it can start. Choose a local model first; it will never fall back to a cloud route.");
         return;
@@ -262,7 +272,7 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       };
       setThreads((current) => [createdThread, ...current.filter((thread) => thread.id !== id)]);
       setError(null);
-      open("chat", LOCAL_SUPPORT_PERSONA_ID, id);
+      open("support", LOCAL_SUPPORT_PERSONA_ID, id);
       return;
     }
     const response = await request("conversation.save", { title, mode: "ChatBot", responseMode: "think", model, modelProvider: provider, messages: [], ...(group ? { isPersonaGroup: true, personaIds } : { personaId: personaIds[0] }) });
@@ -280,8 +290,14 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
     open("chat", group ? null : personaIds[0], id);
     void loadThreads(false);
   };
-  const installSupportPersona = async (start = false) => {
+  const enableSupport = () => {
+    setSupportEnabled(true);
+    try { localStorage.setItem(SUPPORT_ENABLED_KEY, "1"); } catch { /* in-memory opt-in only */ }
+    window.dispatchEvent(new Event("skai:support-visibility"));
+  };
+  const installSupportPersona = async () => {
     if (supportBusy) return;
+    if (supportAvailable) { enableSupport(); return; }
     setSupportBusy(true); setError(null);
     try {
       const response = await request("support.persona.install");
@@ -290,9 +306,7 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       if (installedPersona) setPersonas((current) => current.some((item) => item.id === installedPersona.id) ? current.map((item) => item.id === installedPersona.id ? installedPersona : item) : [installedPersona, ...current]);
       await refreshPersonas();
       await refreshSupportStatus();
-      setSelectedLibraryPersonaId(LOCAL_SUPPORT_PERSONA_ID);
-      try { localStorage.setItem(PERSONA_LIBRARY_SELECTION_KEY, LOCAL_SUPPORT_PERSONA_ID); } catch { /* best-effort */ }
-      if (start && installedPersona) await beginThread([LOCAL_SUPPORT_PERSONA_ID], false, installedPersona);
+      enableSupport();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Skai Support could not be installed.");
     } finally { setSupportBusy(false); }
@@ -311,17 +325,17 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       setReflectionRequest(undefined);
       setSupportStatus("not-installed");
       setSelectedLibraryPersonaId((current) => current === LOCAL_SUPPORT_PERSONA_ID ? null : current);
-      if (personaWorkshopLocation().personaId === LOCAL_SUPPORT_PERSONA_ID) open("library");
+      setSupportEnabled(false);
+      try { localStorage.removeItem(SUPPORT_ENABLED_KEY); localStorage.removeItem(SUPPORT_SHORTCUT_KEY); } catch { /* in-memory preference remains cleared */ }
+      window.dispatchEvent(new Event("skai:support-visibility"));
+      if (personaWorkshopLocation().personaId === LOCAL_SUPPORT_PERSONA_ID) open("support", LOCAL_SUPPORT_PERSONA_ID);
       await refreshPersonas();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Skai Support could not be removed.");
     } finally { setSupportBusy(false); }
   };
-  const dismissSupportDisclosure = () => {
-    setSupportDisclosureVisible(false);
-    try { localStorage.setItem(LOCAL_SUPPORT_DISCLOSURE_KEY, "1"); } catch { /* best-effort */ }
-  };
   const openExistingThread = (thread: DesktopConversation) => {
+    if (thread.personaId === LOCAL_SUPPORT_PERSONA_ID) { open("support", LOCAL_SUPPORT_PERSONA_ID, thread.id); return; }
     if (!thread.isPersonaGroup && thread.personaId) selectLibraryPersona(thread.personaId);
     open("chat", thread.personaId ?? null, thread.id);
   };
@@ -334,8 +348,9 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
         delete next[thread.id];
         return next;
       });
+      supportRemovalEpoch.current += 1;
       setDraft("");
-      open("threads");
+      open("support", LOCAL_SUPPORT_PERSONA_ID);
       return;
     }
     const response = await request("conversation.metadata.save", { id: thread.id, archived: true });
@@ -427,11 +442,10 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
         if (!isLocalSupport && currentPersona.voiceProfileId) void speakNativeResponse(reply, true, currentPersona.voiceProfileId);
       }
     } catch (reason) {
-      if (isLocalSupport) {
-        // A late Support failure must never put private text in another persona's composer.
-        const current = personaWorkshopLocation();
-        if (removalEpoch !== supportRemovalEpoch.current || current.page !== "chat" || current.conversationId !== activeThread.id) return;
-      }
+      // A late reply failure must not insert one workspace's draft or error into another.
+      const current = personaWorkshopLocation();
+      if (current.conversationId !== activeThread.id || current.page !== (isLocalSupport ? "support" : "chat")
+        || (isLocalSupport && removalEpoch !== supportRemovalEpoch.current)) return;
       setError(reason instanceof Error ? reason.message : "The persona response failed.");
       if (isLocalSupport) {
         if (draftRevision === supportDraftRevision.current) setDraft((current) => current || text);
@@ -575,22 +589,26 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
   };
   const toggleGroupPersona = (id: string) => setGroupIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
 
-  const threadItems = useMemo(() => threads.filter((item) => location.page === "threads" || (location.personaId ? item.personaId === location.personaId || item.personaIds?.includes(location.personaId) : true)), [threads, location.page, location.personaId]);
+  const threadItems = useMemo(() => threads.filter((item) => item.personaId !== LOCAL_SUPPORT_PERSONA_ID && !item.id.startsWith("support-thread-")), [threads]);
+  const supportThreads = threads.filter((item) => item.personaId === LOCAL_SUPPORT_PERSONA_ID && item.id.startsWith("support-thread-") && !item.isPersonaGroup);
   const retentionControl = <label className="persona-retention-setting"><span>Keep locally</span><select aria-label="Persona conversation retention" value={personaRetentionMinutes} disabled={retentionSaving} onChange={(event) => void updatePersonaRetention(Number(event.target.value))}><option value={15}>15 minutes</option><option value={60}>1 hour · default</option><option value={240}>4 hours</option><option value={1440}>1 day</option><option value={10080}>7 days</option></select>{retentionStatus && <small role="status">{retentionSaving ? "Saving…" : retentionStatus}</small>}</label>;
   const sidebar = <nav className="persona-workshop-nav" aria-label="Skai Personas pages">
-    <button type="button" className={location.page === "library" ? "is-active" : ""} onClick={() => open("library")}>Persona library</button>
-    <button type="button" className={location.page === "threads" ? "is-active" : ""} onClick={() => open("threads")}>All conversations <span>{threads.length}</span></button>
-    <button type="button" className={location.page === "groups" ? "is-active" : ""} onClick={() => open("groups")}>Persona groups</button>
+    <button type="button" className={location.page === "library" ? "is-active" : ""} aria-current={location.page === "library" ? "page" : undefined} onClick={() => open("library")}>Persona library</button>
+    <button type="button" className={location.page === "threads" ? "is-active" : ""} aria-current={location.page === "threads" ? "page" : undefined} onClick={() => open("threads")}>All conversations <span>{threadItems.length}</span></button>
+    <button type="button" className={location.page === "groups" ? "is-active" : ""} aria-current={location.page === "groups" ? "page" : undefined} onClick={() => open("groups")}>Persona groups</button>
     {location.personaId && <><p>{persona?.name ?? "Selected persona"}</p>{persona && <><button type="button" className={location.page === "chat" ? "is-active" : ""} onClick={() => { const existing = threads.find((item) => item.personaId === persona.id); existing ? open("chat", persona.id, existing.id) : void beginThread([persona.id], false); }}>Chat with {persona.name}</button>{persona.id !== LOCAL_SUPPORT_PERSONA_ID && <><button type="button" className={location.page === "settings" || location.page === "knowledge" || location.page === "memories" ? "is-active" : ""} onClick={() => open("settings", persona.id)}>Persona settings</button><button type="button" className={location.page === "memories" ? "is-active" : ""} onClick={() => open("memories", persona.id)}>Memories</button><button type="button" className={location.page === "knowledge" ? "is-active" : ""} onClick={() => open("knowledge", persona.id)}>Knowledge base</button><button type="button" onClick={() => void deletePersona()}>Remove persona</button></>} {persona.id === LOCAL_SUPPORT_PERSONA_ID && <button type="button" onClick={() => void removeSupportPersona()} disabled={supportBusy}>Remove Skai Support</button>}</>}</>}
     {location.conversationId && activeThread && <><p>THIS THREAD</p><button type="button" onClick={() => { const title = window.prompt("Rename this persona conversation", activeThread.title)?.trim(); if (!title) return; void request("conversation.metadata.save", { id: activeThread.id, title }).then((response) => { if (response.ok) void loadThreads(); else setError(response.error?.message ?? "The conversation could not be renamed."); }); }}>Rename conversation</button><button type="button" onClick={() => void removeThreadFromWorkshop(activeThread)}>Remove from Workshop</button></>}
   </nav>;
 
+  const supportCanAdd = !supportPersona && supportStatus === "not-installed";
+  const supportChecking = supportStatus === "checking";
   let content;
   if (location.page === "create" || location.page === "settings") {
     content = <PersonasPage endpoint={endpoint} model={model} provider={provider} editingPersona={location.page === "settings" ? persona : null} onChanged={() => { void refreshPersonas(); void loadThreads(); }} onCancel={() => open("library", null)} onSaved={(saved) => { void refreshPersonas(); open("settings", saved.id); }} />;
   } else if (location.page === "library") {
-    content = <section className="persona-workshop-content"><PageHeader eyebrow="PERSONA WORKSHOP" title="Meet your personas" description="Build a cast of characters, then give each one its own conversations, voice, memories, and reference material." actions={<div className="persona-library-import-actions"><label className="ui-button ui-button-secondary persona-import-button">Import definition<input type="file" accept="application/json,.json" onChange={(event) => { const file = event.currentTarget.files?.[0]; void importPersona(file); event.currentTarget.value = ""; }} /></label>{!supportPersona && supportStatus !== "installed" && <Button variant="secondary" type="button" disabled={supportBusy} onClick={() => void installSupportPersona()}>{supportBusy ? "Installing…" : "Install Skai Support"}</Button>}{libraryPersona && <Button variant="secondary" type="button" onClick={() => exportPersona(libraryPersona)}>Export definition</Button>}<Button type="button" onClick={() => open("create")}>New persona</Button></div>} />
-      {personas.length && libraryPersona ? <div className="persona-library-detail-layout"><nav className="persona-library-picker" aria-label="Personas">{personas.map((item) => <button type="button" key={item.id} className={item.id === libraryPersona.id ? "is-selected" : ""} aria-pressed={item.id === libraryPersona.id} onClick={() => selectLibraryPersona(item.id)}><span className="persona-avatar" aria-hidden="true">{item.name.trim().slice(0, 1).toUpperCase()}</span><span><strong>{item.name}</strong><small>{item.roles || item.personality || "A persona ready for a conversation."}</small></span></button>)}</nav><Card className="persona-library-detail"><div className="persona-library-detail-heading"><div className="persona-avatar" aria-hidden="true">{libraryPersona.name.trim().slice(0, 1).toUpperCase()}</div><div><h2>{libraryPersona.name}</h2><p>{libraryPersona.roles || libraryPersona.personality || "A persona ready for a conversation."}</p>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID && <StatusBadge tone="success">Local only</StatusBadge>}</div><div className="persona-library-profile-actions">{libraryPersona.id !== LOCAL_SUPPORT_PERSONA_ID && <><Button variant="ghost" type="button" disabled={duplicatingPersonaId !== null} onClick={() => void duplicatePersona(libraryPersona)}>{duplicatingPersonaId === libraryPersona.id ? "Duplicating…" : "Duplicate"}</Button><Button variant="ghost" type="button" aria-label={`Edit ${libraryPersona.name}`} onClick={() => open("settings", libraryPersona.id)}>Edit profile</Button></>}{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID && <Button variant="ghost" type="button" disabled={supportBusy} onClick={() => void removeSupportPersona()}>Remove</Button>}</div></div><dl className="persona-library-profile-fields"><div><dt>Name</dt><dd>{libraryPersona.name}</dd></div><div><dt>Description</dt><dd>{libraryPersona.roles || libraryPersona.personality || "A reusable assistant for your conversations."}</dd></div><div><dt>Instructions</dt><dd>{libraryPersona.instructions || libraryPersona.interactionStyle || "Use the saved profile and source material to guide this conversation."}</dd></div></dl><div className="persona-library-effective-scope"><strong>Effective access</strong><span>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID ? "Requires a selected local model. Cloud routes and automatic fallback are disabled." : `Uses the selected chat model and this persona profile with ${libraryPersona.sources.length} saved source${libraryPersona.sources.length === 1 ? "" : "s"}. Any available chat model is supported.`}</span><small>Persona chats have no project-file, shell, or tool access. Memory is scoped to this persona only: {libraryPersona.personalContinuityEnabled ? "personal continuity enabled" : "personal continuity off"}. No persona-specific skills or tools are bound.</small></div>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID && <>{supportDisclosureVisible && <aside className="persona-support-disclosure" role="note"><strong>Private local support companion</strong><p>Skai Support runs only against your selected local model. It is not a therapist or clinician, and its fictional style cannot change its safety boundaries. Support chats stay out of ordinary Chat history and exports. Tools and cloud routes are disabled. This prototype keeps chats and reflections in memory.</p><Button variant="secondary" type="button" onClick={dismissSupportDisclosure}>Got it</Button></aside>}<div className="persona-library-effective-scope"><strong>Storage</strong><span>Local-only status is enforced. Messages stay in memory for this session and are cleared when you remove the persona or restart.</span></div><SupportVoiceCallSurface request={request} /></>}<details className="persona-instruction-provenance"><summary>Instruction sources</summary><ul><li><strong>Persona profile</strong><span>Saved instructions, response style, knowledge, and evidence boundaries</span></li><li><strong>Persona knowledge</strong><span>{libraryPersona.sourceMaterial ? "Your supplied material" : "No private source material is attached"}; {libraryPersona.sources.length} saved research sources</span></li><li><strong>Project instructions</strong><span>None in Persona Workshop</span></li><li><strong>Skills and tools</strong><span>None are attached to persona conversations</span></li><li><strong>Current prompt</strong><span>Added only when you run the private test below or start a conversation</span></li></ul></details>{(libraryPersona.versions?.length ?? 0) > 0 && <details className="persona-version-history"><summary>Previous versions ({libraryPersona.versions?.length})</summary><ul>{libraryPersona.versions?.map((version) => <li key={version.versionId}><span>{new Date(version.createdAtUtc).toLocaleString()} · {version.name}</span><Button variant="secondary" type="button" disabled={restoreBusy} onClick={() => void restorePersonaVersion(version.versionId)}>{restoreBusy ? "Restoring…" : "Restore"}</Button></li>)}</ul><small>Restoring a profile keeps its persona memories and conversation history intact.</small></details>}{libraryPersona.id !== LOCAL_SUPPORT_PERSONA_ID && <section className="persona-test-sandbox" aria-label="Persona test sandbox"><div><strong>Test this persona</strong><span>Private preview using the currently selected chat model. It does not save a thread, write files, or invoke tools.</span></div><textarea value={sandboxPrompt} onChange={(event) => setSandboxPrompt(event.target.value)} placeholder="Ask a one-off test question…" rows={2} /><Button type="button" disabled={!sandboxPrompt.trim() || sandboxBusy} onClick={() => void testPersona()}>{sandboxBusy ? "Testing…" : "Run private test"}</Button>{sandboxReply && <div className="persona-sandbox-reply"><strong>Preview response</strong><p>{sandboxReply}</p></div>}</section>}<div className="persona-library-start"><Button type="button" onClick={() => { const existing = threads.find((thread) => thread.personaId === libraryPersona.id); existing ? open("chat", libraryPersona.id, existing.id) : void beginThread([libraryPersona.id], false); }}>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID ? "Start local support chat" : "Start conversation"}</Button><span>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID ? "Starts an in-memory local-only conversation. It is not written to ordinary history or exports." : "Starts a new conversation using this persona. The persona applies to this conversation only."}</span></div></Card></div> : <Card><EmptyState title={personasLoading ? "Loading your personas" : "Your persona library is ready"} description={personasLoading ? "Checking your saved profiles on this device." : "Create a persona from your own material or add a carefully reviewed public research profile."} action={!personasLoading && <Button type="button" onClick={() => open("create")}>Create your first persona</Button>} /></Card>}</section>;
+    content = <section className="persona-workshop-content"><PageHeader eyebrow="PERSONA WORKSHOP" title="Meet your personas" description="Build a cast of characters, then give each one its own conversations, voice, memories, and reference material." actions={<div className="persona-library-import-actions"><label className="ui-button ui-button-secondary persona-import-button">Import definition<input type="file" accept="application/json,.json" onChange={(event) => { const file = event.currentTarget.files?.[0]; void importPersona(file); event.currentTarget.value = ""; }} /></label>{libraryPersona && libraryPersona.id !== LOCAL_SUPPORT_PERSONA_ID && <Button variant="secondary" type="button" onClick={() => exportPersona(libraryPersona)}>Export definition</Button>}<Button type="button" onClick={() => open("create")}>New persona</Button></div>} />
+      <div className="persona-support-link"><span>Looking for private reflection?</span><Button type="button" variant="ghost" onClick={() => open("support", LOCAL_SUPPORT_PERSONA_ID)}>Open Skai Support</Button></div>
+      {groupPersonas.length && libraryPersona ? <div className="persona-library-detail-layout"><nav className="persona-library-picker" aria-label="Personas">{groupPersonas.map((item) => <button type="button" key={item.id} className={item.id === libraryPersona.id ? "is-selected" : ""} aria-pressed={item.id === libraryPersona.id} onClick={() => selectLibraryPersona(item.id)}><span className="persona-avatar" aria-hidden="true">{item.name.trim().slice(0, 1).toUpperCase()}</span><span><strong>{item.name}</strong><small>{item.roles || item.personality || "A persona ready for a conversation."}</small></span></button>)}</nav><Card className="persona-library-detail"><div className="persona-library-detail-heading"><div className="persona-avatar" aria-hidden="true">{libraryPersona.name.trim().slice(0, 1).toUpperCase()}</div><div><h2>{libraryPersona.name}</h2><p>{libraryPersona.roles || libraryPersona.personality || "A persona ready for a conversation."}</p>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID && <StatusBadge tone="success">Local only</StatusBadge>}</div><div className="persona-library-profile-actions">{libraryPersona.id !== LOCAL_SUPPORT_PERSONA_ID && <><Button variant="ghost" type="button" disabled={duplicatingPersonaId !== null} onClick={() => void duplicatePersona(libraryPersona)}>{duplicatingPersonaId === libraryPersona.id ? "Duplicating…" : "Duplicate"}</Button><Button variant="ghost" type="button" aria-label={`Edit ${libraryPersona.name}`} onClick={() => open("settings", libraryPersona.id)}>Edit profile</Button></>}{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID && <Button variant="ghost" type="button" disabled={supportBusy} onClick={() => void removeSupportPersona()}>Remove</Button>}</div></div><dl className="persona-library-profile-fields"><div><dt>Name</dt><dd>{libraryPersona.name}</dd></div><div><dt>Description</dt><dd>{libraryPersona.roles || libraryPersona.personality || "A reusable assistant for your conversations."}</dd></div><div><dt>Instructions</dt><dd>{libraryPersona.instructions || libraryPersona.interactionStyle || "Use the saved profile and source material to guide this conversation."}</dd></div></dl><div className="persona-library-effective-scope"><strong>Effective access</strong><span>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID ? "Requires a selected local model. Cloud routes and automatic fallback are disabled." : `Uses the selected chat model and this persona profile with ${libraryPersona.sources.length} saved source${libraryPersona.sources.length === 1 ? "" : "s"}. Any available chat model is supported.`}</span><small>Persona chats have no project-file, shell, or tool access. Memory is scoped to this persona only: {libraryPersona.personalContinuityEnabled ? "personal continuity enabled" : "personal continuity off"}. No persona-specific skills or tools are bound.</small></div><details className="persona-instruction-provenance"><summary>Instruction sources</summary><ul><li><strong>Persona profile</strong><span>Saved instructions, response style, knowledge, and evidence boundaries</span></li><li><strong>Persona knowledge</strong><span>{libraryPersona.sourceMaterial ? "Your supplied material" : "No private source material is attached"}; {libraryPersona.sources.length} saved research sources</span></li><li><strong>Project instructions</strong><span>None in Persona Workshop</span></li><li><strong>Skills and tools</strong><span>None are attached to persona conversations</span></li><li><strong>Current prompt</strong><span>Added only when you run the private test below or start a conversation</span></li></ul></details>{(libraryPersona.versions?.length ?? 0) > 0 && <details className="persona-version-history"><summary>Previous versions ({libraryPersona.versions?.length})</summary><ul>{libraryPersona.versions?.map((version) => <li key={version.versionId}><span>{new Date(version.createdAtUtc).toLocaleString()} · {version.name}</span><Button variant="secondary" type="button" disabled={restoreBusy} onClick={() => void restorePersonaVersion(version.versionId)}>{restoreBusy ? "Restoring…" : "Restore"}</Button></li>)}</ul><small>Restoring a profile keeps its persona memories and conversation history intact.</small></details>}{libraryPersona.id !== LOCAL_SUPPORT_PERSONA_ID && <section className="persona-test-sandbox" aria-label="Persona test sandbox"><div><strong>Test this persona</strong><span>Private preview using the currently selected chat model. It does not save a thread, write files, or invoke tools.</span></div><textarea value={sandboxPrompt} onChange={(event) => setSandboxPrompt(event.target.value)} placeholder="Ask a one-off test question…" rows={2} /><Button type="button" disabled={!sandboxPrompt.trim() || sandboxBusy} onClick={() => void testPersona()}>{sandboxBusy ? "Testing…" : "Run private test"}</Button>{sandboxReply && <div className="persona-sandbox-reply"><strong>Preview response</strong><p>{sandboxReply}</p></div>}</section>}<div className="persona-library-start"><Button type="button" disabled={libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID && (!supportAvailable || !supportIsLocalReady)} onClick={() => { const existing = threads.find((thread) => thread.personaId === libraryPersona.id); existing ? open("chat", libraryPersona.id, existing.id) : void beginThread([libraryPersona.id], false); }}>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID ? "Start local support chat" : "Start conversation"}</Button><span>{libraryPersona.id === LOCAL_SUPPORT_PERSONA_ID ? (supportIsLocalReady ? "Starts an in-memory local-only conversation. It is not written to ordinary history or exports." : "Select a local model to start. Support will not switch to a cloud provider.") : "Starts a new conversation using this persona. The persona applies to this conversation only."}</span></div></Card></div> : <Card><EmptyState title={personasLoading ? "Loading your personas" : "Your persona library is ready"} description={personasLoading ? "Checking your saved profiles on this device." : "Create a persona from your own material or add a carefully reviewed public research profile."} action={!personasLoading && <Button type="button" onClick={() => open("create")}>Create your first persona</Button>} /></Card>}</section>;
   } else if (location.page === "threads") {
     content = <section className="persona-workshop-content"><PageHeader eyebrow="PERSONA WORKSHOP" title="Conversations" description="Persona threads stay on this device for your chosen time, then expire automatically. They are separate from regular Chat and Coding history." actions={<div className="persona-retention-header-actions">{retentionControl}<Button type="button" onClick={() => open("library")}>Choose a persona</Button></div>} />{threadError && <p className="form-error" role="alert">{threadError}</p>}{threadLoading ? <Card><p className="settings-help">Loading persona conversations…</p></Card> : threadItems.length ? <div className="persona-thread-list">{threadItems.map((thread) => <button key={thread.id} type="button" onClick={() => openExistingThread(thread)}><span className="persona-thread-avatar">{thread.isPersonaGroup ? "✦" : (personas.find((item) => item.id === thread.personaId)?.name ?? "P").slice(0, 1)}</span><span><strong>{thread.title}</strong><small>{thread.isPersonaGroup ? (thread.personaIds ?? []).map((id) => personas.find((item) => item.id === id)?.name ?? "Persona").join(" · ") : personas.find((item) => item.id === thread.personaId)?.name ?? "Persona"}</small></span><time>{new Date(thread.updatedAt).toLocaleDateString()}</time></button>)}</div> : <Card><EmptyState title="No persona conversations yet" description="Start chatting from a persona card or create a group conversation." action={<Button type="button" onClick={() => open("library")}>Browse personas</Button>} /></Card>}</section>;
   } else if (location.page === "groups") {
@@ -609,12 +627,12 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       {moreResearchOpen && <Card className="persona-more-research"><div><h2>Deepen this research</h2><p>Search more public material about {persona.name}. Skai checks multiple research angles; review each result before adding it.</p></div><div className="persona-more-research-form"><input value={moreResearchFocus} onChange={(event) => setMoreResearchFocus(event.target.value)} placeholder={persona.subjectType === "character" ? "e.g. film dialogue, canon history, character arc" : "e.g. podcast interviews, long-form conversations, public speeches"} /><Button type="button" disabled={moreResearchBusy || persona.sources.length >= 32} onClick={() => void findMorePersonaSources()}>{moreResearchBusy ? "Searching sources…" : "Search more"}</Button></div>{persona.sources.length >= 32 && <p className="settings-help">This persona has reached its 32-source limit. Remove a source before adding more.</p>}{moreResearchSources.length > 0 && <div className="persona-more-research-results">{moreResearchSources.map((source) => <article key={source.url}><div><strong>{source.title}</strong><small>{source.type} · {source.authorOrPublisher || source.url}</small>{source.excerpt && <p>{source.excerpt}</p>}</div><a href={source.url} target="_blank" rel="noreferrer">Open ↗</a><Button variant="secondary" type="button" disabled={persona.sources.length >= 32} onClick={() => void savePersonaSource(source)}>Add source</Button></article>)}</div>}</Card>}
       <p className="settings-help persona-evidence-note">Removing a source or excerpt removes it from saved research. It does not automatically rewrite profile details already reviewed; use Edit profile to update those.</p><div className="persona-knowledge-grid">{records.map((record) => <Card key={record.label}><h2>{record.label}</h2><p className="persona-knowledge-copy">{record.value}</p></Card>)}<Card><h2>Reference sources <small>({persona.sources.length}/32)</small></h2>{persona.sources.length ? <ul className="persona-source-list">{persona.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a><small>{source.type} · {source.reliabilityNote}</small>{source.excerpt && <p>{source.excerpt}</p>}<div className="persona-source-actions">{source.excerpt && <Button variant="ghost" type="button" onClick={() => void removePersonaResearch(source, true)}>Remove excerpt</Button>}<Button variant="ghost" type="button" onClick={() => void removePersonaResearch(source, false)}>Remove source</Button></div></li>)}</ul> : <p className="settings-help">No external sources. This persona uses only its saved profile and your material.</p>}</Card><Card><h2>Verified quotes</h2>{persona.verifiedQuotes.length ? persona.verifiedQuotes.map((quote) => <blockquote key={quote.sourceId}>{quote.text}<cite>{quote.attribution}</cite></blockquote>) : <p className="settings-help">No verified quotes have been added.</p>}</Card></div>
     </section>;
-  } else if (location.page === "chat" && activeThread) {
+  } else if ((location.page === "chat" || inSupport) && activeThread) {
     const isGroup = Boolean(activeThread.isPersonaGroup);
     const isLocalSupport = !isGroup && activePersonaId === LOCAL_SUPPORT_PERSONA_ID;
     const participants = personas.filter((item) => isGroup ? activeThread.personaIds?.includes(item.id) : item.id === activeThread.personaId);
-    content = <section className="persona-workshop-content persona-chat-content"><PageHeader eyebrow={isLocalSupport ? "LOCAL SUPPORT THREAD" : isGroup ? "PERSONA GROUP THREAD" : `PERSONA THREAD · ${persona?.name ?? participants[0]?.name ?? "Persona"}`} title={activeThread.title} description={isLocalSupport ? "Local-only · transient session · no ordinary history or export" : participants.map((item) => item.name).join(" · ")} actions={<>{!isGroup && activePersonaId && <Button type="button" onClick={() => void beginThread([activePersonaId], false)}>New thread</Button>}<Button variant="ghost" type="button" onClick={() => open("threads")}>All conversations</Button></>} />
-      {isLocalSupport && <p className="settings-help">This session keeps prompts and replies in memory. Removing Skai Support or restarting Skai clears them. Saving reflection notes requires a verified encrypted store.</p>}
+    content = <section className="persona-workshop-content persona-chat-content">{isLocalSupport ? <header className="support-session-heading"><div><h2>Reflection session</h2><p>Reflection entries are only included when you choose.</p></div><div><Button type="button" onClick={() => void beginThread([LOCAL_SUPPORT_PERSONA_ID], false)}>New session</Button><Button type="button" variant="ghost" onClick={() => open("support", LOCAL_SUPPORT_PERSONA_ID)}>Support home</Button></div></header> :
+        <PageHeader eyebrow={isGroup ? "PERSONA GROUP THREAD" : "PERSONA THREAD"} title={activeThread.title} description={participants.map((item) => item.name).join(" · ")} actions={<>{!isGroup && activePersonaId && <Button type="button" onClick={() => void beginThread([activePersonaId], false)}>New thread</Button>}<Button variant="ghost" type="button" onClick={() => open("threads")}>All conversations</Button></>} />}
       {isGroup && <div className="persona-thread-controls"><label><input type="checkbox" checked={research} onChange={(event) => setResearch(event.target.checked)} /> Research shared context</label><label><input type="checkbox" checked={speakGroup} onChange={(event) => setSpeakGroup(event.target.checked)} /> Read replies aloud</label></div>}
       <Card className="persona-chat-transcript">{messages.length ? messages.map((item, index) => <article className={`persona-chat-message is-${item.role}`} key={`${index}-${item.role}`}>
         <strong>{item.role === "user" ? "You" : isGroup ? item.content.match(/^\[([^\]]+)\]:/)?.[1] ?? "Persona" : participants[0]?.name ?? "Persona"}</strong>
@@ -638,7 +656,7 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
       {error && <p className="form-error" role="alert">{error}</p>}<form className="persona-chat-composer" onSubmit={(event) => { event.preventDefault(); void send(); }}><textarea value={draft} onChange={(event) => {
         if (isLocalSupport) supportDraftRevision.current += 1;
         setDraft(event.target.value);
-      }} placeholder={`Message ${isGroup ? "the group" : participants[0]?.name ?? "your persona"}…`} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} /><Button type="submit" disabled={busy || !draft.trim()}>{busy ? "Replying…" : "Send"}</Button></form>
+      }} aria-label={isLocalSupport ? "Message Skai Support" : "Message persona"} placeholder={`Message ${isGroup ? "the group" : participants[0]?.name ?? "your persona"}…`} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }} /><Button type="submit" disabled={busy || !draft.trim()}>{busy ? "Replying…" : "Send"}</Button></form>
       {!isGroup && persona && persona.id !== LOCAL_SUPPORT_PERSONA_ID && <div className="persona-chat-subnav"><Button variant="ghost" type="button" onClick={() => open("settings", persona.id)}>Settings</Button><Button variant="ghost" type="button" onClick={() => open("memories", persona.id)}>Memories</Button><Button variant="ghost" type="button" onClick={() => open("knowledge", persona.id)}>Knowledge base</Button></div>}
     </section>;
   } else if ((location.page === "chat" && threadLoading) || (location.personaId && personasLoading)) {
@@ -651,5 +669,24 @@ export function PersonaWorkshopPage({ personas: initialPersonas, endpoint, model
     content = <section className="persona-workshop-content"><PageHeader eyebrow="PERSONA WORKSHOP" title="Page unavailable" description="This Persona Workshop page is unavailable." actions={<Button type="button" onClick={() => open("library")}>Back to library</Button>} /></section>;
   }
 
+  if (inSupport) return <SupportWorkbench
+    enabled={supportEnabled && supportAvailable}
+    status={supportChecking ? "checking" : supportAvailable ? "available" : supportCanAdd ? "not-added" : "unknown"}
+    busy={supportBusy}
+    localReady={supportIsLocalReady}
+    currentModel={supportIsLocalReady ? model : null}
+    error={error}
+    expired={Boolean(location.conversationId && !activeThread)}
+    session={activeThread ? content : undefined}
+    onEnable={() => void installSupportPersona()}
+    onRecheck={() => { void Promise.all([refreshSupportStatus(), refreshPersonas()]); }}
+    onBegin={() => void beginThread([LOCAL_SUPPORT_PERSONA_ID], false)}
+    onRemove={() => void removeSupportPersona()}
+    onDiscard={activeThread ? () => void removeThreadFromWorkshop(activeThread) : undefined}
+    onModels={() => navigate("models")}
+    threads={supportThreads.map((thread, index) => ({ id: thread.id, label: "Session " + (supportThreads.length - index) }))}
+    onResume={(id) => open("support", LOCAL_SUPPORT_PERSONA_ID, id)}
+    request={request}
+  />;
   return <main className="app-content feature-page persona-workshop-page"><header className="persona-workshop-header"><div><p className="section-kicker">SKAI PERSONAS</p><h1>Skai Personas</h1><span>Profiles, group stories, memories, and knowledge — together in one place.</span></div>{location.page !== "create" && <Button variant="ghost" type="button" onClick={() => open("create")}>＋ Create persona</Button>}</header><div className="persona-workshop-layout">{sidebar}<div className="persona-workshop-main">{content}</div></div>{error && location.page !== "chat" && <div className="persona-workshop-error" role="alert">{error}<button type="button" onClick={() => setError(null)} aria-label="Dismiss">×</button></div>}</main>;
 }

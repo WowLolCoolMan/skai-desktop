@@ -15,13 +15,19 @@ public static partial class AgentHostLoop
         Timeout = Timeout.InfiniteTimeSpan,
     };
 
+    private static readonly HttpClient SetupSampleLoopbackHttp = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+    }) { Timeout = Timeout.InfiniteTimeSpan };
+
     private static async Task<AgentResponse> BenchmarkModelAsync(AgentRequest request)
     {
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
         var model = RequiredString(request, "model");
         var timeoutSeconds = OptionalInt(request, "timeoutSeconds") ?? 60;
         if (timeoutSeconds is < 5 or > 120) throw new InvalidOperationException("timeoutSeconds must be between 5 and 120.");
-        var settings = CreateSettingsStore().Load();
+        var store = CreateSettingsStore();
+        var settings = store.Load();
         settings.Endpoint = endpoint;
         settings.Model = model;
         var provider = settings.ModelProvider;
@@ -62,10 +68,8 @@ public static partial class AgentHostLoop
         var elapsedMilliseconds = (long)Math.Round((completed - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
         var firstTokenMilliseconds = (long)Math.Round((firstToken.Value - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
         var key = LocalModelPerformance.Key(endpoint, model);
-        settings.LocalModelPerformance.TryGetValue(key, out var previous);
-        settings.LocalModelPerformance[key] = LocalModelPerformance.AddSample(previous, responseCharacters, elapsedMilliseconds, firstTokenMilliseconds, DateTimeOffset.UtcNow);
-        CreateSettingsStore().Save(settings);
-        var saved = settings.LocalModelPerformance[key];
+        var saved = store.BenchmarkHistory().Record(key, responseCharacters, elapsedMilliseconds, firstTokenMilliseconds,
+            DateTimeOffset.UtcNow, settings.LocalModelPerformance);
         return new(ProtocolVersion, request.Id, true, new
         {
             key,
@@ -189,6 +193,8 @@ public static partial class AgentHostLoop
 
     private static async Task<AgentResponse> CompleteChatCoreAsync(AgentRequest request, CancellationToken cancellationToken = default)
     {
+        if (OptionalBoolean(request, "setupSample"))
+            return await CompleteSetupSampleAsync(request, cancellationToken).ConfigureAwait(false);
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
         var model = RequiredString(request, "model");
         var timeoutSeconds = OptionalInt(request, "timeoutSeconds") ?? 285;
@@ -196,6 +202,7 @@ public static partial class AgentHostLoop
         var messages = request.Params?.GetProperty("messages").Deserialize<List<ChatMessage>>(JsonOptions)
             ?? throw new InvalidOperationException("chat.complete requires a messages array.");
         if (messages.Count == 0) throw new InvalidOperationException("chat.complete requires at least one message.");
+        var requireExactRoute = OptionalBoolean(request, "requireExactRoute");
         var documentsOnly = OptionalBoolean(request, "documentsOnly");
         var responseMode = OptionalString(request, "responseMode") ?? ChatResponseModes.Think;
         if (!ChatResponseModes.IsValid(responseMode)) throw new InvalidOperationException("The chat response mode is invalid.");
@@ -328,7 +335,7 @@ public static partial class AgentHostLoop
             OllamaContextWindowTokens = storedSettings.OllamaContextWindowTokens,
             Temperature = OptionalDouble(request, "temperature") ?? 0.7,
             ResponseJsonSchema = OptionalResponseSchema(request),
-            AirLlmAutoFallbackEnabled = !BenchmarkExecutionPolicy.Enabled && storedSettings.AirLlmAutoFallbackEnabled,
+            AirLlmAutoFallbackEnabled = !requireExactRoute && !BenchmarkExecutionPolicy.Enabled && storedSettings.AirLlmAutoFallbackEnabled,
             AirLlmAllowRemoteCode = storedSettings.AirLlmAllowRemoteCode,
             AirLlmPythonPath = storedSettings.AirLlmPythonPath,
             AirLlmCachePath = storedSettings.AirLlmCachePath,
@@ -379,8 +386,10 @@ public static partial class AgentHostLoop
         if (evidenceSummary is not null) text.Append(evidenceSummary);
         var airLlm = new AirLlmProvider();
         var explicitAirLlm = AirLlmProvider.IsAirLlmProvider(settings.ModelProvider);
-        // Provider error bodies can echo prompts. Support exposes only the status and fixed guidance.
-        var openAiProvider = new OpenAiCompatibleProvider(isLocalSupportPersona ? SupportLoopbackHttp : null, includeChatErrorDetails: !isLocalSupportPersona);
+        // Provider error bodies can echo prompts. Support and exact comparisons also
+        // forbid HTTP redirects so a local URL cannot turn into a different runtime.
+        var openAiProvider = new OpenAiCompatibleProvider(isLocalSupportPersona || requireExactRoute ? SupportLoopbackHttp : null,
+            includeChatErrorDetails: !isLocalSupportPersona && !requireExactRoute);
         var usedFallback = false;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
@@ -402,7 +411,7 @@ public static partial class AgentHostLoop
                     if (explicitAirLlm)
                         await airLlm.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"));
                     else
-                        await openAiProvider.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"));
+                        await openAiProvider.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"), requireReportedModel: requireExactRoute);
                     return summaryText.ToString();
                 }, deadline.Token)).ToList();
             }
@@ -417,9 +426,9 @@ public static partial class AgentHostLoop
                 try
                 {
                     await openAiProvider.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
-                    completionMaxTokens, OptionalString(request, "apiKey"), ReportPublicSummary, ReportProviderStatus);
+                    completionMaxTokens, OptionalString(request, "apiKey"), ReportPublicSummary, ReportProviderStatus, requireReportedModel: requireExactRoute);
                 }
-                catch (Exception error) when (!isLocalSupportPersona && AirLlmProvider.ShouldAutoFallback(settings, endpoint, error, airLlm.IsRuntimeAvailable(settings)))
+                catch (Exception error) when (!requireExactRoute && !isLocalSupportPersona && AirLlmProvider.ShouldAutoFallback(settings, endpoint, error, airLlm.IsRuntimeAvailable(settings)))
                 {
                     usedFallback = true;
                     ChatProgress.Value?.Invoke(new ChatProgressUpdate(Reset: true, ActivityType: "status", Text: "Switching to the configured local fallback"));
@@ -484,8 +493,49 @@ public static partial class AgentHostLoop
             model,
             provider = explicitAirLlm || usedFallback ? "AirLLM" : settings.ModelProvider,
             fallback = usedFallback,
+            // Exact Compare receipts bind the configured local route. AirLLM
+            // is a dedicated subprocess and has no HTTP endpoint to attest.
+            endpoint = requireExactRoute && !explicitAirLlm && !usedFallback ? settings.Endpoint : null,
             content = responseText,
         });
+    }
+
+    // Getting started samples never read profile, memory, files, personas or attached
+    // content. The Host, not a caller-supplied message list, owns the one fixed turn.
+    private static async Task<AgentResponse> CompleteSetupSampleAsync(AgentRequest request, CancellationToken cancellationToken)
+    {
+        if (BenchmarkExecutionPolicy.Enabled)
+            throw new InvalidOperationException("Setup samples are unavailable in benchmark sessions.");
+        var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
+        if (!string.IsNullOrEmpty(new Uri(endpoint).Query))
+            throw new InvalidOperationException("A sample endpoint must not include a query string.");
+        var provider = RequiredBoundedString(request, "provider", 64);
+        if (provider is not ("Ollama" or "LM Studio" or "Local API"))
+            throw new InvalidOperationException("Choose a standard local runtime for the sample.");
+        var model = RequiredBoundedString(request, "model", 512);
+        var settings = new AppSettings { Endpoint = endpoint, Model = model, ModelProvider = provider, Temperature = 0.2 };
+        var text = new StringBuilder();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(35));
+        var client = new OpenAiCompatibleProvider(SetupSampleLoopbackHttp, includeChatErrorDetails: false);
+        try
+        {
+            await client.StreamChatAsync(settings,
+                [new ChatMessage("user", "In one short sentence, introduce yourself as a local model.")],
+                chunk =>
+                {
+                    var remaining = 2_048 - text.Length;
+                    if (remaining > 0) text.Append(chunk.AsSpan(0, Math.Min(remaining, chunk.Length)));
+                }, deadline.Token, maxTokens: 96).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException("The local sample did not finish within 35 seconds.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var content = StripModelReasoningMarkup(text.ToString()).Trim();
+        if (string.IsNullOrEmpty(content)) throw new InvalidOperationException("The local sample returned no text.");
+        return new(ProtocolVersion, request.Id, true, new { provider, model, endpoint, fallback = false, content });
     }
 
     private static string ReadSupportReflectionContext(AgentRequest request)

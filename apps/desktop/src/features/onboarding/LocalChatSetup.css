@@ -1,0 +1,45 @@
+.onboarding-page .onboarding-recommendation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: center;
+  gap: 16px 24px;
+  margin-bottom: 18px;
+  border-color: color-mix(in srgb, var(--skai-color-accent) 36%, var(--skai-color-border));
+  background: linear-gradient(108deg, color-mix(in srgb, var(--skai-color-accent) 9%, var(--skai-color-surface)), var(--skai-color-surface) 80%);
+}
+
+.onboarding-next-step,
+.onboarding-next-controls {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.onboarding-next-step .section-kicker { margin: 0; }
+.onboarding-next-step h2 {
+  margin: 5px 0;
+  color: var(--skai-color-text);
+  font-size: calc(var(--skai-text-2xl) * var(--skai-heading-scale));
+  letter-spacing: -.025em;
+}
+
+.onboarding-page #onboarding-model-status {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--skai-color-text-muted);
+  font-size: var(--skai-text-sm);
+  line-height: 1.5;
+}
+
+.onboarding-next-controls .onboarding-model-choice select { min-height: 36px; }
+.onboarding-next-controls .onboarding-model-actions { justify-content: flex-end; }
+.onboarding-next-controls .ui-button { height: auto; min-height: 36px; scroll-margin-block: 12px; }
+.onboarding-page .onboarding-navigation-guide {
+  margin-top: 0;
+  border-color: var(--skai-color-border);
+  background: transparent;
+}
+
+@media (max-width: 900px) {
+  .onboarding-page .onboarding-recommendation { grid-template-columns: minmax(0, 1fr); }
+  .onboarding-next-controls .onboarding-model-actions { justify-content: flex-start; }
+}

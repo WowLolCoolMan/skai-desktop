@@ -9,7 +9,7 @@ export type OverflowMenuItem = {
   checked?: boolean;
 };
 
-export function OverflowMenu({ items, label = "More", icon, className = "", portalMenu = false }: { items: OverflowMenuItem[]; label?: string; icon?: ReactNode; className?: string; portalMenu?: boolean }) {
+export function OverflowMenu({ items, label = "More", icon, triggerContent, menuClassName = "", align = "end", className = "", portalMenu = false }: { items: OverflowMenuItem[]; label?: string; icon?: ReactNode; triggerContent?: ReactNode; menuClassName?: string; align?: "start" | "end"; className?: string; portalMenu?: boolean }) {
   const [open, setOpen] = useState(false);
   const [portalPosition, setPortalPosition] = useState<CSSProperties | undefined>();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -48,7 +48,7 @@ export function OverflowMenu({ items, label = "More", icon, className = "", port
       setPortalPosition({
         position: "fixed",
         top,
-        right: Math.max(8, window.innerWidth - rect.right),
+        ...(align === "start" ? { left: Math.max(8, Math.min(rect.left, window.innerWidth - 180)) } : { right: Math.max(8, window.innerWidth - rect.right) }),
         zIndex: 1000,
         maxHeight: Math.max(120, window.innerHeight - top - 8),
         overflowY: "auto",
@@ -100,10 +100,10 @@ export function OverflowMenu({ items, label = "More", icon, className = "", port
     actions[nextIndex]?.focus();
   };
 
-  const menu = open && <div ref={menuRef} id={menuId} className={`overflow-menu-panel${portalMenu ? " is-portaled" : ""}`} role="menu" aria-label={label} style={portalMenu ? portalPosition : undefined} onKeyDown={onMenuKeyDown}>{items.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} disabled={item.disabled} onClick={() => { if (item.disabled) return; close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>;
+  const menu = open && <div ref={menuRef} id={menuId} className={`overflow-menu-panel${portalMenu ? " is-portaled" : ""} ${menuClassName}`} role="menu" aria-label={label} style={portalMenu ? portalPosition : undefined} onKeyDown={onMenuKeyDown}>{items.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} disabled={item.disabled} onClick={() => { if (item.disabled) return; close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>;
 
   return <div className={`overflow-menu ${className}`.trim()} ref={rootRef}>
-    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); toggleMenu(); }} onClick={toggleMenu}>{icon ?? label}</button>
+    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); toggleMenu(); }} onClick={toggleMenu}>{triggerContent ?? icon ?? label}</button>
     {portalMenu && menu ? createPortal(menu, document.body) : menu}
   </div>;
 }

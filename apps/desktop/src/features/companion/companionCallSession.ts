@@ -26,8 +26,13 @@ export type CompanionCapacityResult =
   | { status: "unavailable"; message: string };
 
 export type CompanionCapacityProvider = {
-  /** Resolve only after the local host has acquired an exclusive/live model reservation. */
-  reserve(input: { modelId: string; signal: AbortSignal }): Promise<CompanionCapacityResult>;
+  /**
+   * A provider returns a lease only after the local Host acquires it. Pressure or
+   * unavailable confirm no lease exists, even after abort. Aborting is a request,
+   * not acknowledgement. A future Host bridge must resolve request ownership or
+   * expiry authoritatively; a rejected promise cannot authorize another call.
+   */
+  reserve(input: { route: "local-only"; modelId: string; signal: AbortSignal }): Promise<CompanionCapacityResult>;
 };
 
 export type CompanionCallState =
@@ -38,6 +43,7 @@ export type CompanionCallState =
   | "connecting"
   | "picked-up"
   | "greeting"
+  | "starting-capture"
   | "listening"
   | "releasing"
   | "cancelled"
@@ -70,8 +76,9 @@ export type CompanionCallSession = {
   dispose(): Promise<void>;
 };
 
-type TerminalCallState = "cancelled" | "failed" | "ended";
-type CapacityOutcome = { kind: "capacity"; value: CompanionCapacityResult } | { kind: "aborted" } | { kind: "timeout" };
+type TerminalCallState = "cancelled" | "failed" | "ended" | "unavailable";
+type CapacitySettlement = { kind: "capacity"; value: CompanionCapacityResult } | { kind: "unknown" };
+type CapacityOutcome = CapacitySettlement | { kind: "aborted" };
 
 const terminalVoiceStates = new Set(["cancelled", "failed", "ended"]);
 const DEFAULT_RESERVATION_TIMEOUT_MS = 15_000;
@@ -105,6 +112,8 @@ export function createCompanionCallSession(options: {
   let generation = 0;
   let disposed = false;
   let reserveAbort: AbortController | null = null;
+  // One unresolved local request owns the gate until its reply or late lease is reconciled.
+  let reservationPending = false;
   let activeReservation: CompanionLocalModelReservation | null = null;
   let activeVoiceSession: SupportVoiceCallSession | null = null;
   let activeVoiceAdapter: SupportVoiceLocalAdapter | null = null;
@@ -124,19 +133,19 @@ export function createCompanionCallSession(options: {
   const releaseReservation = async (token: number) => {
     const reservation = activeReservation;
     if (!reservation) return;
-    if (!releasePromise) {
-      releasePromise = Promise.resolve().then(() => reservation.release());
-    }
+    const release = releasePromise ??= Promise.resolve().then(() => reservation.release());
     try {
-      await releasePromise;
-      if (activeReservation === reservation) {
+      await release;
+      if (activeReservation === reservation && releasePromise === release) {
         activeReservation = null;
         releasePromise = null;
         if (isCurrent(token)) current = { ...current, reservedModelId: null, reservationId: null };
       }
     } catch (error) {
-      releasePromise = null;
-      if (isCurrent(token)) setState("release-failed", `The local model reservation could not be released: ${error instanceof Error ? error.message : "unknown host error"}. New calls are blocked until release is retried.`);
+      if (activeReservation === reservation && releasePromise === release) {
+        releasePromise = null;
+        if (isCurrent(token)) setState("release-failed", `The local model reservation could not be released: ${error instanceof Error ? error.message : "unknown host error"}. New calls are blocked until release is retried.`);
+      }
       throw error;
     }
   };
@@ -194,59 +203,72 @@ export function createCompanionCallSession(options: {
   };
 
   const reserveAndStart = async (modelId: string, smallerModelIds: string[]): Promise<CompanionCallSnapshot> => {
-    if (disposed) return current;
+    if (disposed || reservationPending || activeReservation) return current;
+    if (!["idle", "capacity-blocked", "unavailable", "cancelled", "failed", "ended"].includes(current.state)) return current;
     if (!modelId) {
       setState("unavailable", "Choose a local Companion model before starting a call.");
       return current;
     }
-    if (activeReservation) return current;
-    if (!["idle", "capacity-blocked", "unavailable", "cancelled", "failed", "ended"].includes(current.state)) return current;
     const token = ++generation;
     voiceFailureMessage = null;
     lastRequest = { modelId, smallerModelIds: [...new Set(smallerModelIds)].filter((id) => id && id !== modelId) };
     current = { ...current, requestedModelId: modelId, reservedModelId: null, reservationId: null, suggestedSmallerModelIds: [], localOnly: true };
-    setState("reserving", `Requesting an exclusive local reservation for ${modelId}. No voice ring starts until the host confirms it.`);
-
     const abort = new AbortController();
     reserveAbort = abort;
-    let timeoutHandle: unknown = null;
+    reservationPending = true;
     let timeoutFired = false;
     let resolveAbort!: (value: CapacityOutcome) => void;
-    let resolveTimeout!: (value: CapacityOutcome) => void;
     const aborted = new Promise<CapacityOutcome>((resolve) => { resolveAbort = resolve; });
-    const timedOut = new Promise<CapacityOutcome>((resolve) => { resolveTimeout = resolve; });
     const onAbort = () => resolveAbort({ kind: "aborted" });
     abort.signal.addEventListener("abort", onAbort, { once: true });
-    timeoutHandle = clock.setTimeout(() => {
+    const timeoutHandle = clock.setTimeout(() => {
       timeoutFired = true;
       abort.abort();
-      resolveTimeout({ kind: "timeout" });
     }, options.reservationTimeoutMs ?? DEFAULT_RESERVATION_TIMEOUT_MS);
 
-    const pendingReservation = Promise.resolve()
-      .then(() => options.capacity.reserve({ modelId, signal: abort.signal }))
-      .then((value): CapacityOutcome => {
-        if (!isCurrent(token) || abort.signal.aborted) {
-          if (value.status === "reserved") void Promise.resolve(value.reservation.release()).catch(() => undefined);
-          return { kind: "aborted" };
-        }
-        return { kind: "capacity", value };
-      }, (error): CapacityOutcome => ({ kind: "capacity", value: { status: "unavailable", message: error instanceof Error ? error.message : "Local capacity could not be reserved." } }));
+    setState("reserving", `Requesting an exclusive local reservation for ${modelId}. No voice ring starts until the host confirms it.`);
+    const pendingReservation: Promise<CapacitySettlement> = Promise.resolve()
+      .then((): CompanionCapacityResult | Promise<CompanionCapacityResult> => {
+        if (abort.signal.aborted) return { status: "unavailable", message: "The request never reached the local host." };
+        return options.capacity.reserve({ route: "local-only", modelId, signal: abort.signal });
+      })
+      .then((value): CapacitySettlement => ({ kind: "capacity", value }), (): CapacitySettlement => ({ kind: "unknown" }));
 
-    const outcome = await Promise.race([pendingReservation, aborted, timedOut]);
+    const outcome = await Promise.race([pendingReservation, aborted]);
     clock.clearTimeout(timeoutHandle);
     abort.signal.removeEventListener("abort", onAbort);
     if (reserveAbort === abort) reserveAbort = null;
-    if (!isCurrent(token)) return current;
-    if (outcome.kind === "aborted") {
-      if (timeoutFired) setState("failed", "The local model reservation timed out before a call could start.");
-      else setState("cancelled", "Call cancelled before ringing.");
+
+    if (!isCurrent(token) || abort.signal.aborted || outcome.kind === "aborted") {
+      const state = timeoutFired ? "failed" : "cancelled";
+      const message = timeoutFired ? "The local model reservation timed out before a call could start." : "Call cancelled before ringing.";
+      if (isCurrent(token)) setState(state, `${message} Waiting for the local host to confirm cleanup.`);
+      const cleanupToken = generation;
+      void pendingReservation.then(async (settlement) => {
+        if (settlement.kind === "unknown") {
+          if (isCurrent(cleanupToken)) setState("release-failed", "The local host did not confirm reservation ownership. New calls are blocked until the host reconciles the request.");
+          return;
+        }
+        // Keep the gate closed until either no lease was granted, or the exact
+        // late lease (never exposed to the voice adapter) is held for release.
+        if (settlement.value.status !== "reserved") {
+          reservationPending = false;
+          if (isCurrent(cleanupToken)) setState(state, message);
+          return;
+        }
+        activeReservation = settlement.value.reservation;
+        reservationPending = false;
+        if (disposed) await releaseReservation(cleanupToken).catch(() => undefined);
+        else await finishTerminal(cleanupToken, state, message);
+      });
       return current;
     }
-    if (outcome.kind === "timeout") {
-      setState("failed", "The local model reservation timed out before a call could start.");
+
+    if (outcome.kind === "unknown") {
+      setState("release-failed", "The local host did not confirm reservation ownership. New calls are blocked until the host reconciles the request.");
       return current;
     }
+    reservationPending = false;
     if (outcome.value.status === "pressure") {
       const offered = new Set(lastRequest?.smallerModelIds ?? []);
       const suggestions = [...new Set(outcome.value.suggestedSmallerModelIds ?? [])].filter((id) => offered.has(id));
@@ -262,8 +284,7 @@ export function createCompanionCallSession(options: {
     if (!reservation.reservationId || reservation.modelId !== modelId) {
       activeReservation = reservation;
       current = { ...current, reservedModelId: reservation.modelId, reservationId: reservation.reservationId || null };
-      await releaseReservation(token).catch(() => undefined);
-      if (isCurrent(token) && current.state !== "release-failed") setState("failed", "The host returned a reservation for a different model; it was released and no call started.");
+      await finishTerminal(token, "failed", "The host returned an invalid reservation; it was released and no call started.");
       return current;
     }
     activeReservation = reservation;
@@ -273,8 +294,7 @@ export function createCompanionCallSession(options: {
     try {
       baseAdapter = options.createVoiceAdapter(reservation);
     } catch (error) {
-      await releaseReservation(token).catch(() => undefined);
-      if (isCurrent(token) && current.state !== "release-failed") setState("unavailable", error instanceof Error ? error.message : "Verified local voice adapters are unavailable.");
+      await finishTerminal(token, "unavailable", error instanceof Error ? error.message : "Verified local voice adapters are unavailable.");
       return current;
     }
     activeVoiceAdapter = makeReservedVoiceAdapter(baseAdapter, reservation);
@@ -293,7 +313,7 @@ export function createCompanionCallSession(options: {
             const terminal = event.state as TerminalCallState;
             terminalCleanup = finishTerminal(token, terminal, terminal === "failed" ? voiceFailureMessage ?? "The local call could not continue." : terminal === "cancelled" ? "Call cancelled." : "Call ended.");
           } else {
-            setState(event.state, event.state === "connecting" ? "Local engines are warming and the greeting is being prepared." : event.state === "picked-up" ? "Connected. The Companion is starting its greeting." : event.state === "greeting" ? "The Companion is speaking." : "Listening after the greeting.");
+            setState(event.state, event.state === "connecting" ? "Local engines are warming and the greeting is being prepared." : event.state === "picked-up" ? "Connected. The Companion is starting its greeting." : event.state === "greeting" ? "The Companion is speaking." : event.state === "starting-capture" ? "Starting the local microphone and speech recognition." : "Listening after the greeting.");
           }
         }
       },
@@ -322,7 +342,7 @@ export function createCompanionCallSession(options: {
         ++generation;
         abort?.abort();
         if (reserveAbort === abort) reserveAbort = null;
-        setState("cancelled", "Call cancelled before ringing.");
+        setState("cancelled", "Call cancelled before ringing. Waiting for the local host to confirm cleanup.");
         return;
       }
       const voiceSession = activeVoiceSession;
@@ -338,10 +358,13 @@ export function createCompanionCallSession(options: {
       await terminalCleanup;
     },
     async retryRelease() {
+      if (reservationPending || activeVoiceSession || current.state === "releasing") return false;
       if (!activeReservation) return true;
+      if (!disposed && current.state !== "release-failed") return false;
+      const token = generation;
       try {
-        await releaseReservation(generation);
-        if (current.state === "release-failed") {
+        await releaseReservation(token);
+        if (isCurrent(token) && current.state === "release-failed") {
           const recovered = terminalTarget ?? { state: "failed" as const, message: "The local reservation was released. Retry the call when ready." };
           terminalTarget = null;
           setState(recovered.state, recovered.message, { suggestedSmallerModelIds: [] });

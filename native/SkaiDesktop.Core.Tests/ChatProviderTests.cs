@@ -27,6 +27,21 @@ internal static class ChatProviderTests
         var provider = new OpenAiCompatibleProvider(new HttpClient(discoveryHandler));
         var models = await provider.DiscoverModelsAsync("http://localhost:11434/v1");
         Check(models.SequenceEqual(["local-a", "local-b"]), "model discovery reads model IDs");
+
+        foreach (var endpoint in new[] { "http://127.0.0.1:19211/prefixed", "http://127.0.0.1:19211/prefixed/v1/" })
+        {
+            using var compatibleHttp = new HttpClient(new StubHandler((request, _) =>
+            {
+                Check(request.RequestUri?.AbsoluteUri == "http://127.0.0.1:19211/prefixed/v1/models",
+                    "compatible inventory preserves a configured URL prefix");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"data\":[{\"id\":\"fixture/model:review\"}]}", Encoding.UTF8, "application/json")
+                });
+            }));
+            var prefixedModels = await new OpenAiCompatibleProvider(compatibleHttp).DiscoverModelsAsync(endpoint);
+            Check(prefixedModels.SequenceEqual(["fixture/model:review"]), "prefixed compatible inventory keeps the exact model ID");
+        }
         var profileProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("{\"data\":[{\"id\":\"vision-model\",\"capabilities\":[\"text\",\"vision\"]},{\"id\":\"text-model\",\"modalities\":[\"text\"]},{\"id\":\"flagged-model\",\"supports_vision\":true}]}", Encoding.UTF8, "application/json")
@@ -69,6 +84,54 @@ internal static class ChatProviderTests
             chunk => received.Append(chunk),
             CancellationToken.None);
         Check(received.ToString() == "Hello world", "SSE text and content-part deltas stream in order");
+
+        // Compare uses explicit runtime/model attribution. Default chat still
+        // accepts compatible servers that omit the optional model ID.
+        foreach (var nativeOllama in new[] { false, true })
+        {
+            foreach (var (caseName, firstModel, laterModel, failure) in new (string, string, string, bool)[]
+            {
+                ("match", "\"model\":\"local-a\",", "", false),
+                ("missing", "", "", true),
+                ("wrong", "\"model\":\"local-b\",", "", true),
+                ("malformed", "\"model\":17,", "", true),
+                ("changed before end", "\"model\":\"local-a\",", "\"model\":\"local-b\",", true)
+            })
+            {
+                var firstChunk = nativeOllama
+                    ? "{" + firstModel + "\"message\":{\"content\":\"a response\"}}\n"
+                    : "data: {" + firstModel + "\"choices\":[{\"delta\":{\"content\":\"a response\"}}]}\n\n";
+                var lastChunk = nativeOllama
+                    ? "{" + laterModel + "\"done\":true}\n"
+                    : "data: {" + laterModel + "\"choices\":[]}\n\ndata: [DONE]\n\n";
+                using var strictHttp = new HttpClient(new StubHandler((request, _) =>
+                {
+                    Check(request.RequestUri?.AbsolutePath == (nativeOllama ? "/api/chat" : "/v1/chat/completions"), "Compare retains the selected transport endpoint");
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(firstChunk + lastChunk, Encoding.UTF8, nativeOllama ? "application/x-ndjson" : "text/event-stream")
+                    });
+                }));
+                var strictProvider = new OpenAiCompatibleProvider(strictHttp);
+                var strictResponse = new StringBuilder();
+                var rejected = false;
+                try
+                {
+                    await strictProvider.StreamChatAsync(new AppSettings
+                    {
+                        Endpoint = "http://127.0.0.1:11434/v1", Model = "local-a", ModelProvider = "Ollama",
+                        OllamaContextWindowTokens = nativeOllama ? 32768 : 0
+                    }, [new ChatMessage("user", "Synthetic Compare prompt")], chunk => strictResponse.Append(chunk), CancellationToken.None,
+                        requireReportedModel: true);
+                }
+                catch (InvalidDataException)
+                {
+                    rejected = true;
+                }
+                Check(rejected == failure && (rejected || strictResponse.ToString() == "a response"),
+                    $"Compare {(nativeOllama ? "native Ollama" : "compatible SSE")} model receipt {caseName}");
+            }
+        }
         var excessiveSse = string.Concat(Enumerable.Range(0, 8).Select(_ =>
             "data: {\"choices\":[{\"delta\":{\"content\":\"" + new string('x', 131_072) + "\"}}]}\n\n"));
         var excessiveStreamProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((_, _) =>

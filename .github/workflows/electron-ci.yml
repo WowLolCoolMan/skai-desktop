@@ -59,6 +59,15 @@ jobs:
           npm run audit:bridge-methods
           npm run audit:local-only
 
+      - name: Chat and Coding source regressions
+        run: |
+          node scripts/test-navigation-matrix.cjs
+          node scripts/test-chat-coding-visual-contract.cjs
+          node scripts/test-home-session-scope.mjs
+          node scripts/test-chat-dispatch-guard.mjs
+          node scripts/test-chat-pending-save-stop.mjs
+          node scripts/test-coding-handoff-stop.mjs
+
       - name: Model fit contracts
         run: npm run test:model-fit
 
@@ -164,6 +173,13 @@ jobs:
 
       - name: Ensure Electron runtime payload
         run: node apps/desktop/node_modules/electron/install.js
+
+      - name: Chat and Coding deferred send safety
+        run: |
+          node scripts/test-home-session-scope.mjs
+          node scripts/test-chat-dispatch-guard.mjs
+          node scripts/test-chat-pending-save-stop.mjs
+          node scripts/test-coding-handoff-stop.mjs
 
       - name: Smoke the Windows package and runtime
         run: npm run smoke:windows

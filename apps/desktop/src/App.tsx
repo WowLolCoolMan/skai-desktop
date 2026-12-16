@@ -1,8 +1,12 @@
+import { HomeModeSwitch } from "./features/chat/HomeModeSwitch";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { AppRouteView } from "./app/AppRouteView";
 import { useDesktopWorkspace } from "./app/useDesktopWorkspace";
 import { Sidebar } from "./components/layout/Sidebar";
-import { GlobalRail } from "./components/layout/GlobalRail";
+import { SkaiProfiler } from "./components/layout/SkaiProfiler";
+import { dismissSettings, personaWorkshopLocation, routeFromLocation } from "./app/navigation";
+import { rememberVoiceReturn } from "./app/voiceReturn";
+import { GlobalRail, trayOwner } from "./components/layout/GlobalRail";
 import { WorkspaceTabs } from "./components/layout/WorkspaceTabs";
 import { Toolbar, type WorkspaceLayoutPreset } from "./components/layout/Toolbar";
 import { CommandPalette } from "./components/overlays/CommandPalette";
@@ -13,6 +17,19 @@ import { NavIcon } from "./components/ui/NavIcon";
 import { AchievementToast } from "./components/overlays/AchievementToast";
 import type { DesktopTask } from "../shared/contracts";
 import { TaskNotificationMonitor } from "./features/tasks/TaskNotifications";
+
+function containTab(event: Pick<KeyboardEvent, "key" | "shiftKey" | "defaultPrevented" | "preventDefault">, region: HTMLElement) {
+  if (event.key !== "Tab" || event.defaultPrevented) return;
+  const targets = [...region.querySelectorAll<HTMLElement>("button, input, textarea, select, a[href], [tabindex]")]
+    .filter((item) => item.tabIndex >= 0 && !item.matches(":disabled") && !item.closest("[inert]") && item.getClientRects().length);
+  if (!targets.length) { event.preventDefault(); return; }
+  const target = document.activeElement;
+  const inside = target instanceof HTMLElement && region.contains(target);
+  if (!inside || (event.shiftKey ? target === targets[0] : target === targets.at(-1))) {
+    event.preventDefault();
+    (event.shiftKey ? targets.at(-1) : targets[0])?.focus();
+  }
+}
 
 export default function App() {
   const workspace = useDesktopWorkspace();
@@ -34,41 +51,66 @@ export default function App() {
   }, [workspace.onNavigate, workspace.routeActions.onOpenProject, workspace.routeActions.onSelectConversation, workspace.routeState.projects]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(() => localStorage.getItem("skai.sidebar.collapsed") !== "true");
-  const [compactViewport, setCompactViewport] = useState(false);
+  const trayMedia = "(max-width: 900px)";
+  const [compactViewport, setCompactViewport] = useState(() => window.matchMedia(trayMedia).matches);
+  const settingsOpen = workspace.route === "settings";
   const settingsCloseRef = useRef<HTMLButtonElement>(null);
   const settingsReturnFocusRef = useRef<HTMLElement | null>(null);
+  const settingsWasOpen = useRef(false);
+  const settingsFromMarketplace = useRef(false);
+  const settingsClosing = useRef(false);
+  const closeSettings = useCallback(() => {
+    if (settingsClosing.current) return;
+    settingsClosing.current = true;
+    dismissSettings();
+  }, []);
+  const closeCompactTray = useCallback(() => {
+    setMobileSidebarOpen(false);
+    document.querySelector<HTMLButtonElement>(".toolbar-sidebar-toggle")?.focus({ preventScroll: true });
+  }, []);
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 640px)");
-    const update = () => setCompactViewport(media.matches);
+    const media = window.matchMedia(trayMedia);
+    const update = () => { setCompactViewport(media.matches); if (!media.matches) setMobileSidebarOpen(false); };
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  useEffect(() => { localStorage.setItem("skai.sidebar.collapsed", String(!desktopSidebarOpen)); }, [desktopSidebarOpen]);
+  const setTrayOpen = useCallback((open: boolean) => {
+    setDesktopSidebarOpen(open);
+    localStorage.setItem("skai.sidebar.collapsed", String(!open));
+  }, []);
   useEffect(() => {
     if (!mobileSidebarOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMobileSidebarOpen(false); };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [mobileSidebarOpen]);
+    const first = document.querySelector<HTMLButtonElement>(".tray-navigation .tray-link");
+    first?.focus({ preventScroll: true });
+    const onTrayKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.key === "Escape") { event.preventDefault(); closeCompactTray(); return; }
+      const tray = document.getElementById("workspace-sidebar");
+      const inModeMenu = document.activeElement?.closest(".home-mode-menu");
+      if (tray && !inModeMenu) containTab(event, tray);
+    };
+    window.addEventListener("keydown", onTrayKeyDown);
+    return () => window.removeEventListener("keydown", onTrayKeyDown);
+  }, [mobileSidebarOpen, closeCompactTray]);
   const shellStyle = { "--skai-sidebar-width": `${workspace.sidebarWidth}px` } as CSSProperties;
-  const mainContentRoute = workspace.route === "settings" ? workspace.settingsReturnRoute : workspace.routeState.route;
+  const mainContentRoute = workspace.routeState.route;
   // Ordinary Chat uses the sidebar as its conversation switcher. Coding Agent
   // keeps its thread tabs even when it is opened through the chat route.
-  const workspaceTabsVisible = workspace.route === "coding"
-    || (workspace.route === "chat" && workspace.agentMode === "Coding Agent");
-  const codingAgentWorkspace = workspace.route === "coding"
-    || (workspace.route === "chat" && workspace.agentMode === "Coding Agent");
-  const codingSplitOpen = workspaceTabsVisible && workspace.route === "coding" && Boolean(workspace.routeState.selectedProject);
-  const codingProjectTabs = workspace.route === "coding" && workspace.routeState.selectedProject
+  const workspaceTabsVisible = mainContentRoute === "coding"
+    || (mainContentRoute === "chat" && workspace.agentMode === "Coding Agent");
+  const codingAgentWorkspace = mainContentRoute === "coding"
+    || (mainContentRoute === "chat" && workspace.agentMode === "Coding Agent");
+  const hasCodingTools = workspaceTabsVisible && mainContentRoute === "coding" && Boolean(workspace.routeState.selectedProject);
+  const codingProjectTabs = mainContentRoute === "coding" && workspace.routeState.selectedProject
     ? workspace.workspaceTabs.filter((tab) => tab.projectId === workspace.routeState.selectedProject?.id)
     : [];
   const activeCodingProjectTab = codingProjectTabs.find((tab) => tab.id === workspace.activeWorkspaceTabId) ?? codingProjectTabs[0];
-  const workspaceTabItems = workspace.route === "coding" && workspace.routeState.selectedProject
+  const workspaceTabItems = mainContentRoute === "coding" && workspace.routeState.selectedProject
     ? [activeCodingProjectTab].filter((tab) => tab !== undefined)
     : workspace.workspaceTabs;
-  const contextualTabAction = workspace.route === "coding" && workspace.routeState.selectedProject ? workspace.openSideChat : workspace.openNewWorkspaceTab;
-  const contextualTabLabel = workspace.route === "coding" && workspace.routeState.selectedProject ? "New side chat" : codingAgentWorkspace ? "New coding thread" : "New tab";
+  const contextualTabAction = mainContentRoute === "coding" && workspace.routeState.selectedProject ? workspace.openSideChat : workspace.openNewWorkspaceTab;
+  const contextualTabLabel = mainContentRoute === "coding" && workspace.routeState.selectedProject ? "New side chat" : codingAgentWorkspace ? "New coding thread" : "New tab";
   const applyLayoutPreset = useCallback((preset: WorkspaceLayoutPreset) => {
     const layouts: Record<WorkspaceLayoutPreset, { route: Parameters<typeof workspace.onNavigate>[0]; sidebarOpen: boolean; sidebarWidth: number }> = {
       chat: { route: "chat", sidebarOpen: false, sidebarWidth: 276 },
@@ -80,29 +122,27 @@ export default function App() {
     const layout = layouts[preset];
     localStorage.setItem("skai.layoutPreset", preset);
     workspace.resizeSidebar(layout.sidebarWidth);
-    setDesktopSidebarOpen(layout.sidebarOpen);
+    setTrayOpen(layout.sidebarOpen);
     setMobileSidebarOpen(false);
     workspace.onNavigate(layout.route);
-  }, [workspace.onNavigate, workspace.resizeSidebar]);
-  useEffect(() => {
-    const saved = localStorage.getItem("skai.layoutPreset");
-    if (saved !== "chat" && saved !== "coding" && saved !== "review" && saved !== "research" && saved !== "media") return;
-    const frame = window.requestAnimationFrame(() => applyLayoutPreset(saved));
-    return () => window.cancelAnimationFrame(frame);
-  }, [applyLayoutPreset]);
+  }, [workspace.onNavigate, workspace.resizeSidebar, setTrayOpen]);
+  // Layout presets are explicit commands. The individual layout preferences
+  // already persist; never replay navigation over a startup or deep link.
   useEffect(() => {
     const toggleWithShortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "s") return;
+      if (event.defaultPrevented || settingsOpen || !(event.ctrlKey || event.metaKey)
+        || !event.shiftKey || event.key.toLowerCase() !== "s") return;
       event.preventDefault();
       if (compactViewport) setMobileSidebarOpen((open) => !open);
-      else setDesktopSidebarOpen((open) => !open);
+      else setTrayOpen(!desktopSidebarOpen);
     };
     window.addEventListener("keydown", toggleWithShortcut);
     return () => window.removeEventListener("keydown", toggleWithShortcut);
-  }, [compactViewport]);
+  }, [compactViewport, desktopSidebarOpen, settingsOpen, setTrayOpen]);
   useEffect(() => {
     const applyWithShortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || !event.altKey || !["1", "2", "3", "4", "5"].includes(event.key)) return;
+      if (event.defaultPrevented || settingsOpen || !(event.ctrlKey || event.metaKey)
+        || !event.altKey || !["1", "2", "3", "4", "5"].includes(event.key)) return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
       event.preventDefault();
@@ -110,49 +150,99 @@ export default function App() {
     };
     window.addEventListener("keydown", applyWithShortcut);
     return () => window.removeEventListener("keydown", applyWithShortcut);
-  }, [applyLayoutPreset]);
+  }, [applyLayoutPreset, settingsOpen]);
   useEffect(() => {
-    if (workspace.route !== "settings") {
-      settingsReturnFocusRef.current?.focus({ preventScroll: true });
-      settingsReturnFocusRef.current = null;
-      return;
+    if (!settingsOpen) {
+      settingsClosing.current = false;
+      if (!settingsWasOpen.current) return;
+      settingsWasOpen.current = false;
+      const returnRoute = workspace.route;
+      const returnToReview = settingsFromMarketplace.current && returnRoute === "marketplace";
+      settingsFromMarketplace.current = false;
+      const preferred = settingsReturnFocusRef.current;
+      const owner = document.activeElement;
+      const reviewCancel = returnToReview ? document.querySelector<HTMLButtonElement>(".marketplace-model-review [data-review-return-focus]") : null;
+      const review = reviewCancel?.closest(".marketplace-model-review");
+      let owned = true;
+      const relinquish = () => { owned = false; };
+      const release = () => {
+        document.removeEventListener("focusin", relinquish, true);
+        document.removeEventListener("pointerdown", relinquish, true);
+        document.removeEventListener("keydown", relinquish, true);
+      };
+      document.addEventListener("focusin", relinquish, true);
+      document.addEventListener("pointerdown", relinquish, true);
+      document.addEventListener("keydown", relinquish, true);
+      const frame = window.requestAnimationFrame(() => {
+        release();
+        if (!owned || document.activeElement !== owner || routeFromLocation() !== returnRoute) return;
+        if (reviewCancel) {
+          if (!reviewCancel.isConnected || !review?.isConnected || !review.contains(reviewCancel)
+            || reviewCancel.disabled || !reviewCancel.getClientRects().length
+            || reviewCancel.closest('[inert], [hidden], [aria-hidden="true"]')
+            || getComputedStyle(reviewCancel).visibility === "hidden") return;
+          reviewCancel.focus({ preventScroll: true });
+          return;
+        }
+        if (preferred?.isConnected) preferred.focus({ preventScroll: true });
+        if (!preferred || document.activeElement !== preferred) {
+          const fallback = window.matchMedia(trayMedia).matches ? document.querySelector<HTMLElement>(".toolbar-sidebar-toggle") : document.getElementById("main-content");
+          fallback?.focus({ preventScroll: true });
+        }
+      });
+      return () => { owned = false; release(); window.cancelAnimationFrame(frame); };
     }
-    settingsReturnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!settingsWasOpen.current) settingsFromMarketplace.current = workspace.settingsReturnRoute === "marketplace";
+    settingsWasOpen.current = true;
     const focusFrame = window.requestAnimationFrame(() => settingsCloseRef.current?.focus({ preventScroll: true }));
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        workspace.onNavigate(workspace.settingsReturnRoute);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const panel = document.querySelector<HTMLElement>(".settings-overlay-panel");
-      if (!panel) return;
-      const focusable = [...panel.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex=\"-1\"])")].filter((element) => element.offsetParent !== null);
-      if (!focusable.length) { event.preventDefault(); return; }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => { window.cancelAnimationFrame(focusFrame); document.removeEventListener("keydown", onKeyDown); };
-  }, [workspace.route, workspace.onNavigate, workspace.settingsReturnRoute]);
+    return () => window.cancelAnimationFrame(focusFrame);
+  }, [settingsOpen, closeSettings, workspace.route, workspace.settingsReturnRoute]);
   const isSidebarOpen = compactViewport ? mobileSidebarOpen : desktopSidebarOpen;
-  return <ErrorBoundary><div className={`app-shell ${workspaceTabsVisible && workspace.workspaceTabs.length ? "has-workspace-tabs" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""} ${desktopSidebarOpen ? "" : "workspace-sidebar-collapsed"}`} style={shellStyle}>
+  const companionOpen = mainContentRoute === "persona-workshop"
+    && (workspace.route === "settings" ? workspace.settingsPersona : personaWorkshopLocation())?.page === "companion";
+  const dismissTray = () => setMobileSidebarOpen(false);
+  const navigateTray = (next: typeof workspace.route) => {
+    if (next === "settings" && document.activeElement instanceof HTMLElement) settingsReturnFocusRef.current = document.activeElement;
+    workspace.onNavigate(next);
+    dismissTray();
+  };
+  const trayFooter = <div className="tray-footer" data-owner="Profiler" data-active={trayOwner[workspace.route] === "Profiler"}>
+    <SkaiProfiler compact={!isSidebarOpen} onSettings={() => navigateTray("settings")}
+      onVoiceSetup={() => { rememberVoiceReturn(companionOpen ? "companion" : workspace.route); navigateTray("voice-workbench"); }} />
+  </div>;
+  return <ErrorBoundary><div data-route={workspace.route} onFocusCapture={(event) => { if (!settingsOpen) settingsReturnFocusRef.current = event.target; }} className={`app-shell unified-shell ${workspaceTabsVisible && (workspace.workspaceTabs.length || hasCodingTools) ? "has-workspace-tabs" : ""} ${mobileSidebarOpen ? "mobile-sidebar-open" : ""} ${isSidebarOpen ? "" : "workspace-sidebar-collapsed"}`} style={shellStyle}>
     <TaskNotificationMonitor tasks={workspace.routeState.tasks} scheduledTasks={workspace.routeState.scheduledTasks} loading={workspace.routeState.tasksLoading} onOpenTask={openTaskFromNotification} />
-    <a className="skip-link" href="#main-content">Skip to content</a>
-    <Toolbar route={workspace.route} contextDetail={workspace.route === "coding" ? (workspace.routeState.conversationTitle !== "New chat" ? workspace.routeState.conversationTitle : "New coding thread") : undefined} modeLabel={workspace.route === "coding" ? "Agent" : undefined} connection={workspace.connection} canGoBack={workspace.canGoBack} canGoForward={workspace.canGoForward} onBack={workspace.goBack} onForward={workspace.goForward} onRetryConnection={workspace.retryConnection} onNavigate={workspace.onNavigate} onNewChat={workspace.startNewChat} onOpenCommandPalette={workspace.openCommandPalette} onApplyLayoutPreset={applyLayoutPreset} onToggleSidebar={() => { if (compactViewport) setMobileSidebarOpen((open) => !open); else setDesktopSidebarOpen((open) => !open); }} sidebarOpen={isSidebarOpen} windowsTitleBarOverlay={window.skaiAgent?.window?.platform === "win32"} />
-    <GlobalRail route={workspace.route} tasks={workspace.routeState.tasks} onNavigate={workspace.onNavigate} />
-    {mobileSidebarOpen && <button className="mobile-sidebar-backdrop" type="button" aria-label="Close workspace navigation" onClick={() => setMobileSidebarOpen(false)} />}
-    <Sidebar className={`workspace-sidebar ${mobileSidebarOpen ? "is-mobile-open" : ""}`} route={workspace.route} activeConversationId={workspace.routeState.conversationId} activeProjectId={workspace.route === "coding" ? workspace.routeState.selectedProject?.id ?? localStorage.getItem("skai.selectedProject") : null} activeCodingThreadTitle={workspace.route === "coding" && workspace.routeState.conversationTitle !== "New chat" ? workspace.routeState.conversationTitle : "New coding thread"} agentMode={workspace.route === "coding" ? "Coding Agent" : workspace.agentMode} onAgentModeChange={(mode) => { if (workspace.route !== "coding") workspace.setAgentMode(mode); }} onNavigate={(route) => { workspace.onNavigate(route); setMobileSidebarOpen(false); }} conversations={workspace.conversations} projects={workspace.routeState.projects} tasks={workspace.routeState.tasks} query={workspace.conversationQuery} sidebarWidth={workspace.sidebarWidth} onSidebarWidthChange={workspace.resizeSidebar} onQueryChange={workspace.setConversationQuery} onNewChat={() => { workspace.startNewChat(); setMobileSidebarOpen(false); }} onNewProjectThread={(project) => { workspace.openNewProjectThread(project); setMobileSidebarOpen(false); }} onOpenProject={(project) => { workspace.routeActions.onOpenProject(project); setMobileSidebarOpen(false); }} onSelectConversation={(id) => { workspace.selectConversation(id); setMobileSidebarOpen(false); }} onConversationMetadata={workspace.updateConversationMetadata} />
-    {workspaceTabsVisible && <div className="workspace-tabs-hotkeys"><WorkspaceTabs tabs={workspaceTabItems} tasks={workspace.routeState.tasks} activeId={workspace.activeWorkspaceTabId} onSelect={workspace.selectWorkspaceTab} onClose={workspace.closeWorkspaceTab} onCloseMany={workspace.closeWorkspaceTabs} onReorder={workspace.reorderWorkspaceTab} onNew={contextualTabAction} newActionLabel={contextualTabLabel} showNewButton={!(workspace.route === "coding" && workspace.routeState.selectedProject)} canRestore={workspace.canRestoreWorkspaceTab} onRestore={workspace.restoreWorkspaceTab} /></div>}
-    <main className="app-main">
+    <a className="skip-link" href="#main-content" inert={settingsOpen || mobileSidebarOpen || undefined} onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to content</a>
+    <Toolbar inert={settingsOpen} route={workspace.route} companionOpen={workspace.route !== "settings" && companionOpen} connection={workspace.connection} canGoBack={workspace.canGoBack} canGoForward={workspace.canGoForward} onBack={workspace.goBack} onForward={workspace.goForward} onRetryConnection={workspace.retryConnection} onNavigate={workspace.onNavigate} onNewChat={workspace.startNewChat} onOpenCommandPalette={workspace.openCommandPalette} onApplyLayoutPreset={applyLayoutPreset} onToggleSidebar={() => { if (compactViewport) setMobileSidebarOpen((open) => !open); else setTrayOpen(!desktopSidebarOpen); }} sidebarOpen={isSidebarOpen} windowsTitleBarOverlay={window.skaiAgent?.window?.platform === "win32"} />
+    {mobileSidebarOpen && <button className="mobile-sidebar-backdrop" tabIndex={-1} type="button" aria-label="Close workspace navigation" onClick={closeCompactTray} />}
+    <Sidebar inert={settingsOpen} compact={!isSidebarOpen} footer={trayFooter} className={`tray-workspace ${mobileSidebarOpen ? "is-mobile-open" : ""}`} route={mainContentRoute} activeConversationId={workspace.routeState.conversationId} activeProjectId={mainContentRoute === "coding" ? workspace.routeState.selectedProject?.id ?? localStorage.getItem("skai.selectedProject") : null} activeCodingThreadTitle={mainContentRoute === "coding" && workspace.routeState.conversationTitle !== "New chat" ? workspace.routeState.conversationTitle : "New coding thread"} agentMode={mainContentRoute === "coding" ? "Coding Agent" : workspace.agentMode} onNavigate={(route) => { workspace.onNavigate(route); setMobileSidebarOpen(false); }} conversations={workspace.conversations} projects={workspace.routeState.projects} tasks={workspace.routeState.tasks} query={workspace.conversationQuery} sidebarWidth={workspace.sidebarWidth} onSidebarWidthChange={workspace.resizeSidebar} onQueryChange={workspace.setConversationQuery} onNewChat={() => { workspace.startNewChat(); setMobileSidebarOpen(false); }} onNewProjectThread={(project) => { workspace.openNewProjectThread(project); setMobileSidebarOpen(false); }} onOpenProject={(project) => { workspace.routeActions.onOpenProject(project); setMobileSidebarOpen(false); }} onSelectConversation={(id) => { workspace.selectConversation(id); setMobileSidebarOpen(false); }} onConversationMetadata={workspace.updateConversationMetadata}>
+      <GlobalRail route={workspace.route} tasks={workspace.routeState.tasks} compact={!isSidebarOpen} companionOpen={companionOpen}
+        onNavigate={navigateTray} onDismiss={dismissTray} onMode={(mode) => { workspace.openHomeMode(mode); dismissTray(); }}
+        onHome={() => {
+          if (workspace.route === "coding") workspace.openHomeMode("ChatBot");
+          else if (workspace.route !== "chat") workspace.openHomeMode(workspace.agentMode);
+          else if (!isSidebarOpen) {
+            if (compactViewport) setMobileSidebarOpen(true);
+            else setTrayOpen(true);
+          }
+          if (isSidebarOpen) dismissTray();
+        }} />
+    </Sidebar>
+    {workspaceTabsVisible && <div className="workspace-tabs-hotkeys" inert={mobileSidebarOpen || workspace.route === "settings" ? true : undefined}><WorkspaceTabs tabs={workspaceTabItems} tasks={workspace.routeState.tasks} activeId={workspace.activeWorkspaceTabId} onSelect={workspace.selectWorkspaceTab} onClose={workspace.closeWorkspaceTab} onCloseMany={workspace.closeWorkspaceTabs} onReorder={workspace.reorderWorkspaceTab} onNew={contextualTabAction} newActionLabel={contextualTabLabel} showNewButton={!(mainContentRoute === "coding" && workspace.routeState.selectedProject)} canRestore={workspace.canRestoreWorkspaceTab} onRestore={workspace.restoreWorkspaceTab} />
+      {hasCodingTools && <div id="coding-secondary-tab-group" className="coding-secondary-tab-group" />}
+    </div>}
+    <main className="app-main" inert={mobileSidebarOpen && workspace.route !== "settings" ? true : undefined}>
       <div className="backdrop-effects" aria-hidden="true" />
       <div id="main-content" tabIndex={0} aria-hidden={workspace.route === "settings" ? true : undefined} inert={workspace.route === "settings" ? true : undefined} className={`app-content ${workspace.route === "settings" ? "is-settings-underlay" : ""} ${mainContentRoute === "chat" ? "app-content-chat" : ""} ${mainContentRoute === "compare" ? "app-content-compare" : ""} ${["coding", "projects"].includes(mainContentRoute) ? "app-content-coding" : ""} ${["persona-workshop", "personas", "persona-groups"].includes(mainContentRoute) ? "app-content-persona" : ""} ${mainContentRoute === "images" ? "app-content-images" : ""} ${mainContentRoute === "marketplace" ? "app-content-marketplace" : ""} ${mainContentRoute === "plugins" ? "app-content-plugins" : ""} ${mainContentRoute === "terminal" ? "app-content-terminal" : ""} ${mainContentRoute === "scheduled" ? "app-content-scheduled" : ""}`}>
-        {codingSplitOpen && <div id="coding-secondary-tab-group" className="coding-secondary-tab-group" />}
-        <AppRouteView state={{ ...workspace.routeState, connection: workspace.connection, health: workspace.health, route: mainContentRoute }} actions={workspace.routeActions} />{workspace.error && <div className="global-error" role="alert"><span>{workspace.error.split("\n")[0]}</span><details><summary>Technical details</summary><pre>{workspace.error}</pre></details><button type="button" onClick={workspace.dismissError} aria-label="Dismiss notification">Dismiss</button></div>}{workspace.health && <span className="sr-only">{workspace.health.service} protocol {workspace.health.protocolVersion}</span>}</div>
-      {workspace.route === "settings" && <div className="settings-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) workspace.onNavigate(workspace.settingsReturnRoute); }}><section className="settings-overlay-panel" role="dialog" aria-modal="true" aria-labelledby="settings-overlay-title"><header className="settings-overlay-header"><div className="settings-overlay-title"><span className="settings-overlay-icon"><NavIcon name="settings" /></span><span><strong id="settings-overlay-title">Settings</strong><small>Personalize your Skai workspace</small></span></div><button ref={settingsCloseRef} type="button" aria-label="Close settings" onClick={() => workspace.onNavigate(workspace.settingsReturnRoute)}><NavIcon name="close" /></button></header><AppRouteView state={{ ...workspace.routeState, connection: workspace.connection, health: workspace.health, route: "settings" }} actions={workspace.routeActions} /></section></div>}
+        {!isSidebarOpen && mainContentRoute === "coding" && !workspace.routeState.selectedProject && <HomeModeSwitch coding onChange={workspace.openHomeMode} />}
+        <AppRouteView companionOpen={companionOpen} homeModeControl={!isSidebarOpen && (mainContentRoute === "chat" || (mainContentRoute === "coding" && workspace.routeState.selectedProject)) ? <HomeModeSwitch coding={mainContentRoute === "coding"} onChange={workspace.openHomeMode} /> : undefined} state={{ ...workspace.routeState, connection: workspace.connection, health: workspace.health, route: mainContentRoute }} actions={workspace.routeActions} />{workspace.error && <div className="global-error" role="alert"><span>{workspace.error.split("\n")[0]}</span><details><summary>Technical details</summary><pre>{workspace.error}</pre></details><button type="button" onClick={workspace.dismissError} aria-label="Dismiss notification">Dismiss</button></div>}{workspace.health && <span className="sr-only">{workspace.health.service} protocol {workspace.health.protocolVersion}</span>}</div>
+      {workspace.route === "settings" && <div className="settings-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeSettings(); }}><section className="settings-overlay-panel" role="dialog" aria-modal="true" aria-labelledby="settings-overlay-title" onKeyDown={(event) => {
+        // Never send modal shortcuts to the still-mounted project or composer.
+        event.stopPropagation();
+        if (event.defaultPrevented) return;
+        if (event.key === "Escape") { event.preventDefault(); closeSettings(); return; }
+        containTab(event, event.currentTarget);
+      }}><header className="settings-overlay-header"><div className="settings-overlay-title"><span className="settings-overlay-icon"><NavIcon name="settings" /></span><span><strong id="settings-overlay-title">Settings</strong><small>Personalize your Skai workspace</small></span></div><button ref={settingsCloseRef} type="button" aria-label="Close settings" onClick={closeSettings}><NavIcon name="close" /></button></header><AppRouteView state={{ ...workspace.routeState, connection: workspace.connection, health: workspace.health, route: "settings" }} actions={workspace.routeActions} /></section></div>}
     </main>
     <CommandPalette open={workspace.commandOpen} onClose={workspace.closeCommandPalette} onNavigate={workspace.onNavigate} route={workspace.route} projects={workspace.routeState.projects} tasks={workspace.routeState.tasks} onOpenProject={workspace.routeActions.onOpenProject} onOpenTask={openTaskFromNotification} onNewChat={workspace.startNewChat} onApplyLayoutPreset={applyLayoutPreset} />
     <CloseChoiceDialog />

@@ -18,6 +18,7 @@ const modelPicker = fs.readFileSync(path.join(root, "apps", "desktop", "src", "c
 const overflowMenu = fs.readFileSync(path.join(root, "apps", "desktop", "src", "components", "ui", "OverflowMenu.tsx"), "utf8");
 const sidebar = fs.readFileSync(path.join(root, "apps", "desktop", "src", "components", "layout", "Sidebar.tsx"), "utf8");
 const chatComposer = fs.readFileSync(path.join(root, "apps", "desktop", "src", "features", "chat", "ChatComposer.tsx"), "utf8");
+const composerCommandMenu = fs.readFileSync(path.join(root, "apps", "desktop", "src", "components", "ui", "ComposerCommandMenu.tsx"), "utf8");
 const chatComposerVoice = fs.readFileSync(path.join(root, "apps", "desktop", "src", "features", "chat", "useChatComposerVoice.ts"), "utf8");
 const chatThreadActivity = fs.readFileSync(path.join(root, "apps", "desktop", "src", "features", "chat", "ChatThreadActivity.tsx"), "utf8");
 const localAudioTranscription = fs.readFileSync(path.join(root, "apps", "desktop", "src", "features", "chat", "localAudioTranscription.ts"), "utf8");
@@ -72,7 +73,16 @@ expect(chatComposerWithVoice.includes("SpeechRecognition") && chatComposerWithVo
 expect(chatComposerWithVoice.includes("transcribeLocalAudioFile") && chatComposer.includes("transcribeAudioFile(file)") && chatComposer.includes("Transcribe audio on this device"), "Chat composer must provide local audio transcription with an explicit user action");
 expect(localAudioTranscription.includes("processLocally = true") && localAudioTranscription.includes("recognition.start(track)") && localAudioTranscription.includes("Audio was not sent to a remote service"), "Audio file transcription must consume only a local media track with on-device recognition");
 expect(chatComposerWithVoice.includes("stopNativeSpeech();") && chatComposerWithVoice.includes("setHandsFreeActive(false);"), "Disabling hands-free mode must interrupt local speech output");
-expect(chatComposer.includes("aria-activedescendant={commandQuery !== null ? activeCommandId : contextQuery !== null ? activeContextId : undefined}") && chatComposer.includes("(index + 1) % commandMatches.length") && chatComposer.includes("(index + 1) % contextMatches.length"), "Chat composer commands must expose the active option and wrap keyboard navigation");
+expect(chatComposer.includes("aria-activedescendant={browseCommands ? undefined : commandQuery !== null ? activeCommandId : contextQuery !== null ? activeContextId : undefined}")
+  && chatComposer.includes("commands={commandMatches} activeIndex={activeCommandIndex}")
+  && chatComposer.includes("onKeyDown: handleCommandKeys"), "The focused composer input must own the active option without leaving a stale option on the textarea");
+expect(composerCommandMenu.includes('aria-activedescendant={commands[activeIndex] ? `composer-command-${commands[activeIndex].id}` : undefined}')
+  && composerCommandMenu.includes('id={`composer-command-${command.id}`}')
+  && composerCommandMenu.includes("aria-selected={index === activeIndex}"), "The slash search must reference a rendered, selected option and omit empty matches");
+expect(chatComposer.includes('const step = event.key === "ArrowDown" ? 1 : count - 1;')
+  && chatComposer.includes("(Math.max(0, Math.min(count - 1, index)) + step) % count")
+  && chatComposer.includes("(index + 1) % contextMatches.length")
+  && chatComposer.includes("(index - 1 + contextMatches.length) % contextMatches.length"), "Slash commands and @ context must wrap in both directions");
 expect(modelPicker.includes("const onPopoverKeyDown") && modelPicker.includes("aria-activedescendant={filtered[activeIndex]"), "Model picker must keep keyboard focus inside the popover and expose the active option");
 expect(overflowMenu.includes('event.key === "Tab"') && sidebar.includes('event.key === "Tab"'), "Overflow and recent-chat menus must close when keyboard focus leaves with Tab");
 expect(chatWorkspace.includes("importDroppedFiles") && chatWorkspace.includes("workspace.importDroppedFiles"), "Chat workspace must route dropped files through the guarded Electron method");

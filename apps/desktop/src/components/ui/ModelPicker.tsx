@@ -12,6 +12,7 @@ type ModelPickerProps = {
   endpoint: string;
   models: Model[];
   airLlmReady?: boolean | null;
+  providerLabelVisuallyHidden?: boolean;
   onChange: (model: Model) => void;
   onOpenModels?: () => void;
 };
@@ -24,7 +25,7 @@ function modelProvider(model: Model, fallback: string) {
   return separator > 0 ? model.model.slice(0, separator) : fallback || "Local runtime";
 }
 
-export function ModelPicker({ model, provider, endpoint, models, airLlmReady = null, onChange, onOpenModels }: ModelPickerProps) {
+export function ModelPicker({ model, provider, endpoint, models, airLlmReady = null, providerLabelVisuallyHidden = false, onChange, onOpenModels }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -35,13 +36,11 @@ export function ModelPicker({ model, provider, endpoint, models, airLlmReady = n
   const searchRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listId = useId();
-  const selectedModelEntry = models.find((item) => item.model === model);
-  const optionalModelUnavailable = (isAirLlmProvider(provider)
-    || isAirLlmProvider(selectedModelEntry?.provider)
-    || isAirLlmModelId(model)) && airLlmReady !== true;
+  // Explicit route ownership wins: namespaced IDs can belong to a local server.
+  const optionalModelUnavailable = isAirLlmProvider(provider) && airLlmReady !== true;
   const options = useMemo(() => {
-    const visibleModels = airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && !isAirLlmModelId(item.model));
-    const current: Model[] = !optionalModelUnavailable && !isAirLlmProvider(provider) && !visibleModels.some((item) => item.model === model && (item.endpoint === endpoint || item.provider === provider))
+    const visibleModels = airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && (Boolean(item.provider) || !isAirLlmModelId(item.model)));
+    const current: Model[] = Boolean(model) && !optionalModelUnavailable && !isAirLlmProvider(provider) && !visibleModels.some((item) => item.model === model && item.provider === provider && item.endpoint === endpoint)
       ? [{ model, displayName: model, vision: "unknown", capabilities: [], provider, endpoint }]
       : [];
     return [...current, ...visibleModels];
@@ -128,7 +127,7 @@ export function ModelPicker({ model, provider, endpoint, models, airLlmReady = n
 
   return <div className="model-picker" ref={rootRef}>
     <button ref={triggerRef} className="model-picker-trigger" type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? listId : undefined} onClick={() => { if (open) close(false); else setOpen(true); }}>
-      <span className="model-picker-trigger-copy"><span className="model-picker-label">{optionalModelUnavailable ? "MODEL · UNAVAILABLE" : isAirLlmProvider(provider) ? "MODEL · AIRLLM" : `MODEL · ${provider.toUpperCase()}`}</span><strong>{optionalModelUnavailable ? "Optional runtime unavailable" : model || "Choose a local model"}</strong></span>
+      <span className="model-picker-trigger-copy"><span className={providerLabelVisuallyHidden ? "model-picker-label sr-only" : "model-picker-label"}>{optionalModelUnavailable ? "MODEL · UNAVAILABLE" : isAirLlmProvider(provider) ? "MODEL · AIRLLM" : `MODEL · ${provider.toUpperCase()}`}</span><strong>{optionalModelUnavailable ? "Optional runtime unavailable" : model || "Choose a local model"}</strong></span>
       <NavIcon name="chevron-right" />
     </button>
     {open && createPortal(<div ref={popoverRef} className="model-picker-popover is-viewport-positioned" id={listId} style={popoverStyle} role="dialog" aria-label="Choose local model" onKeyDown={onPopoverKeyDown}>

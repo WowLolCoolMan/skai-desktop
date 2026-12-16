@@ -231,8 +231,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   const [queuedMessages, setQueuedMessages] = useState<DesktopQueuedMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [runActivitiesByThread, setRunActivitiesByThread] = useState<Record<string, ChatRunActivity[]>>({});
-  const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string; activityId?: string; kind: "chat" | "image"; pending?: boolean } | null>(null);
+  const stoppedChatOperations = useRef(new Set<string>());
+  const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string; activityId?: string; kind: "chat" | "image"; pending?: boolean; restoreOnCancel?: () => void } | null>(null);
   const cancelledImageOperationIds = useRef(new Set<string>());
+  const pendingConversationSendRef = useRef<{ generation: number; stopped: boolean; saved: Promise<string | null> } | null>(null);
+  const pendingCodingHandoffRef = useRef<{ generation: number; stopped: boolean; settled: Promise<boolean>; cancelExecuting?: () => Promise<boolean> } | null>(null);
   const [responseMode, setResponseModeState] = useState<ChatResponseMode>(() => normalizeResponseMode(localStorage.getItem("skai.chat.responseMode")));
 
   useEffect(() => {
@@ -272,7 +275,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     }).catch(() => { if (shouldHydrateActiveConversation()) onError("Chat workspace data could not be loaded."); });
   }, [connection, onError, request]);
 
-  const saveConversation = async (nextMessages: Message[], id = conversationId, modelOverride?: string, overrides: ConversationSaveOverrides = {}, shouldActivate: () => boolean = () => true) => {
+  const saveConversation = async (nextMessages: Message[], id = conversationId, modelOverride?: string, overrides: ConversationSaveOverrides = {}, shouldActivate: () => boolean = () => true, beforeActivate?: (id: string) => void) => {
     const conversationModel = modelOverride?.trim() || model;
     const conversationMode = overrides.mode ?? mode;
     const conversationProject = overrides.project === undefined ? project : overrides.project;
@@ -280,8 +283,15 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     const conversationProvider = overrides.modelProvider ?? modelMetadata?.provider ?? provider;
     const conversationSizeBytes = overrides.modelSizeBytes ?? modelMetadata?.sizeBytes ?? null;
     const conversationContextLength = overrides.modelContextLength ?? modelMetadata?.contextLength ?? null;
-    const existingTitle = id ? conversations.find((conversation) => conversation.id === id)?.title : undefined;
-    const title = overrides.title?.trim() || existingTitle || nextMessages.find((item) => item.role === "user")?.content.slice(0, 80) || (conversationMode === "Coding Agent" ? "New coding thread" : "New chat");
+    const existingConversation = id ? conversations.find((conversation) => conversation.id === id) : undefined;
+    const existingTitle = existingConversation?.title;
+    const generatedTitle = conversationMode === "Coding Agent" ? "New coding thread" : "New chat";
+    // Eagerly created empty tabs use a placeholder. Promote it on the first
+    // user turn, but leave named threads and threads with prior user turns alone.
+    const isEmptyPlaceholder = existingTitle === generatedTitle
+      && !existingConversation?.messages.some((message) => message.role === "user");
+    const title = overrides.title?.trim() || (isEmptyPlaceholder ? undefined : existingTitle)
+      || nextMessages.find((item) => item.role === "user")?.content.slice(0, 80) || generatedTitle;
     const payload = { id: id ?? undefined, title, mode: conversationMode, responseMode: conversationResponseMode, model: conversationModel, modelProvider: conversationProvider, ...(typeof conversationSizeBytes === "number" ? { modelSizeBytes: conversationSizeBytes } : {}), ...(typeof conversationContextLength === "number" ? { modelContextLength: conversationContextLength } : {}), messages: nextMessages, ...(conversationMode === "Coding Agent" && conversationProject ? { projectId: conversationProject.id, projectName: conversationProject.name, projectInstructions: conversationProject.instructions ?? "" } : {}) };
     // Keep a bounded local recovery copy while the host write is in flight. This
     // mirrors the durable-draft behavior used by local-first chat clients and
@@ -297,6 +307,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     if (!response.ok) { if (shouldActivate()) onError(response.error?.message ?? "Conversation could not be saved."); return null; }
     const savedId = (response.result as { id: string }).id;
     if (shouldActivate()) {
+      beforeActivate?.(savedId);
       conversationIdRef.current = savedId;
       setConversationId(savedId);
       localStorage.setItem("skai.conversation.active", savedId);
@@ -374,7 +385,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     return request("image.generate.cancel", { id });
   };
 
-  const sendMessage = async (text: string, messageAttachments: ChatAttachment[], documentsOnly = false, speakReply = false, temporary = false, selectedToolIds: string[] = [], retryLastUserMessage = false, workspaceTabId = "workspace") => {
+  const sendMessage = async (text: string, messageAttachments: ChatAttachment[], documentsOnly = false, speakReply = false, temporary = false, selectedToolIds: string[] = [], retryLastUserMessage = false, workspaceTabId = "workspace", onSavedConversation?: (id: string) => void) => {
     const operationGeneration = ++chatGenerationRef.current;
     const operationConversationId = conversationId;
     const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
@@ -393,11 +404,30 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       ? messages
       : [...messages, { role: "user" as const, content: text || "Attached files", createdAtUtc: new Date().toISOString(), attachments: messageAttachments.length ? messageAttachments : undefined }];
     setMessages(next); setAttachments([]); setBusy(true); onError(null);
-    const savedId = temporary ? null : await saveConversation(next, operationConversationId, undefined, {}, isCurrentOperation);
+    let savedId: string | null = null;
+    const saving = temporary ? null : { generation: operationGeneration, stopped: false, saved: saveConversation(next, operationConversationId, undefined, {}, isCurrentOperation, (id) => { if (modeRef.current === mode) onSavedConversation?.(id); }) };
+    if (saving) {
+      pendingConversationSendRef.current = saving;
+      try { savedId = await saving.saved; }
+      catch {
+        if (isCurrentOperation()) { setBusy(false); onError("Conversation could not be saved."); }
+        return false;
+      } finally {
+        if (pendingConversationSendRef.current === saving) pendingConversationSendRef.current = null;
+      }
+    }
     if (!temporary && !savedId) {
       if (isCurrentOperation()) setBusy(false);
       return false;
     }
+    // Saving can outlive a thread or workspace-mode switch. Never dispatch
+    // the captured request into the newly selected workspace.
+    if (!isCurrentOperation() || modeRef.current !== mode) {
+      if (isCurrentOperation()) setBusy(false);
+      return false;
+    }
+    // Stop cancels the reply, not the already-started save of the user turn.
+    if (saving?.stopped) { setBusy(false); return true; }
     if (localImageIntent) {
       const workflowCapability = inspectLocalTextToImageWorkflow(imageWorkflow);
       const operationId = crypto.randomUUID();
@@ -540,6 +570,36 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     }
     if (mode === "Coding Agent") {
       const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
+      let taskId: string | null = null;
+      let planWasNotDispatched = false;
+      let cancellationConfirmed = false;
+      let settleStop!: (cancelled: boolean) => void;
+      const handoff: NonNullable<typeof pendingCodingHandoffRef.current> = {
+        generation: operationGeneration, stopped: false,
+        settled: new Promise((resolve) => { settleStop = resolve; }),
+      };
+      pendingCodingHandoffRef.current = handoff;
+      const ownsHandoff = () => isCurrentOperation() && modeRef.current === mode;
+      const cancelTask = async (id: string, executing = false) => {
+        try {
+          const cancelled = await request("tasks.cancel", { id });
+          const task = cancelled.result as { id?: unknown; status?: unknown; cancellationRequested?: unknown } | undefined;
+          const activeCancellationRequested = executing && (task?.status === "queued" || task?.status === "running") && task.cancellationRequested === true;
+          if (cancelled.ok && task?.id === id && (task.status === "cancelled" || activeCancellationRequested)) return true;
+        } catch { /* report only if the send still owns the visible workspace */ }
+        if (ownsHandoff()) onError("Cancellation could not be confirmed. Check the task in Coding Activity before retrying.");
+        return false;
+      };
+      const stopHandoff = async () => {
+        if (handoff.cancelExecuting) cancellationConfirmed = await handoff.cancelExecuting();
+        else if (taskId) cancellationConfirmed = await cancelTask(taskId);
+        else {
+          cancellationConfirmed = planWasNotDispatched;
+          if (!cancellationConfirmed && ownsHandoff()) onError("Coding didn’t start, but Skai couldn’t verify whether a plan was saved. Check Coding Activity before retrying.");
+        }
+        // The user turn was already saved; Stop only cancels its Coding work.
+        return handoff.stopped && ownsHandoff();
+      };
       try {
         const planned = await request("tasks.plan", {
           title: text.slice(0, 200) || "Coding task",
@@ -554,20 +614,31 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
           modelContextLength: modelMetadata?.contextLength ?? null,
           airLlmCompatible: (modelMetadata?.provider ?? provider).toLowerCase() === "airllm" || taskModel.includes("/"),
         });
-        if (!planned.ok) throw new Error(planned.error?.message ?? "The coding task could not be created.");
-        const taskId = (planned.result as { id: string }).id;
+        // Only these bridge responses are emitted before writing the request.
+        // A lost reply or a Host error can follow a successful durable Plan write.
+        planWasNotDispatched = !planned.ok && ["HOST_UNAVAILABLE", "METHOD_NOT_ALLOWED", "INVALID_PARAMS"].includes(planned.error?.code ?? "");
+        const plannedId = planned.ok ? (planned.result as { id?: unknown } | undefined)?.id : null;
+        taskId = typeof plannedId === "string" && plannedId ? plannedId : null;
+        if (handoff.stopped || !ownsHandoff()) return await stopHandoff();
+        if (!taskId) throw new Error(planned.error?.message ?? "The coding task could not be created.");
         const queued = await request("tasks.queue", { id: taskId });
+        if (handoff.stopped || !ownsHandoff()) return await stopHandoff();
         if (!queued.ok) throw new Error(queued.error?.message ?? "The coding task could not be queued.");
-        const started = await request("tasks.execute", { id: taskId });
+        const executingId = taskId;
+        let cancelExecuting: Promise<boolean> | undefined;
+        handoff.cancelExecuting = () => cancelExecuting ??= cancelTask(executingId, true);
+        const started = await request("tasks.execute", { id: executingId });
+        if (handoff.stopped) return await stopHandoff();
         if (!started.ok) throw new Error(started.error?.message ?? "The coding task could not start.");
-        if (isCurrentOperation()) setBusy(false);
         return true;
       } catch (error) {
-        if (isCurrentOperation()) {
-          setBusy(false);
-          onError(formatModelConnectionError(error, "The coding task could not start.", { provider: modelMetadata?.provider ?? provider, model: taskModel }));
-        }
+        if (handoff.stopped || (!handoff.cancelExecuting && !ownsHandoff())) return await stopHandoff();
+        if (ownsHandoff()) onError(formatModelConnectionError(error, "The coding task could not start.", { provider: modelMetadata?.provider ?? provider, model: taskModel }));
         return false;
+      } finally {
+        if (pendingCodingHandoffRef.current === handoff) pendingCodingHandoffRef.current = null;
+        if (isCurrentOperation()) setBusy(false);
+        settleStop(cancellationConfirmed);
       }
     }
     const hasImageAttachment = messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/"));
@@ -618,6 +689,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     try {
       response = await request("chat.complete", { provider, endpoint, model: responseModel, ...(typeof modelMetadata?.contextLength === "number" ? { modelContextLength: modelMetadata.contextLength } : {}), messages: next.map((message) => { const modelMessage = { ...message }; delete modelMessage.artifacts; return modelMessage; }), responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
     } catch (error) {
+      const explicitlyStopped = stoppedChatOperations.current.delete(operationId);
+      if (explicitlyStopped) return true;
       const message = formatModelConnectionError(error, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
       updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: message });
       if (isCurrentOperation()) setBusy(false);
@@ -632,8 +705,10 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     // cancellation and still return a final success; never let that stale
     // response overwrite the stopped activity or append into a newer turn.
     if (!isCurrentOperation()) {
+      const explicitlyStopped = stoppedChatOperations.current.delete(operationId);
+      if (!explicitlyStopped && !response.ok) updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment }) });
       if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
-      return false;
+      return explicitlyStopped || response.ok;
     }
     if (!response.ok) {
       const message = formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
@@ -676,9 +751,30 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   };
 
   const cancelMessage = async () => {
+    const saving = pendingConversationSendRef.current;
+    if (saving?.generation === chatGenerationRef.current) {
+      if (saving.stopped) return false;
+      saving.stopped = true;
+      // The prompt still belongs to this thread. Let its save settle before
+      // returning focus, without asking the Host to cancel a nonexistent run.
+      await saving.saved.catch(() => null);
+      return chatGenerationRef.current === saving.generation;
+    }
+    const handoff = pendingCodingHandoffRef.current;
+    if (handoff?.generation === chatGenerationRef.current) {
+      if (handoff.stopped) return false;
+      handoff.stopped = true;
+      // Before Execute, wait for the RPC to reveal the exact task to cancel.
+      // Once Execute was sent, cancellation may already target an active task.
+      void handoff.cancelExecuting?.();
+      const cancelled = await handoff.settled;
+      return cancelled && handoff.generation === chatGenerationRef.current;
+    }
     const activeOperation = activeChatOperationId.current;
     if (!activeOperation || activeOperation.generation !== chatGenerationRef.current) return false;
     const operationId = activeOperation.id;
+    if (activeOperation.kind === "chat") stoppedChatOperations.current.add(operationId);
+    activeOperation.restoreOnCancel?.();
     const cancelGeneration = ++chatGenerationRef.current;
     activeChatOperationId.current = null;
     setBusy(false);
@@ -799,13 +895,21 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     if (messages[messageIndex]?.role !== "assistant" || !prefix.some((message) => message.role === "user")) return;
     stopNativeSpeech();
     setMessages(prefix); setBusy(true); onError(null);
+    const operationId = crypto.randomUUID();
+    activeChatOperationId.current = {
+      id: operationId,
+      generation: operationGeneration,
+      activityScope: chatRunActivityScopeKey("workspace", operationConversationId),
+      kind: "chat",
+      restoreOnCancel: () => setMessages(originalMessages),
+    };
     const retryContextLength = modelOverride ? modelOverride.contextLength : modelMetadata?.contextLength;
     const retryMetadata = typeof retryContextLength === "number" && Number.isFinite(retryContextLength) && retryContextLength > 0
       ? { modelContextLength: retryContextLength }
       : {};
     let response: Awaited<ReturnType<typeof request>>;
     try {
-      response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix) });
+      response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix), operationId });
     } catch (error) {
       if (isCurrentOperation()) {
         setMessages(originalMessages);
@@ -813,7 +917,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
         onError(formatModelConnectionError(error, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) }));
       }
       return;
+    } finally {
+      stoppedChatOperations.current.delete(operationId);
+      if (activeChatOperationId.current?.id === operationId) activeChatOperationId.current = null;
     }
+    if (!isCurrentOperation()) return;
     if (!response.ok) {
       if (isCurrentOperation()) {
         setMessages(originalMessages);
@@ -829,7 +937,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       setMessages(completed);
       setBusy(false);
     }
-    if (originalResponse?.role === "assistant") {
+    if (isCurrentOperation() && originalResponse?.role === "assistant") {
       const key = `skai.conversation.response-branches.v1:${savedConversationId ?? conversationId}`;
       const branch: ConversationResponseBranch = { id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`, createdAtUtc: new Date().toISOString(), messageIndex, originalModel: originalResponse.model ?? model, retryModel, originalContent: originalResponse.content, alternateContent: (response.result as { content: string }).content };
       try {
@@ -885,54 +993,71 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     return true;
   };
 
+  const attachmentRequestIsCurrent = () => {
+    // A file picker, PDF extraction, or frame sampler can settle after another
+    // tab has taken over this hook's composer. Never commit it to that draft.
+    const generation = chatGenerationRef.current;
+    const draftConversationId = conversationIdRef.current;
+    const draftMode = modeRef.current;
+    return () => chatGenerationRef.current === generation && conversationIdRef.current === draftConversationId && modeRef.current === draftMode;
+  };
+
   const pickAttachments = async () => {
-    const response = await request("workspace.pickFiles");
-    if (!response.ok) { onError(response.error?.message ?? "File selection failed."); return; }
-    const selected = (response.result as { attachments: ChatAttachment[] }).attachments ?? [];
-    const extracted: ChatAttachment[] = [];
+    const isCurrentDraft = attachmentRequestIsCurrent();
     try {
+      const response = await request("workspace.pickFiles");
+      if (!isCurrentDraft()) return;
+      if (!response.ok) { onError(response.error?.message ?? "File selection failed."); return; }
+      const selected = (response.result as { attachments: ChatAttachment[] }).attachments ?? [];
+      const extracted: ChatAttachment[] = [];
       for (const attachment of selected) {
         if (isVideoAttachment(attachment)) {
-          extracted.push(...await extractVideoFrameAttachments(base64ToBlob(attachment.content, attachment.mediaType!), attachment.fileName));
+          const frames = await extractVideoFrameAttachments(base64ToBlob(attachment.content, attachment.mediaType!), attachment.fileName);
+          if (!isCurrentDraft()) return;
+          extracted.push(...frames);
         } else if (attachment.fileName.toLowerCase().endsWith(".pdf")) {
           const extraction = await request("workspace.attachment.extract", { fileName: attachment.fileName, content: attachment.content, sizeBytes: attachment.sizeBytes });
+          if (!isCurrentDraft()) return;
           if (!extraction.ok) { onError(extraction.error?.message ?? `Could not read ${attachment.fileName}.`); return; }
           extracted.push(extraction.result as ChatAttachment);
         } else extracted.push(attachment);
         if (extracted.length >= 5) break;
       }
+      if (extracted.length) setAttachments((current) => [...current, ...extracted].slice(0, 5));
     } catch (error) {
-      onError(error instanceof Error ? error.message : "The selected video could not be sampled locally.");
-      return;
+      if (isCurrentDraft()) onError(error instanceof Error ? error.message : "The selected file could not be processed locally.");
     }
-    setAttachments((current) => [...current, ...extracted].slice(0, 5));
   };
 
   const importDroppedFiles = async (files: File[]) => {
     if (files.length === 0) return;
+    const isCurrentDraft = attachmentRequestIsCurrent();
     try {
       const attachments: ChatAttachment[] = [];
       for (const file of files.slice(0, 5)) {
         const mediaType = videoMediaType(file.name, file.type);
         if (mediaType) attachments.push(...await extractVideoFrameAttachments(file, file.name));
         else attachments.push({ fileName: file.name, mediaType: file.type || null, content: await readFileAsBase64(file), sizeBytes: file.size });
+        if (!isCurrentDraft()) return;
         if (attachments.length >= 5) break;
       }
       const response = await request("workspace.importDroppedFiles", { attachments });
+      if (!isCurrentDraft()) return;
       if (!response.ok) { onError(response.error?.message ?? "Dropped files could not be attached."); return; }
       const imported = (response.result as { attachments: ChatAttachment[] }).attachments ?? [];
       const extracted: ChatAttachment[] = [];
       for (const attachment of imported) {
         if (attachment.fileName.toLowerCase().endsWith(".pdf")) {
           const extraction = await request("workspace.attachment.extract", { fileName: attachment.fileName, content: attachment.content, sizeBytes: attachment.sizeBytes });
+          if (!isCurrentDraft()) return;
           if (!extraction.ok) { onError(extraction.error?.message ?? `Could not read ${attachment.fileName}.`); return; }
           extracted.push(extraction.result as ChatAttachment);
         } else extracted.push(attachment);
       }
-      setAttachments((current) => [...current, ...extracted].slice(0, 5));
+      if (extracted.length) setAttachments((current) => [...current, ...extracted].slice(0, 5));
       onError(null);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Dropped files could not be processed locally.");
+      if (isCurrentDraft()) onError(error instanceof Error ? error.message : "Dropped files could not be processed locally.");
     }
   };
 

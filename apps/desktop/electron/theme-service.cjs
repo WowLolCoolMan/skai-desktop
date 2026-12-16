@@ -24,7 +24,7 @@ const OPTION_RULES = {
   accent: (value) => value === null || (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)),
 };
 const DEFAULT_OPTIONS = { animateBackground: false, textScale: 1, cornerStyle: "default", chatWidth: "default", messageStyle: "bubbles", motion: "system", accent: null };
-const DEFAULT_PICKS = { lightTheme: "builtin:Skai/Skai Light", darkTheme: "builtin:Skai/Skai Dark" };
+const DEFAULT_PICKS = { lightTheme: "builtin:Skai/Skai Light", darkTheme: "builtin:GitHub/GitHub Dark" };
 
 function createThemeService({ userDataPath, getWindow, shell, dialog }) {
   const themesDir = path.join(userDataPath, "themes");

@@ -112,6 +112,15 @@ function stageOfflineProductionDependencies() {
 
 if (!fs.existsSync(electronDist)) throw new Error("Electron dependencies are not installed. Run npm run desktop:install first.");
 if (!fs.existsSync(path.join(desktopRoot, "dist", "index.html"))) throw new Error("Electron renderer is not built. Run npm run desktop:build first.");
+// Require the exact MIT notice for the pinned Freefall display schema bundled in the renderer.
+{
+  const noticePath = path.join(desktopRoot, "dist", "notices", "Freefall-MIT.txt");
+  const isRegularNotice = fs.lstatSync(noticePath, { throwIfNoEntry: false })?.isFile();
+  const digest = isRegularNotice && crypto.createHash("sha256").update(fs.readFileSync(noticePath)).digest("hex");
+  if (digest !== "88609e5af51d7179633b2f967375596b4d99dc9f3c58d713d3be57b23ba9d9ad") {
+    throw new Error("The renderer is missing the exact Freefall MIT notice. Run npm run desktop:build before packaging.");
+  }
+}
 // Refuse to package a renderer build that is older than its sources (e.g. after a pull without rebuilding).
 {
   const newestMtime = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((latest, entry) => {

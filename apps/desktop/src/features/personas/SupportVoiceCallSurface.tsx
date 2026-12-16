@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentResponse } from "../../../shared/contracts";
 import { StatusBadge } from "../../components/ui/Primitives";
+import type { SupportVoiceCallState } from "./supportVoiceCallController";
 import { createSupportVoiceCallSession, type SupportVoiceCallSession } from "./supportVoiceCallSession";
 import { createSupportVoiceNativeAdapter, probeSupportVoiceReadiness } from "./supportVoiceCallNativeAdapter";
 
@@ -11,7 +12,7 @@ const terminalStates = new Set(["cancelled", "failed", "ended"]);
 
 export function SupportVoiceCallSurface({ request }: { request: SupportVoiceRequest }) {
   const [readiness, setReadiness] = useState<ReadinessState>({ status: "checking", message: "Checking local microphone, Moonshine Streaming, speech model, and speaker…" });
-  const [callState, setCallState] = useState<"idle" | "connecting" | "picked-up" | "greeting" | "listening" | "cancelled" | "failed" | "ended">("idle");
+  const [callState, setCallState] = useState<SupportVoiceCallState>("idle");
   const [callSoundsEnabled, setCallSoundsEnabled] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const sessionRef = useRef<SupportVoiceCallSession | null>(null);
@@ -77,14 +78,16 @@ export function SupportVoiceCallSurface({ request }: { request: SupportVoiceRequ
     sessionRef.current?.setCallSoundsEnabled(next);
   };
 
-  const active = callState === "connecting" || callState === "picked-up" || callState === "greeting" || callState === "listening";
+  const active = callState === "connecting" || callState === "picked-up" || callState === "greeting" || callState === "starting-capture" || callState === "listening";
   const statusText = callState === "connecting"
     ? "Connecting… Preparing local microphone, Moonshine Streaming, model, and speaker."
     : callState === "picked-up"
       ? "Connected · Skai Support is joining."
       : callState === "greeting"
         ? "Skai Support is speaking."
-        : callState === "listening"
+        : callState === "starting-capture"
+          ? "Starting the local microphone and speech recognition."
+          : callState === "listening"
           ? "Listening · microphone is active after the greeting."
           : callState === "failed"
             ? error ?? "Couldn’t connect to the local voice adapter."

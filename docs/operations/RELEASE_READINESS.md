@@ -47,7 +47,15 @@ after publication check the public installer SHA-256 and feed metadata again.
 Keep the storefront on hold until then. The candidate receipt need not be
 attached to the public release.
 
-## Ready now
+## Current Windows review candidate (2026-12-16)
+
+**Not ready to publish.** Source tree `434ab64cb41ade9870fe4c73f367693c0434ac87` produced one Windows x64 portable review artifact. Independent verification matched all 1,568 file entries, including 288 renderer assets and a self-contained Windows x64 Agent Host with embedded .NET 10.0.12. This clears compilation and static artifact identity only. It is still version 0.1.6, unlaunched, and not a signed installer or upgrade target. The published v0.1.6 artifacts remain unchanged.
+
+- **Local inference:** Bounded text and image fixtures have passed directly in local Ollama and llama.cpp with selected models. That does not establish completion, Stop/Retry, attachment transport, coding permissions, model installation, or performance through Skai. The guarded Qwen4 attempt stopped for insufficient free system memory before inference. Even a successful direct test does not certify Skai’s adapter.
+- **Companion and SkaiFall:** In-app guidance and local sample controls have renderer-fixture evidence only. SkaiFall is not operating-system screen sharing or cross-app control. Real Companion microphone, playback, two-way turn-taking and interruption remain unverified. Voice acceptance remains held.
+- **Release gates:** Confirm clean and returning profiles, one native Chat/Coding workflow, a benchmark that preserves settings through success and cancellation, and a maintainer walkthrough on the exact candidate. Verify current checks and separately test signed platform packages, updater integrity, user-data preservation and recovery. The public unsigned v0.1.6 cannot be assumed to authenticate its replacement. See [in-app update compatibility](ROLLING_UPDATES.md).
+
+## Historical acceptance (December 2026 and earlier)
 
 - Electron renderer typecheck and production build pass.
 - The persistent Agent Host builds cleanly and its protocol smoke passes.

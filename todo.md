@@ -2,7 +2,7 @@
 
 <!-- work-gate: OPEN -->
 
-**Work gate: OPEN for SKAI-101 only.** Use an isolated checkout and a pinned Windows candidate. The documented evidence and isolation requirements still apply. Voice/Companion and app-wide UI remain held until separately opened. This is not authorization for release, branch cleanup, live microphone use, or work in real profiles. [Contributor and agent rules](AGENTS.md) apply.
+**Work gate: OPEN for isolated SKAI-101, SKAI-201, and SKAI-301 implementation and testing.** Use an isolated checkout and a pinned candidate. The documented evidence and isolation requirements still apply. The maintainer explicitly opened Companion/Voice and app-wide workflows for isolated work on 2026-12-16. Live device and release acceptance still require separate approval. This is not authorization for release, branch cleanup, live microphone use, or work in real profiles. [Contributor and agent rules](AGENTS.md) apply.
 
 Gate reopening record: 2026-12-14 | Maintainer-approved | https://github.com/WowLolCoolMan/skai-desktop/pull/38
 
@@ -14,8 +14,8 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 | DOC-02 | 0 | Reviewed; cleanup deferred | Repo maintainer | Reconcile tracked changes, long-lived branches/worktrees and open PRs against exact main; keep unique work and produce a reviewed branch disposition list. |
 | DOC-03 | 0 | Done | Repo maintainer | Docs-only PR accepted and docs check required by maintainer; approval and date recorded here before reopening feature work. |
 | SKAI-101 | 1 | Ready | Release and Chat/Coding QA | One pinned Windows build passes real local Chat, a tiny approved Coding edit, cancel/retry, and no writes outside the disposable project. |
-| SKAI-201 | 2 | Held | Unassigned | Same build passes user-start local two-way voice and optional genuine blocked-question popup, with scoped answer and no implicit approval. |
-| SKAI-301 | 3 | Held | Unassigned | Same build passes app-wide keyboard/compact layouts and maintainer walkthrough; visible issues logged against real routes. |
+| SKAI-201 | 2 | Open for isolated work | Companion and Voice QA | Same build passes user-start local two-way voice and optional genuine blocked-question popup, with scoped answer and no implicit approval. |
+| SKAI-301 | 3 | Open for isolated work | App-wide workflow QA | Same build passes app-wide keyboard/compact layouts and maintainer walkthrough; visible issues logged against real routes. |
 
 **Task record (for any new ID or proof update):** ID and user outcome; owner/state; baseline and allowed files; acceptance steps; date, exact command/exit and artifact identity; evidence grade; blockers/next action. An item is only Done when it meets the proof declared here. One task record, not competing checklists.
 
@@ -24,6 +24,24 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 **Audit date:** December 14, 2026 (Windows). **Workspace:** app manifest 0.1.6, local Git HEAD `4ecec91cd99743bf7814617ef7ee5cd12ff69dde` plus existing working changes. This is not a release claim. Remote Marketplace fix `727111229ad02f2932349dbfcf091b324c9ee216`, the packaged b97 renderer, and the local compiled renderer snapshot are separate inputs. A passing test on one does not certify another.
 
 **Evidence grades:** **LIVE** = observed on a real app/runtime, with the named scope only; **MOUNTED** = actual desktop UI rendered with an inert backend; **FIXTURE** = deterministic data, injected adapters or source contract; **FAIL** = an observed failing check, not necessarily a confirmed user-visible defect; **BLOCKED** = named prerequisite missing; **NOT RUN** = no qualifying evidence. Different grades are not interchangeable. Keep this file current with source SHA, renderer/Host hashes, exact command, output, and a reproduction for every result. Do not promote a checkpoint because a neighboring feature passed.
+
+## Current review checkpoint (2026-12-16)
+
+**Not ready to publish.** The Windows x64 portable candidate for source tree `434ab64cb41ade9870fe4c73f367693c0434ac87` compiled and passed independent static verification. It has not been launched. **Ready** in SKAI-101 means eligible for isolated QA, not accepted. The three SKAI completion gates remain unchanged. The existing audit below is historical where it names an older tree or candidate. For later evidence grades and the signed upgrade gate, see [release readiness](docs/operations/RELEASE_READINESS.md).
+
+**Windows signing integration (2026-12-16):** SKAI-101 remains Ready, owned by Release and Chat/Coding QA. Review baseline
+`0f0753cd`; keep the checkout-bound provenance finalizer and avoid PowerShell's
+reserved `$Host` variable. **FIXTURE PASS:** `node scripts/audit-release-workflow.cjs`,
+`node scripts/check-project-docs.cjs`, `git diff --check`, and 28 release/provenance
+fixtures (including wrong checkout, missing finalizer and reserved-variable rejection).
+See the [release guide](docs/operations/RELEASING.md) for focused commands. Native signing
+and installation remain NOT RUN; no release approval implied.
+
+**Isolated workflow checkpoint (2026-12-16):** SKAI-301, workspace and setup QA, baseline
+6faef757. Mounted synthetic tests show the Home mode menu keeps focus while Coding
+hydrates a saved split (1360 and 1024 widths), and reject previous-endpoint inventory
+responses while preserving fresh mixed-runtime rows and actionable retry. No live model,
+native Windows, or maintainer walkthrough acceptance is implied.
 
 ## 1. Reliable Chat and Coding first
 
@@ -59,12 +77,14 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 Audit both narrow and wide windows and keyboard-only paths. Every page needs a readable default, purposeful loading/empty/error/blocked/completed states, focus restoration, accessible controls, consistent spacing and GitHub Dark after restart. The maintainer reviews the same app build hands-on; hidden captures are supporting evidence, not sign-off.
 
 - [ ] **Global shell:** navigation and back/forward restore the right workspace; settings gear left of avatar/name/status and a single Call/Hang up action on the right; call availability must be truthful; check sidebar compact mode, titlebar drag regions, screen scaling, startup readiness and skeletons instead of fake empty history.
-- [ ] **Chat/Coding layout:** separate modes cleanly, seed no diagnostics in the wrong thread, editor on demand and a single clean split; preserve pending drafts, scroll and unsaved file changes when closing; run keyboard/drag/close checks at both widths.
+- [ ] **Chat/Coding layout:** separate modes cleanly, seed no diagnostics in the wrong thread, a single split open by default only in saved, project-bound Coder threads; single-pane Chat and projectless Coding; explicit close persists and Editor remains available on demand; preserve pending drafts, scroll and unsaved file changes when closing; run keyboard/drag/close checks at both widths.
 - [ ] **Settings/Profile/Themes:** GitHub Dark across the whole app; persist intentional selections and custom avatar/presence; confirm rename, fallback initials, privacy toggles, accessibility contrast, reduced motion and restart.
 - [ ] **History, memory, search, attachments and scheduled work:** verify real UX with synthetic records including archive/search/restore, export/import/backups, failed and successful attachments, scoped memory reading and deletion, pause/resume behavior, and safe background notifications. No use of personal history as test data.
 - [ ] **Pets/onboarding/help/tray:** install/launch with empty test profile and again with existing fixture; verify opt-in, persistence, click-through behavior, disable/cleanup, no-focus-stealing and clear failures; confirm keyboard, screen-reader labels and support links.
 - [ ] **Marketplace discovery:** browse/search/filter/pagination for text, voice, image, video, 3D, Skills and MCP. Recognize external installs only by exact runtime/endpoint/variant. Remove Marketplace-only local switch without weakening Chat/Coding Local-only. Test no models, no internet, slow catalogs, canceled install, failed hash, retry and clean removal. Never present a non-removable built-in as installable.
 - [ ] **Create:** verify ComfyUI workflows for image, video and 3D with pinned models, save/reopen, preview/playback, input/output identity and history across restart. Distinguish model availability from saved workflow. Verify runtime unavailable, incomplete outputs, concurrent jobs and stop. Later music/cutout support stays labeled until proven.
+  - **FIXTURE PASS (SKAI-301, Create receipt slice; baseline `6faef757`):** `node --test scripts/test-create-generation-receipts.cjs` failed 5/7 before the fix and passed 7/7 after it. Queued Video keeps its ComfyUI graph without replacing saved Image preferences; empty, missing or non-array output fails without history writes. Real generation, per-tool draft restoration after restart, and late-start cancellation remain open.
+  - **FIXTURE PASS (SKAI-301, shared Create cancellation; after receipt slice):** `node --test scripts/test-create-startup-cancel.cjs` verifies an early Stop waits for the same Host operation ID, guards shared Image/Video/3D work, and suppresses abandoned output. Rejected/unconfirmed stops stay visible; no real Host cancellation, vendor output cleanup, or native device tests were run.
 - [ ] **Compare, Benchmarks and Model Fit:** 2 default, maximum 4, swap/rerun one with original prompt intact; show timings and route; display measured vs estimated fit honestly; prove actual CPU/GPU/RAM use and pressure under concurrent voice/worker/generation. Keep opt-in stronger fallback scoped to only a blocked step. No silent swaps and no claiming quality from throughput alone.
 - [ ] **Skills/MCP/ARTEX:** distinguish reviewed installable items from built-ins and external links; provenance and scopes visible before installation; untrusted operations never run during preview; behavior after disable/remove and denied approval. Preserve existing ARTEX backlog below.
 - [ ] **Platform/distribution and integrations:** Windows/native launch, updates, release feeds, recovery and Linux windowing require separate real checks. GitHub uses a disposable repo; note unsupported features explicitly. Unity/Unreal workflow integration, remote pairing and other game-project features are roadmap items, not currently proven app capability.
@@ -131,6 +151,23 @@ Node `24.20.0`, current Windows working tree, not a clean release artifact. Root
 - Review ARTEX API/MCP capabilities and authentication before exposing any data or task actions inside Skai. Keep testing actions outside Skai until scope, authorization, approval, and audit controls can be represented and enforced end to end.
 - Review AGPL-3.0 implications before bundling, modifying, or redistributing ARTEX components.
 - Add Marketplace UI coverage for the External apps tab, ARTEX details, and the loopback-only open action.
+
+## SKAI-101 mounted Coding split evidence
+
+**SKAI-101 · Coding split layout · 2026-12-15 · Chat/Coding QA · MOUNTED, live proof pending.**
+Against 59a13928, the renderer CSS gives an active task its own bounded scroll area.
+With Editor open and a rejected synthetic send, the message viewport grew from 28 to 143 px
+at 1024×768 and 103 to 212 px at 1440×900. Desktop TypeScript and Vite build passed.
+See [split regression](docs/DEVELOPMENT_AND_QA.md#coding-split-regression-skai-101).
+Release QA still needs the pinned Windows build, real Chat and disposable-project Coding proof.
+The initial layout slice had a disabled last-tab close button. See the follow-up for the fixed behavior.
+
+**SKAI-101 last Editor close follow-up:** Last-tab X now uses Close split without removing the
+retained pane page or changing file state. In the inert mounted fixture, clicking it at
+1024×768 and 1440×900 restored the chat-only layout with the draft intact, and Editor reopened.
+Space also closed it at 1440×900. The Editor options menu now uses the same hide-split path for the last pane. The inert Windows workflow retains a synthetic dirty Monaco buffer, separate Coding chat draft, and the same visible message after close/reopen. It does not save a file or run a task. Native typing, actual local inference and edits, and installed-build acceptance remain pending.
+
+**SKAI-101 · Composer Plan navigation · FIXTURE:** Standalone Plan now directs to Projects, while project Plan opens the scoped review form. Keyboard and command contract tested; mounted visual acceptance remains pending.
 
 ## Windows acceptance review
 

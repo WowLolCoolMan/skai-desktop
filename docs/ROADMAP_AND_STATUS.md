@@ -16,7 +16,7 @@ artifact detail.
 |---|---|
 | Latest published version | [`v0.1.6`](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6), published as a testing release on 2026-12-06 (UTC), per the official GitHub record. |
 | Current source package version | `0.1.6`. The changelog has a `0.1.6` entry dated 2026-12-05. |
-| Published assets and acceptance evidence | The official release lists 14 assets, including the Windows installer, Ubuntu AppImage, Windows install-lifecycle evidence JSON, checksums, and signature metadata. The checked-in readiness report is dated 2026-12-03, before publication; it does not evaluate these published assets. Publication confirms availability, not that every platform or exact-artifact gate passed. |
+| Published assets and acceptance evidence | The official release includes the Windows installer, Ubuntu AppImage, Windows install-lifecycle evidence JSON, checksums, and signature metadata. The checked-in readiness report is dated 2026-12-03, before publication; it does not evaluate these published assets. Publication confirms availability, not that every platform or exact-artifact gate passed. |
 
 This source snapshot's release table was checked against the official GitHub release record on 2026-12-11. Before installing or sharing a version claim, check [GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases) and review the dated [Release Readiness report](operations/RELEASE_READINESS.md) alongside the evidence attached to the specific release.
 
@@ -78,7 +78,8 @@ for feature status, and exact acceptance records for tested behavior.
 - [Changelog](../CHANGELOG.md) records versioned changes; an entry alone does
   not prove publication.
 
-There is no separate live task queue in this snapshot. Use this page for
-current priorities and release gates, the [Capability Matrix](planning/CAPABILITY_MATRIX.md)
-for feature evidence, and [Future Features](planning/FUTURE_FEATURES.md) for
-longer-term proposals. Earlier task-ledger contents remain in Git history.
+Use [the active TODO](../todo.md) for the current work queue, work gate, and
+candidate acceptance. This historical snapshot and the
+[Capability Matrix](planning/CAPABILITY_MATRIX.md) are evidence references,
+not substitutes for retesting the exact candidate.
+[Future Features](planning/FUTURE_FEATURES.md) records longer-term proposals.

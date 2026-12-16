@@ -28,7 +28,7 @@ Under the same page's **Variables** tab, add:
 - `PACKAGED_SMOKE_READY`: `true` after exact artifact smoke is accepted.
 - `ELECTRON_PACKAGED_READY`: `true` after the supported platform/package checks are accepted.
 
-After the fixes and acceptance gates are complete, the `v0.1.6` tag triggers the release workflow. The configured `RELEASE_UNSIGNED_TEST=true` lane is for unsigned testing artifacts; it must not claim trusted signatures. If signing is enabled later, the workflow signs the Windows app, Agent Host, installer, and uninstaller, then verifies signatures and lifecycle behavior. Review the published `windows-install-lifecycle-evidence.json`, signature manifest, and checksums. Do not create the tag while the release gates are failing.
+The release workflow is dispatched manually from the reviewed main commit after the acceptance gates pass. A tag alone does not start it. Follow [Release Readiness](RELEASE_READINESS.md) for approval and publication of the exact candidate. The configured `RELEASE_UNSIGNED_TEST=true` lane is for unsigned testing artifacts; it must not claim trusted signatures. If signing is enabled later, the workflow signs the Windows app, Agent Host, installer, and uninstaller, then verifies signatures and lifecycle behavior. Review the published `windows-install-lifecycle-evidence.json`, signature manifest, and checksums. Do not create the tag while the release gates are failing.
 
 ## Remaining acceptance
 

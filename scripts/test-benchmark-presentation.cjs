@@ -14,7 +14,18 @@ assert.equal(present(null).state, 'not-measured');
 assert.equal(present(null).latencyLabel, 'Not measured on this PC');
 assert.equal(present(null).generationLabel, 'Generation time not measured');
 assert.equal(present({ samples: 3, timeToFirstTokenMilliseconds: 410, estimatedTokensPerSecond: 28.5, lastMeasuredAt: '2026-12-10T00:00:00Z' }).state, 'measured');
-assert.equal(present({ samples: 3, timeToFirstTokenMilliseconds: 410, estimatedTokensPerSecond: 28.5, lastMeasuredAt: '2026-12-10T00:00:00Z' }).throughputLabel, '28.5 tok/s');
-assert.equal(present({ samples: 3, timeToFirstTokenMilliseconds: 410, estimatedTokensPerSecond: 28.5, averageGenerationMilliseconds: 1250, lastMeasuredAt: '2026-12-10T00:00:00Z' }).generationLabel, '1250 ms generation');
+assert.equal(present({ samples: 3, timeToFirstTokenMilliseconds: 410, estimatedTokensPerSecond: 28.5, lastMeasuredAt: '2026-12-10T00:00:00Z' }).throughputLabel, '28.5 tok/s (est.)');
+assert.equal(present({ samples: 3, timeToFirstTokenMilliseconds: 410, estimatedTokensPerSecond: 28.5, averageGenerationMilliseconds: 1250, lastMeasuredAt: '2026-12-10T00:00:00Z' }).generationLabel, '1250 ms after first output');
 assert.equal(present({ samples: 0, timeToFirstTokenMilliseconds: 410, estimatedTokensPerSecond: 28.5, lastMeasuredAt: 'bad' }).state, 'invalid');
+const known = { samples: 3, timeToFirstTokenMilliseconds: 410, estimatedTokensPerSecond: 28.5, lastMeasuredAt: '2026-12-10T00:00:00Z' };
+assert.equal(present(known).latencyLabel, '410 ms to first output');
+assert.equal(present(known).generationLabel, 'Generation time not reported');
+for (const invalid of [
+  { samples: 1.5 }, { lastMeasuredAt: 'invalid' },
+  { averageGenerationMilliseconds: -1 }, { averageGenerationMilliseconds: Infinity },
+]) {
+  const result = present({ ...known, ...invalid });
+  assert.equal(result.state, 'invalid');
+  assert.equal(result.throughputLabel, 'Not reported');
+}
 console.log(JSON.stringify({ passed: true, measured: true, notMeasured: true, invalidRejected: true }));

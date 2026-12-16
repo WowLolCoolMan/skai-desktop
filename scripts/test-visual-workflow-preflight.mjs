@@ -1,0 +1,20 @@
+import { strict as assert } from "node:assert";
+import { checkWorkflowFormat, checkWorkflowInputs } from "../apps/desktop/src/features/catalog/visualWorkflowPreflight.ts";
+
+const imageGraph = JSON.stringify({ "1": { class_type: "CLIPTextEncode", inputs: { text: "{{prompt}}" }, _meta: { title: "For Images" } } });
+const sourceGraph = JSON.stringify({ "4": { class_type: "LoadImage", inputs: { image: "{{image}}" } } });
+const canvas = JSON.stringify({ nodes: [{ id: 1, type: "LoadImage" }], links: [], version: 0.4 });
+const caseOf = (text) => checkWorkflowFormat(text)?.label ?? null;
+assert.equal(caseOf(" "), "Workflow required");
+assert.equal(caseOf("x".repeat(1_000_001)), "Workflow too large");
+assert.equal(caseOf('{"1":{'), "Invalid workflow");
+assert.equal(caseOf(canvas), "API export needed");
+for (const invalid of ["[]", "null", "{}", '{"1":{"inputs":{}}}', '{"1":{"class_type":"  ","inputs":{}}}', '{"1":{"class_type":"Node","inputs":[1]}}']) assert.equal(caseOf(invalid), "API workflow required");
+assert.equal(caseOf(imageGraph), null);
+assert.equal(caseOf(sourceGraph), null);
+assert.equal(checkWorkflowInputs(imageGraph, false, true), null);
+assert.equal(checkWorkflowInputs(sourceGraph, true, false), null);
+assert.equal(checkWorkflowInputs(sourceGraph, true, true)?.label, "Prompt input required");
+assert.equal(checkWorkflowInputs(sourceGraph, false, false)?.label, "Source image required");
+assert.equal(checkWorkflowInputs(imageGraph, true, true)?.label, "Workflow input missing");
+console.log("17 visual workflow preflight checks passed");

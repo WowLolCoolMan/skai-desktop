@@ -47,6 +47,11 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
   const tabRef = useRef(tabId);
   const conversationRef = useRef(conversationId);
   const hydrationRef = useRef("");
+  const pendingFirstSave = useRef<{ conversationId: string; draft: string; attachments: ChatAttachment[] } | null>(null);
+  const prepareFirstSave = (savedId: string, nextDraft: string, nextAttachments: ChatAttachment[]) => {
+    if (tabRef.current !== tabId || conversationRef.current !== null || conversationId !== null) return;
+    pendingFirstSave.current = { conversationId: savedId, draft: nextDraft, attachments: nextAttachments };
+  };
   const hydrationGenerationRef = useRef(0);
   const latestAttachmentsRef = useRef(attachments);
   latestAttachmentsRef.current = attachments;
@@ -66,15 +71,21 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
     const generation = ++hydrationGenerationRef.current;
     const scope = chatDraftScope(tabId, conversationId);
     const scopeChanged = tabRef.current !== tabId || conversationRef.current !== conversationId;
+    let firstSave: typeof pendingFirstSave.current = null;
     if (scopeChanged) {
+      // An explicit tab/thread switch can never consume another scope's first-save handoff.
+      const pending = pendingFirstSave.current;
+      firstSave = tabRef.current === tabId && conversationRef.current === null && pending?.conversationId === conversationId ? pending : null;
+      pendingFirstSave.current = null;
       tabRef.current = tabId;
       conversationRef.current = conversationId;
       hydrationRef.current = "";
-    const tabDraft = readChatDraft(tabId, conversationId);
+      const tabDraft = firstSave?.draft ?? readChatDraft(tabId, conversationId);
       latestDraftRef.current = tabDraft;
       setDraft(tabDraft);
-      latestAttachmentsRef.current = [];
-      onSetAttachments([]);
+      latestAttachmentsRef.current = firstSave?.attachments ?? [];
+      onSetAttachments(latestAttachmentsRef.current);
+      if (firstSave) updateDraft(tabDraft);
     }
     let active = true;
     const startingDraft = readChatDraft(tabId, conversationId);
@@ -87,8 +98,8 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
         ? latestDraftRef.current
         : localStorage.getItem(chatDraftKey(tabId, conversationId)) ?? record?.draft ?? latestDraftRef.current;
       if (!draftEditedDuringHydration) updateDraft(restoredDraft);
-      const restoredAttachments = attachmentsEditedDuringHydration ? latestAttachmentsRef.current : record?.attachments ?? latestAttachmentsRef.current;
-      if (!attachmentsEditedDuringHydration && record) onSetAttachments(record.attachments);
+      const restoredAttachments = attachmentsEditedDuringHydration ? latestAttachmentsRef.current : firstSave?.attachments ?? record?.attachments ?? latestAttachmentsRef.current;
+      if (!attachmentsEditedDuringHydration && (firstSave || record)) onSetAttachments(restoredAttachments);
       hydrationRef.current = scope;
       localStorage.setItem(chatDraftKey(tabId, conversationId), restoredDraft);
       void saveChatDraft({ tabId, conversationId, draft: restoredDraft, attachments: restoredAttachments, updatedAt: Date.now() }, record?.migrationSourceKey).then((saved) => {
@@ -122,5 +133,5 @@ export function useChatDraft(tabId: string, conversationId: string | null, attac
     });
   }, [attachments, tabId, conversationId]);
 
-  return { draft, updateDraft, persistenceWarning };
+  return { draft, updateDraft, persistenceWarning, prepareFirstSave };
 }

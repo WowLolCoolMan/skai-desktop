@@ -13,7 +13,7 @@ type RawFamily = { name: string; author?: string; license?: string; themes: { na
 export const DEFAULT_OPTIONS: AppearanceOptions = { animateBackground: false, textScale: 1, cornerStyle: "default", chatWidth: "default", messageStyle: "bubbles", motion: "system", accent: null };
 const RADIUS_SCALE: Record<AppearanceOptions["cornerStyle"], number> = { square: 0, subtle: 0.5, default: 1, round: 1.5 };
 
-export const DEFAULT_PICKS: ThemePicks = { lightTheme: "builtin:Skai/Skai Light", darkTheme: "builtin:Skai/Skai Dark" };
+export const DEFAULT_PICKS: ThemePicks = { lightTheme: "builtin:Skai/Skai Light", darkTheme: "builtin:GitHub/GitHub Dark" };
 // The Skai family is what tokens.css already defines, so it applies nothing inline
 // (that also keeps per-backdrop accent overrides in tokens.css working).
 const CSS_DEFAULT_FAMILY = "Skai";
@@ -305,9 +305,13 @@ export const themeEngine = {
     else if (response.result) notify("info", `Exported to ${(response.result as { path: string }).path}.`);
   },
   async resetToDefault() {
-    await themeEngine.select("lightTheme", DEFAULT_PICKS.lightTheme);
-    await themeEngine.select("darkTheme", DEFAULT_PICKS.darkTheme);
-    notify("info", "Back to the default Skai themes.");
+    const response = await call("appearance.saveThemeSelection", DEFAULT_PICKS);
+    if (!response?.ok) {
+      notify("error", "Default theme picks were not confirmed. Try again.");
+      return;
+    }
+    update({ picks: { ...DEFAULT_PICKS } });
+    notify("info", "Reset theme picks to Skai Light and GitHub Dark.");
   },
   dismissNotice() { update({ notice: null }); },
   // Appearance font overrides: patch one role (null clears it), saved to appearance.json.

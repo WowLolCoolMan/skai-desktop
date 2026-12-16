@@ -53,8 +53,19 @@ requireContract("packaged smoke gate", /PACKAGED_SMOKE_READY/);
 requireContract("literal true gate enforcement", /\$\{!gate\}[\s\S]*!=[\s\S]*true/);
 requireContract("Windows signing material", /WINDOWS_CODESIGN_CERT_BASE64/);
 requireContract("Windows timestamp signing", /signtool\.exe[\s\S]*\/tr\s+\$env:WINDOWS_CODESIGN_TIMESTAMP_URL/);
-requireContract("Windows executable and Agent Host are signed", /targets\s*=\s*@\(\(Join-Path \$publish 'Skai Desktop\.exe'\), \$host\)/);
-requireContract("Windows manifest hashes refresh after signing", /artifact-manifest\.json[\s\S]*manifest\.files\.executable[\s\S]*manifest\.files\.agentHost[\s\S]*Get-FileHash/);
+const windowsSigningStep = namedStepText(workflow, "Sign Windows Electron payload");
+if (!/^\s*\$agentHostExe\s*=\s*Join-Path \$publish 'resources\/agent-host\/SkaiDesktop\.AgentHost\.exe'\s*$/m.test(windowsSigningStep) ||
+    !/^\s*\$targets\s*=\s*@\(\(Join-Path \$publish 'Skai Desktop\.exe'\), \$agentHostExe\)\s*$/m.test(windowsSigningStep)) {
+  errors.push("Current Windows signing step must target the exact desktop and Agent Host paths.");
+}
+const signatureCheck = windowsSigningStep.search(/^\s*if \(\$signature\.Status -ne 'Valid'\) \{ throw /m);
+const checkoutCommit = windowsSigningStep.search(/^\s*\$checkoutCommit = \(git -C \$env:GITHUB_WORKSPACE rev-parse --verify 'HEAD\^\{commit\}'\)\.Trim\(\)\s*$/m);
+const finalizeSignedReceipt = windowsSigningStep.search(/^\s*node scripts\/finalize-windows-provenance\.cjs \$publish --expected-commit \$checkoutCommit\s*$/m);
+const finalizerFailure = windowsSigningStep.search(/^\s*if \(\$LASTEXITCODE -ne 0\) \{ throw 'Signed Windows provenance finalization failed\.' \}\s*$/m);
+if (signatureCheck < 0 || checkoutCommit <= signatureCheck || finalizeSignedReceipt <= checkoutCommit || finalizerFailure <= finalizeSignedReceipt) {
+  errors.push("Current Windows signing step must validate Authenticode and finalize the exact checkout provenance, in that order.");
+}
+if (/^\s*\$host\s*=/im.test(workflow)) errors.push("Windows signing must avoid the reserved Host variable.");
 requireContract("Signed per-user NSIS installer is built", /package:windows:installer/);
 requireContract("Installer and uninstaller signatures are verified", /SKAI_REQUIRE_SIGNED_INSTALLER:\s*'true'[\s\S]*Get-AuthenticodeSignature/);
 requireContract("Root and desktop package versions match", { test: () => desktopPackage.version === currentVersion });

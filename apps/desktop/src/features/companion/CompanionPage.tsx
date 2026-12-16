@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { VoiceModePreview } from "../catalog/VoiceModePreview";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DesktopProject, DesktopProjectActivityEvent, DesktopTask } from "../../../shared/contracts";
 import type { Model } from "../../app/types";
 import { isLocalEndpoint } from "../../services/localOnly";
@@ -6,7 +7,8 @@ import { createCompanionChatSession } from "./companionChatSession";
 import { createCompanionIncomingCallPolicy, isWithinQuietHours, type CompanionIncomingCallOffer } from "./companionIncomingCallPolicy";
 import "./companion.css";
 
-type CompanionTab = "activity" | "chat" | "settings";
+type CompanionTab = "voice" | "activity" | "chat" | "settings";
+type InAppGuide = "settings-tab" | "model-picker";
 type CompanionMessage = { id: string; role: "you" | "skai"; text: string; at: string; sourceRunId?: string; sourceProjectId?: string };
 type CompanionPrefs = { name: string; avatar: string; personality: string; voiceStyle: string; projectIds: string[]; trackedProjectId: string | null; trackingPaused: boolean; model: string; incomingCallsEnabled: boolean; doNotDisturb: boolean };
 type AgentReply = { ok: boolean; result?: unknown; error?: { message?: string } };
@@ -59,8 +61,51 @@ function formatTime(value?: string) {
   return Number.isNaN(date.valueOf()) ? "Recent" : new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
 }
 
-export function CompanionPage({ projects, tasks, models }: { projects: DesktopProject[]; tasks: DesktopTask[]; models: Model[] }) {
-  const [tab, setTab] = useState<CompanionTab>("activity");
+export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { projects: DesktopProject[]; tasks: DesktopTask[]; models: Model[]; onOpenVoiceSetup: () => void }) {
+  const [tab, setTab] = useState<CompanionTab>("voice");
+  const [sampleCallRail, setSampleCallRail] = useState<HTMLDivElement | null>(null);
+  const companionNav = useRef<HTMLElement>(null);
+  const [guide, setGuide] = useState<InAppGuide | null>(null);
+  const [guideNotice, setGuideNotice] = useState("");
+  const guideId = useId();
+  const guideStart = useRef<HTMLButtonElement>(null);
+  const settingsGuideTarget = useRef<HTMLButtonElement>(null);
+  const modelGuideTarget = useRef<HTMLSelectElement>(null);
+  const eligibleTarget = (target: HTMLButtonElement | HTMLSelectElement | null) =>
+    !!target?.isConnected && !target.disabled && !target.closest("[inert]") && target.getClientRects().length > 0;
+
+  useLayoutEffect(() => {
+    if (!guide) return;
+    const target = guide === "settings-tab" ? settingsGuideTarget.current : modelGuideTarget.current;
+    if (!target || !eligibleTarget(target)) {
+      setGuide(null);
+      setGuideNotice("SkaiFall stopped. The selected control is not available.");
+      return;
+    }
+    target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    target.focus({ preventScroll: true });
+
+    // Global Settings deliberately retains this route as an inert underlay.
+    // End this walkthrough without moving focus in the dialog or ending a sample call.
+    const mainContent = target.closest("#main-content");
+    if (!mainContent) return;
+    const context = new MutationObserver(() => {
+      if (mainContent.hasAttribute("inert")) {
+        setGuide(null);
+        setGuideNotice("");
+      }
+    });
+    context.observe(mainContent, { attributes: true, attributeFilter: ["inert"] });
+    return () => context.disconnect();
+  }, [guide, tab]);
+
+  function stopGuide() {
+    setGuide(null);
+    setGuideNotice("");
+    const opener = guideStart.current;
+    if (eligibleTarget(opener)) opener?.focus();
+    else companionNav.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus();
+  }
   const [prefs, setPrefs] = useState<CompanionPrefs>(() => readJson(PREFS_KEY, emptyPrefs));
   const [messages, setMessages] = useState<CompanionMessage[]>(() => {
     try { const value = localStorage.getItem(CHAT_KEY); return value ? JSON.parse(value) as CompanionMessage[] : []; } catch { return []; }
@@ -75,7 +120,6 @@ export function CompanionPage({ projects, tasks, models }: { projects: DesktopPr
   const [incomingChatNotice, setIncomingChatNotice] = useState<IncomingChatNotice | null>(null);
   const [taskQuietHours, setTaskQuietHours] = useState(readTaskQuietHours);
   const [confirmRun, setConfirmRun] = useState<DesktopTask | null>(null);
-  const [callStatus, setCallStatus] = useState("Calls need verified local Moonshine and Kokoro adapters.");
   const requestEpoch = useRef(0);
   const chatDraftRevision = useRef(0);
   const chatBusyRef = useRef(false);
@@ -150,7 +194,7 @@ export function CompanionPage({ projects, tasks, models }: { projects: DesktopPr
     return () => window.clearTimeout(timeout);
   }, [incomingCall?.blockerId, incomingCall?.expiresAt]);
 
-  useEffect(() => { writeJson(PREFS_KEY, prefs); }, [prefs]);
+  useEffect(() => { writeJson(PREFS_KEY, prefs); window.dispatchEvent(new Event("skai-companion-preferences-changed")); }, [prefs]);
   useEffect(() => { writeJson(CHAT_KEY, messages.slice(-120)); }, [messages]);
   useEffect(() => { const panel = messagesRef.current; if (panel) panel.scrollTop = panel.scrollHeight; }, [tab, messages.length]);
   useEffect(() => {
@@ -274,17 +318,44 @@ export function CompanionPage({ projects, tasks, models }: { projects: DesktopPr
       return { ...current, projectIds, trackedProjectId: current.trackedProjectId === projectId && !allowed ? null : current.trackedProjectId, trackingPaused: current.trackedProjectId === projectId && !allowed ? false : current.trackingPaused };
     });
   };
-  const startCall = () => setCallStatus("Unavailable: this build has no verified streaming Moonshine adapter or reserved local voice model. No microphone or cloud route was started.");
 
-  return <main className="companion-page" aria-label="Skai Companion">
+  return <main className="companion-page companion-workspace" aria-label="Skai Companion" onKeyDown={(event) => {
+      if (event.key !== "Escape" || !guide) return;
+      event.preventDefault();
+      event.stopPropagation();
+      stopGuide();
+    }}>
     <header className="companion-header">
-      <div className="companion-brand"><div className="companion-avatar" aria-hidden="true">{prefs.avatar}</div><div><p className="companion-eyebrow">SKAI COMPANION <span>LOCAL</span></p><h1>{prefs.name}</h1><p className="companion-subtitle">A private companion for your Skai workspace</p></div></div>
-      <div className="companion-header-actions"><span className="companion-local-pill"><i /> Local-only</span><button className="companion-call-button" type="button" onClick={startCall} title={callStatus}>◖ <span>Call</span></button></div>
+      <div className="companion-brand"><div className="companion-avatar" aria-hidden="true">{prefs.avatar}</div><div><p className="companion-eyebrow">SKAI COMPANION</p><h1>{prefs.name}</h1><p className="companion-subtitle">Voice, private chat, and project updates.</p></div></div>
+      <div className="companion-header-actions"><span className="companion-local-pill"><i /> Local-only</span><button className="companion-call-button" type="button" onClick={onOpenVoiceSetup}>Open Voice Setup</button></div>
     </header>
 
-    <nav className="companion-tabs" aria-label="Companion pages">
-      {(["activity", "chat", "settings"] as const).map((item) => <button key={item} type="button" aria-current={tab === item ? "page" : undefined} onClick={() => setTab(item)}>{item === "activity" ? "Activity" : item === "chat" ? "Chat" : "Settings"}{item === "activity" && trackedTasks.some((task) => taskState(task.status).tone === "running") && <span className="companion-live-dot" aria-label="A project is running" />}</button>)}
+    <div>
+    <div className="companion-guide-note" hidden={guide !== "settings-tab" && !guideNotice}>
+      <p id={guide !== "model-picker" ? guideId : undefined} role="status">
+        {guide === "settings-tab" ? <><strong>SkaiFall · 1 of 2</strong> Open the highlighted <b>Settings</b> tab. You’re in control.</> : guideNotice}
+      </p>
+      {guide === "settings-tab" && <button type="button" className="companion-secondary-button" onClick={stopGuide}>Stop SkaiFall</button>}
+    </div>
+    <nav ref={companionNav} className="companion-tabs" aria-label="Companion pages">
+      {(["voice", "chat", "activity", "settings"] as const).map((item) => <button key={item} type="button" aria-current={tab === item ? "page" : undefined}
+        ref={item === "settings" ? settingsGuideTarget : undefined}
+        aria-describedby={guide === "settings-tab" && item === "settings" ? guideId : undefined}
+        data-skai-guide-target={guide === "settings-tab" && item === "settings" ? "settings" : undefined}
+        onClick={(event) => {
+          if (guide === "settings-tab" && item === "settings") {
+            const target = settingsGuideTarget.current;
+            if (!eligibleTarget(target) || event.currentTarget !== target) return stopGuide();
+            setGuide("model-picker");
+          } else if (item !== tab) {
+            setGuide(null);
+            setGuideNotice("");
+          }
+          setTab(item);
+        }}>{item === "voice" ? "Voice Mode" : item === "activity" ? "Activity" : item === "chat" ? "Chat" : "Settings"}{item === "activity" && trackedTasks.some((task) => taskState(task.status).tone === "running") && <span className="companion-live-dot" aria-label="A project is running" />}</button>)}
     </nav>
+    </div>
+    <div className="companion-call-slot" ref={setSampleCallRail} />
 
     {incomingCall && <section className="companion-incoming-card" aria-label="Urgent project question">
       <div className="companion-incoming-avatar" aria-hidden="true">{prefs.avatar}</div>
@@ -293,10 +364,17 @@ export function CompanionPage({ projects, tasks, models }: { projects: DesktopPr
     </section>}
 
     <div className="companion-layout">
-      <section className="companion-main">
+      <div className="companion-main">
+        <section hidden={tab !== "voice"} aria-label="Voice Mode and SkaiFall"><VoiceModePreview guideTabActive={tab === "voice"} railMount={sampleCallRail} restoreFocus={() => companionNav.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus()} /><div className="companion-guide-shortcut"><button ref={guideStart} type="button" className="companion-secondary-button"
+      aria-expanded={!!guide} aria-controls={guideId} onClick={() => {
+        if (guide) return stopGuide();
+        setGuideNotice("");
+        setGuide("settings-tab");
+      }} disabled={tab === "settings"}>{guide ? "Stop SkaiFall" : "SkaiFall: show model settings"}</button>
+      <span>In this Skai window only. No screen or audio access.</span></div></section>
         {tab === "activity" && <>
           <div className="companion-page-heading"><div><p className="companion-eyebrow">YOUR WORKSPACE</p><h2>Activity</h2><p>Follow approved project runs without taking over their work.</p></div>{trackedProject && <button type="button" className="companion-secondary-button" disabled={loading} onClick={() => void loadActivity(trackedProject.id)}>{loading ? "Refreshing…" : "Refresh"}</button>}</div>
-          {!trackedProject ? <div className="companion-empty"><div className="companion-empty-mark">✦</div><h3>Choose a project to follow</h3><p>Project access is opt-in. Grant a project in Settings, then start tracking its activity.</p><button type="button" className="companion-primary-button" onClick={() => setTab("settings")}>Choose project</button></div> : <>
+          {!trackedProject ? <div className="companion-activity-empty"><div><h3>No project selected</h3><p>Choose a project to see its runs. Access is opt-in.</p></div><button type="button" className="companion-primary-button" onClick={() => setTab("settings")}>Choose project</button></div> : <>
             <div className="companion-project-banner"><div><span className="companion-project-icon">▱</span><span><small>{prefs.trackingPaused ? "TRACKING PAUSED" : "TRACKING PROJECT"}</small><strong>{trackedProject.name}</strong></span></div><div className="companion-tracking-actions">{trackedTasks.some((task) => taskState(task.status).tone === "running") && <button type="button" className="companion-quiet-button" onClick={() => setPrefs((current) => ({ ...current, trackingPaused: !current.trackingPaused }))}>{prefs.trackingPaused ? "Resume" : "Pause"}</button>}<button type="button" className="companion-quiet-button" onClick={() => setPrefs((current) => ({ ...current, trackedProjectId: null, trackingPaused: false }))}>Stop tracking</button></div></div>
             {activityError && <div className="companion-inline-error" role="alert"><strong>Activity unavailable</strong><span>{activityError}</span><button type="button" onClick={() => void loadActivity(trackedProject.id)}>Retry</button></div>}
             {trackedTasks.length === 0 ? <div className="companion-empty companion-empty-small"><h3>No project runs yet</h3><p>When a task is created for this project, its status and journal updates will appear here.</p></div> : <div className="companion-run-list">{trackedTasks.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).map((task) => {
@@ -328,15 +406,15 @@ export function CompanionPage({ projects, tasks, models }: { projects: DesktopPr
             <section className="companion-settings-card"><h3>Identity</h3><label className="companion-field">Name<input value={prefs.name} maxLength={32} onChange={(event) => setPrefs((current) => ({ ...current, name: event.target.value || "Skai" }))} /></label><div className="companion-field"><span>Avatar</span><div className="companion-avatar-options" role="group" aria-label="Choose avatar">{AVATARS.map((avatar) => <button key={avatar} type="button" aria-pressed={prefs.avatar === avatar} onClick={() => setPrefs((current) => ({ ...current, avatar }))}>{avatar}</button>)}</div></div><label className="companion-field">Personality<input value={prefs.personality} maxLength={80} onChange={(event) => setPrefs((current) => ({ ...current, personality: event.target.value }))} /></label></section>
             <section className="companion-settings-card"><h3>Privacy and access</h3><div className="companion-local-explainer"><span>●</span><p><strong>Local-only</strong><br />Companion does not use cloud services. Chat and settings stay in this device profile.</p></div><p className="companion-settings-hint">Grant access per project. Companion reads task status and journal summaries only. It cannot edit files, run commands, install software, push changes, or message anyone.</p><div className="companion-project-grants"><strong>Project access</strong><p>Removing access also removes that project's messages from Companion chat.</p>{projects.length === 0 ? <p>No connected projects are available.</p> : projects.map((project) => <div className="companion-grant-row" key={project.id}><label><input type="checkbox" checked={prefs.projectIds.includes(project.id)} onChange={(event) => setProjectGrant(project.id, event.target.checked)} /><span>{project.name}</span></label>{prefs.projectIds.includes(project.id) && <button type="button" onClick={() => setPrefs((current) => ({ ...current, trackedProjectId: project.id, trackingPaused: false }))}>{prefs.trackedProjectId === project.id ? "Tracking" : "Track"}</button>}</div>)}</div></section>
             <section className="companion-settings-card"><h3>Incoming project calls</h3><label className="companion-call-setting"><input type="checkbox" checked={prefs.incomingCallsEnabled === true} onChange={(event) => setPrefs((current) => ({ ...current, incomingCallsEnabled: event.target.checked }))} /><span><strong>Allow urgent project questions</strong><small>Off by default. Only a verified urgent question for a blocked task in a granted project can appear here.</small></span></label><label className="companion-call-setting"><input type="checkbox" checked={prefs.doNotDisturb === true} onChange={(event) => setPrefs((current) => ({ ...current, doNotDisturb: event.target.checked }))} /><span><strong>Do not disturb</strong><small>Hide incoming call cards. Existing task notification quiet hours also apply ({taskQuietHours.enabled ? `${taskQuietHours.start}–${taskQuietHours.end}` : "off"}).</small></span></label><p className="companion-settings-hint">Answer opens Companion Chat; it never approves or resumes a task. This prototype does not start audio or a model from an incoming card.</p></section>
-            <section className="companion-settings-card"><h3>Voice and model</h3><label className="companion-field">Local chat model<select value={selectedModel ? modelKey(selectedModel) : ""} onChange={(event) => setPrefs((current) => ({ ...current, model: event.target.value }))}><option value="">Not selected</option>{availableLocalModels.map((model) => <option key={modelKey(model)} value={modelKey(model)}>{model.displayName ?? model.model} · {model.provider ?? model.runtime}</option>)}</select></label><p className="companion-settings-hint">Text replies use the Support route’s local-only host guard with this exact loopback model. Project journal summaries, standard chat history, tools, and cloud fallback are excluded.</p><label className="companion-field">Voice style preference<select value={prefs.voiceStyle} onChange={(event) => setPrefs((current) => ({ ...current, voiceStyle: event.target.value }))}><option value="neutral">Skai Neutral</option><option value="warm">Skai Warm</option><option value="calm">Skai Calm</option><option value="direct">Skai Direct</option></select></label><p className="companion-settings-hint">This preference is saved for later. Voice calls remain unavailable until local streaming speech adapters are verified.</p><div className="companion-voice-state"><strong>Calls unavailable</strong><span>{callStatus}</span><button type="button" className="companion-secondary-button" onClick={startCall}>Check call readiness</button></div></section>
+            <section className="companion-settings-card"><h3>Voice and model</h3>
+            {guide === "model-picker" && <div className="companion-guide-inline"><p id={guideId} role="status"><strong>SkaiFall · 2 of 2</strong> Here’s the model picker. You can review it without choosing a model.</p><button type="button" className="companion-secondary-button" onClick={stopGuide}>Stop SkaiFall</button></div>}
+            <label className="companion-field">Local chat model<select ref={modelGuideTarget}
+              aria-describedby={guide === "model-picker" ? guideId : undefined}
+              data-skai-guide-target={guide === "model-picker" ? "local-chat-model" : undefined}
+              value={selectedModel ? modelKey(selectedModel) : ""} onChange={(event) => setPrefs((current) => ({ ...current, model: event.target.value }))}><option value="">Not selected</option>{availableLocalModels.map((model) => <option key={modelKey(model)} value={modelKey(model)}>{model.displayName ?? model.model} · {model.provider ?? model.runtime}</option>)}</select></label><p className="companion-settings-hint">Text replies use the Support route’s local-only host guard with this exact loopback model. Project journal summaries, standard chat history, tools, and cloud fallback are excluded.</p><label className="companion-field">Voice style preference<select value={prefs.voiceStyle} onChange={(event) => setPrefs((current) => ({ ...current, voiceStyle: event.target.value }))}><option value="neutral">Skai Neutral</option><option value="warm">Skai Warm</option><option value="calm">Skai Calm</option><option value="direct">Skai Direct</option></select></label><p className="companion-settings-hint">Saved for future calls.</p></section>
           </div>
         </>}
-      </section>
-
-      <aside className="companion-rail" aria-label="Project activity overview"><div className="companion-rail-heading"><div><p className="companion-eyebrow">LIVE WORKSPACE</p><h2>{tab === "activity" ? "Run summary" : "Activity"}</h2></div><span className={`companion-rail-indicator ${trackedProject ? "active" : ""}`} title={trackedProject ? "Project access granted" : "No project selected"} /></div>
-        {trackedProject ? <><div className="companion-rail-project"><span className="companion-project-icon">▱</span><div><strong>{trackedProject.name}</strong><small>{trackedTasks.length} {trackedTasks.length === 1 ? "run" : "runs"}</small></div></div>{tab === "activity" ? <div className="companion-rail-counts">{([ ["Running", "running"], ["Needs approval", "waiting"], ["Done", "done"], ["Blocked", "blocked"] ] as const).map(([label, tone]) => <div key={tone}><strong>{trackedTasks.filter((task) => taskState(task.status).tone === tone).length}</strong><span>{label}</span></div>)}</div> : <div className="companion-rail-list">{trackedTasks.slice(0, 5).map((task) => { const status = taskState(task.status); return <button type="button" key={task.id} onClick={() => { setTab("activity"); setConfirmRun(task); }}><span className={`companion-status-dot ${status.tone}`} /><span><strong>{task.title}</strong><small>{status.label} · {formatTime(task.updatedAt)}</small></span></button>; })}{trackedTasks.length === 0 && <p className="companion-rail-empty">No active runs</p>}</div>}<button className="companion-rail-link" type="button" onClick={() => setTab("activity")}>Open activity <span>→</span></button></> : <div className="companion-rail-empty"><p>No project selected</p><button type="button" onClick={() => setTab("settings")}>Grant project access</button></div>}
-        <div className="companion-call-card"><div className="companion-call-avatar">{prefs.avatar}</div><div><strong>{prefs.name}</strong><small>Local voice status</small></div><span className="companion-call-unavailable">Unavailable</span><button type="button" disabled title={callStatus}>Call when ready</button></div>
-      </aside>
+      </div>
     </div>
 
     {confirmRun && <div className="companion-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmRun(null); }}><section className="companion-confirm" role="dialog" aria-modal="true" aria-labelledby="companion-confirm-title"><p className="companion-eyebrow">READ-ONLY FOLLOW-UP</p><h2 id="companion-confirm-title">Review this run?</h2><p>Skai Companion will read the selected project’s journal once and add a short summary to its separate chat. It will not change the run, files, or project.</p><div className="companion-confirm-run"><strong>{confirmRun.title}</strong><span>{taskState(confirmRun.status).label} · {confirmRun.projectId ? projects.find((project) => project.id === confirmRun.projectId)?.name : "Project"}</span></div><div className="companion-confirm-actions"><button ref={confirmCancelRef} type="button" className="companion-secondary-button" onClick={() => setConfirmRun(null)}>Cancel</button><button type="button" className="companion-primary-button" onClick={() => void approveSummary()}>Approve review</button></div></section></div>}

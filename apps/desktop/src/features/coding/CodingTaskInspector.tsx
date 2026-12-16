@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DesktopProjectCheck, DesktopTask, DesktopGitStatus, DesktopTaskWorkerDraft } from "../../../shared/contracts";
 import type { Model } from "../../app/types";
 import { Button, Card, EmptyState } from "../../components/ui/Primitives";
 import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
 
 type CodingTaskInspectorProps = {
+  review?: { id: string } | null;
   projectId: string;
   tasks: DesktopTask[];
   models: Model[];
@@ -55,7 +56,7 @@ function statusLabel(status: string) {
 function taskNextStep(task: DesktopTask) {
   switch (task.status) {
     case "proposed": return "Review and queue this plan when it is ready.";
-    case "queued": return task.capacityWaitReason || "Waiting for a local execution slot.";
+    case "queued": return task.capacityWaitReason || "Ready to start when you choose.";
     case "awaiting_approval": return "Your approval is needed before this task can continue.";
     case "running": return "Working through the task plan.";
     case "verifying": return "Checking the result before completing the task.";
@@ -134,9 +135,20 @@ function taskStageIndex(status: string) {
   return 0;
 }
 
-export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = null, projectChecks, projectChecksBusy, projectCheckBusy, gitStatus, gitDiffReady, gitDiffBusy, onReviewChanges, onLoadProjectChecks, onRunProjectCheck, onCancelTask, onTransitionTask, onSteerTask, onDelegateTask, onOpenTaskWorktree, onPlanTask, onExecuteTask }: CodingTaskInspectorProps) {
+export function CodingTaskInspector({ review, projectId, tasks, models, airLlmReady = null, projectChecks, projectChecksBusy, projectCheckBusy, gitStatus, gitDiffReady, gitDiffBusy, onReviewChanges, onLoadProjectChecks, onRunProjectCheck, onCancelTask, onTransitionTask, onSteerTask, onDelegateTask, onOpenTaskWorktree, onPlanTask, onExecuteTask }: CodingTaskInspectorProps) {
   const projectTasks = useMemo(() => tasks.filter((task) => task.projectId === projectId), [projectId, tasks]);
-  const recentTasks = useMemo(() => [...projectTasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8), [projectTasks]);
+  const reviewItem = useRef<HTMLElement>(null);
+  const recentTasks = useMemo(() => {
+    const recent = [...projectTasks].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8);
+    const requested = review && projectTasks.find(task => task.id === review.id);
+    return requested && !recent.includes(requested) ? [...recent, requested] : recent;
+  }, [projectTasks, review]);
+  useEffect(() => {
+    if (!review || !reviewItem.current) return;
+    setSelectedTaskId(review.id);
+    reviewItem.current.focus();
+    reviewItem.current.scrollIntoView({ block: "nearest" });
+  }, [review]);
   const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider) && !isAirLlmModelId(model.model)), [airLlmReady, models]);
   const [selectedTaskId, setSelectedTaskId] = useState("");
   const [selectedCheckId, setSelectedCheckId] = useState("");
@@ -155,8 +167,8 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
   const activeCount = projectTasks.filter((task) => task.status === "running" || task.status === "verifying").length;
 
   useEffect(() => {
-    if (!selectedTaskId || !projectTasks.some((task) => task.id === selectedTaskId)) setSelectedTaskId(recentTasks[0]?.id ?? "");
-  }, [recentTasks, selectedTaskId, projectTasks]);
+    if (!selectedTaskId || !projectTasks.some((task) => task.id === selectedTaskId)) setSelectedTaskId(recentTasks.find(task => task.id === review?.id)?.id ?? recentTasks[0]?.id ?? "");
+  }, [recentTasks, selectedTaskId, projectTasks, review]);
   useEffect(() => {
     if (!selectedCheckId || !projectChecks.some((check) => check.id === selectedCheckId)) setSelectedCheckId(projectChecks[0]?.id ?? "");
   }, [projectChecks, selectedCheckId]);
@@ -200,10 +212,10 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
     </section>}
     <section className="coding-task-inspector-section">
       <div className="coding-task-inspector-section-heading"><div><p className="section-kicker">THREAD TASKS</p><strong>{projectTasks.length ? "Recent work" : "No task activity"}</strong></div>{projectTasks.length > 8 && <span>8+</span>}</div>
-      {recentTasks.length ? <div className="coding-task-list">{recentTasks.map((task) => <article className="coding-task-item" key={task.id}>
+      {recentTasks.length ? <div className="coding-task-list">{recentTasks.map((task) => <article className="coding-task-item" key={task.id} ref={task.id === review?.id ? reviewItem : null} tabIndex={-1} aria-label={task.title}>
         <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">Task {task.title}: {statusLabel(task.status)}. {taskNextStep(task)}</p>
         <div className="coding-task-item-heading"><strong>{task.title}</strong><div className="coding-task-item-controls"><span className={`coding-task-status-pill is-${statusTone(task.status)}`}>{statusLabel(task.status)}</span>{(task.status === "running" || task.status === "verifying") && <Button variant="ghost" type="button" disabled={stoppingTaskIds.includes(task.id)} onClick={() => { setStoppingTaskIds((ids) => ids.includes(task.id) ? ids : [...ids, task.id]); onCancelTask(task.id); }}>{stoppingTaskIds.includes(task.id) ? "Stopping…" : "Stop"}</Button>}</div></div>
-        {task.status === "proposed" && <div className="coding-task-actions"><Button variant="primary" type="button" disabled={Boolean(pendingTaskActions[task.id])} onClick={() => runTaskAction(task, () => onTransitionTask(task.id, "queue"))}>{pendingTaskActions[task.id] ? "Adding to queue…" : "Queue plan"}</Button><small>Queueing only prepares this plan; execution still needs an explicit start.</small></div>}
+        {task.status === "proposed" && <div className="coding-task-actions"><Button variant="primary" type="button" disabled={Boolean(pendingTaskActions[task.id])} onClick={() => runTaskAction(task, () => onTransitionTask(task.id, "queue"))}>{pendingTaskActions[task.id] ? "Adding to queue…" : "Queue plan"}</Button><small>Queueing won’t start this task.</small></div>}
         {task.status === "awaiting_approval" && <div className="coding-task-actions"><Button variant="primary" type="button" disabled={Boolean(pendingTaskActions[task.id])} onClick={() => runTaskAction(task, () => onTransitionTask(task.id, "approve"))}>{pendingTaskActions[task.id] ? "Approving…" : "Approve"}</Button><Button variant="secondary" type="button" disabled={Boolean(pendingTaskActions[task.id])} onClick={() => runTaskAction(task, () => onTransitionTask(task.id, "deny"))}>Decline</Button><small>No tools run until you approve and start the task.</small></div>}
         {task.status === "queued" && <div className="coding-task-actions"><Button variant="primary" type="button" disabled={Boolean(pendingTaskActions[task.id])} onClick={() => runTaskAction(task, () => onExecuteTask(task.id))}>{pendingTaskActions[task.id] ? "Starting…" : "Start task"}</Button><small>Starting runs this task against its selected local environment.</small></div>}
         {task.status === "blocked" && <div className="coding-task-actions"><Button variant="secondary" type="button" disabled={Boolean(pendingTaskActions[task.id]) || Boolean(task.worktreePath)} title={task.worktreePath ? "Review or release the retained worktree before retrying." : undefined} onClick={() => runTaskAction(task, () => onTransitionTask(task.id, "retry"))}>{pendingTaskActions[task.id] ? "Re-queueing…" : "Retry task"}</Button>{task.worktreePath && <small>Review or release the retained worktree before retrying.</small>}{contradictionFlagged(task) && <small>No file was edited. Resolve the conflicting instruction, then retry.</small>}</div>}
@@ -215,12 +227,13 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
         </form></details>}
         {!!task.followUpInstructions?.length && <details className="coding-task-follow-ups"><summary>{task.followUpInstructions.length} follow-up instruction{task.followUpInstructions.length === 1 ? "" : "s"}</summary><ol>{task.followUpInstructions.map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol></details>}
         {task.environment === "worktree" && <div className="coding-task-worktree"><strong>{task.worktreePath ? "Retained isolated worktree" : "Isolated worktree"}</strong>{task.worktreeBranch && <code>{task.worktreeBranch}</code>}{task.worktreePath ? <><small title={task.worktreePath}>{task.worktreePath}</small><Button variant="secondary" type="button" disabled={openingWorktreeId === task.id} onClick={() => { setOpeningWorktreeId(task.id); setWorktreeOpenError(null); void onOpenTaskWorktree(task.id).then((opened) => { if (!opened) setWorktreeOpenError("The retained worktree folder could not be opened."); }).finally(() => setOpeningWorktreeId(null)); }}>{openingWorktreeId === task.id ? "Opening folder…" : "Open worktree folder"}</Button>{worktreeOpenError && <small role="status">{worktreeOpenError}</small>}{!["proposed", "queued", "awaiting_approval", "running", "verifying"].includes(task.status) && <Button variant="secondary" type="button" disabled={Boolean(pendingTaskActions[task.id])} onClick={() => { if (window.confirm(`Release the clean worktree for “${task.title}”? This removes the checkout from disk and keeps the Git branch.`)) runTaskAction(task, () => onTransitionTask(task.id, "release")); }}>{pendingTaskActions[task.id] ? "Releasing worktree…" : "Release clean worktree"}</Button>}<small>Only a clean checkout can be released. The task branch remains available in Git.</small></> : task.status === "completed" || task.status === "failed" || task.status === "blocked" || task.status === "cancelled" ? <small>Its retained checkout has been released.</small> : <small>The isolated checkout will be attached when execution starts.</small>}</div>}
-        {task.status === "cancelled" ? <small>Stopped before verification.</small> : <ol className="coding-task-progress" aria-label={`Task progress: ${statusLabel(task.status)}`}>
+        {task.status === "cancelled" ? <small>Stopped before verification.</small> : !["proposed", "awaiting_approval", "failed", "blocked"].includes(task.status) && <ol className="coding-task-progress" aria-label={`Task progress: ${statusLabel(task.status)}`}>
           {taskStages.map((stage, index) => <li key={stage} className={index < taskStageIndex(task.status) ? "is-complete" : index === taskStageIndex(task.status) ? "is-current" : ""} aria-current={index === taskStageIndex(task.status) ? "step" : undefined}><span aria-hidden="true" />{stage}</li>)}
         </ol>}
         <div className={`coding-task-next-step is-${statusTone(task.status)}`}><strong>{task.status === "awaiting_approval" ? "Waiting for you" : task.status === "completed" ? "Completed" : contradictionFlagged(task) ? "Contradiction flagged" : task.status === "failed" || task.status === "blocked" ? "Needs attention" : "Next"}</strong><span>{taskNextStep(task)}</span></div>
         <div className="coding-task-model-context"><span><small>{["proposed", "queued", "awaiting_approval"].includes(task.status) ? "MODEL ASSIGNMENT" : "MODEL USED"}</small><strong>{taskModelLabel(task.model, task.modelProvider, airLlmReady)}</strong></span>{task.modelContextLength && <span><small>CONTEXT</small><strong>{task.modelContextLength.toLocaleString()} tokens</strong></span>}{task.modelSizeBytes != null && <span><small>MODEL SIZE</small><strong>{(task.modelSizeBytes / (1024 ** 3)).toFixed(1)} GiB</strong></span>}</div>
         <p className="coding-task-instruction">{task.instruction}</p>
+        {task.acceptanceCriteria && <p className="coding-task-instruction"><strong>Acceptance criteria</strong><br />{task.acceptanceCriteria}</p>}
         {projectTasks.some((child) => child.parentRunId === task.id) && <div className="coding-task-children" aria-label="Delegated subagents">
           <strong>Delegated work</strong>
           {projectTasks.filter((child) => child.parentRunId === task.id).map((child) => <div className="coding-task-child" key={child.id}>
@@ -230,7 +243,7 @@ export function CodingTaskInspector({ projectId, tasks, models, airLlmReady = nu
         {task.resultSummary && <p className="coding-task-result"><strong>Result</strong> {task.resultSummary}</p>}
         {task.verificationEvidence && <div className="coding-task-verification-summary"><strong>{task.verificationEvidence.timedOut ? "Verification timed out" : task.verificationEvidence.exitCode === 0 ? "Verification passed" : `Verification failed · exit ${task.verificationEvidence.exitCode}`}</strong><span>{task.verificationEvidence.checkLabel} · {task.verificationEvidence.source}</span><details><summary>Show verification output</summary><pre tabIndex={0}>{task.verificationEvidence.output || "(no output)"}</pre></details></div>}
         {task.changedFiles?.length ? <details className="coding-task-files"><summary>{task.changedFiles.length} changed file{task.changedFiles.length === 1 ? "" : "s"}</summary><ul>{task.changedFiles.slice(0, 12).map((path) => <li key={path}><code>{path}</code></li>)}</ul>{task.changedFiles.length > 12 && <small>And {task.changedFiles.length - 12} more</small>}<Button variant="ghost" type="button" disabled={gitDiffBusy} onClick={() => onReviewChanges(task.changedFiles)}>{gitDiffReady ? "Review task diff" : "Load task diff"}</Button></details> : <small>No changed files recorded</small>}
-        {task.requiresApproval && <small className="coding-task-approval">This task required approval before execution.</small>}
+        {task.requiresApproval && <small className="coding-task-approval">Approval required before execution.</small>}
         {task.activity?.length ? <details className="coding-task-activity"><summary>Activity timeline · {task.activity.length}{task.activity.length === 40 ? "+" : ""}</summary><ol>{task.activity.map((event) => <li key={`${event.sequence}-${event.type}`}><span className="coding-task-activity-marker" aria-hidden="true" /><div><strong>{activityLabel(event.type)}</strong>{activityDetail(event.payload) && <small>{activityDetail(event.payload)}</small>}</div><time dateTime={event.timestamp}>{Number.isNaN(Date.parse(event.timestamp)) ? "" : new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(event.timestamp))}</time></li>)}</ol></details> : null}
         <time dateTime={task.updatedAt}>Updated {Number.isNaN(Date.parse(task.updatedAt)) ? "recently" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(task.updatedAt))}</time>
       </article>)}</div> : <EmptyState title="No task activity" description="Coding runs and their results will remain visible here beside the thread." />}

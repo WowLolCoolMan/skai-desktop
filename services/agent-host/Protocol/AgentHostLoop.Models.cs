@@ -12,13 +12,14 @@ public static partial class AgentHostLoop
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
         var provider = RequiredBoundedString(request, "provider", 64).Trim();
         var isOllama = provider.Equals("Ollama", StringComparison.OrdinalIgnoreCase);
-        var endpointUri = new Uri(endpoint.TrimEnd('/') + "/");
         var probeUri = isOllama
-            ? new UriBuilder(endpointUri) { Path = "/api/tags", Query = "", Fragment = "" }.Uri
-            : new UriBuilder(endpointUri) { Path = "/v1/models", Query = "", Fragment = "" }.Uri;
+            ? new UriBuilder(endpoint) { Path = "/api/tags", Query = "", Fragment = "" }.Uri
+            : OpenAiCompatibleProvider.BuildModelsUri(endpoint);
         try
         {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            // A redirect is not evidence that this selected route is ready.
+            using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
+                { Timeout = TimeSpan.FromSeconds(2) };
             using var message = new HttpRequestMessage(HttpMethod.Get, probeUri);
             using var response = client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
             if (!response.IsSuccessStatusCode)

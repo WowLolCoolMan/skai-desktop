@@ -162,14 +162,15 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
         int? maxTokens = null,
         string? apiKey = null,
         Action<string>? onPublicSummary = null,
-        Action<string>? onStatus = null)
+        Action<string>? onStatus = null,
+        bool requireReportedModel = false)
     {
         ValidateRequest(settings, messages);
         var modelMessages = ChatAttachmentPrompt.PrepareMessagesForModel(messages);
         ValidateRequest(settings, modelMessages);
         if (settings.ModelProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase) && settings.OllamaContextWindowTokens > 0)
         {
-            await StreamOllamaNativeChatAsync(settings, modelMessages, onText, cancellationToken, maxTokens, apiKey, onPublicSummary, onStatus).ConfigureAwait(false);
+            await StreamOllamaNativeChatAsync(settings, modelMessages, onText, cancellationToken, maxTokens, apiKey, onPublicSummary, onStatus, requireReportedModel).ConfigureAwait(false);
             return;
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -201,6 +202,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
         var lineReader = BoundedHttpContent.CreateLineReader(reader);
         var receivedContent = false;
         var receivedCharacters = 0;
+        var verifiedModel = false;
         while (await lineReader.ReadLineAsync(timeout.Token) is { } line)
         {
             timeout.Token.ThrowIfCancellationRequested();
@@ -209,6 +211,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
             if (data is "[DONE]" or "") continue;
 
             using var chunk = JsonDocument.Parse(data);
+            if (requireReportedModel) verifiedModel |= CheckReportedModel(chunk.RootElement, settings.Model);
             if (!chunk.RootElement.TryGetProperty("choices", out var choices)
                 || choices.ValueKind != JsonValueKind.Array
                 || choices.GetArrayLength() == 0
@@ -236,7 +239,16 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
             if (receivedCharacters == text.Length) onStatus?.Invoke("The model is streaming its reply");
             onText(text);
         }
+        if (requireReportedModel && !verifiedModel) throw new InvalidDataException("The selected runtime did not identify the model that replied.");
         if (!receivedContent) throw new InvalidOperationException("The model server closed the stream without returning a response.");
+    }
+
+    private static bool CheckReportedModel(JsonElement chunk, string selectedModel)
+    {
+        if (chunk.ValueKind != JsonValueKind.Object || !chunk.TryGetProperty("model", out var reported)) return false;
+        if (reported.ValueKind != JsonValueKind.String || !string.Equals(reported.GetString(), selectedModel, StringComparison.Ordinal))
+            throw new InvalidDataException("The selected runtime reported a different model or an invalid model ID.");
+        return true;
     }
 
     private static object BuildModelContent(ChatMessage message, bool ollamaImageUrlString)
@@ -288,7 +300,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
         return JsonSerializer.Serialize(requestBody, JsonOptions);
     }
 
-    private async Task StreamOllamaNativeChatAsync(AppSettings settings, IReadOnlyList<ChatMessage> messages, Action<string> onText, CancellationToken cancellationToken, int? maxTokens, string? apiKey, Action<string>? onPublicSummary, Action<string>? onStatus)
+    private async Task StreamOllamaNativeChatAsync(AppSettings settings, IReadOnlyList<ChatMessage> messages, Action<string> onText, CancellationToken cancellationToken, int? maxTokens, string? apiKey, Action<string>? onPublicSummary, Action<string>? onStatus, bool requireReportedModel)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(5));
@@ -313,6 +325,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
         var lineReader = BoundedHttpContent.CreateLineReader(reader);
         var receivedCharacters = 0;
         var receivedContent = false;
+        var verifiedModel = false;
         while (await lineReader.ReadLineAsync(timeout.Token).ConfigureAwait(false) is { } line)
         {
             timeout.Token.ThrowIfCancellationRequested();
@@ -322,6 +335,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
                 throw new InvalidOperationException(includeChatErrorDetails
                     ? $"Ollama could not run this context window: {error.GetString()}"
                     : "The local model reported a streaming error. Try again or check the local model service.");
+            if (requireReportedModel) verifiedModel |= CheckReportedModel(chunk.RootElement, settings.Model);
             if (!chunk.RootElement.TryGetProperty("message", out var message)) continue;
             if (TryGetPublicSummary(message, out var summary)) onPublicSummary?.Invoke(summary);
             // Ollama's "thinking" field can be private chain-of-thought. It is
@@ -336,6 +350,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
             if (receivedCharacters == text.Length) onStatus?.Invoke("The model is streaming its reply");
             onText(text);
         }
+        if (requireReportedModel && !verifiedModel) throw new InvalidDataException("The selected runtime did not identify the model that replied.");
         if (!receivedContent) throw new InvalidOperationException("Ollama closed the stream without returning a response.");
     }
 
@@ -466,11 +481,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
 
     public async Task<IReadOnlyList<ProviderModelDescriptor>> DiscoverModelProfilesAsync(string endpoint, CancellationToken cancellationToken = default, string? apiKey = null)
     {
-        var root = BuildBaseUri(endpoint);
-        var path = root.AbsolutePath.TrimEnd('/');
-        var modelsUri = path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
-            ? new UriBuilder(root) { Path = path + "/models", Query = "" }.Uri
-            : new UriBuilder(root) { Path = path + "/v1/models", Query = "" }.Uri;
+        var modelsUri = BuildModelsUri(endpoint);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         using var request = new HttpRequestMessage(HttpMethod.Get, modelsUri);
@@ -513,6 +524,15 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
                 ? CapabilitySupport.Supported
                 : CapabilitySupport.Unknown;
         return new(model, vision, capabilities);
+    }
+
+    /// <summary>Resolve the configured local OpenAI-compatible model-list URI.</summary>
+    public static Uri BuildModelsUri(string endpoint)
+    {
+        var root = BuildBaseUri(endpoint);
+        var path = root.AbsolutePath.TrimEnd('/');
+        if (!path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)) path += "/v1";
+        return new UriBuilder(root) { Path = path + "/models", Query = "" }.Uri;
     }
 
     private static Uri BuildChatUri(string endpoint)

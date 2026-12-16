@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { evaluateCompanionVoiceReadiness, readCompanionVoicePreset } from "../apps/desktop/src/features/companion/companionVoiceReadiness.ts";
+const preset = readCompanionVoicePreset({microphoneId:"mic-a", speakerId:"speaker-a", voiceId:"voice-a"}, "warm");
+assert.deepEqual(preset,{microphoneId:"mic-a", speakerId:"speaker-a", voiceId:"voice-a",style:"warm"});
+const inventory = {microphoneIds:["mic-a"],speakerIds:["speaker-a"],voiceIds:["voice-a"]};
+const opts = {preset,inventory,modelSelected:true,localStreamingSpeech:true,exactModelLeasing:true,micPermission:"granted"} as const;
+assert.equal(evaluateCompanionVoiceReadiness(opts).state,"can-check");
+assert.equal(evaluateCompanionVoiceReadiness({...opts, micPermission:"prompt"}).state,"permission-needed");
+assert.equal(evaluateCompanionVoiceReadiness({...opts, micPermission:"denied"}).state,"unavailable");
+assert.equal(evaluateCompanionVoiceReadiness({...opts, inventory:undefined}).state,"unavailable");
+assert.equal(evaluateCompanionVoiceReadiness({...opts, exactModelLeasing:false}).state,"unavailable");
+const missing = evaluateCompanionVoiceReadiness({...opts, inventory:{microphoneIds:["mic-b"],speakerIds:["speaker-b"],voiceIds:["voice-b"]}});
+assert.equal(missing.state,"unavailable");
+assert.equal(missing.blockers.length,3);
+assert.equal(preset.microphoneId,"mic-a");
+assert.deepEqual(readCompanionVoicePreset({style:"arbitrary",microphoneId:false}),{microphoneId:null,speakerId:null,voiceId:null,style:"neutral"});
+console.log("Companion passive readiness and exact voice preset fixtures passed.");

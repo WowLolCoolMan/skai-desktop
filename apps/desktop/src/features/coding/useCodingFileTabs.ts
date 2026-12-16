@@ -59,8 +59,8 @@ export function useCodingFileTabs({ projectId, projectFiles, selectedFile, onOpe
     if (!path || lastRestoredFileRef.current === `${projectId}:${path}` || !projectFiles.some((file) => file.relativePath === path)) return;
     lastRestoredFileRef.current = `${projectId}:${path}`;
     setTabs((current) => current.includes(path) ? current : [...current, path]);
-    onOpenFile(path);
-  }, [loadedProjectId, onOpenFile, projectFiles, projectId]);
+    // Restore only the file tab. File contents require an explicit selection.
+  }, [loadedProjectId, projectFiles, projectId]);
 
   const openFile = useCallback((path: string) => {
     setTabs((current) => current.includes(path) ? current : [...current, path]);

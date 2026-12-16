@@ -1,3 +1,4 @@
+import "./ModelFitEvidence.css";
 import { useEffect, useState } from "react";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
 import type { Route } from "../../app/types";
@@ -113,6 +114,20 @@ function formatBytes(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "unknown";
   if (value < 1024 ** 3) return (value / 1024 ** 2).toFixed(0) + " MiB";
   return (value / 1024 ** 3).toFixed(1) + " GiB";
+}
+
+function ResourceEvidence({ label, reading }: { label: string; reading: ModelFitPlan["resources"]["ram"] }) {
+  const source = reading.availableBytes == null ? null : reading.basis;
+  return <div className="model-fit-resource">
+    <dt>{label}</dt>
+    <dd>
+      <strong>{reading.availableBytes == null ? "Free memory unknown" : `${formatBytes(reading.availableBytes)} available`}</strong>
+      {source && <small>{source[0]?.toUpperCase() + source.slice(1)}</small>}
+      <span>{reading.requiredBytes == null ? "Additional demand unknown"
+        : reading.requiredBytes === 0 ? "No additional memory required by the estimates"
+        : `${formatBytes(reading.requiredBytes)} additional demand`}</span>
+    </dd>
+  </div>;
 }
 
 function stateLabel(plan: ModelFitPlan): string {
@@ -301,9 +316,11 @@ export function ModelFitSettings(props: Props) {
         </div>)}
         <p className="settings-help">A combined fit needs role memory estimates, placement, loaded-model residency, and free VRAM or an application budget. Missing inputs stay unknown.</p>
       </div>}
-      {plan && snapshot && <div className="settings-help" role="status" aria-live="polite">
-        <strong>RAM: {formatBytes(plan.resources.ram.availableBytes)} available · added {formatBytes(plan.incremental.total.ramBytes)}</strong>
-        <span>VRAM: {formatBytes(plan.resources.vram.availableBytes)} available · added {formatBytes(plan.incremental.total.vramBytes)}</span>
+      {plan && snapshot && <div className="settings-help model-fit-evidence-copy" role="status" aria-live="polite">
+        <dl className="model-fit-resources" aria-label="Capacity and estimated demand">
+          <ResourceEvidence label="RAM" reading={plan.resources.ram} />
+          <ResourceEvidence label="VRAM" reading={plan.resources.vram} />
+        </dl>
         <span>{plan.reasons.slice(0, 4).join(" ") || "Shared weights are counted once. Existing occupancy is informational and is not subtracted twice."}</span>
         <span>{snapshot.measurementNote ?? "Capacity is read locally. No resource is reserved by this advisory."}</span>
         <span>Evidence: RAM {snapshot.evidence.ramAvailable} · CPU {snapshot.evidence.cpuUtilization} · VRAM {snapshot.evidence.gpuAvailable} · loaded identities {snapshot.evidence.loadedModelIdentity} · placement {snapshot.evidence.modelPlacement}.</span>

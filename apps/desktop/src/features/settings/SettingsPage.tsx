@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { ProviderConnections } from "./ProviderConnections";
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import type { Model, Route, ThemeMode } from "../../app/types";
 import type { AgentResponse, CloseBehavior, DesktopProject, UpdateCheckResult } from "../../../shared/contracts";
 import { cloudVoiceProviders, installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech, voiceProfiles } from "../../services/nativeTts";
 import { isAirLlmModelId, isAirLlmProvider, isLocalProvider, localProviderOrFallback } from "../../services/localOnly";
 import { listPetSpriteProfiles, savePetSpriteProfile, validatePetStrip, type PetSpriteProfile } from "./petSprites";
-import { Button, PageHeader, StatusBadge } from "../../components/ui/Primitives";
+import { Button, StatusBadge } from "../../components/ui/Primitives";
 import { NavIcon, type NavIconName } from "../../components/ui/NavIcon";
 import { ModelFitSettings } from "./ModelFitSettings";
 import { ThemeSettings } from "../../theme/ThemeSettings";
@@ -19,6 +20,7 @@ import { CommandWorkflowSettings } from "./CommandWorkflowSettings";
 import { SupportBundleManager } from "./SupportBundleManager";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import "./SettingsCapabilityMatrix.css";
+import "./SettingsWorkspace.css";
 
 const categories = ["General", "Shortcuts", "Appearance", "Pet", "Models & Providers", "Voice & Audio", "Image Generation", "Agents", "Integrations", "Privacy & Security", "Storage", "Achievements", "Updates", "Advanced"] as const;
 type Category = typeof categories[number];
@@ -41,11 +43,11 @@ const categoryIcons: Record<Category, NavIconName> = {
 };
 
 const categorySearchText: Record<Category, string> = {
-  General: "runtime provider model preferred chat coding rewrite vision voice answer local close window background tray quit linux",
+  General: "about you profile runtime provider model preferred chat coding rewrite vision voice answer local close window background tray quit linux",
   Shortcuts: "keyboard hotkeys commands composer enter shift enter send slash prompts templates aliases compact toolbar palette recent pinned projects tasks export import",
   Appearance: "theme color accent density backdrop reduced motion pet companion animation",
   Pet: "pets companions sprite sheet character walk wander always on top overlay custom",
-  "Models & Providers": "endpoint runtime model discover Ollama LM Studio provider local context window tokens 1M",
+  "Models & Providers": "endpoint runtime model discover Ollama LM Studio provider local context window tokens 1M Cloud Hybrid ChatGPT Claude Anthropic OpenAI API connection quota usage",
   "Voice & Audio": "voice speech audio low resource profile preview text to speech TTS Chatterbox ElevenLabs Qwen3-TTS OmniVoice Kokoro Higgs Audio Inworld Cartesia Sonic",
   "Image Generation": "image ComfyUI workflow prompt endpoint generation",
   Agents: "task developer diagnostics memory prompts planning smart rewrite reengineering",
@@ -120,7 +122,6 @@ export function SettingsPage(props: SettingsProps) {
   const [query, setQuery] = useState("");
   const settingsContentRef = useRef<HTMLDivElement>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
-  const [discoveringModels, setDiscoveringModels] = useState(false);
   const [subagentChoice, setSubagentChoice] = useState("");
   const [subagentSizeBytes, setSubagentSizeBytes] = useState<number | null>(props.subagentModelSizeBytes ?? null);
   const [subagentContextLength, setSubagentContextLength] = useState<number | null>(props.subagentModelContextLength ?? null);
@@ -138,6 +139,25 @@ export function SettingsPage(props: SettingsProps) {
   const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updateChecksEnabled, setUpdateChecksEnabled] = useState(true);
   const [achievements, setAchievements] = useState<SkaiAchievement[]>(readAchievements);
+  const [sectionsOpen, setSectionsOpen] = useState(false);
+  const sectionsId = useId();
+  const sectionsToggle = useRef<HTMLButtonElement>(null);
+  const focusCategoryHeading = useRef(false);
+  const compactSections = () => Boolean(sectionsToggle.current?.getClientRects().length);
+  useEffect(() => {
+    if (!focusCategoryHeading.current) return;
+    focusCategoryHeading.current = false;
+    const heading = settingsContentRef.current?.querySelector<HTMLElement>(".settings-section-heading h1");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+  }, [activeCategory, sectionsOpen]);
+  const selectCategory = (category: Category) => {
+    if (compactSections() && sectionsOpen) {
+      focusCategoryHeading.current = true;
+      setSectionsOpen(false);
+    }
+    setActiveCategory(category);
+  };
   const normalizedQuery = query.trim().toLowerCase();
   useEffect(() => {
     let active = true;
@@ -152,16 +172,23 @@ export function SettingsPage(props: SettingsProps) {
   }, [props.provider]);
   const visibleCategories = useMemo(() => categories.filter((category) => !normalizedQuery || `${category} ${categoryDescription(category)} ${categorySearchText[category]}`.toLowerCase().includes(normalizedQuery)), [normalizedQuery]);
   const jumpToMatchingSetting = () => {
-    if (!normalizedQuery) return;
+    if (!normalizedQuery || !visibleCategories.includes(activeCategory)) return;
     const root = settingsContentRef.current;
     if (!root) return;
-    const target = [...root.querySelectorAll<HTMLElement>("label, [role=switch], button")]
-      .find((element) => (element.innerText || element.getAttribute("aria-label") || "").toLowerCase().includes(normalizedQuery));
-    if (!target) return;
-    target.scrollIntoView({ behavior: "smooth", block: "center" });
-    target.classList.add("settings-search-highlight");
-    window.setTimeout(() => target.classList.remove("settings-search-highlight"), 1400);
-    target.querySelector<HTMLElement>("input, select, textarea, button")?.focus({ preventScroll: true });
+    const enabledControl = "input:not(:disabled):not([type=hidden]), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), [role=switch]:not([aria-disabled=true])";
+    const matches = [...root.querySelectorAll<HTMLElement>("label, [role=switch], button")];
+    const name = (item: HTMLElement) => (item.getAttribute("aria-label") ?? item.querySelector("strong")?.innerText ?? item.innerText).trim().toLowerCase();
+    const candidates = matches.filter((item) => name(item).includes(normalizedQuery));
+    const controlFor = (item: HTMLElement) => {
+      const control = item.matches(enabledControl) ? item : item instanceof HTMLLabelElement ? item.control : null;
+      return control?.matches(enabledControl) && control.getClientRects().length > 0 ? control : null;
+    };
+    const field = candidates.find((item) => name(item) === normalizedQuery && controlFor(item))
+      ?? candidates.find(controlFor);
+    const target = (field ? controlFor(field) : null) ?? root.querySelector<HTMLElement>(".settings-section-heading h1");
+    if (target && compactSections()) setSectionsOpen(false);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
   };
   useEffect(() => {
     if (!normalizedQuery || visibleCategories.includes(activeCategory)) return;
@@ -250,7 +277,6 @@ export function SettingsPage(props: SettingsProps) {
   const [subagentProvider, subagentModel] = subagentChoice.split("::", 2);
   const subagentChoiceAvailable = airLlmInstalled || (!isAirLlmProvider(subagentProvider) && !isAirLlmModelId(subagentModel));
   const save = async () => { if (saveState === "saving") return; setSaveState("saving"); try { if (!await props.onSave()) { setSaveState("idle"); return; } const safeChoice = subagentChoiceAvailable ? subagentChoice : ""; const selected = visibleSubagentModels.find((entry) => `${entry.provider ?? "Local API"}::${entry.model}` === safeChoice); const separator = safeChoice.indexOf("::"); const response = await window.skaiAgent?.request("settings.save", { provider: props.provider, endpoint: props.endpoint, model: props.model, comfyEndpoint: props.imageEndpoint, imageWorkflow: props.imageWorkflow, threeDWorkflow: props.threeDWorkflow, subagentModel: selected?.model ?? (separator >= 0 ? safeChoice.slice(separator + 2) : ""), subagentModelProvider: selected?.provider ?? (separator >= 0 ? safeChoice.slice(0, separator) : ""), subagentModelSizeBytes: selected?.sizeBytes ?? subagentSizeBytes, subagentModelContextLength: selected?.contextLength ?? subagentContextLength }); if (!response?.ok) throw new Error(response?.error?.message ?? "The subagent model preference could not be saved."); setSaveState("saved"); } catch { setSaveState("idle"); } };
-  const discoverModels = async () => { if (discoveringModels) return; setDiscoveringModels(true); await props.onDiscoverModels(); setDiscoveringModels(false); };
   const importThreeDWorkflow = async () => { if (!props.onImportWorkflow || importingThreeDWorkflow) return; setImportingThreeDWorkflow(true); setThreeDWorkflowImportMessage(""); try { const workflow = await props.onImportWorkflow(); if (workflow) { props.onImageChange("threeDWorkflow", workflow.workflow); setThreeDWorkflowImportMessage(`Loaded ${workflow.name}. Save settings to enable 3D generation.`); } } catch (error) { setThreeDWorkflowImportMessage(error instanceof Error ? error.message : "The 3D workflow could not be imported."); } finally { setImportingThreeDWorkflow(false); } };
   const checkAirLlm = async () => {
     if (checkingAirLlm) return;
@@ -285,13 +311,19 @@ export function SettingsPage(props: SettingsProps) {
   const selectedProvider = providerChoices.find((choice) => choice.id === selectedProviderId) ?? providerChoices[0];
   const localRoute = isLocalProvider(selectedProviderId);
 
-  return <div className="feature-page settings-page">
-    <PageHeader className="settings-page-header" eyebrow="CONTROL CENTER" title="Workspace settings" description="Tune the local runtime, appearance, voice, media, memory, and workspace behavior." />
+  return <div className="feature-page settings-page settings-workspace">
+    <header className={"page-header settings-page-header"}><div><h1>Settings</h1><p className={"page-description"}>Manage your workspace preferences.</p></div></header>
     <div className="settings-window">
-      <aside className="settings-nav" aria-label="Settings sections"><p className="section-kicker">PREFERENCES</p><label className="settings-search-wrap"><NavIcon name="search" /><input className="settings-search" value={query} onChange={(event) => { const value = event.target.value; setQuery(value); if (value.trim().toLowerCase() === "konami") { enableRetroTheme(); unlockAchievement("retro-search"); } }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpToMatchingSetting(); } }} placeholder="Find a setting" aria-label="Search settings" /></label>{normalizedQuery && <><p className="settings-search-status" role="status">{visibleCategories.length} matching {visibleCategories.length === 1 ? "section" : "sections"}</p><Button className="settings-search-jump" variant="secondary" type="button" onClick={jumpToMatchingSetting}>Jump to matching control <kbd>Enter</kbd></Button></>}<nav className="settings-category-list" aria-label="Settings categories">{visibleCategories.map((category) => <button className={activeCategory === category ? "is-active" : ""} aria-current={activeCategory === category ? "page" : undefined} key={category} onClick={() => setActiveCategory(category)} type="button"><NavIcon name={categoryIcons[category]} /><span>{category}</span>{category === "Achievements" && achievements.length > 0 && <small className="settings-achievement-count">{achievements.length}</small>}</button>)}</nav>{visibleCategories.length === 0 && <p className="settings-no-results">No settings match. Try a label such as endpoint, motion, or memory.</p>}</aside>
+      <aside className="settings-nav" aria-label="Settings sections" data-sections-open={sectionsOpen} onKeyDown={(event) => {
+        if (event.key !== "Escape" || !sectionsOpen || !compactSections()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setSectionsOpen(false);
+        sectionsToggle.current?.focus();
+      }}><label className="settings-search-wrap"><NavIcon name="search" /><input className="settings-search" value={query} onChange={(event) => { const value = event.target.value; setQuery(value); if (value.trim().toLowerCase() === "konami") { enableRetroTheme(); unlockAchievement("retro-search"); } }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); jumpToMatchingSetting(); } }} placeholder="Find a setting" aria-label="Search settings" /></label>{normalizedQuery && <><p className="settings-search-status" role="status">{visibleCategories.length} matching {visibleCategories.length === 1 ? "section" : "sections"}</p>{visibleCategories.length > 0 && <Button className="settings-search-jump" variant="secondary" type="button" onClick={jumpToMatchingSetting}>Go to result <kbd>Enter</kbd></Button>}</>}<button ref={sectionsToggle} className="settings-workspace-toggle" type="button" aria-expanded={sectionsOpen} aria-controls={sectionsId} onClick={() => setSectionsOpen((open) => !open)}><span>Sections</span><small>{sectionsOpen ? "Hide" : activeCategory}</small></button><nav id={sectionsId} className="settings-category-list" aria-label="Settings categories">{visibleCategories.map((category) => <button className={activeCategory === category ? "is-active" : ""} aria-current={activeCategory === category ? "page" : undefined} key={category} onClick={() => selectCategory(category)} type="button"><NavIcon name={categoryIcons[category]} /><span>{category}</span>{category === "Achievements" && achievements.length > 0 && <small className="settings-achievement-count">{achievements.length}</small>}</button>)}</nav>{visibleCategories.length === 0 && <p className="settings-no-results">No settings match. Try a label such as endpoint, motion, or memory.</p>}</aside>
       <main className="settings-content">
         <div className="settings-content-scroll" ref={settingsContentRef}>
-        <div className="settings-section-heading"><div><p className="section-kicker">{activeCategory.toUpperCase()}</p><h1>{activeCategory}</h1><p>{categoryDescription(activeCategory)}</p></div></div>
+        <div className="settings-section-heading"><div><h1 tabIndex={-1}>{activeCategory}</h1><p>{categoryDescription(activeCategory)}</p></div></div>
 
         {activeCategory === "General" && <><AboutYouSetting /><PreferredModelsSetting props={props} airLlmReady={airLlmInstalled} change={change} /><CloseBehaviorSetting /><TaskNotificationSettings projects={props.projects} /><div className="settings-callout"><strong>Current model: {props.model}</strong><span>{selectedProvider.label} · {selectedProvider.detail} Model and endpoint controls are grouped under Models &amp; Providers.</span><Button variant="secondary" type="button" onClick={() => setActiveCategory("Models & Providers")}>Configure models &amp; providers</Button></div></>}
         {activeCategory === "Shortcuts" && <CommandWorkflowSettings />}
@@ -300,7 +332,7 @@ export function SettingsPage(props: SettingsProps) {
 
         {activeCategory === "Pet" && <PetSettings props={props} change={change} />}
 
-        {activeCategory === "Models & Providers" && <>{unavailableAirLlmSelection && <div className="settings-callout settings-callout-warning" role="alert"><strong>AirLLM is not installed</strong><span>Your saved AirLLM selection is temporarily unavailable, so Skai is showing {selectedProvider.label}. Install the optional runtime from Marketplace → Tools, or choose another provider before sending.</span><Button variant="secondary" type="button" onClick={() => props.onNavigate("marketplace")}>Open Marketplace</Button></div>}<div className="settings-field"><label>Provider<select value={selectedProviderId} onChange={(event) => change("provider", event.target.value)}>{providerChoices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label><label>Model endpoint<input value={props.endpoint} onChange={(event) => change("endpoint", event.target.value)} placeholder="http://localhost:11434/v1" /></label></div><div className="settings-field"><label>Ollama context window<select value={props.ollamaContextWindowTokens} disabled={props.provider !== "Ollama"} onChange={(event) => change("ollamaContextWindowTokens", event.target.value)}><option value={0}>Runtime default</option><option value={32768}>32K tokens</option><option value={131072}>128K tokens</option><option value={1048576}>1M tokens</option></select></label><span className="settings-help">For Ollama only. Runtime default leaves Ollama unchanged. Larger windows use substantially more memory and require a model that supports the selected context.</span></div><div className="settings-field settings-budget-fields"><label>RAM budget (GiB)<input type="number" min="0" max="1024" step="1" value={props.localRamBudgetBytes ? Math.round(props.localRamBudgetBytes / 1073741824) : ""} onChange={(event) => { const value = Number(event.target.value); change("localRamBudgetBytes", Number.isFinite(value) && value > 0 ? String(Math.round(value * 1073741824)) : "0"); }} placeholder="Automatic" /></label><label>VRAM budget (GiB)<input type="number" min="0" max="1024" step="1" value={props.localGpuBudgetBytes ? Math.round(props.localGpuBudgetBytes / 1073741824) : ""} onChange={(event) => { const value = Number(event.target.value); change("localGpuBudgetBytes", Number.isFinite(value) && value > 0 ? String(Math.round(value * 1073741824)) : "0"); }} placeholder="Automatic" /></label><span className="settings-help">Optional caps for concurrent local coding tasks. Leave blank for automatic measurement; the scheduler stays conservative when telemetry is unavailable.</span></div><div className="settings-field"><label>Task queue order<select value={props.taskQueuePolicy} onChange={(event) => change("taskQueuePolicy", event.target.value)}><option value="fifo">FIFO — oldest task first</option><option value="oldest-project-first">Project work first</option></select></label><span className="settings-help">FIFO is the default. Project-first favors tasks attached to a project; it never bypasses approvals, dependencies, or capacity limits.</span></div>{props.provider === "Ollama" && <div className="settings-context-support" role="status"><StatusBadge tone={contextSupport === "supported" ? "success" : contextSupport === "unsupported" ? "warning" : "neutral"}>{contextSupport === "supported" ? "1M advertised" : contextSupport === "unsupported" ? "Below 1M" : "Context unknown"}</StatusBadge><span>{selectedOllamaModel?.contextLength == null ? "Discover local models to read Ollama model metadata for the selected model." : `${props.model} advertises a ${selectedOllamaModel.contextLength.toLocaleString()} token context. This is model metadata; available RAM and the runtime configuration still determine whether it can run.`}</span></div>}<div className="settings-model-actions"><Button variant="secondary" disabled={discoveringModels} onClick={() => void discoverModels()}>{discoveringModels ? "Discovering…" : "Discover local models"}</Button><span>Optional runtimes appear after installation.</span></div>{airLlmInstalled && <><div className="settings-callout airllm-callout"><strong>AirLLM runtime</strong><span>{airLlmStatus?.message ?? "AirLLM is installed locally."} {airLlmStatus?.pythonCommand ? `Python: ${airLlmStatus.pythonCommand}` : ""} Model weights are separate and download only when you select a model.</span><div className="settings-model-actions"><StatusBadge tone="success">Installed</StatusBadge><Button variant="secondary" disabled={checkingAirLlm} onClick={() => void checkAirLlm()}>{checkingAirLlm ? "Checking…" : "Check readiness"}</Button><Button variant="ghost" type="button" onClick={() => props.onNavigate("marketplace")}>Manage in Marketplace</Button></div></div><Toggle label="Allow automatic AirLLM fallback" detail="If a local compatible model exceeds capacity, retry it through the installed AirLLM runtime. Off by default; direct AirLLM selection remains explicit." checked={props.airLlmAutoFallbackEnabled} onChange={(value) => change("airLlmAutoFallbackEnabled", value)} /><details className="airllm-help"><summary>What is AirLLM?</summary><p>AirLLM can run some compatible Hugging Face models that do not fit in your usual runtime by streaming model layers from disk. It can be much slower and needs model storage space. Compatible model weights are downloaded separately when you choose them.</p></details></>}<div className="settings-provider-list">{providerChoices.map((choice) => <div className="settings-provider-row" key={choice.id}><span><strong>{choice.label}</strong><small>{choice.detail}</small></span><StatusBadge tone="neutral">Supported locally</StatusBadge></div>)}</div></>}
+        {activeCategory === "Models & Providers" && <>{unavailableAirLlmSelection && <div className="settings-callout settings-callout-warning" role="alert"><strong>AirLLM is not installed</strong><span>Your saved AirLLM selection is temporarily unavailable, so Skai is showing {selectedProvider.label}. Install the optional runtime from Marketplace → Tools, or choose another provider before sending.</span><Button variant="secondary" type="button" onClick={() => props.onNavigate("marketplace")}>Open Marketplace</Button></div>}<ProviderConnections choices={providerChoices} selected={selectedProviderId} active={props.provider} endpoint={props.endpoint} model={props.model} models={props.models} onSetProvider={(value) => change("provider", value)} onSetEndpoint={(value) => change("endpoint", value)} onCheck={props.onDiscoverModels} onNavigate={props.onNavigate} onOpenVoiceSettings={() => { setQuery(""); focusCategoryHeading.current = true; selectCategory("Voice & Audio"); }} /><div className="settings-field"><label>Ollama context window<select value={props.ollamaContextWindowTokens} disabled={props.provider !== "Ollama"} onChange={(event) => change("ollamaContextWindowTokens", event.target.value)}><option value={0}>Runtime default</option><option value={32768}>32K tokens</option><option value={131072}>128K tokens</option><option value={1048576}>1M tokens</option></select></label><span className="settings-help">For Ollama only. Runtime default leaves Ollama unchanged. Larger windows use substantially more memory and require a model that supports the selected context.</span></div><div className="settings-field settings-budget-fields"><label>RAM budget (GiB)<input type="number" min="0" max="1024" step="1" value={props.localRamBudgetBytes ? Math.round(props.localRamBudgetBytes / 1073741824) : ""} onChange={(event) => { const value = Number(event.target.value); change("localRamBudgetBytes", Number.isFinite(value) && value > 0 ? String(Math.round(value * 1073741824)) : "0"); }} placeholder="Automatic" /></label><label>VRAM budget (GiB)<input type="number" min="0" max="1024" step="1" value={props.localGpuBudgetBytes ? Math.round(props.localGpuBudgetBytes / 1073741824) : ""} onChange={(event) => { const value = Number(event.target.value); change("localGpuBudgetBytes", Number.isFinite(value) && value > 0 ? String(Math.round(value * 1073741824)) : "0"); }} placeholder="Automatic" /></label><span className="settings-help">Optional caps for concurrent local coding tasks. Leave blank for automatic measurement; the scheduler stays conservative when telemetry is unavailable.</span></div><div className="settings-field"><label>Task queue order<select value={props.taskQueuePolicy} onChange={(event) => change("taskQueuePolicy", event.target.value)}><option value="fifo">FIFO — oldest task first</option><option value="oldest-project-first">Project work first</option></select></label><span className="settings-help">FIFO is the default. Project-first favors tasks attached to a project; it never bypasses approvals, dependencies, or capacity limits.</span></div>{props.provider === "Ollama" && <div className="settings-context-support" role="status"><StatusBadge tone={contextSupport === "supported" ? "success" : contextSupport === "unsupported" ? "warning" : "neutral"}>{contextSupport === "supported" ? "1M advertised" : contextSupport === "unsupported" ? "Below 1M" : "Context unknown"}</StatusBadge><span>{selectedOllamaModel?.contextLength == null ? "Discover local models to read Ollama model metadata for the selected model." : `${props.model} advertises a ${selectedOllamaModel.contextLength.toLocaleString()} token context. This is model metadata; available RAM and the runtime configuration still determine whether it can run.`}</span></div>}{airLlmInstalled && <><div className="settings-callout airllm-callout"><strong>AirLLM runtime</strong><span>{airLlmStatus?.message ?? "AirLLM is installed locally."} {airLlmStatus?.pythonCommand ? `Python: ${airLlmStatus.pythonCommand}` : ""} Model weights are separate and download only when you select a model.</span><div className="settings-model-actions"><StatusBadge tone="success">Installed</StatusBadge><Button variant="secondary" disabled={checkingAirLlm} onClick={() => void checkAirLlm()}>{checkingAirLlm ? "Checking…" : "Check readiness"}</Button><Button variant="ghost" type="button" onClick={() => props.onNavigate("marketplace")}>Manage in Marketplace</Button></div></div><Toggle label="Allow automatic AirLLM fallback" detail="If a local compatible model exceeds capacity, retry it through the installed AirLLM runtime. Off by default; direct AirLLM selection remains explicit." checked={props.airLlmAutoFallbackEnabled} onChange={(value) => change("airLlmAutoFallbackEnabled", value)} /><details className="airllm-help"><summary>What is AirLLM?</summary><p>AirLLM can run some compatible Hugging Face models that do not fit in your usual runtime by streaming model layers from disk. It can be much slower and needs model storage space. Compatible model weights are downloaded separately when you choose them.</p></details></>}</>}
 
         {activeCategory === "Voice & Audio" && <><VoicePresetManager onApplied={() => setVoiceSettings(selectedVoiceSettings())} /><VoicePronunciationDictionary /><div className="settings-field"><label>Voice source<select value={voiceSettings.source} onChange={(event) => updateVoice("source", event.target.value)}><option value="local">Local downloaded/system voice</option><option value="cloud">Hosted voice provider</option></select></label><span className="settings-help">Local keeps audio on this computer. Hosted providers send spoken reply text to the provider you choose.</span></div>{voiceSettings.source === "cloud" && <div className="settings-callout"><strong>{cloudVoiceProviders.find((provider) => provider.id === voiceSettings.cloudProvider)?.name ?? "Hosted voice"}</strong><span>The key is stored securely by your operating system and is used only by the local Agent Host for this provider.</span><div className="settings-field"><label>Provider<select value={voiceSettings.cloudProvider} onChange={(event) => { const provider = cloudVoiceProviders.find((item) => item.id === event.target.value) ?? cloudVoiceProviders[0]; updateVoice("cloudProvider", provider.id); updateVoice("cloudModelId", provider.model); updateVoice("cloudVoiceId", provider.defaultVoiceId); }} >{cloudVoiceProviders.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}</select></label><label>API key<input type="password" value={cloudApiKey} onChange={(event) => { setCloudApiKey(event.target.value); }} placeholder={cloudCredentialConfigured ? "A key is saved securely on this device" : "Paste your provider API key"} autoComplete="off" /></label><label>Model ID<input value={voiceSettings.cloudModelId} onChange={(event) => updateVoice("cloudModelId", event.target.value)} /></label><label>Voice ID<input value={voiceSettings.cloudVoiceId} onChange={(event) => updateVoice("cloudVoiceId", event.target.value)} placeholder="Provider voice ID" /></label></div><div className="settings-inline-action"><Button variant="primary" disabled={cloudCredentialBusy || !cloudApiKey.trim() || !cloudCredentialAvailable} onClick={() => void saveCloudCredential()}>{cloudCredentialBusy ? "Saving…" : cloudCredentialConfigured ? "Replace saved key" : "Save key securely"}</Button>{cloudCredentialConfigured && <Button variant="ghost" disabled={cloudCredentialBusy} onClick={() => void removeCloudCredential()}>Remove saved key</Button>}<span>{cloudCredentialAvailable ? cloudCredentialConfigured ? "Key configured on this device." : "Secure key storage is available." : "Secure key storage is unavailable on this device."}</span></div>{cloudCredentialError && <p className="settings-error" role="alert">{cloudCredentialError}</p>}<p className="settings-help">Cloud voice requires a provider key and voice ID. If it fails, Skai announces the failure and uses the native fallback voice.</p></div>}<div className="settings-field"><label>Primary local runtime<select value={voiceSettings.primaryModelId} onChange={(event) => updateVoice("primaryModelId", event.target.value)} disabled={voiceSettings.source === "cloud"}>{installedVoiceModels.length === 0 && <option value="">No installed local runtime is available</option>}{installedVoiceModels.map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}</select></label>{installedVoiceModels.some((voice) => voice.lowResource && voice.id !== voiceSettings.primaryModelId) && <label>Low-resource runtime<select value={voiceSettings.lowResourceModelId} onChange={(event) => updateVoice("lowResourceModelId", event.target.value)}>{installedVoiceModels.filter((voice) => voice.lowResource).map((voice) => <option key={voice.id} value={voice.id}>{voice.name}</option>)}</select></label>}</div><div className="settings-field"><label>Voice profile<select value={voiceSettings.profileId} onChange={(event) => updateVoice("profileId", event.target.value)}>{voiceProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></label><span className="settings-help">{activeVoiceRuntime ? `Profiles adjust pacing for ${activeVoiceRuntime.name}; voice characteristics depend on that runtime.` : "Profiles adjust pacing for the runtime selected above."}</span><div className="settings-inline-action"><span>Preview the selected voice.</span><Button variant="secondary" disabled={!activeVoiceRuntime} onClick={() => void speakNativeResponse("Skai voice preview. Your voice settings are working.", true)}>Preview</Button><Button variant="ghost" onClick={stopNativeSpeech}>Stop</Button></div></div><div className="settings-field"><label htmlFor="voice-expressiveness">Expressiveness <span>{voiceSettings.expressiveness}%</span></label><input id="voice-expressiveness" type="range" min="0" max="100" step="5" value={voiceSettings.expressiveness} onChange={(event) => updateVoice("expressiveness", Number(event.target.value))} /><span className="settings-help">Adjusts spoken reply wording for any chat model and sampling or vocal variation where your local speech runtime supports it. Speech characteristics depend on the model.</span></div>{activeVoiceRuntime?.id === "qwen3-tts" && <div className="settings-field"><label>Qwen3-TTS preset speaker<select value={voiceSettings.qwenSpeaker} onChange={(event) => updateVoice("qwenSpeaker", event.target.value)}><option value="Ryan">Ryan · English male</option><option value="Aiden">Aiden · American English male</option><option value="Vivian">Vivian · Chinese female</option><option value="Serena">Serena · Chinese female</option><option value="Uncle_Fu">Uncle Fu · Chinese male</option><option value="Dylan">Dylan · Beijing Mandarin male</option><option value="Eric">Eric · Sichuan Mandarin male</option><option value="Ono_Anna">Ono Anna · Japanese female</option><option value="Sohee">Sohee · Korean female</option></select></label><span className="settings-help">This Qwen adapter uses preset speakers. Custom voice cloning is not included.</span></div>}<Toggle label="Speak completed replies" detail="Voice output stays off until you turn it on." checked={voiceSettings.voiceOutputEnabled} onChange={(value) => updateVoice("voiceOutputEnabled", value)} />{installedVoiceModels.some((voice) => voice.lowResource && voice.id !== voiceSettings.primaryModelId) && <Toggle label="Use low-resource mode" detail="Prefer the smaller CPU-first voice runtime." checked={voiceSettings.lowResourceMode} onChange={(value) => updateVoice("lowResourceMode", value)} />}</>}
 
@@ -329,7 +361,7 @@ export function SettingsPage(props: SettingsProps) {
 }
 
 function categoryDescription(category: Category) {
-  const descriptions: Record<Category, string> = { General: "Choose the local runtime, default model, and preferred model for each kind of work.", Shortcuts: "Personalize keyboard shortcuts, prompt aliases, and composer behavior.", Appearance: "Tune the visual environment without changing companion settings.", Pet: "Choose, show, and personalize your desktop pets.", "Models & Providers": "Choose a model runtime already running on this computer.", "Voice & Audio": "Choose local speech behavior and preview it safely.", "Image Generation": "Configure the local image workflow used by the Images workspace.", Agents: "Control task planning, prompt rewriting, diagnostics, and memory injection.", Integrations: "Review the local services and project integrations currently connected.", "Privacy & Security": "Review access grants, sandbox boundaries, and permission history.", Storage: "Back up local workspace data without destructive shortcuts.", Achievements: "A private collection of the little secrets you have found in Skai.", Updates: "See the release channel and update delivery status.", Advanced: "Review controls that affect diagnostics and motion." };
+  const descriptions: Record<Category, string> = { General: "Choose the local runtime, default model, and preferred model for each kind of work.", Shortcuts: "Personalize keyboard shortcuts, prompt aliases, and composer behavior.", Appearance: "Tune the visual environment without changing companion settings.", Pet: "Choose, show, and personalize your desktop pets.", "Models & Providers": "Connect a model runtime, review routing options, and see usage.", "Voice & Audio": "Choose local speech behavior and preview it safely.", "Image Generation": "Configure the local image workflow used by the Images workspace.", Agents: "Control task planning, prompt rewriting, diagnostics, and memory injection.", Integrations: "Review the local services and project integrations currently connected.", "Privacy & Security": "Review access grants, sandbox boundaries, and permission history.", Storage: "Back up local workspace data without destructive shortcuts.", Achievements: "A private collection of the little secrets you have found in Skai.", Updates: "See the release channel and update delivery status.", Advanced: "Review controls that affect diagnostics and motion." };
   return descriptions[category];
 }
 
@@ -447,34 +479,65 @@ function AboutYouSetting() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const nameField = useRef<HTMLInputElement>(null);
+  const retry = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!bridge) return;
-    void bridge.request("profile.get").then((response: AgentResponse) => {
-      const result = response.ok ? response.result as { name?: string; gender?: string; age?: number | null } : {};
-      setProfile({ name: result.name ?? "", gender: result.gender ?? "", age: result.age ? String(result.age) : "" });
-    });
-  }, [bridge]);
-  if (!bridge || !profile) return null;
+    let current = true;
+    const load = async () => {
+      try {
+        const response = await bridge.request("profile.get");
+        if (!current) return;
+        const data = response.result as Partial<Record<keyof UserProfile, unknown>> | null;
+        if (!response.ok || !data || typeof data.name !== "string" || typeof data.gender !== "string"
+          || (data.age !== null && (typeof data.age !== "number" || !Number.isInteger(data.age)))) {
+          setFailed(true);
+          return;
+        }
+        setProfile({ name: data.name, gender: data.gender, age: data.age == null ? "" : String(data.age) });
+      } catch {
+        if (current) setFailed(true);
+      }
+    };
+    void load();
+    return () => { current = false; };
+  }, [bridge, attempt]);
+  const loaded = profile !== null;
+  useEffect(() => {
+    if (attempt && document.activeElement === document.body) (failed ? retry.current?.querySelector("button") : nameField.current)?.focus();
+  }, [attempt, failed, loaded]);
+  if (!bridge || !profile) return <section className="settings-about-you" aria-label="About you">
+    <h3>About you</h3>
+    <p className="settings-about-you-note" role="status">{!bridge ? "Profile service unavailable." : failed ? "Could not load your details. Editing is locked to protect your saved profile." : "Loading your details..."}</p>
+    {bridge && failed && <div ref={retry} className="settings-about-you-actions"><Button type="button" variant="secondary" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>Try again</Button></div>}
+  </section>;
   const update = (key: keyof UserProfile) => (event: ChangeEvent<HTMLInputElement>) => { setProfile({ ...profile, [key]: event.target.value }); setStatus(null); };
   const ageValue = profile.age.trim();
   const ageInvalid = ageValue !== "" && !(/^\d{1,3}$/.test(ageValue) && Number(ageValue) >= 1 && Number(ageValue) <= 120);
   const save = async () => {
-    if (ageInvalid) return;
+    if (saving || ageInvalid) return;
     setSaving(true);
-    const response = await bridge.request("profile.save", { name: profile.name.trim(), gender: profile.gender.trim(), age: ageValue ? Number(ageValue) : 0 });
-    setSaving(false);
-    setStatus(response.ok ? "Saved. Chats and personas will use these details." : response.error?.message ?? "Could not save your details.");
+    try {
+      const response = await bridge.request("profile.save", { name: profile.name.trim(), gender: profile.gender.trim(), age: ageValue ? Number(ageValue) : 0 });
+      setStatus(response.ok ? "Details saved." : "Save not confirmed. Check your details and retry.");
+    } catch {
+      setStatus("Save not confirmed. Check your details and retry.");
+    } finally {
+      setSaving(false);
+    }
   };
   return <section className="settings-about-you" aria-labelledby="settings-about-you-heading">
     <h3 id="settings-about-you-heading">About you</h3>
-    <p className="settings-about-you-note">Optional. Tell Skai and your personas who you are, so they can call you by name instead of “user”. Leave any field blank to keep it private. Stored only on this computer.</p>
+    <p className="settings-about-you-note"><strong>Your details, not your Companion’s.</strong> Chats and personas can include these fields in model prompts. All fields are optional.</p>
     <div className="settings-about-you-fields">
-      <label className="settings-field">Name<input value={profile.name} maxLength={60} autoComplete="given-name" placeholder="What should the AI call you?" onChange={update("name")} /></label>
-      <label className="settings-field">Gender<input value={profile.gender} maxLength={40} placeholder="Optional" onChange={update("gender")} /></label>
-      <label className="settings-field">Age<input value={profile.age} inputMode="numeric" maxLength={3} placeholder="Optional" aria-invalid={ageInvalid} onChange={update("age")} /></label>
+      <label className="settings-field">Name<input ref={nameField} readOnly={saving} value={profile.name} maxLength={60} autoComplete="given-name" placeholder="What should the AI call you?" onChange={update("name")} /></label>
+      <label className="settings-field">Gender<input readOnly={saving} value={profile.gender} maxLength={40} placeholder="Optional" onChange={update("gender")} /></label>
+      <label className="settings-field">Age<input readOnly={saving} value={profile.age} inputMode="numeric" maxLength={3} placeholder="Optional" aria-invalid={ageInvalid} aria-describedby={ageInvalid ? "profile-age-error" : undefined} onChange={update("age")} /></label>
     </div>
-    {ageInvalid && <p className="settings-about-you-error" role="alert">Enter an age from 1 to 120, or leave it blank.</p>}
-    <div className="settings-about-you-actions"><Button variant="secondary" disabled={saving || ageInvalid} onClick={() => void save()}>{saving ? "Saving…" : "Save details"}</Button>{status && <span role="status">{status}</span>}</div>
+    {ageInvalid && <p id="profile-age-error" className="settings-about-you-error" role="alert">Enter an age from 1 to 120, or leave it blank.</p>}
+    <div className="settings-about-you-actions"><Button variant="secondary" type="button" aria-disabled={saving} disabled={ageInvalid} onClick={() => void save()}>{saving ? "Saving…" : "Save details"}</Button>{status && <span role="status">{status}</span>}</div>
   </section>;
 }
 

@@ -7,6 +7,7 @@ import "./design-system/tokens.css";
 import "./styles.css";
 import "./design-system/essential-text.css";
 import "./features/settings/easterEggs.css";
+import "./components/layout/SkaiTray.css";
 
 const searchParams = new URLSearchParams(window.location.search);
 const showVisualWorkbench = import.meta.env.DEV && searchParams.get("ui-workbench") === "1";

@@ -1830,7 +1830,7 @@ async function main() {
           // from the editor keyboard smoke so failures in either workflow stay attributable.
           if (exerciseTaskProgress) continue;
           if (process.env.UI_MATRIX_EXERCISE_TASK_PLAN === "1") {
-            await clickButtonText(cdp, "Plan task", ".project-thread-panel");
+            await clickButtonText(cdp, "Plan task", ".desk-plan-slot");
             const plannerReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.querySelector('.project-task-planner-slot:not([hidden]) form')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!plannerReady) throw new Error("The project Coding Agent thread did not open its local task planner.");
             await cdp.evaluate(`(() => { const fields = document.querySelectorAll('.project-task-planner-slot form input:not([type="checkbox"]), .project-task-planner-slot form textarea'); const set = (element, value) => { const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(element, value); element.dispatchEvent(new Event('input', { bubbles: true })); element.dispatchEvent(new Event('change', { bubbles: true })); }; set(fields[0], 'Add tests for API client'); set(fields[1], 'Write focused unit tests for the new API client, covering core methods, error handling, and edge cases.'); return fields.length; })()`);
@@ -1841,22 +1841,27 @@ async function main() {
               const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
               fs.writeFileSync(path.join(captureDirectory, "coding-task-plan-1440.png"), Buffer.from(screenshot.data, "base64"));
             }
+            await pressEnterOnButtonText(cdp, "Review plan", ".project-task-planner-slot");
+            const reviewReady = await cdp.evaluate("document.querySelector('.coding-plan-preview')?.innerText.includes('Add tests for API client') && document.querySelector('.coding-plan-footer')?.innerText.includes('Approval required before run')");
+            if (!reviewReady) throw new Error("The proposal did not retain the title and approval gate in review.");
             await pressEnterOnButtonText(cdp, "Save plan in thread", ".project-task-planner-slot");
             const planSaved = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if (document.querySelector('.project-task-planner-slot [role="status"]')?.textContent.includes('Plan saved to this conversation for review')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!planSaved) throw new Error(`Saving the project task plan did not confirm it for review in the conversation: ${JSON.stringify(await cdp.evaluate(`(() => ({ status: document.querySelector('.project-task-planner-slot [role="status"]')?.textContent, planner: document.querySelector('.project-task-planner-slot')?.innerText, saveDisabled: document.querySelector('.project-task-planner-slot button[type="submit"]')?.disabled }))()`))}`);
             const approvalPlan = await cdp.evaluateWith(async function (title) { const response = await window.skaiAgent.request('tasks.list', {}); const task = response.ok ? response.result.find((item) => item.title === title) : null; return task ? { status: task.status, requiresApproval: task.requiresApproval } : null; }, "Add tests for API client");
             if (approvalPlan?.status !== "proposed" || approvalPlan.requiresApproval !== true) throw new Error(`A newly saved plan did not retain its required approval state: ${JSON.stringify(approvalPlan)}`);
-            await cdp.evaluate(`document.querySelector('.coding-project-context-actions button')?.click()`);
-            await clickButtonText(cdp, "Open activity", ".overflow-menu-item");
-            const planActionReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const item = [...document.querySelectorAll('.coding-task-drawer .coding-task-item')].find((node) => node.innerText.includes('Add tests for API client')); if (item?.innerText.includes('Queue plan')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            await pressEnterOnButtonText(cdp, "Back to thread", ".project-task-planner-slot");
+            const reviewControlReady = await cdp.evaluate("(() => { const row = document.querySelector('.thread-plan-row'); if (row?.innerText.includes('Add tests for API client')) return true; const list = document.querySelector('.thread-run-current'); if (!list) return false; list.open = true; const task = [...list.querySelectorAll('.thread-run-card')].find(item => item.innerText.includes('Add tests for API client')); if (!task) return false; task.dataset.matrixReview = 'plan'; return true; })()");
+            if (!reviewControlReady) throw new Error("The saved proposal does not appear in current thread activity.");
+            await pressEnterOnButtonText(cdp, "Review in split", ".thread-plan-row, .thread-run-card[data-matrix-review=plan]");
+            const planActionReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const item = [...document.querySelectorAll('.coding-session-grid.is-split-open .coding-task-item')].find((node) => node.innerText.includes('Add tests for API client')); if (item?.innerText.includes('Queue plan')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!planActionReady) throw new Error("A saved task plan did not appear with an explicit Queue plan action in project activity.");
-            await pressEnterOnButtonText(cdp, "Queue plan", ".coding-task-drawer", "Add tests for API client");
-            const approvalActionReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const item = [...document.querySelectorAll('.coding-task-drawer .coding-task-item')].find((node) => node.innerText.includes('Add tests for API client')); if (item?.innerText.includes('Approve') && item?.innerText.includes('Waiting for you')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            await pressEnterOnButtonText(cdp, "Queue plan", ".coding-session-grid.is-split-open", "Add tests for API client");
+            const approvalActionReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const item = [...document.querySelectorAll('.coding-session-grid.is-split-open .coding-task-item')].find((node) => node.innerText.includes('Add tests for API client')); if (item?.innerText.includes('Approve') && item?.innerText.includes('Waiting for you')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!approvalActionReady) throw new Error("Queueing a plan that requires approval did not expose the explicit approval decision.");
-            await pressEnterOnButtonText(cdp, "Approve", ".coding-task-drawer", "Add tests for API client");
-            const queuedActionReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const item = [...document.querySelectorAll('.coding-task-drawer .coding-task-item')].find((node) => node.innerText.includes('Add tests for API client')); if (item?.innerText.includes('Start task') && item?.innerText.toLowerCase().includes('queued')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
+            await pressEnterOnButtonText(cdp, "Approve", ".coding-session-grid.is-split-open", "Add tests for API client");
+            const queuedActionReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { const item = [...document.querySelectorAll('.coding-session-grid.is-split-open .coding-task-item')].find((node) => node.innerText.includes('Add tests for API client')); if (item?.innerText.includes('Start task') && item?.innerText.toLowerCase().includes('queued')) return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
             if (!queuedActionReady) throw new Error("Queue plan did not transition the saved plan to an explicit Start task state.");
-            if (width < 640) await clickButtonText(cdp, "Close planner", ".project-thread-panel");
+            if (await cdp.evaluate("Boolean(document.querySelector('.project-task-planner-slot:not([hidden])'))")) throw new Error("Back to thread must close the planner.");
           }
           const filesWorkspaceTab = await cdp.evaluate(`(async () => {
             let button = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((item) => item.textContent?.trim().startsWith('Files & Changes'));

@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skai-benchmark-host-'));
 const names = ['settings', 'conversations', 'projects', 'undo', 'tasks', 'operations', 'memory', 'corpus', 'queue', 'scheduled'];
-for (const name of names) fs.writeFileSync(path.join(root, `${name}.json`), name === 'settings' ? JSON.stringify({ endpoint: 'http://127.0.0.1:11434/v1', model: 'lfm3-omni:2b-q4_K_M', modelProvider: 'Ollama' }) : '[]');
+for (const name of names) fs.writeFileSync(path.join(root, `${name}.json`), name === 'settings' ? JSON.stringify({ endpoint: 'http://127.0.0.1:9/v1', model: 'fixture-default-model', modelProvider: 'Ollama' }) : '[]');
 const exe = process.argv[2];
 if (!exe) throw new Error('usage: node scripts/smoke-model-benchmark-host.cjs <agent-host-exe>');
 const env = { ...process.env, SKAI_SKIP_LEGACY_DATA_MIGRATION: 'true' };
@@ -25,8 +25,11 @@ child.stdout.on('data', () => {
   try {
     const response = JSON.parse(line);
     if (!response.ok) throw new Error(response.error?.message ?? 'benchmark failed');
-    const settings = JSON.parse(fs.readFileSync(path.join(root, 'settings.json'), 'utf8'));
-    const saved = settings.localModelPerformance;
+    const settingsPath = path.join(root, 'settings.json');
+    const settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    if (settings.model !== 'fixture-default-model' || settings.endpoint !== 'http://127.0.0.1:9/v1')
+      throw new Error('benchmark changed the selected chat route');
+    const saved = JSON.parse(fs.readFileSync(settingsPath + '.benchmark-history-v1', 'utf8'));
     if (!saved || Object.keys(saved).length !== 1) throw new Error('benchmark sample was not persisted');
     console.log(JSON.stringify({ passed: true, response: response.result, persistedKeys: Object.keys(saved).length, stderrBytes: stderr.length }));
     child.kill();

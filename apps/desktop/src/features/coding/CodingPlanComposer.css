@@ -1,0 +1,174 @@
+/* Keep one idle composer. An active stop button or recording must remain reachable. */
+.project-task-chat .chat-column:has(> .coding-plan-slot:not([hidden])) > .composer-card:not([aria-busy="true"]):not(:has(.composer-stop-button, .composer-microphone-button.is-active, .composer-voice-mode-button.is-active)) {
+  display: none;
+}
+body .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot.coding-plan-slot:not([hidden]) {
+  display: flex;
+  flex: 0 1 auto;
+  min-height: min(190px, 36vh);
+  max-height: min(58vh, 500px);
+  overflow: hidden;
+}
+.project-task-chat .coding-plan {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: calc((var(--skai-radius-2xl) * 3 + var(--skai-radius-3xl)) / 4);
+  background: var(--skai-color-surface);
+  border: 1px solid color-mix(in srgb, var(--skai-color-accent) 40%, var(--skai-color-border));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--skai-color-shadow) 5%, transparent);
+  color: var(--skai-color-text);
+  container-type: inline-size;
+}
+.coding-plan .coding-plan-top, .coding-plan .coding-plan-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.coding-plan .coding-plan-top > svg { width: 16px; height: 16px; color: var(--skai-color-accent); }
+.coding-plan .coding-plan-top h3 { margin: 0; font-size: var(--skai-text-lg); font-weight: 600; white-space: nowrap; }
+.coding-plan .coding-plan-top > span, .coding-plan-options summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  color: var(--skai-color-text-muted);
+  font-size: var(--skai-text-md);
+}
+.coding-plan .coding-plan-top select {
+  margin-inline-start: auto;
+  width: auto;
+  min-width: 0;
+  max-width: 44%;
+  padding: 4px 6px;
+  font-size: var(--skai-text-md);
+  min-height: 30px;
+  background: var(--skai-color-surface);
+  color: var(--skai-color-text);
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-md);
+}
+body .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .coding-plan form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 6px;
+}
+.coding-plan .coding-plan-body {
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  padding: 5px 3px;
+  margin-inline: -3px;
+}
+.coding-plan .coding-plan-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.coding-plan .coding-plan-body > label { display: block; margin: 0; }
+.coding-plan .coding-plan-body > label :is(input,textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 2px;
+  min-height: 0;
+  border: none;
+  box-shadow: none;
+  border-radius: calc((var(--skai-radius-xs) + var(--skai-radius-sm)) / 2);
+  font: inherit;
+  line-height: 1.45;
+  font-size: var(--skai-text-lg);
+  color: inherit;
+  background: transparent;
+}
+.coding-plan .coding-plan-body > label input { font-weight: 600; font-size: calc((var(--skai-text-lg) + var(--skai-text-xl)) / 2); }
+.coding-plan .coding-plan-body > label textarea { resize: vertical; min-height: 50px; max-height: 24vh; }
+.coding-plan .coding-plan-body > label :is(input,textarea):focus { background: color-mix(in srgb, var(--skai-color-accent) 4%, transparent); }
+.coding-plan :is(input,textarea,select,button,summary):focus-visible { outline: 2px solid var(--skai-color-accent); outline-offset: 1px; }
+.coding-plan .coding-plan-options { margin-top: 4px; border-block-start: 1px solid var(--skai-color-border); }
+.coding-plan .coding-plan-options summary {
+  padding-block: 8px 2px;
+  cursor: pointer;
+  font-size: var(--skai-text-base);
+  color: var(--skai-color-text);
+}
+.coding-plan .coding-plan-options summary span { margin-inline-start: 6px; white-space: normal; }
+.coding-plan .coding-plan-options > :not(summary) { margin-top: 12px; }
+.coding-plan .coding-plan-options > label { display: grid; gap: 5px; font-size: var(--skai-text-base); }
+.coding-plan .coding-plan-options > label :is(input,textarea) {
+  width: 100%; min-width: 0; padding: 8px;
+  background: var(--skai-color-surface-soft);
+  color: inherit; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md);
+  font-size: var(--skai-text-base);
+}
+.coding-plan .coding-plan-options .task-scope-option { padding: 7px; cursor: pointer; }
+.coding-plan .coding-plan-options .task-scope-option:has(:checked) { border-color: var(--skai-color-accent); }
+.coding-plan .coding-plan-footer { flex-wrap: wrap; justify-content: end; gap: 6px; }
+.coding-plan .coding-plan-footer > span {
+  margin-inline-end: auto;
+  color: var(--skai-color-text-muted);
+  font-size: var(--skai-text-md);
+}
+.coding-plan .coding-plan-footer button { min-height: 32px; font-size: var(--skai-text-base); padding: 5px 11px; border-radius: var(--skai-radius-lg); }
+.coding-plan .coding-plan-preview { padding-block: 7px; font-size: var(--skai-text-lg); }
+.coding-plan .coding-plan-preview > strong { font-size: var(--skai-text-xl); }
+.coding-plan p { font-size: var(--skai-text-lg); line-height: 1.45; white-space: pre-wrap; margin: 7px 0; }
+.coding-plan .coding-plan-preview p:last-child { font-size: var(--skai-text-md); color: var(--skai-color-text-muted); margin-bottom: 0; }
+.coding-plan .coding-plan-warning, .coding-plan [role=alert] { margin: 0; color: var(--skai-color-danger); font-size: var(--skai-text-base); }
+.project-task-chat .thread-run-proposed .thread-run-heading strong,
+.project-task-chat .thread-run-current summary span { overflow-wrap: anywhere; }
+.project-task-chat .thread-plan-request { margin: 6px 0; font-size: var(--skai-text-base); }
+.project-task-chat .thread-plan-request summary { cursor: pointer; }
+.project-task-chat .thread-plan-request p { white-space: pre-wrap; overflow-wrap: anywhere; }
+@container (max-width: 370px) {
+  .coding-plan .coding-plan-footer > span { width: 100%; }
+  .coding-plan .environment-options { grid-template-columns: minmax(0,1fr); }
+}
+
+.coding-plan .coding-plan-footer button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+  background: var(--skai-color-surface-soft);
+  color: var(--skai-color-text-muted);
+  border: 1px solid var(--skai-color-border);
+}
+.app-content-coding .project-thread-panel .chat-activity-inline .thread-run-current[open] {
+  max-height: none;
+  overflow: visible;
+}
+.app-content-coding .project-thread-panel .thread-plan-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: start;
+  border: 1px solid var(--skai-color-border);
+  background: var(--skai-color-surface);
+  border-radius: var(--skai-radius-xl);
+}
+.app-content-coding .project-thread-panel .thread-plan-row > button { margin: 3px 6px; font-size: var(--skai-text-md); white-space: normal; }
+.app-content-coding .project-thread-panel .chat-activity-inline .thread-plan-row > .thread-run-current { border: 0; background: none; }
+.app-content-coding .project-thread-panel .thread-plan-row > .thread-run-current > summary {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 9px;
+  min-width: 0;
+}
+.app-content-coding .project-thread-panel .thread-plan-row > .thread-run-current > summary::before {
+  content: "";
+  width: 5px; height: 5px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  flex: none;
+  margin-inline-end: 2px;
+}
+.app-content-coding .project-thread-panel .thread-plan-row > .thread-run-current[open] > summary::before { transform: rotate(135deg); }
+.app-content-coding .project-thread-panel .thread-plan-row:has([open]) { grid-template-columns: 1fr; }
+.app-content-coding .project-thread-panel .thread-plan-row:has([open]) > button { justify-self: end; }
+.app-content-coding .project-thread-panel .chat-activity-inline:has(.thread-plan-row) > .chat-activity-heading { display: none; }
+.app-content-coding .coding-task-item:focus-visible { outline: 2px solid var(--skai-color-accent); outline-offset: -2px; }
+.app-content-coding .coding-task-item .coding-task-instruction { white-space: pre-wrap; overflow-wrap: anywhere; }

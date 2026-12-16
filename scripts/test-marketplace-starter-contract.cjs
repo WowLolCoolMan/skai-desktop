@@ -1,52 +1,43 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 
-const helper = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'catalog', 'marketplaceStarter.ts'), 'utf8');
-const discover = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'catalog', 'MarketplaceDiscover.tsx'), 'utf8');
-const page = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'catalog', 'MarketplacePage.tsx'), 'utf8');
+const catalog = path.join(__dirname, "../apps/desktop/src/features/catalog");
+const read = name => fs.readFileSync(path.join(catalog, name), "utf8");
+const { marketplaceTasks, marketplaceMemory, formatMemory } = require(path.join(catalog, "marketplaceStarter.ts"));
+const discover = read("MarketplaceDiscover.tsx");
+const page = read("MarketplacePage.tsx");
+const plugins = read("PluginsPage.tsx");
 
-const functionSource = helper.slice(helper.indexOf('function hasMeasuredMemory'), helper.length);
-const executable = functionSource
-  .replace(/export function buildMarketplaceStarterCards/, 'function buildMarketplaceStarterCards')
-  .replace(/: LocalCapacitySnapshot \| null/g, '')
-  .replace(/: MarketplaceStarterCard\[\]/g, '')
-  .replace(/: boolean/g, '')
-  .replace(/: "fits" \| "unknown"/g, '')
-  .replace(/: "measured" \| "unknown"/g, '')
-  .replace(/: string/g, '')
-  .replace(/: Array<Omit<MarketplaceStarterCard, "fitLabel">>/g, '')
-  .replace(/\nexport type[\s\S]*/g, '')
-  + '\nmodule.exports = { buildMarketplaceStarterCards };';
-const vm = require('node:vm');
-const sandbox = { module: { exports: {} }, exports: {} };
-vm.runInNewContext(executable, sandbox);
-const buildCards = sandbox.module.exports.buildMarketplaceStarterCards;
-
-for (const task of ['Chat', 'Image', 'Video', 'Audio']) assert.match(helper, new RegExp(`task: "${task}"`));
-assert.match(helper, /fit: "fits" \| "unknown"/);
-assert.match(helper, /Not enough local measurements/);
-assert.match(helper, /confidence: "measured" \| "unknown"/);
-assert.match(helper, /ramAvailableBytes/);
-assert.match(helper, /gpu\?\.availableBytes/);
-assert.match(discover, /RECOMMENDED FOR THIS PC/);
-assert.match(discover, /Skai never treats an estimate as a benchmark/);
-assert.match(discover, /Find \{card\.task\.toLowerCase\(\)\} models/);
-assert.match(discover, /skai:marketplace-task-filter/);
-assert.match(discover, /starterTaskFilter/);
-assert.match(page, /skai:marketplace-task-filter/);
+assert.deepEqual(marketplaceTasks.map(item => item.task), ["Chat", "Image", "Video", "Audio"]);
+assert.equal(marketplaceTasks.some(item => "fit" in item), false, "Generic tasks cannot predict model fit");
+assert.equal(discover.match(/id="marketplace-starter-title"/g)?.length, 1);
+assert.match(discover, /Estimates are not benchmarks/);
 assert.match(discover, /Review setup/);
-assert.match(discover, /Based on local telemetry/);
-assert.match(page, /capacity=\{localCapacity\s*\?/);
-assert.doesNotMatch(helper, /fetch\(|child_process|exec\(|install|download/i);
-assert.doesNotMatch(discover, /fetch\(|child_process|exec\(/);
-const empty = buildCards(null);
-assert.equal(empty.length, 4);
-assert.equal(empty.find((card) => card.task === 'Chat').fit, 'unknown');
-assert.equal(empty.find((card) => card.task === 'Image').nextAction, 'Review local setup');
-const ramOnly = buildCards({ ramAvailableBytes: 16 * 1024 ** 3, gpu: null });
-assert.equal(ramOnly.find((card) => card.task === 'Chat').confidence, 'measured');
-assert.equal(ramOnly.find((card) => card.task === 'Image').confidence, 'unknown');
-const ramAndGpu = buildCards({ ramAvailableBytes: 16 * 1024 ** 3, gpu: { availableBytes: 8 * 1024 ** 3 } });
-assert.equal(ramAndGpu.find((card) => card.task === 'Video').fit, 'fits');
+assert.match(discover, /onTask\(task\); navigateToSection\("Models"\)/);
+assert.match(page, /onTask=\{setTaskFilter\}/);
+assert.doesNotMatch(plugins, /marketplace-reference-local-toggle|Local capacity measured/);
+assert.match(plugins, /changeCatalogSection\("Internet", ""\)/);
+assert.doesNotMatch(read("marketplaceStarter.ts"), /fetch\(|child_process|exec\(|install|download/i);
+assert.doesNotMatch(discover, /fetch\(|child_process|exec\(|installModel\(/);
+
+for (const data of [null, {}, {ramAvailableBytes: -1}, {ramAvailableBytes: NaN}, {gpu: {availableBytes: Infinity, availabilityScope: "system-free"}}]) {
+  assert.equal(marketplaceMemory(data).label, "Free memory unknown");
+}
+const GiB = 1024 ** 3;
+const totalOnly = marketplaceMemory({ gpu: {availableBytes: 12 * GiB, totalBytes: 24 * GiB, availabilityScope: "physical-total-only"} });
+assert.equal(totalOnly.gpu, null);
+assert.equal(totalOnly.gpuLabel, "GPU total only");
+assert.equal(totalOnly.label, "Free memory unknown");
+assert.equal(formatMemory(totalOnly.total), "24.0 GiB");
+assert.equal(formatMemory(null), "Not reported");
+assert.equal(formatMemory(0), "0 GiB");
+assert.equal(formatMemory(1), "<0.1 GiB");
+assert.equal(marketplaceMemory({ramAvailableBytes: 1}).label, "RAM reported");
+assert.equal(marketplaceMemory({gpu: {availableBytes: 10}}).gpu, null);
+assert.equal(marketplaceMemory({gpu: {availableBytes: 0, availabilityScope: "application-budget"}}).gpuLabel, "GPU app budget free");
+const measured = marketplaceMemory({ramAvailableBytes: 0, gpu: {availableBytes: 4 * GiB, availabilityScope: "system-free"}});
+assert.equal(measured.label, "RAM and GPU reported");
+assert.equal(measured.gpuLabel, "GPU memory free");
+assert.equal(measured.ram, 0);
 console.log(JSON.stringify({ passed: true, tasks: 4, missingTelemetry: true, noAutoDownload: true, runtimeMeasured: false }));

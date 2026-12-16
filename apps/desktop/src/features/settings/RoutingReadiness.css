@@ -1,0 +1,39 @@
+
+.routing-readiness {
+  margin-top: 8px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-md);
+  background: var(--skai-color-surface);
+}
+.routing-readiness > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-radius: inherit;
+  padding: 8px 10px;
+  font-size: var(--skai-text-md);
+  font-weight: 650;
+  cursor: pointer;
+}
+.routing-readiness > summary::-webkit-details-marker { display: none; }
+.routing-readiness > summary:focus-visible { outline: 2px solid var(--skai-color-accent); outline-offset: 1px; }
+.routing-readiness[open] > summary svg { transform: rotate(90deg); }
+.routing-readiness :is(summary, button) svg { width: 14px; height: 14px; }
+.routing-readiness-body { padding: 0 10px 10px; }
+.routing-readiness-body dl { margin: 0; }
+.routing-workload {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  padding: 9px 0;
+  gap: 4px;
+  border-top: 1px solid var(--skai-color-border);
+  min-width: 0;
+}
+.routing-workload dt { display: grid; justify-items: start; align-content: start; gap: 4px; font-size: var(--skai-text-base); }
+.routing-workload dd { margin: 0; min-width: 0; }
+.routing-workload p, .routing-readiness-footer p { margin: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-md); line-height: 1.5; overflow-wrap: anywhere; }
+.provider-connections .routing-workload .ui-button { min-height: 30px; padding: 4px 0; }
+.routing-readiness-footer { display: grid; justify-items: start; gap: 8px; padding-top: 8px; border-top: 1px solid var(--skai-color-border); }
+.provider-hosted h2[tabindex]:focus { outline: 2px solid var(--skai-color-accent); outline-offset: 3px; border-radius: var(--skai-radius-xs); }

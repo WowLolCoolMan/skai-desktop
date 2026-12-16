@@ -26,6 +26,7 @@ function dayLabel(value: string) {
 }
 
 type ChatMessageListProps = {
+  reading?: boolean;
   conversationId: string | null;
   projectId?: string | null;
   messages: Message[];
@@ -41,7 +42,7 @@ type ChatMessageListProps = {
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessageList({ conversationId, projectId = null, messages, busy, runActivities, models, airLlmReady = null, copiedMessage, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageListProps) {
+export function ChatMessageList({ reading, conversationId, projectId = null, messages, busy, runActivities, models, airLlmReady = null, copiedMessage, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageListProps) {
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [newOutputCount, setNewOutputCount] = useState(0);
   const [newActivityStartIndex, setNewActivityStartIndex] = useState<number | null>(null);
@@ -107,8 +108,17 @@ export function ChatMessageList({ conversationId, projectId = null, messages, bu
     };
     node.addEventListener("scroll", updateScrollState, { passive: true });
     updateScrollState();
-    return () => node.removeEventListener("scroll", updateScrollState);
-  }, [conversationId, messages.length > 0]);
+    // Adding context or growing the editor changes available reading height.
+    // Keep the last reply in view only if the reader has not scrolled away.
+    const resize = reading ? new ResizeObserver(() => {
+      if (!restoreScrollPendingRef.current && stickToLatestRef.current) node.scrollTop = node.scrollHeight;
+    }) : null;
+    resize?.observe(node);
+    return () => {
+      resize?.disconnect();
+      node.removeEventListener("scroll", updateScrollState);
+    };
+  }, [conversationId, messages.length > 0, reading]);
 
   useEffect(() => {
     const conversationChanged = previousConversationIdRef.current !== conversationId;
@@ -146,7 +156,7 @@ export function ChatMessageList({ conversationId, projectId = null, messages, bu
       if (conversationId && messages.length === 0) return;
       restoreScrollPendingRef.current = false;
       const scrollKey = chatScrollKey(conversationId);
-      const raw = savedScrollPositionsRef.current.get(scrollKey) ?? localStorage.getItem(scrollKey) ?? "0";
+      const raw = savedScrollPositionsRef.current.get(scrollKey) ?? localStorage.getItem(scrollKey) ?? (reading ? { top: 0, messageCount: messages.length, wasAtLatest: true } : "0");
       let savedTop: number;
       try {
         const value = typeof raw === "string" ? JSON.parse(raw) as { top?: number; messageCount?: number; wasAtLatest?: boolean } | number : raw;
@@ -158,7 +168,13 @@ export function ChatMessageList({ conversationId, projectId = null, messages, bu
         ? { top, messageCount: Number(raw.messageCount) || lastReadMessageCountRef.current, wasAtLatest: raw.wasAtLatest !== false }
         : { top, messageCount: lastReadMessageCountRef.current, wasAtLatest: stickToLatestRef.current };
       savedScrollPositionsRef.current.set(scrollKey, position);
-      window.requestAnimationFrame(() => { if (messageListRef.current) messageListRef.current.scrollTop = top; });
+      // A fresh Chat should open on the last turn. Preserve a reader’s saved offset,
+      // but not stale pixels when the window has changed size since the last visit.
+      const list = messageListRef.current;
+      const frame = window.requestAnimationFrame(() => {
+        if (list && list === messageListRef.current) list.scrollTop = reading && position.wasAtLatest ? list.scrollHeight : top;
+      });
+      return () => window.cancelAnimationFrame(frame);
       return;
     }
     if (!stickToLatestRef.current) return;
@@ -172,7 +188,7 @@ export function ChatMessageList({ conversationId, projectId = null, messages, bu
       if (latestHasDownload) list.scrollTop = list.scrollHeight;
       else list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
     });
-  }, [conversationId, latestContent, messages.length, busy]);
+  }, [conversationId, latestContent, messages.length, busy, reading]);
 
   const jumpToLatest = () => {
     stickToLatestRef.current = true;
@@ -194,7 +210,7 @@ export function ChatMessageList({ conversationId, projectId = null, messages, bu
       const timestamp = message.createdAtUtc && Number.isFinite(Date.parse(message.createdAtUtc)) ? message.createdAtUtc : null;
       const previousTimestamp = index > 0 ? messages[index - 1].createdAtUtc : null;
       const dayChanged = timestamp && (!previousTimestamp || !Number.isFinite(Date.parse(previousTimestamp)) || localDayKey(timestamp) !== localDayKey(previousTimestamp));
-      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage message={message} index={index} models={models} airLlmReady={airLlmReady} busy={busy} conversationId={conversationId} projectId={projectId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onArtifactRetry={onArtifactRetry} onFork={onFork} onEdit={onEdit} />{message.role === "user" && activitiesByUserIndex.get(index)?.map((activity) => <ChatRunActivityPanel activity={activity} key={activity.operationId} />)}</Fragment>;
+      return <Fragment key={`message-${index}`}>{dayChanged && <time className="chat-date-separator" dateTime={timestamp!}>{dayLabel(timestamp!)}</time>}{newActivityStartIndex === index && <div className="new-activity-divider" role="separator">New activity</div>}<ChatMessage reading={reading} message={message} index={index} models={models} airLlmReady={airLlmReady} busy={busy} conversationId={conversationId} projectId={projectId} copied={copiedMessage === index} onCopy={onCopy} onRetry={onRetry} onArtifactRetry={onArtifactRetry} onFork={onFork} onEdit={onEdit} />{message.role === "user" && activitiesByUserIndex.get(index)?.map((activity) => <ChatRunActivityPanel activity={activity} key={activity.operationId} />)}</Fragment>;
     })}{busy && !hasActiveActivity ? <p className="chat-run-activity-preparing" role="status">Preparing the local model request…</p> : null}</div>
     {showJumpToLatest && <div className="chat-latest-action"><Button variant="secondary" type="button" onClick={jumpToLatest}>{newOutputCount ? `${newOutputCount} new ${newOutputCount === 1 ? "message" : "messages"} · ` : ""}Jump to latest ↓</Button></div>}
   </>;

@@ -67,3 +67,15 @@ restart. Release tags and update files must remain immutable after publication.
 ## Current status
 
 Version [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) was published on 2026-12-06 (UTC) for Windows and Ubuntu Linux. Its release record lists the installer, AppImage, lifecycle evidence, checksums, and signature metadata. The published-feed and install evidence from 0.1.4 remains historical and does not validate v0.1.6. The [release readiness report](RELEASE_READINESS.md) is a 2026-12-03 snapshot; check it alongside the exact v0.1.6 assets and newer acceptance evidence.
+
+### Windows signing script preflight
+
+PowerShell reserves `$Host` regardless of case. The Windows signing step uses
+`$agentHostExe` to target the packaged Agent Host alongside the desktop executable.
+After both Authenticode checks pass, the provenance finalizer refreshes the
+manifest and receipt against the exact checkout commit. The installer step
+verifies that receipt again before packaging.
+
+Run `node scripts/audit-release-workflow.cjs` and
+`node --test scripts/test-release-signing-audit.cjs scripts/test-finalize-windows-provenance.cjs`
+for source and synthetic checks. These do not prove native signing or installation.
