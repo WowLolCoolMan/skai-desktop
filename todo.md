@@ -131,3 +131,7 @@ Node `24.20.0`, current Windows working tree, not a clean release artifact. Root
 - Review ARTEX API/MCP capabilities and authentication before exposing any data or task actions inside Skai. Keep testing actions outside Skai until scope, authorization, approval, and audit controls can be represented and enforced end to end.
 - Review AGPL-3.0 implications before bundling, modifying, or redistributing ARTEX components.
 - Add Marketplace UI coverage for the External apps tab, ARTEX details, and the loopback-only open action.
+
+## Windows acceptance review
+
+See [Windows candidate acceptance](docs/WINDOWS_CANDIDATE_ACCEPTANCE.md). Keep SKAI-101 open until real local acceptance. Mounted fixtures and unrelated CI are not live acceptance. Native Windows contrast and toolbar synchronization must pass on the exact artifact. The personal launcher and live provider remain unverified.
