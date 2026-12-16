@@ -227,7 +227,16 @@ async function main() {
     await command("Input.dispatchKeyEvent", { type: "keyDown", key: "End", code: "End", windowsVirtualKeyCode: 35, nativeVirtualKeyCode: 35 });
     await command("Input.dispatchKeyEvent", { type: "keyUp", key: "End", code: "End", windowsVirtualKeyCode: 35, nativeVirtualKeyCode: 35 });
   }
-  const largeTextPreference = JSON.parse(await evaluate(`(() => { const slider = document.querySelector('.appearance-options input[aria-label="Text size"]'); return JSON.stringify({ ...${JSON.stringify(largeTextSetup)}, value: slider?.value, output: slider?.parentElement?.querySelector('output')?.textContent, rootScale: document.documentElement.dataset.textScale, computedScale: getComputedStyle(document.documentElement).getPropertyValue('--skai-text-scale').trim() }); })()`));
+  const largeTextPreference = JSON.parse(await callFunction(async function (textSizeSetup) {
+    const slider = document.querySelector(".appearance-options input[aria-label=\"Text size\"]");
+    return JSON.stringify({
+      ...textSizeSetup,
+      value: slider?.value,
+      output: slider?.parentElement?.querySelector("output")?.textContent,
+      rootScale: document.documentElement.dataset.textScale,
+      computedScale: getComputedStyle(document.documentElement).getPropertyValue("--skai-text-scale").trim(),
+    });
+  }, [largeTextSetup]));
   const settingsModalSetupValue = await evaluate(`(() => { const panel = document.querySelector('.settings-overlay-panel'); if (!panel) return JSON.stringify({ available: false }); const focusable = [...panel.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')].filter((element) => element.offsetParent !== null); if (focusable.length < 2) return JSON.stringify({ available: false, focusableCount: focusable.length }); focusable.at(-1).focus(); return JSON.stringify({ available: true, focusableCount: focusable.length }); })()`);
   const settingsModalSetup = typeof settingsModalSetupValue === "string" ? JSON.parse(settingsModalSetupValue) : settingsModalSetupValue;
   let settingsModal = { ...settingsModalSetup, forwardWrap: false, reverseWrap: false, escapeCloses: false };
