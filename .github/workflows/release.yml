@@ -1,8 +1,6 @@
-name: Build Skai Desktop release artifacts
+name: Build Skai Desktop release candidate
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -14,6 +12,7 @@ concurrency:
 
 jobs:
   verify:
+    if: github.ref == 'refs/heads/main'
     name: Verify release source
     runs-on: ubuntu-24.04
     steps:
@@ -49,6 +48,7 @@ jobs:
         run: bash scripts/ci-with-disposable-secret-service.sh npm test
 
   electron:
+    if: github.ref == 'refs/heads/main'
     name: Package Electron ${{ matrix.rid }}
     needs: verify
     strategy:
@@ -72,6 +72,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
+      - name: Load validated release filenames
+        id: release-version
+        run: node scripts/release-version.cjs github
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -205,7 +208,7 @@ jobs:
           if ($env:RELEASE_SIGNING_READY -ne 'true' -and $env:RELEASE_UNSIGNED_TEST -ne 'true') { throw "Neither signed release mode nor unsigned test mode is enabled." }
           npm run package:windows:installer
           if ($LASTEXITCODE -ne 0) { throw 'The signed NSIS installer build failed.' }
-          $installer = Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/Skai-Desktop-0.1.6-Setup-x64.exe'
+          $installer = Join-Path $env:GITHUB_WORKSPACE ('dist/installer/win-x64/' + $env:SKAI_WINDOWS_INSTALLER)
           $signature = Get-AuthenticodeSignature -LiteralPath $installer
           if ($env:RELEASE_SIGNING_READY -eq 'true' -and $signature.Status -ne 'Valid') { throw "Installer Authenticode signature did not validate: $($signature.Status)" }
           $hash = (Get-FileHash -Algorithm SHA256 $installer).Hash.ToLowerInvariant()
@@ -214,8 +217,8 @@ jobs:
         if: runner.os == 'Windows'
         uses: actions/checkout@v4
         with:
-          ref: v0.1.5
-          path: .tmp/release-v0.1.5
+          ref: ${{ steps.release-version.outputs.previous-tag }}
+          path: .tmp/release-previous
       - name: Build the signed previous-version installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -226,7 +229,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:RELEASE_SIGNING_READY -ne 'true' -and $env:RELEASE_UNSIGNED_TEST -ne 'true') { throw "Neither signed release mode nor unsigned test mode is enabled." }
-          $previous = Join-Path $env:GITHUB_WORKSPACE '.tmp/release-v0.1.5'
+          $previous = Join-Path $env:GITHUB_WORKSPACE '.tmp/release-previous'
+          $previousVersion = (Get-Content (Join-Path $previous 'package.json') -Raw | ConvertFrom-Json).version
+          if ($previousVersion -cne $env:SKAI_PREVIOUS_VERSION) { throw 'Checked-out previous package version does not match release policy.' }
           npm ci --prefix (Join-Path $previous 'apps/desktop')
           if ($LASTEXITCODE -ne 0) { throw 'Previous release dependency installation failed.' }
           node (Join-Path $previous 'apps/desktop/node_modules/electron/install.js')
@@ -235,8 +240,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Previous renderer build failed.' }
           npm --prefix $previous run package:electron
           if ($LASTEXITCODE -ne 0) { throw 'Previous Electron package build failed.' }
-          $previousVersion = (Get-Content (Join-Path $previous 'package.json') -Raw | ConvertFrom-Json).version
-          if (-not $previousVersion) { throw 'Previous package version is missing.' }
           $previousPackage = Join-Path $previous 'dist/electron/win-x64'
           $targets = @((Join-Path $previousPackage 'Skai Desktop.exe')) + @(Get-ChildItem (Join-Path $previousPackage 'resources/agent-host') -Filter '*.exe' | ForEach-Object FullName)
           if ($env:RELEASE_SIGNING_READY -eq 'true') {
@@ -270,11 +273,11 @@ jobs:
           SKAI_RELEASE_EVIDENCE_PATH: ${{ runner.temp }}\windows-install-lifecycle-evidence.json
         run: |
           $ErrorActionPreference = 'Stop'
-          $previousVersion = (Get-Content (Join-Path $env:GITHUB_WORKSPACE '.tmp/release-v0.1.5/package.json') -Raw | ConvertFrom-Json).version
+          $previousVersion = $env:SKAI_PREVIOUS_VERSION
           $previousInstaller = Join-Path $env:RUNNER_TEMP ("previous-installer/Skai-Desktop-{0}-Setup-x64.exe" -f $previousVersion)
           if (-not (Test-Path -LiteralPath $previousInstaller)) { throw "Previous-version installer is missing: $previousInstaller" }
-          $currentInstaller = Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/Skai-Desktop-0.1.6-Setup-x64.exe'
-          node scripts/smoke-windows-installer.cjs $previousInstaller $currentInstaller .tmp/release-v0.1.5/scripts/smoke-electron-artifact.cjs
+          $currentInstaller = Join-Path $env:GITHUB_WORKSPACE ('dist/installer/win-x64/' + $env:SKAI_WINDOWS_INSTALLER)
+          node scripts/smoke-windows-installer.cjs $previousInstaller $currentInstaller .tmp/release-previous/scripts/smoke-electron-artifact.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Windows install/upgrade/uninstall lifecycle smoke failed.' }
       - name: Verify the real in-app update feed and install path
         if: runner.os == 'Windows'
@@ -282,7 +285,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $packagedApp = Join-Path $env:GITHUB_WORKSPACE 'dist/electron/win-x64'
-          $currentInstaller = Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/Skai-Desktop-0.1.6-Setup-x64.exe'
+          $currentInstaller = Join-Path $env:GITHUB_WORKSPACE ('dist/installer/win-x64/' + $env:SKAI_WINDOWS_INSTALLER)
           node scripts/smoke-windows-update-feed.cjs $packagedApp $currentInstaller --keep-temp
           if ($LASTEXITCODE -ne 0) { throw 'Windows in-app update feed/download/install smoke failed.' }
       - name: Sign Linux Electron archive
@@ -304,10 +307,10 @@ jobs:
           New-Item -ItemType Directory -Force $root | Out-Null
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'docs/engineering/ELECTRON_DEFAULT_RUNTIME.md') $publish
           Compress-Archive -Path (Join-Path $publish '*') -DestinationPath (Join-Path $root 'Skai-Desktop-electron-win-x64.zip')
-          $installer = Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/Skai-Desktop-0.1.6-Setup-x64.exe'
+          $installer = Join-Path $env:GITHUB_WORKSPACE ('dist/installer/win-x64/' + $env:SKAI_WINDOWS_INSTALLER)
           Copy-Item $installer $root
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'dist/installer/win-x64/latest.yml') $root
-          $checksums = @((Get-FileHash -Algorithm SHA256 (Join-Path $root 'Skai-Desktop-electron-win-x64.zip')), (Get-FileHash -Algorithm SHA256 (Join-Path $root 'Skai-Desktop-0.1.6-Setup-x64.exe')))
+          $checksums = @((Get-FileHash -Algorithm SHA256 (Join-Path $root 'Skai-Desktop-electron-win-x64.zip')), (Get-FileHash -Algorithm SHA256 (Join-Path $root $env:SKAI_WINDOWS_INSTALLER)))
           $checksums | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content -Encoding ascii (Join-Path $root 'SHA256SUMS-electron-win-x64.txt')
           if (Test-Path (Join-Path $env:RUNNER_TEMP 'SIGNATURES-electron-win-x64.txt')) { Copy-Item (Join-Path $env:RUNNER_TEMP 'SIGNATURES-electron-win-x64.txt') $root }
           Copy-Item (Join-Path $env:RUNNER_TEMP 'windows-install-lifecycle-evidence.json') $root
@@ -320,41 +323,44 @@ jobs:
           publish="$GITHUB_WORKSPACE/dist/electron/linux-x64"
           appimage_dir="$GITHUB_WORKSPACE/dist/installer/linux-x64"
           mkdir -p "$root"
-            cp "$appimage_dir/Skai-Desktop-0.1.6-x64.AppImage" "$root/"
+          cp "$appimage_dir/$SKAI_LINUX_APPIMAGE" "$root/"
           cp "$appimage_dir/latest-linux.yml" "$root/"
           cp "$GITHUB_WORKSPACE/docs/engineering/ELECTRON_DEFAULT_RUNTIME.md" "$publish/"
           tar -czf "$root/Skai-Desktop-electron-linux-x64.tar.gz" -C "$publish" .
           sha256sum "$root/Skai-Desktop-electron-linux-x64.tar.gz" > "$root/SHA256SUMS-electron-linux-x64.txt"
           if [ "${RELEASE_SIGNING_READY:-}" = 'true' ]; then
             gpg --batch --yes --armor --detach-sign --output "$root/Skai-Desktop-electron-linux-x64.tar.gz.asc" "$root/Skai-Desktop-electron-linux-x64.tar.gz"
-              gpg --batch --yes --armor --detach-sign --output "$root/Skai-Desktop-0.1.6-x64.AppImage.asc" "$root/Skai-Desktop-0.1.6-x64.AppImage"
+            gpg --batch --yes --armor --detach-sign --output "$root/$SKAI_LINUX_APPIMAGE.asc" "$root/$SKAI_LINUX_APPIMAGE"
             gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "sec" { print "keyid=" $5; exit }' > "$root/SIGNATURES-electron-linux-x64.txt"
             printf 'signature=Skai-Desktop-electron-linux-x64.tar.gz.asc\n' >> "$root/SIGNATURES-electron-linux-x64.txt"
-              printf 'signature=Skai-Desktop-0.1.6-x64.AppImage.asc\n' >> "$root/SIGNATURES-electron-linux-x64.txt"
+            printf 'signature=%s.asc\n' "$SKAI_LINUX_APPIMAGE" >> "$root/SIGNATURES-electron-linux-x64.txt"
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: Skai-Desktop-electron-${{ matrix.rid }}-${{ github.sha }}
+          name: Skai-Desktop-electron-${{ matrix.rid }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
           path: |
             ${{ runner.temp }}/skai-electron/Skai-Desktop-electron-*
-            ${{ runner.temp }}/skai-electron/Skai-Desktop-0.1.6-Setup-x64.exe
-            ${{ runner.temp }}/skai-electron/Skai-Desktop-0.1.6-x64.AppImage
+            ${{ runner.temp }}/skai-electron/${{ env.SKAI_WINDOWS_INSTALLER }}
+            ${{ runner.temp }}/skai-electron/${{ env.SKAI_LINUX_APPIMAGE }}
             ${{ runner.temp }}/skai-electron/latest.yml
             ${{ runner.temp }}/skai-electron/latest-linux.yml
-            ${{ runner.temp }}/skai-electron/Skai-Desktop-0.1.6-x64.AppImage.asc
+            ${{ runner.temp }}/skai-electron/${{ env.SKAI_LINUX_APPIMAGE }}.asc
             ${{ runner.temp }}/skai-electron/SIGNATURES-electron-*.txt
             ${{ runner.temp }}/skai-electron/SHA256SUMS-electron-*.txt
             ${{ runner.temp }}/skai-electron/windows-install-lifecycle-evidence.json
           if-no-files-found: error
           retention-days: 14
 
-  release:
-    if: startsWith(github.ref, 'refs/tags/')
+  candidate:
+    if: github.ref == 'refs/heads/main'
     needs: [electron]
     runs-on: ubuntu-24.04
     permissions:
-      contents: write
+      contents: read
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Require release gates
         env:
           RELEASE_SIGNING_READY: ${{ vars.RELEASE_SIGNING_READY }}
@@ -375,9 +381,23 @@ jobs:
           fi
       - uses: actions/download-artifact@v8
         with:
-          path: release-assets
-          pattern: Skai-Desktop-*
-          merge-multiple: true
+          path: candidate-input/win-x64
+          name: Skai-Desktop-electron-win-x64-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          path: candidate-input/linux-x64
+          name: Skai-Desktop-electron-linux-x64-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+      - name: Stage exactly this run and attempt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir release-assets
+          for platform in win-x64 linux-x64; do
+            for asset in "candidate-input/$platform"/*; do
+              [[ -f "$asset" && ! -L "$asset" && ! -e "release-assets/${asset##*/}" ]]
+              cp -- "$asset" release-assets/
+            done
+          done
       - name: Generate release checksums
         run: find release-assets -type f ! -name 'SHA256SUMS*.txt' ! -name 'SIGNATURES*.txt' -print0 | sort -z | xargs -0 sha256sum > release-assets/SHA256SUMS.txt
       - name: Require signed artifact evidence or label unsigned test assets
@@ -402,8 +422,20 @@ jobs:
             echo 'Release blocked: missing clean Windows install/upgrade/uninstall evidence.' >&2
             exit 1
           fi
-      - uses: softprops/action-gh-release@v3
+      - name: Seal unpublished candidate inventory
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+          CANDIDATE_RUN: ${{ github.run_id }}
+          CANDIDATE_ATTEMPT: ${{ github.run_attempt }}
+          CANDIDATE_REPOSITORY: ${{ github.repository }}
+          CANDIDATE_SIGNING_READY: ${{ vars.RELEASE_SIGNING_READY }}
+          CANDIDATE_UNSIGNED_TEST: ${{ vars.RELEASE_UNSIGNED_TEST }}
+        run: |
+          node --test scripts/test-release-candidate.cjs scripts/test-release-version.cjs scripts/test-release-workflow-order.cjs
+          node scripts/release-candidate.cjs seal release-assets
+      - uses: actions/upload-artifact@v4
         with:
-          files: release-assets/*
-          generate_release_notes: true
-          prerelease: ${{ contains(github.ref_name, '-beta.') }}
+          name: skai-reviewed-candidate-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 14
