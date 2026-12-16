@@ -43,7 +43,6 @@ export function MarketplaceDiscover({ query, setQuery, setSection, onSectionChan
       <div className="marketplace-starter-grid">
         {marketplaceTasks.map(({ task, title, description }) => (
           <button key={task} type="button" className="marketplace-task-link"
-            aria-label={`Find ${title.toLowerCase()} models`}
             onClick={() => { onTask(task); navigateToSection("Models"); }}>
             <span><strong>{title}</strong><small>{description}</small></span>
             <NavIcon name="arrow-right" />

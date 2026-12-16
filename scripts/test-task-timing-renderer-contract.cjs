@@ -4,7 +4,7 @@ const path = require('node:path');
 const contracts = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'shared', 'contracts.ts'), 'utf8');
 const usage = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'usage', 'UsagePage.tsx'), 'utf8');
 const capacityPopover = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'chat', 'ChatCapacityPopover.tsx'), 'utf8');
-const timing = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'usage', 'taskTiming.ts'), 'utf8');
+const timing = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'usage', 'taskTiming.ts'), 'utf8').replace(/\r\n/g, '\n');
 const codingSession = fs.readFileSync(path.join(__dirname, '..', 'apps', 'desktop', 'src', 'features', 'coding', 'CodingSessionView.tsx'), 'utf8');
 assert.match(contracts, /elapsedMilliseconds\?: number/);
 assert.match(contracts, /timingBasis\?: "execution" \| "planned"/);

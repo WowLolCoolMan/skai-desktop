@@ -133,15 +133,32 @@ async function main() {
   currentPhase = "checking repeated Settings-to-Workbench theme transitions";
   const themeTransitions = JSON.parse(await callFunction(async function () {
     const waitFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const waitFor = async (get, description) => {
+      const deadline = performance.now() + 3000;
+      while (performance.now() < deadline) {
+        const value = get();
+        if (value) return value;
+        await waitFrame();
+      }
+      throw new Error(description);
+    };
+    const skaiMenuTrigger = () => [...document.querySelectorAll(".app-menu-trigger")].find((button) => button.textContent.trim() === "Skai");
     const openSettings = async () => {
-      const trigger = [...document.querySelectorAll(".app-menu-trigger")].find((button) => button.textContent.trim() === "Skai");
-      trigger?.click();
+      const trigger = skaiMenuTrigger();
+      if (!trigger) throw new Error("The Skai menu was not available in the opening workspace.");
+      trigger.focus({ preventScroll: true });
+      if (document.activeElement !== trigger) throw new Error("The Skai menu could not take keyboard focus.");
+      trigger.click();
       await waitFrame();
-      [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes("Settings"))?.click();
-      await wait(80);
-      [...document.querySelectorAll(".settings-nav button")].find((button) => button.textContent.trim() === "Appearance")?.click();
-      await wait(80);
+      const settingsItem = [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.includes("Settings"));
+      if (!settingsItem) throw new Error("The Settings menu item was not available.");
+      settingsItem.click();
+      const appearance = await waitFor(() => [...document.querySelectorAll(".settings-overlay .settings-nav button")].find((button) => button.textContent.trim() === "Appearance"), "The Appearance section did not load in Settings.");
+      const sectionsToggle = document.querySelector(".settings-overlay .settings-workspace-toggle");
+      if (sectionsToggle?.getClientRects().length && sectionsToggle.getAttribute("aria-expanded") === "false") sectionsToggle.click();
+      appearance.click();
+      await waitFor(themeSelect, "The Color theme control was not available in Settings.");
+      return trigger;
     };
     const themeSelect = () => [...document.querySelectorAll(".settings-field select")].find((select) => select.closest("label")?.textContent.includes("Color theme"));
     const setTheme = async (theme) => {
@@ -172,9 +189,22 @@ async function main() {
       const color = hex[1];
       return `rgb(${parseInt(color.slice(0, 2), 16)},${parseInt(color.slice(2, 4), 16)},${parseInt(color.slice(4, 6), 16)})`;
     };
+    // A custom route list can end in Settings itself. Establish a real opening
+    // workspace for that case rather than testing dismissal of a direct link.
+    const shellRoute = () => document.querySelector(".app-shell")?.dataset.route;
+    if (shellRoute() === "settings") {
+      location.hash = "#/workbench";
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await waitFrame();
+      await waitFrame();
+    }
     const samples = [];
     for (let iteration = 0; iteration < 8; iteration += 1) {
-      await openSettings();
+      const openingUrl = location.href;
+      const openingLocation = location.hash || location.pathname;
+      const openingRoute = shellRoute();
+      if (!openingRoute || openingRoute === "settings") throw new Error("There is no opening workspace to restore after Settings.");
+      const opener = await openSettings();
       const nextTheme = document.documentElement.dataset.scheme === "light" ? "dark" : "light";
       await setTheme(nextTheme);
       const close = document.querySelector(".settings-overlay-header button[aria-label='Close settings']");
@@ -182,7 +212,7 @@ async function main() {
       close.click();
       for (let frame = 0; frame < 12; frame += 1) {
         await waitFrame();
-        const trigger = [...document.querySelectorAll(".app-menu-trigger")].find((button) => button.textContent.trim() === "Skai");
+        const trigger = skaiMenuTrigger();
         const foreground = trigger && getComputedStyle(trigger).color;
         const toolbar = trigger?.closest(".app-toolbar");
         const background = toolbar && getComputedStyle(toolbar).backgroundColor;
@@ -196,7 +226,12 @@ async function main() {
         const synchronized = !syncing || Boolean(toolbar && trigger && backgroundSynchronized && foregroundSynchronized);
         samples.push({ iteration, frame, theme: document.documentElement.dataset.scheme, foreground, background, nativeForeground, nativeBackground, backgroundSynchronized, foregroundSynchronized, ratio, syncing, synchronized, gradientToolbar: document.documentElement.hasAttribute("data-skai-gradient-toolbar"), transition: trigger ? getComputedStyle(trigger).transitionProperty : null });
       }
-      if (document.querySelector(".settings-overlay") || !["#/chat", "#/coding"].includes(location.hash)) throw new Error(`Closing Settings did not restore the workspace: ${location.hash}`);
+      // Workbench is a legacy Chat alias. Closing the in-app Settings modal
+      // must restore the exact history entry, not a canonical or whitelisted route.
+      if (document.querySelector(".settings-overlay") || location.href !== openingUrl || shellRoute() !== openingRoute) {
+        throw new Error(`Closing Settings did not restore the workspace: expected ${openingLocation} (${openingRoute}), received ${location.hash || location.pathname} (${shellRoute()}).`);
+      }
+      if (document.activeElement !== opener) throw new Error("Closing Settings did not restore focus to the Skai menu.");
     }
     const requiresNativeSync = window.skaiAgent?.window?.platform === "win32";
     const invalid = samples.filter((sample) => sample.ratio === null || sample.ratio < 4.5 || !sample.synchronized || sample.transition?.split(",").map((value) => value.trim()).includes("color"));
