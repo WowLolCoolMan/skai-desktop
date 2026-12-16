@@ -84,7 +84,15 @@ test("acknowledged native overlay keeps the toolbar paired after sync", async ()
   assert.equal(f.root.dataset.nativeTitlebarOverlay, "true");
   assert.equal(f.root.dataset.nativeTitlebarSyncing, undefined);
   const css = fs.readFileSync(require.resolve("../apps/desktop/src/theme/surfaces.css"), "utf8");
-  assert.match(css, /html\[data-native-titlebar-overlay="true"\] \.app-toolbar\s*\{\s*background:\s*var\(--skai-native-titlebar-background\)\s*!important;/);
+  const toolbar = css.match(/html\[data-native-titlebar-overlay="true"\] \.app-toolbar\s*\{([^}]+)\}/)?.[1];
+  assert.ok(toolbar, "persistent native-toolbar rule");
+  assert.match(toolbar, /background-color:\s*var\(--skai-native-titlebar-background\)\s*!important;/);
+  assert.match(toolbar, /background-image:\s*none\s*!important;/);
+  assert.match(toolbar, /transition:\s*none\s*!important;/);
+  const mainCss = fs.readFileSync(require.resolve("../apps/desktop/src/styles.css"), "utf8");
+  assert.doesNotMatch(mainCss, /data-native-titlebar-syncing[^\n]+\.app-toolbar/, "no transient toolbar cascade");
+  assert.match(css, /\.app-menu-trigger:is\(:hover, :focus-visible, \[aria-expanded="true"\]\)\s*\{[^}]*background-color:\s*color-mix\(in srgb, var\(--skai-native-titlebar-background\) 90%, var\(--skai-native-titlebar-foreground\)\)/);
+  assert.match(css, /\.app-menu-trigger:focus-visible\s*\{[^}]*outline-color:\s*var\(--skai-native-titlebar-foreground\)/);
   f.cleanup();
   assert.equal(f.root.dataset.nativeTitlebarOverlay, undefined);
 });

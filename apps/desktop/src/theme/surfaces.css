@@ -8,10 +8,24 @@ html[data-skai-gradient-canvas] body,
 html[data-skai-gradient-canvas] .app-main { background: var(--skai-bg-canvas) !important; }
 html[data-skai-gradient-sidebar] .app-sidebar { background: var(--skai-bg-sidebar) !important; }
 html[data-skai-gradient-toolbar] .app-toolbar { background: var(--skai-bg-toolbar) !important; }
-/* Keep the DOM toolbar on the same flat surface as the Windows native overlay. */
-html[data-native-titlebar-overlay="true"] .app-toolbar { background: var(--skai-native-titlebar-background) !important; }
-/* The foreground must remain paired even after the native acknowledgment. */
-html[data-native-titlebar-overlay="true"] .app-toolbar .app-menu-trigger { color: var(--skai-native-titlebar-foreground) !important; transition: none !important; }
+/* The Windows overlay uses one acknowledged palette before, during and after
+   synchronization. Do not interpolate half of that palette, even when global
+   reduced-motion styles assign a short transition to every descendant. */
+html[data-native-titlebar-overlay="true"] .app-toolbar {
+  background-color: var(--skai-native-titlebar-background) !important;
+  background-image: none !important;
+  transition: none !important;
+}
+html[data-native-titlebar-overlay="true"] .app-toolbar .app-menu-trigger {
+  color: var(--skai-native-titlebar-foreground) !important;
+  transition: none !important;
+}
+html[data-native-titlebar-overlay="true"] .app-toolbar .app-menu-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background-color: color-mix(in srgb, var(--skai-native-titlebar-background) 90%, var(--skai-native-titlebar-foreground)) !important;
+}
+html[data-native-titlebar-overlay="true"] .app-toolbar .app-menu-trigger:focus-visible {
+  outline-color: var(--skai-native-titlebar-foreground) !important;
+}
 html[data-skai-gradient-rail] .global-rail { background: var(--skai-bg-rail) !important; }
 html[data-skai-gradient-composer] .chat-page .composer-card { background: var(--skai-bg-composer) !important; }
 html[data-skai-gradient-user-bubble] .message-bubble.user,

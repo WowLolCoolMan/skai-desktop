@@ -195,6 +195,7 @@ public static partial class AgentHostLoop
         var messages = request.Params?.GetProperty("messages").Deserialize<List<ChatMessage>>(JsonOptions)
             ?? throw new InvalidOperationException("chat.complete requires a messages array.");
         if (messages.Count == 0) throw new InvalidOperationException("chat.complete requires at least one message.");
+        var requireExactRoute = OptionalBoolean(request, "requireExactRoute");
         var documentsOnly = OptionalBoolean(request, "documentsOnly");
         var responseMode = OptionalString(request, "responseMode") ?? ChatResponseModes.Think;
         if (!ChatResponseModes.IsValid(responseMode)) throw new InvalidOperationException("The chat response mode is invalid.");
@@ -327,7 +328,7 @@ public static partial class AgentHostLoop
             OllamaContextWindowTokens = storedSettings.OllamaContextWindowTokens,
             Temperature = OptionalDouble(request, "temperature") ?? 0.7,
             ResponseJsonSchema = OptionalResponseSchema(request),
-            AirLlmAutoFallbackEnabled = !BenchmarkExecutionPolicy.Enabled && storedSettings.AirLlmAutoFallbackEnabled,
+            AirLlmAutoFallbackEnabled = !requireExactRoute && !BenchmarkExecutionPolicy.Enabled && storedSettings.AirLlmAutoFallbackEnabled,
             AirLlmAllowRemoteCode = storedSettings.AirLlmAllowRemoteCode,
             AirLlmPythonPath = storedSettings.AirLlmPythonPath,
             AirLlmCachePath = storedSettings.AirLlmCachePath,
@@ -378,8 +379,10 @@ public static partial class AgentHostLoop
         if (evidenceSummary is not null) text.Append(evidenceSummary);
         var airLlm = new AirLlmProvider();
         var explicitAirLlm = AirLlmProvider.IsAirLlmProvider(settings.ModelProvider);
-        // Provider error bodies can echo prompts. Support exposes only the status and fixed guidance.
-        var openAiProvider = new OpenAiCompatibleProvider(isLocalSupportPersona ? SupportLoopbackHttp : null, includeChatErrorDetails: !isLocalSupportPersona);
+        // Provider error bodies can echo prompts. Support and exact comparisons also
+        // forbid HTTP redirects so a local URL cannot turn into a different runtime.
+        var openAiProvider = new OpenAiCompatibleProvider(isLocalSupportPersona || requireExactRoute ? SupportLoopbackHttp : null,
+            includeChatErrorDetails: !isLocalSupportPersona && !requireExactRoute);
         var usedFallback = false;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
@@ -401,7 +404,7 @@ public static partial class AgentHostLoop
                     if (explicitAirLlm)
                         await airLlm.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"));
                     else
-                        await openAiProvider.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"));
+                        await openAiProvider.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"), requireReportedModel: requireExactRoute);
                     return summaryText.ToString();
                 }, deadline.Token)).ToList();
             }
@@ -416,9 +419,9 @@ public static partial class AgentHostLoop
                 try
                 {
                     await openAiProvider.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
-                    completionMaxTokens, OptionalString(request, "apiKey"), ReportPublicSummary, ReportProviderStatus);
+                    completionMaxTokens, OptionalString(request, "apiKey"), ReportPublicSummary, ReportProviderStatus, requireReportedModel: requireExactRoute);
                 }
-                catch (Exception error) when (!isLocalSupportPersona && AirLlmProvider.ShouldAutoFallback(settings, endpoint, error, airLlm.IsRuntimeAvailable(settings)))
+                catch (Exception error) when (!requireExactRoute && !isLocalSupportPersona && AirLlmProvider.ShouldAutoFallback(settings, endpoint, error, airLlm.IsRuntimeAvailable(settings)))
                 {
                     usedFallback = true;
                     ChatProgress.Value?.Invoke(new ChatProgressUpdate(Reset: true, ActivityType: "status", Text: "Switching to the configured local fallback"));
@@ -483,6 +486,9 @@ public static partial class AgentHostLoop
             model,
             provider = explicitAirLlm || usedFallback ? "AirLLM" : settings.ModelProvider,
             fallback = usedFallback,
+            // Exact Compare receipts bind the configured local route. AirLLM
+            // is a dedicated subprocess and has no HTTP endpoint to attest.
+            endpoint = requireExactRoute && !explicitAirLlm && !usedFallback ? settings.Endpoint : null,
             content = responseText,
         });
     }

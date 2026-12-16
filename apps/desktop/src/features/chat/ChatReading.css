@@ -286,7 +286,6 @@
   }
   .model-picker-trigger-copy { min-width: 0; }
   .model-picker-trigger-copy strong { font-size: var(--skai-text-base); font-weight: 550; }
-  .model-picker-trigger-copy .model-picker-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .composer-card .reading-route {
     display: flex;
     position: relative;

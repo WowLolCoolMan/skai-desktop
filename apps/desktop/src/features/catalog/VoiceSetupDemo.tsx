@@ -2,9 +2,9 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Card } from "../../components/ui/Primitives";
 import { guideStep, steps } from "./voiceSetupDemoState";
 
-type OpenGuide = { index: number; source: "manual" | "sample" };
+type OpenGuide = { index: number; source: "manual" } | { index: number; source: "sample"; requestKey: string };
 
-export function VoiceSetupDemo({ inSampleCall, requestKey, onDismiss }: { inSampleCall: boolean; requestKey: string; onDismiss: () => void }) {
+export function VoiceSetupDemo({ inSampleCall, requestKey, isGuideContextCurrent, onDismiss }: { inSampleCall: boolean; requestKey: string; isGuideContextCurrent: () => boolean; onDismiss: () => void }) {
   const [guide, setGuide] = useState<OpenGuide | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -12,9 +12,9 @@ export function VoiceSetupDemo({ inSampleCall, requestKey, onDismiss }: { inSamp
   const returnFocus = useRef<HTMLElement | null>(null);
   const headingId = useId();
   const panelId = useId();
-  // Hang Up removes the derived guide immediately. Its focus policy belongs to
-  // the call rail and must not return focus to controls of an ended call.
-  const expired = guide?.source === "sample" && !inSampleCall;
+  // Expiry never restores focus into a hidden tab, ended call, or modal underlay.
+  const expired = guide?.source === "sample" && (!inSampleCall || requestKey !== guide.requestKey);
+  const pendingConsent = !!requestKey && inSampleCall && !guide;
   const currentGuide = expired ? null : guide;
   const index = currentGuide?.index ?? -1;
   const step = steps[index];
@@ -37,21 +37,25 @@ export function VoiceSetupDemo({ inSampleCall, requestKey, onDismiss }: { inSamp
     }
   }, [index]);
 
-  const seenRequest = useRef("");
-  useLayoutEffect(() => {
-    if (!inSampleCall || !requestKey || requestKey === seenRequest.current) return;
-    seenRequest.current = requestKey;
-    if (guide) return; // Keep the existing guide and its owner, particularly a manual one.
-    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setGuide({ index: guideStep(-1, "open"), source: "sample" });
-  }, [inSampleCall, guide, requestKey]);
+  const allowSampleGuide = () => {
+    if (!pendingConsent || !isGuideContextCurrent()) return;
+    // The requesting voice event could only open this prompt; a separate
+    // on-screen choice approves this synthetic document for this request only.
+    returnFocus.current = opener.current;
+    setGuide({ index: guideStep(-1, "open"), source: "sample", requestKey });
+  };
 
   const close = () => {
     onDismiss();
     restore.current = true;
     setGuide(null);
   };
+  const dismissConsent = () => {
+    onDismiss();
+    if (isGuideContextCurrent()) opener.current?.focus();
+  };
   const move = (action: "back" | "next") => {
+    if (guide?.source === "sample" && (!inSampleCall || guide.requestKey !== requestKey || !isGuideContextCurrent())) return;
     setGuide((current) => current ? { ...current, index: guideStep(current.index, action) } : null);
   };
 
@@ -62,9 +66,26 @@ export function VoiceSetupDemo({ inSampleCall, requestKey, onDismiss }: { inSamp
     {inSampleCall && <p>The sample call stays open. This preview does not listen for voice commands.</p>}
     <p>Preview Voice Setup step by step. SkaiFall won't use your microphone, read your screen, or change settings.</p>
     <button className="ui-button ui-button-secondary" ref={opener} type="button" aria-expanded={!!step} aria-controls={panelId}
-      onClick={() => step ? close() : setGuide({ index: guideStep(-1, "open"), source: "manual" })}>
+      onClick={() => {
+        if (step) return close();
+        onDismiss();
+        setGuide({ index: guideStep(-1, "open"), source: "manual" });
+      }}>
       {step ? "Close guide" : "Try SkaiFall guide"}
     </button>
+    {pendingConsent && <section className="voice-mode-entry-guide" aria-label="SkaiFall sample consent" onKeyDown={(event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismissConsent();
+    }}>
+      <p role="status">The sample call asked to use SkaiFall. Allow the sample Voice Setup guide for this call?</p>
+      <p>This does not share a screen, a microphone, or documents.</p>
+      <div className="voice-mode-entry-actions">
+        <Button type="button" onClick={dismissConsent}>Not now</Button>
+        <Button type="button" variant="primary" onClick={allowSampleGuide}>Allow sample guide</Button>
+      </div>
+    </section>}
     <section className="voice-mode-entry-guide" hidden={!step} id={panelId} aria-labelledby={headingId} onKeyDown={(event) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();

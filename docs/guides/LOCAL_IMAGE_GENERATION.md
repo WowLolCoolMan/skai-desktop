@@ -93,6 +93,21 @@ rigging. Live 3D workflow and hardware acceptance remains open; see the
 
 ## Acceptance criteria
 
+A queued generation uses that job's chosen runtime and workflow without
+replacing the saved Image engine or workflow. For example, a ComfyUI Video job
+does not switch the saved Image engine from Stable Diffusion Turbo to ComfyUI.
+If the runtime reports completion without any output, the job is marked failed
+and can be retried; Skai does not add a blank gallery entry or history record.
+
+Regression check without a runtime: `node --test scripts/test-create-generation-receipts.cjs`.
+
+Cancel can be requested before the local runtime responds with a job ID. Skai
+holds the slot until that specific job reports its final status. If the runtime
+rejects the stop request, the job remains active and Cancel becomes available
+again. Outputs from an abandoned or stopped job are not added to the gallery.
+This does not undo files the runtime or a 3D workflow already wrote.
+Regression check: `node --test scripts/test-create-startup-cancel.cjs`.
+
 The built-in Diffusers path has passed local text-to-image, image-to-image,
 active cancellation, and history restoration after reload on packaged Windows
 using cached SD-Turbo weights and CPU inference. This does not establish GPU or

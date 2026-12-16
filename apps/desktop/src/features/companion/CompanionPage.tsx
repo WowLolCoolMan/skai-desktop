@@ -365,7 +365,7 @@ export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { p
 
     <div className="companion-layout">
       <div className="companion-main">
-        <section hidden={tab !== "voice"} aria-label="Voice Mode and SkaiFall"><VoiceModePreview railMount={sampleCallRail} restoreFocus={() => companionNav.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus()} /><div className="companion-guide-shortcut"><button ref={guideStart} type="button" className="companion-secondary-button"
+        <section hidden={tab !== "voice"} aria-label="Voice Mode and SkaiFall"><VoiceModePreview guideTabActive={tab === "voice"} railMount={sampleCallRail} restoreFocus={() => companionNav.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus()} /><div className="companion-guide-shortcut"><button ref={guideStart} type="button" className="companion-secondary-button"
       aria-expanded={!!guide} aria-controls={guideId} onClick={() => {
         if (guide) return stopGuide();
         setGuideNotice("");

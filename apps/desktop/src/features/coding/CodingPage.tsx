@@ -11,6 +11,7 @@ import { CodingSessionView } from "./CodingSessionView";
 import "./CodingProjectOverview.css";
 import "./CodingFirstViewport.css";
 import "./CodingDesk.css";
+import "./ProjectDirectory.css";
 import { CodingPlanSlot } from "./CodingPlanAction";
 import { ProjectGitHubCatalog, type GitHubRepositorySnapshot, type GitHubRepositorySummary } from "./ProjectGitHubCatalog";
 import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
@@ -215,6 +216,8 @@ export function CodingPage({ conversations = [], conversation, conversationId = 
   const [editingDetails, setEditingDetails] = useState(false);
   const [projectActivityOpen, setProjectActivityOpen] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
+  const projectSearchRef = useRef<HTMLInputElement>(null);
+  const projectSearchHintId = useId();
   const [githubBrowserOpen, setGithubBrowserOpen] = useState(false);
   const [githubBrowserBusy, setGithubBrowserBusy] = useState(false);
   const [githubBrowserError, setGithubBrowserError] = useState<string | null>(null);
@@ -442,8 +445,34 @@ export function CodingPage({ conversations = [], conversation, conversationId = 
         onClose={() => { setGithubBrowserOpen(false); document.getElementById(`${githubCatalogId}-trigger`)?.focus(); }} onRefresh={() => void loadGitHubRepositories()} onOpenSettings={() => onNavigate("settings")}
         onOpenRepository={(repository) => void window.skaiAgent?.updates?.open(repository.cloneUrl.replace(/\.git$/, ""))} onCloneRepository={(repository) => void cloneGitHubRepository(repository)}
         cloneStatus={<>{githubClone && <div className={`project-directory-github-clone is-${githubClone.status}`} role={githubClone.status === "failed" ? "alert" : "status"}><div><strong>{githubClone.status === "running" ? `Cloning ${githubClone.repository ?? "repository"}…` : githubClone.status === "completed" ? "Project ready" : githubClone.status === "cancelled" ? "Clone cancelled" : "Clone needs attention"}</strong><span>{githubClone.error ?? githubClone.progress?.at(-1) ?? (githubClone.status === "completed" ? "Opening the Coding workspace…" : "")}</span></div>{githubClone.status === "running" && <Button variant="secondary" type="button" onClick={() => void cancelGitHubClone()}>Cancel</Button>}{githubClone.status === "failed" && <Button variant="ghost" type="button" onClick={() => { githubCloneRef.current = null; setGithubClone(null); }}>Dismiss</Button>}</div>}{githubCloneError && <p className="form-error" role="alert">{githubCloneError}</p>}</>} />}
-      <div className="project-directory-toolbar"><label className="project-directory-search"><span className="sr-only">Search projects and folders</span><NavIcon name="search" /><input value={projectQuery} onChange={(event) => setProjectQuery(event.target.value)} placeholder="Search projects and folders…" /></label><span>{visibleProjects.length} {visibleProjects.length === 1 ? "project" : "projects"}</span></div>
-      {visibleProjects.length === 0 ? <div className="project-directory-empty"><EmptyState title={projects.length === 0 ? "No projects yet" : "No projects match"} description={projects.length === 0 ? "Open a folder or create a project to get started." : "Try a different name or folder path."} action={projects.length === 0 ? <Button variant="secondary" onClick={() => void openFolderAsProject()}><NavIcon name="project" />Open folder</Button> : undefined} /></div> : <div className="project-directory-table" role="table" aria-label="Projects"><div className="project-directory-row project-directory-head" role="row"><span role="columnheader">Name</span><span role="columnheader">Path</span><span role="columnheader">Activity</span><span aria-hidden="true" /></div>{visibleProjects.map((project) => { const projectTaskCount = tasks.filter((task) => task.projectId === project.id).length; const activeProjectTaskCount = tasks.filter((task) => task.projectId === project.id && ["queued", "running", "verifying", "awaiting_approval"].includes(task.status)).length; return <div className="project-directory-row" role="row" key={project.id}><button type="button" className="project-directory-open" role="cell" onClick={() => onOpenProject(project)}><NavIcon name="project" /><span>{project.name}</span></button><span className="project-directory-path" role="cell" title={project.folderPaths.join("\n")}>{project.folderPaths[0] || "No folder connected"}</span><span className="project-directory-activity" role="cell"><strong>{activeProjectTaskCount ? `${activeProjectTaskCount} active` : "Ready"}</strong><small>{projectTaskCount} task{projectTaskCount === 1 ? "" : "s"} · {new Date(project.updatedAt).toLocaleDateString()}</small></span><button type="button" className="project-directory-open-action" role="cell" aria-label={`Open ${project.name}`} onClick={() => onOpenProject(project)}><NavIcon name="arrow-right" /></button></div>; })}</div>}
+      <div className="project-directory-toolbar">
+        <label className="project-directory-search">
+          <span className="sr-only">Search projects and folders</span><NavIcon name="search" />
+          <input ref={projectSearchRef} value={projectQuery} onChange={(event) => setProjectQuery(event.target.value)}
+            aria-describedby={projectQuery.trim() && visibleProjects.length === 1 ? projectSearchHintId : undefined}
+            placeholder="Search projects and folders"
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Escape" && projectQuery) {
+                event.preventDefault();
+                event.stopPropagation();
+                setProjectQuery("");
+              }
+              if (event.key === "Enter" && !event.repeat && projectQuery.trim() && visibleProjects.length === 1) {
+                event.preventDefault();
+                onOpenProject(visibleProjects[0]);
+              }
+            }} />
+        </label>
+        <div className="project-directory-search-meta">
+          <span role="status">{visibleProjects.length} {visibleProjects.length === 1 ? "project" : "projects"}</span>
+          {projectQuery.trim() && visibleProjects.length === 1 && <small id={projectSearchHintId}>Press Enter to open</small>}
+        </div>
+      </div>
+      {visibleProjects.length === 0 ? <div className="project-directory-empty"><EmptyState title={projects.length === 0 ? "No projects yet" : "No projects match"} description={projects.length === 0 ? "Open a folder or create a project to get started." : "Try a different name or folder path."} action={projects.length === 0 ? <Button variant="secondary" onClick={() => void openFolderAsProject()}><NavIcon name="project" />Open folder</Button> : <Button variant="secondary" onClick={() => {
+        setProjectQuery("");
+        projectSearchRef.current?.focus({ preventScroll: true });
+      }}>Clear search</Button>} /></div> : <div className="project-directory-table" role="table" aria-label="Projects"><div className="project-directory-row project-directory-head" role="row"><span role="columnheader">Name</span><span role="columnheader">Path</span><span role="columnheader">Activity</span><span role="columnheader"><span className="sr-only">Actions</span></span></div>{visibleProjects.map((project) => { const projectTaskCount = tasks.filter((task) => task.projectId === project.id).length; const activeProjectTaskCount = tasks.filter((task) => task.projectId === project.id && ["queued", "running", "verifying", "awaiting_approval"].includes(task.status)).length; return <div className="project-directory-row" role="row" key={project.id}><div role="cell"><button type="button" className="project-directory-open" title={project.name} onClick={() => onOpenProject(project)}><NavIcon name="project" /><span>{project.name}</span></button></div><span className="project-directory-path" role="cell" title={project.folderPaths.join("\n")}>{project.folderPaths[0] || "No folder connected"}</span><span className="project-directory-activity" role="cell"><strong>{activeProjectTaskCount ? `${activeProjectTaskCount} active` : "Ready"}</strong><small>{projectTaskCount} task{projectTaskCount === 1 ? "" : "s"} · {new Date(project.updatedAt).toLocaleDateString()}</small></span><div role="cell"><button type="button" className="project-directory-open-action" aria-label={`Open ${project.name}`} onClick={() => onOpenProject(project)}><NavIcon name="arrow-right" /></button></div></div>; })}</div>}
     </> : <>
       {!selectedProject && <div className="coding-empty-actions"><Button variant="primary" onClick={() => onNavigate("projects")}><NavIcon name="plus" />New coding thread</Button><span>Choose a project first; every coding thread stays attached to a workspace.</span></div>}
       {selectedProject ? <><div className="coding-project-heading" data-project-id={selectedProject.id}>

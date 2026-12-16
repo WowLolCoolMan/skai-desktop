@@ -1,6 +1,6 @@
 import { createPortal } from "react-dom";
 import { receive } from "./freefall-display/receiver.mjs";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Button, Card } from "../../components/ui/Primitives";
 import { VoiceSetupDemo } from "./VoiceSetupDemo";
 import { createCompanionGuideIntent, type PreviewCallIntent } from "./companion-guide-intent.mjs";
@@ -8,12 +8,13 @@ import "./VoiceModePreview.css";
 
 type Turn = "idle" | "replying" | "paused" | "ended";
 
-export function VoiceModePreview({ railMount, restoreFocus }: { railMount?: HTMLElement | null; restoreFocus?: () => void } = {}) {
+export function VoiceModePreview({ railMount, restoreFocus, guideTabActive }: { railMount?: HTMLElement | null; restoreFocus?: () => void; guideTabActive: boolean }) {
   const [formatSample, setFormatSample] = useState("");
   const [turn, setTurn] = useState<Turn>("idle");
   const [guideRequest, setGuideRequest] = useState("");
   const intent = useRef(createCompanionGuideIntent());
   const call = useRef<PreviewCallIntent | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const startControl = useRef<HTMLButtonElement>(null);
   const replyControl = useRef<HTMLButtonElement>(null);
   const epoch = useRef(0);
@@ -31,6 +32,31 @@ export function VoiceModePreview({ railMount, restoreFocus }: { railMount?: HTML
     if (inCall) replyControl.current?.focus();
   }, [inCall]);
 
+  // The only shareable scope is this mounted synthetic Voice Setup walkthrough.
+  // Neither a sample utterance nor a visible call rail grants access elsewhere.
+  const guideContextCurrent = () => guideTabActive && !!panel.current?.isConnected && !panel.current.closest("[inert], [hidden]");
+  const revokeGuide = useCallback(() => {
+    call.current?.guideDismissed();
+    setGuideRequest("");
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!guideTabActive) {
+      revokeGuide();
+      return;
+    }
+    const content = panel.current?.closest("#main-content");
+    if (!content) return;
+    if (content.hasAttribute("inert")) revokeGuide();
+    const context = new MutationObserver(() => {
+      // Either edge revokes. Opening and closing an overlay in one turn
+      // cannot restore a grant made before the overlay opened.
+      revokeGuide();
+    });
+    context.observe(content, { attributes: true, attributeFilter: ["inert"] });
+    return () => context.disconnect();
+  }, [guideTabActive, revokeGuide]);
+
   function showFormatSample(input: unknown) {
     if (!inCall || !call.current) return;
     const event = receive(input);
@@ -45,7 +71,7 @@ export function VoiceModePreview({ railMount, restoreFocus }: { railMount?: HTML
     setTurn("replying");
   }
   function sampleGuideRequest() {
-    if (!inCall) return;
+    if (!inCall || !guideContextCurrent()) return;
     const result = call.current?.consume({
       callEpoch: `preview-${epoch.current}`, origin: "user-local-capture",
       final: true, text: "use SkaiFall", utteranceId: ++utterance.current,
@@ -72,7 +98,7 @@ export function VoiceModePreview({ railMount, restoreFocus }: { railMount?: HTML
       <button type="button" ref={replyControl} className="ui-button ui-button-secondary" onClick={() => setTurn((current) => current === "replying" ? "paused" : current === "paused" ? "replying" : current)}>{turn === "paused" ? "Resume reply" : "Stop reply"}</button>
       <Button type="button" variant="danger" onClick={hangUp}>Hang up sample</Button>
     </div> : null;
-  return <div className="voice-mode-entry">
+  return <div ref={panel} className="voice-mode-entry">
     {rail && (railMount ? createPortal(rail, railMount) : rail)}
     <Card className="voice-mode-entry-card">
       <p className="voice-mode-entry-label">CONVERSATION</p>
@@ -99,6 +125,6 @@ export function VoiceModePreview({ railMount, restoreFocus }: { railMount?: HTML
         </div>
       </details>
     </Card>
-    <VoiceSetupDemo inSampleCall={inCall} requestKey={guideRequest} onDismiss={() => call.current?.guideDismissed()} />
+    <VoiceSetupDemo inSampleCall={inCall} requestKey={guideTabActive ? guideRequest : ""} isGuideContextCurrent={guideContextCurrent} onDismiss={revokeGuide} />
   </div>;
 }

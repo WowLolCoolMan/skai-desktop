@@ -132,7 +132,7 @@ export function ComparePage({ models, airLlmReady = null, onNavigate, onCompareM
     <form className="compare-composer" onSubmit={(event) => void compare(event)}>
       <label className="sr-only" htmlFor="compare-prompt">Prompt to send to both models</label>
       <textarea id="compare-prompt" value={prompt} onChange={(event) => { setPrompt(event.target.value); setRatings({ a: 0, b: 0 }); setResults({ a: { status: "waiting" }, b: { status: "waiting" } }); }} maxLength={120000} rows={2} placeholder="Ask both models the same thing…" disabled={running} />
-      <div className="compare-composer-footer"><p>{running ? "Running one model at a time to reduce memory use." : mode === "blind" ? "Each run shuffles the pair. Replies may still identify the model." : "Both models receive the same prompt. Comparison stays local and is not saved to chat history."}</p><Button variant="primary" type="submit" disabled={!canCompare} aria-busy={running}>{running ? "Comparing…" : "Compare"}<NavIcon name="arrow-right" /></Button></div>
+      <div className="compare-composer-footer"><p>{running ? "Running one model at a time to reduce memory use." : mode === "blind" ? "Each run shuffles the pair. Replies may still identify the model." : "Same prompt, selected local models only. No automatic fallback or chat history."}</p><Button variant="primary" type="submit" disabled={!canCompare} aria-busy={running}>{running ? "Comparing…" : "Compare"}<NavIcon name="arrow-right" /></Button></div>
       {modelAKey && modelAKey === modelBKey && <p className="compare-validation" role="status">Choose two different models to compare.</p>}
     </form>
   </div>;
