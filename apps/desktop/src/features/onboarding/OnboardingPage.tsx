@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { inventoryRouteKey } from "../../services/localRouteEvidence";
+import { useLocalRouteReadFence } from "../../services/useLocalRouteReadFence";
 import type { Model, Route } from "../../app/types";
 import type { RuntimeHealth } from "../../../shared/contracts";
 import { Button, Card, PageHeader, StatusBadge } from "../../components/ui/Primitives";
@@ -44,12 +46,13 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
   const runtimeReady = connection === "ready";
   const localRoute = isLocalEndpoint(endpoint) && isLocalProvider(provider) && !isAirLlmProvider(provider);
   const canCheckModels = runtimeReady && localRoute;
-  const routeKey = JSON.stringify([provider, endpoint]);
+  const routeKey = JSON.stringify([inventoryRouteKey(provider, endpoint), canCheckModels]);
+  const beginInventoryRead = useLocalRouteReadFence(routeKey);
   const [inventory, setInventory] = useState<{ route: string; state: "checking" | "checked" | "unavailable" | "mismatch" | "error"; models?: Model[] } | null>(null);
   const [choice, setChoice] = useState("");
   const [returnCheckPending, setReturnCheckPending] = useState(returnedFromMarketplace);
   const primaryRef = useRef<HTMLButtonElement>(null);
-  const inFlight = useRef(false);
+  useLayoutEffect(() => { setInventory(null); setChoice(""); }, [routeKey]);
   const currentInventory = inventory?.route === routeKey ? inventory : null;
   const inventoryState = currentInventory?.state;
   const routeModels = currentInventory?.models ?? [];
@@ -57,12 +60,14 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
   const chosenModel = routeModels.find((item) => item.model === choice) ?? routeModels[0];
   const sampleReady = Boolean(selectedLocalModel) && inventoryState === "checked";
   const readLocalInventory = async () => {
-    if (!canCheckModels || inFlight.current) return;
-    inFlight.current = true;
+    if (!canCheckModels) return;
+    const ticket = beginInventoryRead(false);
+    if (!ticket) return;
     setInventory({ route: routeKey, state: "checking" });
     try {
       // Presence of a process or an empty fallback inventory is not runtime readiness.
       const runtime = await request("models.runtime.status", { provider, endpoint });
+      if (!ticket.isCurrent()) return;
       if (!runtime.ok) { setInventory({ route: routeKey, state: "error" }); return; }
       const evidence = runtime.result as { provider?: unknown; available?: boolean; status?: string } | null;
       if (evidence?.provider !== undefined && (typeof evidence.provider !== "string" || evidence.provider.trim().toLowerCase() !== provider.toLowerCase())) {
@@ -74,6 +79,7 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
         return;
       }
       const response = await request("models.list", { provider, endpoint });
+      if (!ticket.isCurrent()) return;
       if (!response.ok || !Array.isArray(response.result)) { setInventory({ route: routeKey, state: "error" }); return; }
       const exact = new Map<string, Model>();
       for (const model of response.result as Model[]) {
@@ -85,9 +91,9 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
       }
       setInventory({ route: routeKey, state: "checked", models: [...exact.values()] });
     } catch {
-      setInventory({ route: routeKey, state: "error" });
+      if (ticket.isCurrent()) setInventory({ route: routeKey, state: "error" });
     } finally {
-      inFlight.current = false;
+      ticket.finish();
     }
   };
   const focusOnReturn = useRef(returnedFromMarketplace);

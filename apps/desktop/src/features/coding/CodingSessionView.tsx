@@ -559,7 +559,10 @@ export function CodingSessionView({ projectThreadId, workspaceTabId = "workspace
   });
   const previousSplitOpen = useRef(codingSplitOpen);
   useLayoutEffect(() => {
-    if (previousSplitOpen.current !== codingSplitOpen && paneTabHost) {
+    const modeMenuOwnsFocus = document.activeElement?.closest(
+      '.home-mode-menu[role="menu"], .home-mode-control .overflow-menu-trigger[aria-expanded="true"]',
+    );
+    if (previousSplitOpen.current !== codingSplitOpen && paneTabHost && !modeMenuOwnsFocus) {
       const target = codingSplitOpen ? '.workspace-tab-select[aria-current="page"]' : '.coding-editor-launch';
       paneTabHost.querySelector<HTMLButtonElement>(target)?.focus({ preventScroll: true });
     }

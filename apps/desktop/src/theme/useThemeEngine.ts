@@ -21,76 +21,69 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
   useEffect(() => {
     if (!window.skaiAgent?.window || window.skaiAgent.window.platform !== "win32") return;
     const root = document.documentElement;
+    const bridge = window.skaiAgent.window;
+    if (typeof bridge.setTitleBarTheme !== "function") return;
     let queued = false;
-    let generation = 0;
-    let confirmed = { background: "", foreground: "" };
-    const toolbar = () => root.querySelector<HTMLElement>(".app-toolbar");
-    const chromeControls = () => root.querySelectorAll<HTMLElement>(
-      ".app-toolbar :is(.app-menu-trigger, .toolbar-sidebar-toggle, .toolbar-history button, .toolbar-route-context-copy strong, .toolbar-route-context-copy small, .toolbar-route-context > .nav-icon)",
-    );
-    const applyInlinePair = (pair: { background: string; foreground: string }) => {
-      toolbar()?.style.setProperty("background", pair.background, "important");
-      chromeControls().forEach((control) => {
-        control.style.setProperty("color", pair.foreground, "important");
-        control.style.setProperty("transition", "none", "important");
-      });
+    let busy = false;
+    let disposed = false;
+    type Pair = { background: string; foreground: string };
+    const startup = getComputedStyle(root);
+    let confirmed: Pair = {
+      background: startup.getPropertyValue("--skai-color-native-toolbar-bootstrap-background").trim(),
+      foreground: startup.getPropertyValue("--skai-color-native-toolbar-bootstrap-foreground").trim(),
     };
-    const clearInlinePair = () => {
-      toolbar()?.style.removeProperty("background");
-      chromeControls().forEach((control) => {
-        control.style.removeProperty("color");
-        control.style.removeProperty("transition");
-      });
+    if (![confirmed.background, confirmed.foreground].every((color) => /^#[0-9a-f]{6}$/i.test(color))) return;
+    root.dataset.nativeTitlebarOverlay = "true";
+    let desired: Pair = confirmed;
+    const same = (a: Pair, b: Pair) => a.background === b.background && a.foreground === b.foreground;
+    const pin = () => {
+      root.style.setProperty("--skai-native-titlebar-background", confirmed.background);
+      root.style.setProperty("--skai-native-titlebar-foreground", confirmed.foreground);
+      root.dataset.nativeTitlebarSyncing = "true";
+    };
+    const pump = async () => {
+      if (busy || disposed) return;
+      busy = true;
+      try {
+        while (!disposed && !same(desired, confirmed)) {
+          const sent = desired;
+          let applied = false;
+          try { applied = await bridge.setTitleBarTheme(sent.background, sent.foreground); }
+          catch { /* Keep the last acknowledged native palette. */ }
+          if (disposed) return;
+          if (applied) {
+            confirmed = sent;
+            pin();
+          } else if (same(sent, desired)) {
+            break;
+          }
+        }
+        if (!disposed && !queued && same(desired, confirmed)) {
+          delete root.dataset.nativeTitlebarSyncing;
+        }
+      } finally { busy = false; }
     };
     const sync = () => {
       queued = false;
+      if (disposed) return;
       const style = getComputedStyle(root);
       const background = style.getPropertyValue("--skai-color-canvas").trim();
       const foreground = style.getPropertyValue("--skai-color-text").trim();
       if (!/^#[0-9a-f]{6}$/i.test(background) || !/^#[0-9a-f]{6}$/i.test(foreground)) return;
-      const requestGeneration = generation;
-      // Stage the new DOM palette before asking Electron to update the native
-      // title bar. The two surfaces then change in the same compositor frame.
-      applyInlinePair({ background, foreground });
-      void window.skaiAgent?.window?.setTitleBarTheme(background, foreground).then((applied) => {
-        if (requestGeneration !== generation) return;
-        if (applied) {
-          // The native title-bar surface has changed. Keep the matching colors
-          // on the DOM toolbar until its theme styles can resume in the same frame.
-          root.style.setProperty("--skai-native-titlebar-background", background);
-          root.style.setProperty("--skai-native-titlebar-foreground", foreground);
-          confirmed = { background, foreground };
-          clearInlinePair();
-          delete root.dataset.nativeTitlebarSyncing;
-          return;
-        }
-        applyInlinePair(confirmed);
-      }).catch(() => {
-        if (requestGeneration === generation) applyInlinePair(confirmed);
-      });
+      desired = { background, foreground };
+      pin();
+      void pump();
     };
     const scheduleSync = () => {
-      if (queued) return;
+      if (queued || disposed) return;
       queued = true;
-      generation += 1;
-      if (confirmed.background && confirmed.foreground) {
-        root.style.setProperty("--skai-native-titlebar-background", confirmed.background);
-        root.style.setProperty("--skai-native-titlebar-foreground", confirmed.foreground);
-        root.dataset.nativeTitlebarSyncing = "true";
-        applyInlinePair(confirmed);
-      }
+      pin();
       requestAnimationFrame(sync);
     };
     const observer = new MutationObserver(scheduleSync);
     observer.observe(root, { attributes: true, attributeFilter: ["data-scheme", "data-theme-id"] });
-    const initialStyle = getComputedStyle(root);
-    confirmed = {
-      background: initialStyle.getPropertyValue("--skai-color-canvas").trim(),
-      foreground: initialStyle.getPropertyValue("--skai-color-text").trim(),
-    };
-    generation += 1;
     sync();
-    return () => observer.disconnect();
+    return () => { disposed = true; observer.disconnect(); delete root.dataset.nativeTitlebarSyncing; delete root.dataset.nativeTitlebarOverlay; };
   }, []);
 
   // Theme: keep Electron's nativeTheme in step with the app's Light/Dark/System pick

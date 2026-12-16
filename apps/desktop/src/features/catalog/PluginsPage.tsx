@@ -3,7 +3,10 @@ import { rememberVoiceReturn } from "../../app/voiceReturn";
 import { formatMemory, marketplaceMemory } from "./marketplaceStarter";
 import { VoicePackageReview } from "./VoicePackageReview";
 import { readVoiceSetupLink, voiceSetupLinkKey } from "./voiceSetup";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { countExactInventory, inventoryRouteKey } from "../../services/localRouteEvidence";
+import { isLocalEndpoint } from "../../services/localOnly";
+import { useLocalRouteReadFence } from "../../services/useLocalRouteReadFence";
 import {
   Button,
   EmptyState,
@@ -59,6 +62,8 @@ function internetSearchKey(category: InternetCategory, query: string) {
 }
 
 export function PluginsPage({
+  runtimeProvider = "Ollama",
+  runtimeEndpoint = "http://localhost:11434/v1",
   onNavigate,
   onSelectAirLlmModel,
   onImageChange,
@@ -66,6 +71,8 @@ export function PluginsPage({
   benchmarkByKey,
   onReturnToChatSetup,
 }: {
+  runtimeProvider?: string;
+  runtimeEndpoint?: string;
   onNavigate?: (route: Route) => void;
   onSelectAirLlmModel?: (model: Model) => void;
   onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "threeDWorkflow" | "provider", value: string) => void;
@@ -98,8 +105,13 @@ export function PluginsPage({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [runtimeStatus, setRuntimeStatus] = useState("Checking");
-  const [runtimeModelCount, setRuntimeModelCount] = useState<number | null>(null);
+  const runtimeRouteKey = inventoryRouteKey(runtimeProvider, runtimeEndpoint);
+  const [inventoryRefresh, setInventoryRefresh] = useState(0);
+  const beginRuntimeRead = useLocalRouteReadFence(runtimeRouteKey);
+  const [runtimeEvidence, setRuntimeEvidence] = useState<{ route: string; status: "Checking" | "unavailable" | "ready"; count: number | null } | null>(null);
+  const runtimeStatus = runtimeEvidence?.route === runtimeRouteKey ? runtimeEvidence.status : "Checking";
+  const runtimeModelCount = runtimeEvidence?.route === runtimeRouteKey ? runtimeEvidence.count : null;
+  useLayoutEffect(() => { setRuntimeEvidence(null); }, [runtimeRouteKey]);
   const [hardware, setHardware] = useState<LocalCapacitySnapshot | null>(null);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const mcp = useMarketplaceMcp(setNotice);
@@ -371,7 +383,6 @@ export function PluginsPage({
           ? loadError.message
           : "Plugins could not be loaded.",
       );
-      setRuntimeStatus("unavailable");
     } finally {
       setLoading(false);
     }
@@ -388,27 +399,36 @@ export function PluginsPage({
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if ((view !== "catalog" && view !== "discover") || loading) return;
-    let active = true;
-    const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
-    const provider = localStorage.getItem("skai.provider") ?? "Ollama";
-    setRuntimeStatus("Checking");
-    const runtimeKey = `runtime-status:${endpoint}:${provider}`;
-    void sharedMarketplaceRead(runtimeKey, "models.runtime.status", { endpoint, provider }).then(async (response) => {
-      if (!active) return;
-      if (!response.ok || !(response.result as { available?: boolean } | undefined)?.available) {
-        setRuntimeModelCount(null);
-        setRuntimeStatus("unavailable");
-        return;
-      }
-      const inventory = await sharedMarketplaceRead(`models:${endpoint}:${provider}`, "models.list", { endpoint, provider });
-      if (!active) return;
-      const result = inventory.ok && Array.isArray(inventory.result) ? inventory.result as Array<{ provider?: string }> : null;
-      setRuntimeModelCount(result?.filter((model) => model.provider?.toLowerCase() === provider.toLowerCase()).length ?? null);
-      setRuntimeStatus("ready");
-    }).catch(() => { if (active) setRuntimeStatus("unavailable"); });
-    return () => { active = false; };
-  }, [loading, view]);
+    if (loading) return;
+    const ticket = beginRuntimeRead();
+    if (!ticket) return;
+    const params = { endpoint: runtimeEndpoint, provider: runtimeProvider };
+    const publish = (status: "Checking" | "unavailable" | "ready", count: number | null = null) => {
+      if (ticket.isCurrent()) setRuntimeEvidence({ route: runtimeRouteKey, status, count });
+    };
+    publish("Checking");
+    if (!isLocalEndpoint(runtimeEndpoint)) { publish("unavailable"); ticket.finish(); return; }
+    void (async () => {
+      try {
+        const response = await request("models.runtime.status", params);
+        if (!ticket.isCurrent()) return;
+        const evidence = response.ok ? response.result as { provider?: string; available?: boolean; status?: string } : null;
+        if (!evidence?.available || (evidence.status !== undefined && evidence.status !== "ready") ||
+          (evidence.provider !== undefined && evidence.provider.toLowerCase() !== runtimeProvider.toLowerCase())) {
+          publish("unavailable");
+          return;
+        }
+        publish("ready");
+        try {
+          const inventory = await request("models.list", params);
+          if (inventory.ok && Array.isArray(inventory.result)) {
+            publish("ready", countExactInventory(inventory.result, runtimeProvider, runtimeEndpoint));
+          }
+        } catch { /* Runtime responded; inventory remains unknown. */ }
+      } catch { publish("unavailable"); }
+      finally { ticket.finish(); }
+    })();
+  }, [beginRuntimeRead, inventoryRefresh, loading, runtimeEndpoint, runtimeProvider, runtimeRouteKey]);
   useEffect(() => {
     if (catalogSection !== "Internet") return;
     const timer = window.setTimeout(() => void searchInternetMarketplace(internetCategory, 1, true), 300);
@@ -539,13 +559,16 @@ export function PluginsPage({
           </div>
           <div><NavIcon name="model" /><span><small>RAM available</small><strong>{formatMemory(memory.ram)}</strong></span></div>
           <div><NavIcon name="activity" /><span><small>{memory.gpuLabel}</small><strong>{formatMemory(memory.gpu ?? memory.total)}</strong></span></div>
-          <div><NavIcon name="memory" /><span><small>Local runtime</small><strong>{runtimeStatus === "ready" ? localStorage.getItem("skai.provider") ?? "Connected" : runtimeStatus === "Checking" ? "Checking" : "Unavailable"}{runtimeStatus === "ready" && <> <em>{inventoryLabel}</em></>}</strong></span></div>
+          <div><NavIcon name="memory" /><span><small>Local runtime</small><strong>{runtimeStatus === "ready" ? runtimeProvider : runtimeStatus === "Checking" ? "Checking" : "Unavailable"}{runtimeStatus === "ready" && <> <em>{inventoryLabel}</em></>}</strong></span></div>
         </section>}
         {onReturnToChatSetup && <Button type="button" onClick={onReturnToChatSetup}>Return to chat setup</Button>}
         {voiceSetupLink === "llm" && <Button type="button" onClick={() => onNavigate?.("voice-workbench")}>Return to Voice setup</Button>}
         {voiceSetupLink && voiceSetupLink !== "llm" ? <VoicePackageReview key={voiceSetupLink} pkg={voiceSetupLink} onReturn={() => onNavigate?.("voice-workbench")} /> : view !== "catalog" ? (
           <MarketplacePage
             key={view}
+            runtimeProvider={runtimeProvider}
+            runtimeEndpoint={runtimeEndpoint}
+            onInventoryRefresh={() => setInventoryRefresh((value) => value + 1)}
             initialSection={view === "discover" ? "Discover" : view === "models" ? "Models" : view === "imageModels" ? "Image models" : view === "imageWorkflows" ? "Image workflows" : view === "voices" ? "Voices" : "Installed"}
             initialQuery={query}
             query={query}
@@ -617,7 +640,7 @@ export function PluginsPage({
             )}
             {catalogSection === "Discover" && !query.trim() && (
               <section className="plugins-start-panel" aria-label="Marketplace actions">
-                <div><p className="section-kicker">LOCAL WORKSPACE</p><h3>Marketplace</h3><p>Model search finds packages for local runtimes. Inference stays on your configured runtime.</p><div className="marketplace-runtime-state"><strong>Local runtime</strong><StatusBadge tone={runtimeStatus === "ready" ? "success" : runtimeStatus === "unavailable" ? "danger" : "warning"}>{runtimeStatus}</StatusBadge><span>{runtimeStatus === "ready" ? `${localStorage.getItem("skai.provider") ?? "Local runtime"} · ${inventoryLabel}` : "No responding local runtime detected"}</span></div></div>
+                <div><p className="section-kicker">LOCAL WORKSPACE</p><h3>Marketplace</h3><p>Model search finds packages for local runtimes. Inference stays on your configured runtime.</p><div className="marketplace-runtime-state"><strong>Local runtime</strong><StatusBadge tone={runtimeStatus === "ready" ? "success" : runtimeStatus === "unavailable" ? "danger" : "warning"}>{runtimeStatus}</StatusBadge><span>{runtimeStatus === "ready" ? `${runtimeProvider} · ${inventoryLabel}` : "No responding local runtime detected"}</span></div></div>
                 <div className="plugins-start-actions"><Button variant="primary" type="button" onClick={() => changeCatalogSection("Models")}>Search models</Button><Button variant="secondary" type="button" onClick={() => changeCatalogSection("MCP Servers")}>Connect MCP</Button><Button variant="secondary" type="button" onClick={() => changeCatalogSection("Updates")}>Installed &amp; updates</Button></div>
               </section>
             )}

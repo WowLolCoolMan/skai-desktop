@@ -283,7 +283,11 @@ async function main() {
     await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", modifiers: 8, windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
     await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", modifiers: 8, windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 });
     const reverseWrap = parseEvaluatedJson(await evaluate(`(() => { const panel = document.querySelector('.settings-overlay-panel'); const focusable = [...(panel?.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])') ?? [])].filter((element) => element.offsetParent !== null); return JSON.stringify(Boolean(focusable.length && document.activeElement === focusable.at(-1))); })()`));
-    await evaluate(`(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))()`);
+    // Send Escape through the focused dialog, as a keyboard user would.
+    const focusInsideSettings = await evaluate(`Boolean(document.querySelector('.settings-overlay-panel')?.contains(document.activeElement))`);
+    if (focusInsideSettings !== true) throw new Error("Settings lost keyboard focus before Escape.");
+    await command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+    await command("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
     await new Promise((resolve) => setTimeout(resolve, 120));
     const escapeClosesValue = await evaluate(`!document.querySelector('.settings-overlay-panel')`);
     const escapeCloses = escapeClosesValue === true || escapeClosesValue === "true";

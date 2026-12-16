@@ -37,6 +37,12 @@ fixtures (including wrong checkout, missing finalizer and reserved-variable reje
 See the [release guide](docs/operations/RELEASING.md) for focused commands. Native signing
 and installation remain NOT RUN; no release approval implied.
 
+**Isolated workflow checkpoint (2026-12-16):** SKAI-301, workspace and setup QA, baseline
+6faef757. Mounted synthetic tests show the Home mode menu keeps focus while Coding
+hydrates a saved split (1360 and 1024 widths), and reject previous-endpoint inventory
+responses while preserving fresh mixed-runtime rows and actionable retry. No live model,
+native Windows, or maintainer walkthrough acceptance is implied.
+
 ## 1. Reliable Chat and Coding first
 
 | Surface | Evidence now and limits | Remaining work and definition of done |

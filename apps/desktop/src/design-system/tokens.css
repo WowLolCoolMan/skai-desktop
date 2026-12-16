@@ -1,5 +1,8 @@
 :root {
   color-scheme: dark;
+  /* Match BrowserWindow until Electron acknowledges the active palette. */
+  --skai-color-native-toolbar-bootstrap-background: #10141d;
+  --skai-color-native-toolbar-bootstrap-foreground: #aab0bf;
   /* Theme: font roles. Each role's family is a full fallback stack (chosen font,
      then the system UI or monospace font, then a generic family), so a missing
      font never shows boxes. Themes and Appearance replace the first entries;

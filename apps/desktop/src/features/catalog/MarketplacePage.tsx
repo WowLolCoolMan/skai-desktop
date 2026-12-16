@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { inventoryRouteKey } from "../../services/localRouteEvidence";
+import { isLocalEndpoint } from "../../services/localOnly";
+import { useLocalRouteReadFence } from "../../services/useLocalRouteReadFence";
 import type { Model, Route } from "../../app/types";
 import type { AgentResponse, DesktopPersona } from "../../../shared/contracts";
 import { Button, EmptyState, StatusBadge } from "../../components/ui/Primitives";
@@ -13,6 +16,9 @@ import type { BenchmarkMeasurement } from "./benchmarkPresentation";
 export type MarketplaceSection = Section;
 type Section = "Discover" | "Models" | "Image models" | "Voices" | "Image workflows" | "Skills" | "Tools" | "Installed" | "Updates";
 type MarketplacePageProps = {
+  runtimeProvider: string;
+  runtimeEndpoint: string;
+  onInventoryRefresh?: () => void;
   onSelectAirLlmModel?: (model: Model) => void;
   onNavigate?: (route: Route) => void;
   onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "threeDWorkflow" | "provider", value: string) => void;
@@ -32,6 +38,8 @@ type Filter = "All" | "Local models" | "Voices" | "Image workflows" | "Skills" |
 type CatalogItem = { id: string; title: string; filter: Filter; description: string; detail: string; icon: NavIconName; status: string; tone: "neutral" | "success" | "warning"; publisher: string; version: string; compatibility: string; nextStep: string; installable: boolean; voiceId?: string; voiceInstalled?: boolean; voiceAdapterAvailable?: boolean; voiceAvailabilityNote?: string; voiceInputOnly?: boolean };
 type AirLlmRuntimeStatus = { workerAvailable: boolean; dependenciesAvailable: boolean; pythonCommand: string; status: string; message: string };
 type AirLlmInstallSession = { id: string; status: string; progress: string[]; error?: string | null };
+type InstalledModelRow = { model: string; vision: string; capabilities: string[]; provider?: string; endpoint?: string | null };
+type InstalledModelEvidence = { route: string; state: "checking" | "checked" | "error"; rows: InstalledModelRow[]; error?: string };
 type InstalledRecord = { id: string; category: string; name: string; detail: string; state: string; icon: NavIconName; source: string; version: string; lastUpdated: string; diskUse: string; compatibility: string; dependents: string[]; removalImpact: string; integrity?: string; removeBlockedReason?: string; nextStep: string; update?: () => void; remove?: () => void; health?: () => void };
 type MarketplaceCatalog = { catalogEntries?: Array<{ id: string; name: string; description: string; runtime: string; license: string; source: string; adapter: string; localOnly: boolean; installable: boolean; installReview: string }>; providers: Array<{ id: string; name: string; kinds: string[]; remote: boolean }>; voiceProviders?: Array<{ id: string; name: string; kind: string; requiresUserKey: boolean; status: string }>; voices: Array<{ id: string; name: string; description: string; runtime: string; license: string; size: string; installed: boolean; lowResource: boolean; sourceUrl: string; adapterAvailable: boolean; supportsStreaming: boolean; supportsVoiceCloning: boolean; supportsEmotion: boolean; supportsAudioEffects: boolean; availabilityNote: string; installable: boolean }>; skills: Array<{ id: string; name: string; description: string; category: string; permissions: string[]; source: string; version?: string; packageSha256?: string; installedAtUtc?: string | null; updatedAtUtc?: string | null; sizeBytes?: number; installed: boolean; enabled: boolean; installable: boolean }>; tools: Array<{ id: string; name: string; description: string; category: string; access: string; builtIn: boolean; status: string; source?: string | null; installable: boolean }> };
 
@@ -87,7 +95,7 @@ function readSavedImageWorkflows(): SavedImageWorkflow[] {
   } catch { return []; }
 }
 
-export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, query: controlledQuery, onQueryChange, onInstallVoice, voiceBusy = false, voiceInstallNotice, benchmarkByKey }: MarketplacePageProps) {
+export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryRefresh, onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, query: controlledQuery, onQueryChange, onInstallVoice, voiceBusy = false, voiceInstallNotice, benchmarkByKey }: MarketplacePageProps) {
   const [section, setSection] = useState<Section>(initialSection);
   const [localQuery, setLocalQuery] = useState(() => normalizeModelSearchQuery(initialQuery ?? marketplacePreference(`query.${initialSection.toLowerCase()}`, "")));
   const query = controlledQuery !== undefined ? controlledQuery : localQuery;
@@ -110,8 +118,17 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
   const [pinnedItems, setPinnedItems] = useState<string[]>(() => marketplacePreference("installed.pinned", []));
   const [installedPersonas, setInstalledPersonas] = useState<DesktopPersona[]>([]);
   const [installedInventoryError, setInstalledInventoryError] = useState<string | null>(null);
-  const [installedLoading, setInstalledLoading] = useState(false);
-  const [installedError, setInstalledError] = useState<string | null>(null);
+  const runtimeRouteKey = inventoryRouteKey(runtimeProvider, runtimeEndpoint);
+  const beginInstalledRead = useLocalRouteReadFence(runtimeRouteKey);
+  const [installedEvidence, setInstalledEvidence] = useState<InstalledModelEvidence | null>(null);
+  const currentInstalled = installedEvidence?.route === runtimeRouteKey ? installedEvidence : null;
+  const installedModels = currentInstalled?.rows ?? [];
+  const installedLoading = currentInstalled?.state === "checking";
+  const installedError = currentInstalled?.error ?? null;
+  useLayoutEffect(() => {
+    setInstalledEvidence(null);
+    setSelectedInstalledId((id) => id?.startsWith("model:") ? null : id);
+  }, [runtimeRouteKey]);
   const [installedActionBusy, setInstalledActionBusy] = useState(false);
   const [installedActionStatus, setInstalledActionStatus] = useState<string | null>(null);
   const [installedVoicePreviewStatus, setInstalledVoicePreviewStatus] = useState<string | null>(null);
@@ -128,8 +145,8 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
 
   useEffect(() => { localStorage.setItem(`skai.marketplace.query.${section.toLowerCase()}`, JSON.stringify(query)); }, [query, section]);
   useEffect(() => { localStorage.setItem("skai.marketplace.installed.pinned", JSON.stringify(pinnedItems)); }, [pinnedItems]);
-  const modelSearch = useMarketplaceModelSearch({ section, query, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference });
-  const { modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, reviewModel, setReviewModel, installedModels, setInstalledModels, airLlmReady, activeRuntimeAvailable, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall } = modelSearch;
+  const modelSearch = useMarketplaceModelSearch({ section, query, installedModels, runtimeProvider, runtimeEndpoint, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference });
+  const { modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, reviewModel, setReviewModel, airLlmReady, activeRuntimeAvailable, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall } = modelSearch;
   useEffect(() => {
     let active = true;
     void request("airllm.status").then((response) => {
@@ -224,24 +241,32 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
     return [...items.filter((item) => item.status !== "unavailable" && item.id !== "runtime:airllm"), optionalRuntime, ...voiceItems, ...localVoiceItems, ...skillItems, ...toolItems];
   }, [airLlmStatus, catalog, whisperInstalled]);
 
-  const loadInstalledModels = async () => {
-    setInstalledLoading(true);
-    setInstalledError(null);
-    const endpoint = localStorage.getItem("skai.endpoint") ?? "http://localhost:11434/v1";
-    const provider = localStorage.getItem("skai.provider") ?? "Ollama";
+  const loadInstalledModels = useCallback(async () => {
+    const ticket = beginInstalledRead();
+    if (!ticket) return;
+    const failed = (error: string) => {
+      if (ticket.isCurrent()) setInstalledEvidence({ route: runtimeRouteKey, state: "error", rows: [], error });
+    };
+    setInstalledEvidence({ route: runtimeRouteKey, state: "checking", rows: [] });
     try {
-      const response = await request("models.list", { endpoint, provider });
-      if (!response.ok) {
-        setInstalledError(response.error?.message ?? "The local model inventory could not be loaded.");
-        setInstalledModels([]);
-      } else setInstalledModels((response.result as Array<{ model: string; vision: string; capabilities: string[]; provider?: string; endpoint?: string | null }>) ?? []);
-    } catch { setInstalledError("The local model inventory could not be loaded."); }
-    finally { setInstalledLoading(false); }
-  };
+      if (!isLocalEndpoint(runtimeEndpoint)) { failed("Choose a local model endpoint in Settings, then retry."); return; }
+      const response = await request("models.list", { endpoint: runtimeEndpoint, provider: runtimeProvider });
+      if (!ticket.isCurrent()) return;
+      if (!response.ok || !Array.isArray(response.result)) {
+        failed(!response.ok ? response.error?.message ?? "The local model inventory could not be loaded." : "The runtime returned an invalid inventory.");
+        return;
+      }
+      // The Host intentionally aggregates other local runtimes in this inventory.
+      const rows = (response.result as InstalledModelRow[]).filter((row) => row && typeof row.model === "string" &&
+        typeof row.vision === "string" && Array.isArray(row.capabilities) &&
+        (row.endpoint == null || (typeof row.endpoint === "string" && isLocalEndpoint(row.endpoint))));
+      setInstalledEvidence({ route: runtimeRouteKey, state: "checked", rows });
+    } catch { failed("The local model inventory could not be loaded."); }
+    finally { ticket.finish(); }
+  }, [beginInstalledRead, runtimeEndpoint, runtimeProvider, runtimeRouteKey]);
 
   useEffect(() => {
     if (section !== "Installed" && section !== "Updates") return;
-    void loadInstalledModels();
     void Promise.all([request("marketplace.image-assets.list"), request("mcp.connections.list"), request("persona.list")]).then(([assets, connections, personas]) => {
       const errors = [assets, connections, personas].filter((response) => !response.ok).map((response) => response.error?.message).filter(Boolean);
       setInstalledInventoryError(errors.join(" ") || null);
@@ -250,7 +275,10 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
       if (personas.ok) setInstalledPersonas(((personas.result as { personas?: DesktopPersona[] }).personas ?? []));
     }).catch(() => setInstalledInventoryError("Some installed tools could not be refreshed."));
   }, [section]);
-  useEffect(() => { if (onBack && section === "Models") void loadInstalledModels(); }, [section, onBack]);
+  const embedded = Boolean(onBack);
+  useEffect(() => {
+    if (section === "Installed" || section === "Updates" || (embedded && section === "Models")) void loadInstalledModels();
+  }, [section, embedded, loadInstalledModels]);
   const searchImageAssets = async () => {
     setImageAssetsLoading(true); setImageAssetStatus(null);
     const response = await request("marketplace.image-assets.search", { query });
@@ -410,8 +438,9 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
         ...(activeChatModel === item.model ? ["Current chat model selection"] : []),
         ...(activeSubagentModel === item.model ? ["Subagent model selection"] : []),
       ];
-      return { id: `model:${item.provider}:${item.model}`, category: "Models", name: item.model, detail: `${item.provider ?? "Local runtime"} · ${item.capabilities.join(" · ") || "Text generation"}`, state: "installed", icon: "model" as NavIconName,
-        source: item.provider ?? "Configured local runtime", version: item.model.includes(":") ? item.model.slice(item.model.lastIndexOf(":") + 1) : "Provider-managed version", lastUpdated: "Not reported by the local runtime",
+      const modelRoute = inventoryRouteKey(item.provider ?? "", item.endpoint ?? "");
+      return { id: `model:${JSON.stringify([modelRoute, item.model])}`, category: "Models", name: item.model, detail: `${item.provider ?? "Local runtime"} · ${item.capabilities.join(" · ") || "Text generation"}`, state: "installed", icon: "model" as NavIconName,
+        source: [item.provider ?? "Local runtime", item.endpoint ? new URL(item.endpoint).origin + new URL(item.endpoint).pathname : ""].filter(Boolean).join(" / "), version: item.model.includes(":") ? item.model.slice(item.model.lastIndexOf(":") + 1) : "Provider-managed version", lastUpdated: "Not reported by the local runtime",
         diskUse: "Stored size is not reported by the local API", compatibility: `${item.vision.toLowerCase() === "supported" ? "Vision" : "Text"} · context length not reported`,
         dependents, removalImpact: "Removing deletes the local runtime's model files. Skai chats, settings, and downloaded source files remain.",
         removeBlockedReason: dependents.length ? "Selected by an active chat or subagent setting; choose another model in Settings first." : undefined,
@@ -655,7 +684,7 @@ export function MarketplacePage({ onSelectAirLlmModel, onNavigate, onImageChange
         ) : section === "Installed" || section === "Updates" ? (
           <div className="marketplace-installed-layout">
           <div className="marketplace-installed-pane">
-            <div className="panel-heading"><div><p className="section-kicker">LOCAL INVENTORY</p><h3>Installed marketplace items</h3><p className="panel-subtitle">Review marketplace downloads, update compatible items, or remove local installs. To update Skai Desktop, open Settings → Updates.</p></div><div className="marketplace-model-actions"><StatusBadge tone={installedError || installedInventoryError ? "warning" : installedLoading ? "neutral" : "success"}>{installedLoading ? "Refreshing" : `${installedModels.length + (airLlmStatus?.dependenciesAvailable ? 1 : 0) + (catalog?.skills.filter((item) => item.installed).length ?? 0) + (catalog?.voices.filter((item) => item.installed).length ?? 0) + (catalog?.tools.filter((item) => item.builtIn).length ?? 0) + installedImageAssets.length + installedConnections.length + installedPersonas.length} items`}</StatusBadge><Button variant="secondary" disabled={installedLoading} onClick={() => void loadInstalledModels()}>{installedLoading ? "Refreshing…" : "Refresh inventory"}</Button>{onNavigate && <Button variant="ghost" onClick={() => onNavigate("settings")}>Skai app updates · Settings</Button>}</div></div>
+            <div className="panel-heading"><div><p className="section-kicker">LOCAL INVENTORY</p><h3>Installed marketplace items</h3><p className="panel-subtitle">Review marketplace downloads, update compatible items, or remove local installs. To update Skai Desktop, open Settings → Updates.</p></div><div className="marketplace-model-actions"><StatusBadge tone={installedError || installedInventoryError ? "warning" : installedLoading ? "neutral" : "success"}>{installedLoading ? "Refreshing" : installedError ? "Model inventory unknown" : `${installedModels.length + (airLlmStatus?.dependenciesAvailable ? 1 : 0) + (catalog?.skills.filter((item) => item.installed).length ?? 0) + (catalog?.voices.filter((item) => item.installed).length ?? 0) + (catalog?.tools.filter((item) => item.builtIn).length ?? 0) + installedImageAssets.length + installedConnections.length + installedPersonas.length} items`}</StatusBadge><Button variant="secondary" disabled={installedLoading} onClick={() => { onInventoryRefresh?.(); void loadInstalledModels(); }}>{installedLoading ? "Refreshing…" : installedError ? "Retry inventory" : "Refresh inventory"}</Button>{onNavigate && <Button variant="ghost" onClick={() => onNavigate("settings")}>Skai app updates · Settings</Button>}</div></div>
             <div className="marketplace-installed-filters"><label><span className="sr-only">Filter installed items by category</span><select value={installedCategory} onChange={(event) => setInstalledCategory(event.target.value)} aria-label="Filter installed items by category">{["All", "Models", "Tools", "Voice profiles", "Skills", "MCP servers", "Skai built-ins", "Personas", "Image assets"].map((category) => <option key={category} value={category}>{category === "All" ? "All installed items" : category}</option>)}</select></label><label className="marketplace-installed-search"><span className="sr-only">Search installed items</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search installed items…" aria-label="Search installed items" /></label></div>
             {(installedError || installedInventoryError) && <div className="marketplace-honesty" role="status">{[installedError, installedInventoryError].filter(Boolean).join(" ")}</div>}
             {installedLoading ? <EmptyState title="Checking installed items" description="Reading models and local marketplace inventory from this computer…" /> : (() => {
