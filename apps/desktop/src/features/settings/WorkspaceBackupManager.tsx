@@ -1,23 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
 import { clearImageHistory, loadImageHistory, pruneImageHistoryBefore, saveImageHistory, type ImageHistoryEntry } from "../catalog/imageHistory";
 import { WorkspaceRetentionControls } from "./WorkspaceRetentionControls";
+import { backupCategories, backupExportIntent, verifyBackupDownload, verifyBackupExportPreview, type BackupCategory, type BackupExportPreview } from "./backupExportGuard";
 import "./WorkspaceBackupManager.css";
 import "./WorkspaceMediaCleanupPreview.css";
+import "./WorkspaceBackupExportGuard.css";
 
-type BackupCategory = "conversations" | "settings" | "personas" | "projects";
-type ExportPreview = { categories: Array<{ id: BackupCategory; label: string; count: number; description: string }>; sourcePlatform: string; portability: string; redaction: string; privacyNote: string; maxArchiveBytes: number };
 type RestorePreview = { integrity: string; encrypted: boolean; createdAtUtc: string; sourcePlatform: string; targetPlatform: string; archiveDigest: string; stateFingerprint: string; portability: string; excluded: string[]; categories: Array<{ id: BackupCategory; label: string; incoming: number; existing: number; collisions: number; description: string }> };
 type StorageOverview = { localRoot: string; totalBytes: number; rows: Array<{ label: string; bytes: number; exists: boolean }>; privacy: Array<{ integration: string; data: string; route: string }>; retention: string; cleanup: string };
 type RestoreReport = { atUtc: string; sourceFile: string; imported: Record<string, number>; skipped: Record<string, number>; selected: BackupCategory[] };
 
-const allCategories: BackupCategory[] = ["conversations", "settings", "personas", "projects"];
+const allCategories = [...backupCategories];
+// Keep one export in flight across Settings navigation within this renderer.
+let workspaceBackupExportInFlight = false;
 const formatBytes = (bytes: number) => bytes <= 0 ? "0 B" : bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1_000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
 
 export function WorkspaceBackupManager() {
   const [selected, setSelected] = useState<BackupCategory[]>(allCategories);
-  const [exportPreview, setExportPreview] = useState<ExportPreview | null>(null);
+  const [exportPreview, setExportPreview] = useState<BackupExportPreview | null>(null);
   const [exportPassphrase, setExportPassphrase] = useState("");
+  const [allowUnencrypted, setAllowUnencrypted] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<{ kind: "error" | "notice"; message: string } | null>(null);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [restorePassphrase, setRestorePassphrase] = useState("");
   const [fileName, setFileName] = useState("");
   const [archive, setArchive] = useState("");
@@ -127,29 +133,63 @@ export function WorkspaceBackupManager() {
   useEffect(() => { void refreshStorage(); }, [refreshStorage]);
 
   const toggleCategory = (category: BackupCategory) => {
+    if (busy) return;
     setSelected(current => current.includes(category) ? current.filter(item => item !== category) : [...current, category]);
     setExportPreview(null);
+    setAllowUnencrypted(false);
+    setExportFeedback(null);
   };
 
+  const exportIntent = backupExportIntent(exportPassphrase, allowUnencrypted);
+
   const previewExport = async () => {
-    setBusy("preview-export"); setError(""); setNotice("");
-    try { setExportPreview(await request("workspace.backup.preview", { categories: selected }) as ExportPreview); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Backup preview failed."); }
+    if (!selected.length || busy) return;
+    const categories = [...selected];
+    setExportPreview(null); setAllowUnencrypted(false);
+    setBusy("preview-export"); setExportFeedback(null);
+    try {
+      const preview = verifyBackupExportPreview(await request("workspace.backup.preview", { categories }), categories);
+      if (!preview) throw new Error("Skai could not verify the selected categories. Preview the backup again.");
+      setExportPreview(preview);
+    }
+    catch (cause) { if (mounted.current) setExportFeedback({ kind: "error", message: cause instanceof Error ? cause.message : "Backup preview failed." }); }
     finally { setBusy(""); }
   };
 
   const exportBackup = async () => {
-    if (!exportPreview || exportPassphrase.length > 0 && exportPassphrase.length < 10) return;
-    setBusy("export"); setError(""); setNotice("");
+    if (busy || !exportPreview || !exportIntent) return;
+    if (workspaceBackupExportInFlight) {
+      setExportFeedback({ kind: "error", message: "A backup is already being prepared. Wait for it to finish and then retry." });
+      return;
+    }
+    const categories = exportPreview.categories.map(item => item.id);
+    const encrypted = exportIntent === "encrypted";
+    workspaceBackupExportInFlight = true;
+    setBusy("export"); setExportFeedback(null);
     try {
-      const result = await request("workspace.backup.export", { categories: selected, passphrase: exportPassphrase || null }) as { fileName: string; content: string; encrypted: boolean; redactions: number };
+      const response = await request("workspace.backup.export", { categories, passphrase: encrypted ? exportPassphrase : null });
+      // The screen was left while the export was pending. Never start a
+      // detached download from a view that the user already closed.
+      if (!mounted.current) return;
+      const result = verifyBackupDownload(response, categories, encrypted, exportPreview.maxArchiveBytes);
+      if (!result) throw new Error("Skai could not verify the backup matched your export choices. No download was started.");
       const url = URL.createObjectURL(new Blob([result.content], { type: "application/json" }));
-      const link = document.createElement("a"); link.href = url; link.download = result.fileName; link.click();
+      try {
+        const link = document.createElement("a");
+        link.href = url; link.download = result.fileName; link.click();
+      } catch (cause) {
+        URL.revokeObjectURL(url);
+        throw cause;
+      }
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-      setNotice(`Backup saved to your Downloads. ${result.encrypted ? "It is encrypted with your passphrase." : "It is unencrypted; store it somewhere private."} ${result.redactions} secret-like value(s) redacted.`);
-      setExportPassphrase("");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Workspace backup export failed."); }
-    finally { setBusy(""); }
+      setExportFeedback({ kind: "notice", message: "Backup download requested. " + (encrypted ? "The archive is marked encrypted with your passphrase." : "Anyone with the unencrypted file can read it. Store it somewhere private.") + " Secret-like values redacted: " + result.redactions + "." });
+      setExportPassphrase(""); setAllowUnencrypted(false);
+    } catch (cause) {
+      if (mounted.current) setExportFeedback({ kind: "error", message: cause instanceof Error ? cause.message : "Workspace backup export failed." });
+    } finally {
+      workspaceBackupExportInFlight = false;
+      if (mounted.current) setBusy("");
+    }
   };
 
   const chooseFile = async (file?: File) => {
@@ -202,11 +242,18 @@ export function WorkspaceBackupManager() {
     <div className="workspace-backup-heading"><div><p className="section-kicker">PORTABLE WORKSPACE</p><h3>Backup and restore</h3><p>Choose exactly what to carry to another Skai installation. Credentials and machine-specific folder paths stay on this device.</p><p className="workspace-backup-help">Chats in a workspace backup include saved message attachments. Unsent Chat drafts and their staged attachments stay on this device and are not included. Markdown Chat export includes attachment names only.</p></div><div className="workspace-backup-heading-actions"><StatusBadge tone="neutral">Local-first</StatusBadge><Button variant="secondary" type="button" disabled={busy !== ""} onClick={() => void exportWorkspaceManifest()}>{busy === "manifest" ? "Preparing manifest…" : "Export workspace manifest"}</Button></div></div>
     <div className="workspace-backup-card">
       <div className="workspace-backup-card-heading"><div><h4>Create a backup</h4><p>Preview each category before exporting. Encryption is optional and uses a passphrase you control.</p></div></div>
-      <div className="workspace-backup-categories">{allCategories.map(category => <label key={category}><input type="checkbox" checked={selected.includes(category)} onChange={() => toggleCategory(category)} /><span>{category === "conversations" ? "Chats" : category === "projects" ? "Project metadata" : category[0].toUpperCase() + category.slice(1)}</span></label>)}</div>
+      <div className="workspace-backup-categories">{allCategories.map(category => <label key={category}><input type="checkbox" disabled={busy !== ""} checked={selected.includes(category)} onChange={() => toggleCategory(category)} /><span>{category === "conversations" ? "Chats" : category === "projects" ? "Project metadata" : category[0].toUpperCase() + category.slice(1)}</span></label>)}</div>
       {exportPreview && <div className="workspace-backup-preview"><strong>Export includes</strong><p>Portable source: {exportPreview.sourcePlatform}</p>{exportPreview.categories.map(category => <div key={category.id}><span>{category.label}</span><span>{category.count.toLocaleString()} {category.id === "settings" ? "preference set" : "items"}</span><small>{category.description}</small></div>)}<p>{exportPreview.portability}</p><p>{exportPreview.redaction}</p><p>{exportPreview.privacyNote}</p></div>}
-      <label className="workspace-backup-field">Encrypt with a passphrase <input type="password" autoComplete="new-password" value={exportPassphrase} onChange={event => setExportPassphrase(event.target.value)} placeholder="Leave blank for an unencrypted backup" /></label>
-      {exportPassphrase.length > 0 && exportPassphrase.length < 10 && <small className="workspace-backup-help">Use at least 10 characters. Skai cannot recover a lost passphrase.</small>}
-      <div className="workspace-backup-actions"><Button variant="secondary" type="button" disabled={selected.length === 0 || busy !== ""} onClick={() => void previewExport()}>{busy === "preview-export" ? "Preparing preview…" : "Preview export"}</Button><Button variant="primary" type="button" disabled={!exportPreview || busy !== "" || exportPassphrase.length > 0 && exportPassphrase.length < 10} onClick={() => void exportBackup()}>{busy === "export" ? "Creating backup…" : "Export backup"}</Button></div>
+      <label className="workspace-backup-field">Encrypt with a passphrase <input type="password" autoComplete="new-password" maxLength={1024} disabled={busy !== ""} value={exportPassphrase} onChange={event => { setExportPassphrase(event.target.value); setAllowUnencrypted(false); }} placeholder="Enter a passphrase to encrypt" /></label>
+      {exportPreview && exportPassphrase === "" && <div className="workspace-backup-consent">
+        <label><input type="checkbox" checked={allowUnencrypted} disabled={busy !== ""} aria-describedby="backup-plaintext-risk" onChange={event => setAllowUnencrypted(event.target.checked)} /> Export without encryption</label>
+        <p id="backup-plaintext-risk">Anyone with this file can read the selected contents.</p>
+      </div>}
+      <p className="workspace-backup-help workspace-backup-export-help" id="backup-export-requirement">
+        {!selected.length ? "Choose at least one category." : !exportPreview ? "Preview the selected categories before exporting." : exportPassphrase && !exportIntent ? "Use 10 to 1,024 characters, not only whitespace and no control characters." : !exportIntent ? "Add a passphrase or confirm you want an unencrypted backup." : exportIntent === "encrypted" ? "Skai cannot recover a lost passphrase." : "The file will not be encrypted."}
+      </p>
+      <div className="workspace-backup-actions"><Button variant="secondary" type="button" disabled={selected.length === 0 || busy !== ""} onClick={() => void previewExport()}>{busy === "preview-export" ? "Preparing preview…" : "Preview export"}</Button><Button variant="primary" type="button" className="workspace-backup-export-button" aria-disabled={!exportPreview || busy !== "" || !exportIntent} aria-busy={busy === "export"} aria-describedby="backup-export-requirement" onClick={() => void exportBackup()}>{busy === "export" ? "Creating backup…" : "Export backup"}</Button></div>
+      {exportFeedback && <p className={`workspace-backup-message workspace-backup-${exportFeedback.kind}`} role={exportFeedback.kind === "error" ? "alert" : "status"}>{exportFeedback.message}</p>}
     </div>
     <div className="workspace-backup-card">
       <div className="workspace-backup-card-heading"><div><h4>Restore a backup</h4><p>Skai checks the archive and previews incoming records and ID conflicts before it writes anything.</p></div></div>

@@ -1,0 +1,490 @@
+{
+  "schema": 1,
+  "sourceStatus": "candidate metadata, not redistribution/activation clearance",
+  "rows": [
+    {
+      "tier": "Offline text",
+      "repo": "obra/superpowers",
+      "name": "brainstorming",
+      "why": "Clarify a brief before picking a solution.",
+      "url": "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/brainstorming/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "obra/superpowers",
+      "name": "writing-plans",
+      "why": "Draft a reviewable sequence and acceptance checks.",
+      "url": "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/writing-plans/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "anthropics/skills",
+      "name": "doc-coauthoring",
+      "why": "Create a spec or guide from supplied material; use only the local drafting workflow.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/doc-coauthoring/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "anthropics/skills",
+      "name": "internal-comms",
+      "why": "Draft announcements or updates; never send.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/internal-comms/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "anthropics/skills",
+      "name": "frontend-design",
+      "why": "Generate a layout brief from constraints and references.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/frontend-design/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "anthropics/skills",
+      "name": "theme-factory",
+      "why": "Draft design tokens; treat rendering as optional.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/theme-factory/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "define-problem-statement",
+      "why": "Turn notes into a concise problem statement.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/define-problem-statement/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "define-hypothesis",
+      "why": "Separate claims from how they would be tested.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/define-hypothesis/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "deliver-acceptance-criteria",
+      "why": "Convert a feature request into testable expectations.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/deliver-acceptance-criteria/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "deliver-edge-cases",
+      "why": "List boundary conditions grounded in supplied requirements.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/deliver-edge-cases/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "deliver-launch-checklist",
+      "why": "Create a launch plan without executing it.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/deliver-launch-checklist/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "deliver-release-notes",
+      "why": "Draft a changelog from approved facts.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/deliver-release-notes/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "develop-adr",
+      "why": "Capture decision, alternatives, and consequences.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/develop-adr/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "discover-interview-synthesis",
+      "why": "Summarize approved notes; do not assume record access.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/discover-interview-synthesis/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "foundation-meeting-agenda",
+      "why": "Turn goals into a timed agenda.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/foundation-meeting-agenda/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "foundation-meeting-recap",
+      "why": "Extract decisions and action items from pasted notes.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/foundation-meeting-recap/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "foundation-prioritized-action-plan",
+      "why": "Turn a backlog into the next few steps.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/foundation-prioritized-action-plan/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "iterate-retrospective",
+      "why": "Capture what worked and what to change.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/iterate-retrospective/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "measure-experiment-design",
+      "why": "Propose a measurement plan, no tracking setup.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/measure-experiment-design/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "product-on-purpose/pm-skills",
+      "name": "utility-mermaid-diagrams",
+      "why": "Draft a diagram; validate Mermaid locally if available.",
+      "url": "https://github.com/product-on-purpose/pm-skills/blob/3c3f17a1ca290f05b6aca5c7be0012711756be14/skills/utility-mermaid-diagrams/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "mohitagw15856/pm-claude-skills",
+      "name": "decision-memo",
+      "why": "Summarize tradeoffs from user-provided evidence.",
+      "url": "https://github.com/mohitagw15856/pm-claude-skills/blob/fde8f72d31074d351e18219c01d1b7ff59ed7878/plugins/pm-business/skills/decision-memo/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "mohitagw15856/pm-claude-skills",
+      "name": "plain-language-rewrite",
+      "why": "Rewrite for clarity without changing facts.",
+      "url": "https://github.com/mohitagw15856/pm-claude-skills/blob/fde8f72d31074d351e18219c01d1b7ff59ed7878/plugins/pm-cowork/skills/plain-language-rewrite/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "mohitagw15856/pm-claude-skills",
+      "name": "summarize-anything",
+      "why": "Summarize supplied text, not implied file or web access.",
+      "url": "https://github.com/mohitagw15856/pm-claude-skills/blob/fde8f72d31074d351e18219c01d1b7ff59ed7878/plugins/pm-comms/skills/summarize-anything/SKILL.md"
+    },
+    {
+      "tier": "Offline text",
+      "repo": "mohitagw15856/pm-claude-skills",
+      "name": "the-ruthless-editor",
+      "why": "Tighten existing prose in an editable draft.",
+      "url": "https://github.com/mohitagw15856/pm-claude-skills/blob/fde8f72d31074d351e18219c01d1b7ff59ed7878/plugins/pm-craft/skills/the-ruthless-editor/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "obra/superpowers",
+      "name": "systematic-debugging",
+      "why": "Start with an ordinary bug repro; separate observations from assumptions.",
+      "url": "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/systematic-debugging/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "obra/superpowers",
+      "name": "test-driven-development",
+      "why": "Draft and run named tests in an approved project.",
+      "url": "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/test-driven-development/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "obra/superpowers",
+      "name": "verification-before-completion",
+      "why": "Require observed evidence before marking work complete.",
+      "url": "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/verification-before-completion/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "github/awesome-copilot",
+      "name": "test-gap-audit",
+      "why": "Read-only test coverage review in a selected repo.",
+      "url": "https://github.com/github/awesome-copilot/blob/09282f29d6d8c7d54a4b503fb9aa02b606f49cf4/skills/test-gap-audit/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "github/awesome-copilot",
+      "name": "breakdown-test",
+      "why": "Draft a test matrix for supplied implementation work.",
+      "url": "https://github.com/github/awesome-copilot/blob/09282f29d6d8c7d54a4b503fb9aa02b606f49cf4/skills/breakdown-test/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "github/awesome-copilot",
+      "name": "meeting-minutes",
+      "why": "Generate minutes from user-supplied text in a local draft.",
+      "url": "https://github.com/github/awesome-copilot/blob/09282f29d6d8c7d54a4b503fb9aa02b606f49cf4/skills/meeting-minutes/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "github/awesome-copilot",
+      "name": "convert-pdf-to-md",
+      "why": "Use a permitted local converter; retain source references.",
+      "url": "https://github.com/github/awesome-copilot/blob/09282f29d6d8c7d54a4b503fb9aa02b606f49cf4/skills/convert-pdf-to-md/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "anthropics/skills",
+      "name": "webapp-testing",
+      "why": "Use a local Playwright runner only against authorized fixtures.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/webapp-testing/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "anthropics/skills",
+      "name": "docx",
+      "why": "Create/edit a local document; verify rendered output.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/docx/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "anthropics/skills",
+      "name": "xlsx",
+      "why": "Verify formulas with a supported local renderer; provide CSV fallback.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/xlsx/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "anthropics/skills",
+      "name": "pptx",
+      "why": "Draft a local slide deck; render for visual review.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/pptx/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "anthropics/skills",
+      "name": "canvas-design",
+      "why": "Produce a local poster/layout only if rendering tools are configured.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/canvas-design/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "openai/skills",
+      "name": "pdf",
+      "why": "Render, extract, or check authorized local PDFs with the relevant tools.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/pdf/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "openai/skills",
+      "name": "jupyter-notebook",
+      "why": "Scaffold a notebook; do not run untrusted cells.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/jupyter-notebook/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "openai/skills",
+      "name": "playwright-interactive",
+      "why": "Interactive QA for approved local previews; needs an adapter.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/playwright-interactive/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "openai/skills",
+      "name": "cli-creator",
+      "why": "Draft/help-test a local CLI; network is a separate grant.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/cli-creator/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "huggingface/skills",
+      "name": "transformers-js",
+      "why": "A reference for local browser/Node model workflows; dependencies and model files must be present.",
+      "url": "https://github.com/huggingface/skills/blob/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/transformers-js/SKILL.md"
+    },
+    {
+      "tier": "Local tools",
+      "repo": "anthropics/skills",
+      "name": "skill-creator",
+      "why": "Use local draft and evaluations first; host-specific features need an adapter.",
+      "url": "https://github.com/anthropics/skills/blob/c82f95bc9d46711013adb11f692bcd915f559ce0/skills/skill-creator/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "openai/skills",
+      "name": "gh-fix-ci",
+      "why": "Read authorized GitHub CI logs; propose a fix, no push.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/gh-fix-ci/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "openai/skills",
+      "name": "gh-address-comments",
+      "why": "Read requested review comments and draft responses or edits.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/gh-address-comments/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "openai/skills",
+      "name": "notion-knowledge-capture",
+      "why": "Draft notes first; syncing requires an authorized workspace.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/notion-knowledge-capture/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "openai/skills",
+      "name": "notion-research-documentation",
+      "why": "Use explicitly scoped Notion sources; keep a local Markdown fallback.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/notion-research-documentation/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "openai/skills",
+      "name": "figma-implement-design",
+      "why": "Read approved design nodes; local draft remains separate from writes.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/figma-implement-design/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "openai/skills",
+      "name": "imagegen",
+      "why": "Use only a selected configured hosted image tool; local alternative is explicit.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.system/imagegen/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "openai/skills",
+      "name": "transcribe",
+      "why": "Hosted transcription variant; offer an approved local STT option separately.",
+      "url": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/transcribe/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "huggingface/skills",
+      "name": "huggingface-papers",
+      "why": "Search public sources; local inference does not make the tool offline.",
+      "url": "https://github.com/huggingface/skills/blob/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/huggingface-papers/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "huggingface/skills",
+      "name": "huggingface-datasets",
+      "why": "Inspect public datasets first; private access, upload and jobs are separate.",
+      "url": "https://github.com/huggingface/skills/blob/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/huggingface-datasets/SKILL.md"
+    },
+    {
+      "tier": "Online opt-in",
+      "repo": "huggingface/skills",
+      "name": "hf-cli",
+      "why": "Explicit repository/read scope; no automatic token use, upload or deployment.",
+      "url": "https://github.com/huggingface/skills/blob/b6c2970abe68217cdca8236c92c1cb82cbb1b0c7/skills/hf-cli/SKILL.md"
+    },
+    {
+      "name": "obsidian-markdown",
+      "tier": "Offline text",
+      "why": "Write structured Markdown in a local draft.",
+      "url": "https://github.com/obsidianmd/obsidian-skills/blob/43d0e1faa2c671b07264cfd5e2406d6f5745eba5/plugins/obsidian/skills/obsidian-markdown/SKILL.md"
+    },
+    {
+      "name": "json-canvas",
+      "tier": "Local tools",
+      "why": "Draft and validate portable structured canvases.",
+      "url": "https://github.com/obsidianmd/obsidian-skills/blob/43d0e1faa2c671b07264cfd5e2406d6f5745eba5/plugins/obsidian/skills/json-canvas/SKILL.md"
+    },
+    {
+      "name": "obsidian-bases",
+      "tier": "Local tools",
+      "why": "Draft a local tracker; a Markdown table is a fallback.",
+      "url": "https://github.com/obsidianmd/obsidian-skills/blob/43d0e1faa2c671b07264cfd5e2406d6f5745eba5/plugins/obsidian/skills/obsidian-bases/SKILL.md"
+    },
+    {
+      "name": "defuddle",
+      "tier": "Online opt-in",
+      "why": "Fetch a user-approved public webpage; pasted text stays local.",
+      "url": "https://github.com/obsidianmd/obsidian-skills/blob/43d0e1faa2c671b07264cfd5e2406d6f5745eba5/plugins/obsidian/skills/defuddle/SKILL.md"
+    },
+    {
+      "name": "verify-this",
+      "tier": "Local tools",
+      "why": "Establish a baseline, recheck with the same inputs, and record the verdict.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/cursor-team-kit/skills/verify-this/SKILL.md"
+    },
+    {
+      "name": "benchmark-checklist",
+      "tier": "Local tools",
+      "why": "Compare the same workload before and after, with a reproducible fixture.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pstack/skills/benchmark-checklist/SKILL.md"
+    },
+    {
+      "name": "blast-radius",
+      "tier": "Offline text",
+      "why": "Draft a change impact checklist from user-provided facts.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pstack/skills/blast-radius/SKILL.md"
+    },
+    {
+      "name": "recall",
+      "tier": "Offline text",
+      "why": "Draft a checkpoint from explicitly selected current-thread summaries.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pstack/skills/recall/SKILL.md"
+    },
+    {
+      "name": "architect",
+      "tier": "Offline text",
+      "why": "Compare design alternatives with a reversible plan.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pstack/skills/architect/SKILL.md"
+    },
+    {
+      "name": "technical-writing",
+      "tier": "Offline text",
+      "why": "Draft a reader-oriented explanation with precise terms.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pstack/skills/technical-writing/SKILL.md"
+    },
+    {
+      "name": "correct",
+      "tier": "Offline text",
+      "why": "Review a claim against supplied evidence, mark uncertainty.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pstack/skills/correct/SKILL.md"
+    },
+    {
+      "name": "statechart",
+      "tier": "Offline text",
+      "why": "Draft transition states and boundaries from a scenario.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pstack/skills/statechart/SKILL.md"
+    },
+    {
+      "name": "cli-for-agents",
+      "tier": "Offline text",
+      "why": "Review a CLI plan for discoverable flags and structured output.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/cli-for-agent/skills/cli-for-agents/SKILL.md"
+    },
+    {
+      "name": "create-learning-path",
+      "tier": "Offline text",
+      "why": "Draft an achievable learning path using supplied goals.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/teaching/skills/create-learning-path/SKILL.md"
+    },
+    {
+      "name": "run-learning-retrospective",
+      "tier": "Offline text",
+      "why": "Record what was learned, then select the next practice goal.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/teaching/skills/run-learning-retrospective/SKILL.md"
+    },
+    {
+      "name": "debug-voice",
+      "tier": "Local tools",
+      "why": "Draft a voice diagnostic from synthetic or user-approved redacted logs.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/grok-voice/skills/debug-voice/SKILL.md"
+    },
+    {
+      "name": "pr-review-canvas",
+      "tier": "Online opt-in",
+      "why": "Organize an approved PR diff into a reviewable walkthrough; no posting.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/pr-review-canvas/skills/pr-review-canvas/SKILL.md"
+    },
+    {
+      "name": "advisor",
+      "tier": "Online opt-in",
+      "why": "Offer an explicit narrower second opinion; no automatic model switch.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/advisor/skills/advisor/SKILL.md"
+    },
+    {
+      "name": "orchestrate",
+      "tier": "Online opt-in",
+      "why": "Preview independent work assignments with explicit worker budget, no auto-spawn.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/orchestrate/skills/orchestrate/SKILL.md"
+    },
+    {
+      "name": "docs-canvas",
+      "tier": "Offline text",
+      "why": "Organize supplied documentation into a readable navigation outline.",
+      "url": "https://github.com/cursor/plugins/blob/65f7ce609b20660d4aee5dd5bd748df433459a0c/docs-canvas/skills/docs-canvas/SKILL.md"
+    }
+  ]
+}

@@ -49,8 +49,8 @@ export function codingPanePageTitle(page: CodingPanePage) {
   return page.panel === "activity" ? "Activity" : page.panel === "side-chat" ? "Side chat" : page.panel === "editor" ? "Editor" : page.panel === "files-changes" ? "Files & Changes" : page.panel === "terminal" ? "Terminal" : page.panel === "review" ? "Review" : page.panel === "scratchpad" ? "Scratchpad" : "Preview";
 }
 
-export function useCodingPaneWorkspace(projectId: string, legacyProjectId = projectId) {
-  const paneScopeId = projectId;
+export function useCodingPaneWorkspace(projectId: string, legacyProjectId = projectId, projectThreadId?: string | null) {
+  const paneScopeId = projectThreadId ? "thread:" + JSON.stringify([legacyProjectId, projectThreadId]) : projectId;
   const [pages, setPages] = useState<CodingPanePage[]>(DEFAULT_PAGES);
   const [activePageId, setActivePageId] = useState("coding-editor");
   const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
@@ -70,9 +70,12 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
     let restoredPages = DEFAULT_PAGES;
     let legacyEditorPageIds: string[] = [];
     let storedVersion = 0;
+    let savedSplit: string | null = null;
     try {
       storedVersion = Number(localStorage.getItem(versionKey(paneScopeId)) ?? 0);
-      const scopedValue = localStorage.getItem(pagesKey(paneScopeId));
+      savedSplit = projectThreadId ? localStorage.getItem(splitOpenKey(paneScopeId)) : null;
+      const scopedValue = localStorage.getItem(pagesKey(paneScopeId))
+        ?? (projectThreadId ? localStorage.getItem(pagesKey(projectId)) : null);
       const legacyValue = paneScopeId !== legacyProjectId ? localStorage.getItem(pagesKey(legacyProjectId)) : null;
       const stored = JSON.parse(scopedValue ?? legacyValue ?? "null");
       if (Array.isArray(stored)) {
@@ -101,18 +104,26 @@ export function useCodingPaneWorkspace(projectId: string, legacyProjectId = proj
 
     const storedActiveId = localStorage.getItem(activePageKey(paneScopeId))
       ?? (paneScopeId !== legacyProjectId ? localStorage.getItem(activePageKey(legacyProjectId)) : null);
+    // Start with existing file names and changes, not a blank editor. Opening a
+    // diff or reading a file still requires an explicit choice in the workspace.
+    const firstVisit = Boolean(projectThreadId && savedSplit === null);
+    if (firstVisit) {
+      if (restoredPages.length === 1 && restoredPages[0].panel === "editor") restoredPages = [];
+      if (!restoredPages.some((page) => page.panel === "files-changes")) {
+        restoredPages = [{ id: "coding-files-changes", panel: "files-changes" as const }, ...restoredPages].slice(0, MAX_PAGES);
+      }
+    }
     setPages(restoredPages);
+    setActivePreset(null);
     const storedPageId = normalizeCodingPanePageId(storedActiveId);
     const normalizedActiveId = storedPageId && legacyEditorPageIds.includes(storedPageId) ? "coding-editor" : storedPageId;
-    setActivePageId(normalizedActiveId && restoredPages.some((page) => page.id === normalizedActiveId)
+    setActivePageId(firstVisit ? "coding-files-changes" : normalizedActiveId && restoredPages.some((page) => page.id === normalizedActiveId)
       ? normalizedActiveId
       : restoredPages.find((page) => page.panel === "activity")?.id ?? restoredPages[0].id);
-    const storedSplitOpen = localStorage.getItem(splitOpenKey(paneScopeId))
-      ?? (paneScopeId !== legacyProjectId ? localStorage.getItem(splitOpenKey(legacyProjectId)) : null);
-    setIsSplitOpen(storedSplitOpen === null ? false : storedSplitOpen === "true");
+    setIsSplitOpen(firstVisit || savedSplit === "true");
     setLoadedProjectId(paneScopeId);
     setSplitLoadedProjectId(paneScopeId);
-  }, [legacyProjectId, paneScopeId]);
+  }, [legacyProjectId, paneScopeId, projectId, projectThreadId]);
 
   useEffect(() => {
     if (loadedProjectId !== paneScopeId) return;

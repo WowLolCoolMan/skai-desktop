@@ -38,6 +38,7 @@ export type CompanionCallState =
   | "connecting"
   | "picked-up"
   | "greeting"
+  | "starting-capture"
   | "listening"
   | "releasing"
   | "cancelled"
@@ -293,7 +294,7 @@ export function createCompanionCallSession(options: {
             const terminal = event.state as TerminalCallState;
             terminalCleanup = finishTerminal(token, terminal, terminal === "failed" ? voiceFailureMessage ?? "The local call could not continue." : terminal === "cancelled" ? "Call cancelled." : "Call ended.");
           } else {
-            setState(event.state, event.state === "connecting" ? "Local engines are warming and the greeting is being prepared." : event.state === "picked-up" ? "Connected. The Companion is starting its greeting." : event.state === "greeting" ? "The Companion is speaking." : "Listening after the greeting.");
+            setState(event.state, event.state === "connecting" ? "Local engines are warming and the greeting is being prepared." : event.state === "picked-up" ? "Connected. The Companion is starting its greeting." : event.state === "greeting" ? "The Companion is speaking." : event.state === "starting-capture" ? "Starting the local microphone and speech recognition." : "Listening after the greeting.");
           }
         }
       },

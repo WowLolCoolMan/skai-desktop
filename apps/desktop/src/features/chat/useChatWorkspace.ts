@@ -231,7 +231,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   const [queuedMessages, setQueuedMessages] = useState<DesktopQueuedMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [runActivitiesByThread, setRunActivitiesByThread] = useState<Record<string, ChatRunActivity[]>>({});
-  const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string; activityId?: string; kind: "chat" | "image"; pending?: boolean } | null>(null);
+  const stoppedChatOperations = useRef(new Set<string>());
+  const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string; activityId?: string; kind: "chat" | "image"; pending?: boolean; restoreOnCancel?: () => void } | null>(null);
   const cancelledImageOperationIds = useRef(new Set<string>());
   const [responseMode, setResponseModeState] = useState<ChatResponseMode>(() => normalizeResponseMode(localStorage.getItem("skai.chat.responseMode")));
 
@@ -374,7 +375,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     return request("image.generate.cancel", { id });
   };
 
-  const sendMessage = async (text: string, messageAttachments: ChatAttachment[], documentsOnly = false, speakReply = false, temporary = false, selectedToolIds: string[] = [], retryLastUserMessage = false, workspaceTabId = "workspace") => {
+  const sendMessage = async (text: string, messageAttachments: ChatAttachment[], documentsOnly = false, speakReply = false, temporary = false, selectedToolIds: string[] = [], retryLastUserMessage = false, workspaceTabId = "workspace", onSavedConversation?: (id: string) => void) => {
     const operationGeneration = ++chatGenerationRef.current;
     const operationConversationId = conversationId;
     const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
@@ -398,6 +399,13 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       if (isCurrentOperation()) setBusy(false);
       return false;
     }
+    // Saving can outlive a thread or workspace-mode switch. Never dispatch
+    // the captured request into the newly selected workspace.
+    if (!isCurrentOperation() || modeRef.current !== mode) {
+      if (isCurrentOperation()) setBusy(false);
+      return false;
+    }
+    if (savedId) onSavedConversation?.(savedId);
     if (localImageIntent) {
       const workflowCapability = inspectLocalTextToImageWorkflow(imageWorkflow);
       const operationId = crypto.randomUUID();
@@ -618,6 +626,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     try {
       response = await request("chat.complete", { provider, endpoint, model: responseModel, ...(typeof modelMetadata?.contextLength === "number" ? { modelContextLength: modelMetadata.contextLength } : {}), messages: next.map((message) => { const modelMessage = { ...message }; delete modelMessage.artifacts; return modelMessage; }), responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
     } catch (error) {
+      const explicitlyStopped = stoppedChatOperations.current.delete(operationId);
+      if (explicitlyStopped) return true;
       const message = formatModelConnectionError(error, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
       updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: message });
       if (isCurrentOperation()) setBusy(false);
@@ -632,8 +642,10 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     // cancellation and still return a final success; never let that stale
     // response overwrite the stopped activity or append into a newer turn.
     if (!isCurrentOperation()) {
+      const explicitlyStopped = stoppedChatOperations.current.delete(operationId);
+      if (!explicitlyStopped && !response.ok) updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment }) });
       if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
-      return false;
+      return explicitlyStopped || response.ok;
     }
     if (!response.ok) {
       const message = formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
@@ -679,6 +691,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     const activeOperation = activeChatOperationId.current;
     if (!activeOperation || activeOperation.generation !== chatGenerationRef.current) return false;
     const operationId = activeOperation.id;
+    if (activeOperation.kind === "chat") stoppedChatOperations.current.add(operationId);
+    activeOperation.restoreOnCancel?.();
     const cancelGeneration = ++chatGenerationRef.current;
     activeChatOperationId.current = null;
     setBusy(false);
@@ -799,13 +813,21 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     if (messages[messageIndex]?.role !== "assistant" || !prefix.some((message) => message.role === "user")) return;
     stopNativeSpeech();
     setMessages(prefix); setBusy(true); onError(null);
+    const operationId = crypto.randomUUID();
+    activeChatOperationId.current = {
+      id: operationId,
+      generation: operationGeneration,
+      activityScope: chatRunActivityScopeKey("workspace", operationConversationId),
+      kind: "chat",
+      restoreOnCancel: () => setMessages(originalMessages),
+    };
     const retryContextLength = modelOverride ? modelOverride.contextLength : modelMetadata?.contextLength;
     const retryMetadata = typeof retryContextLength === "number" && Number.isFinite(retryContextLength) && retryContextLength > 0
       ? { modelContextLength: retryContextLength }
       : {};
     let response: Awaited<ReturnType<typeof request>>;
     try {
-      response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix) });
+      response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix), operationId });
     } catch (error) {
       if (isCurrentOperation()) {
         setMessages(originalMessages);
@@ -813,7 +835,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
         onError(formatModelConnectionError(error, "The model request failed.", { provider: retryProvider, model: retryModel, hasImages: prefix.some((message) => message.attachments?.some((attachment) => attachment.mediaType?.startsWith("image/"))) }));
       }
       return;
+    } finally {
+      stoppedChatOperations.current.delete(operationId);
+      if (activeChatOperationId.current?.id === operationId) activeChatOperationId.current = null;
     }
+    if (!isCurrentOperation()) return;
     if (!response.ok) {
       if (isCurrentOperation()) {
         setMessages(originalMessages);
@@ -829,7 +855,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       setMessages(completed);
       setBusy(false);
     }
-    if (originalResponse?.role === "assistant") {
+    if (isCurrentOperation() && originalResponse?.role === "assistant") {
       const key = `skai.conversation.response-branches.v1:${savedConversationId ?? conversationId}`;
       const branch: ConversationResponseBranch = { id: typeof crypto?.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`, createdAtUtc: new Date().toISOString(), messageIndex, originalModel: originalResponse.model ?? model, retryModel, originalContent: originalResponse.content, alternateContent: (response.result as { content: string }).content };
       try {

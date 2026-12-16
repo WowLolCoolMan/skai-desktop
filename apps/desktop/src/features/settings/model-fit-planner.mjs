@@ -160,8 +160,8 @@ export function planModelFit({ roles = {}, hardware = null, engineCapabilities =
   const evaluatedAt = Date.parse(evaluatedAtUtc ?? "");
   const snapshotAgeMs = Number.isFinite(capturedAt) && Number.isFinite(evaluatedAt) ? evaluatedAt - capturedAt : null;
   const snapshotFresh = Number.isFinite(maxSnapshotAgeMs) && maxSnapshotAgeMs >= 0 && snapshotAgeMs !== null && snapshotAgeMs >= 0 && snapshotAgeMs <= maxSnapshotAgeMs;
-  const loadedModelsKnown = snapshot?.runtime?.loadedModelsKnown === true;
-  const loadedKeys = new Set(loadedModelsKnown
+  const loadedModelsKnown = snapshot?.runtime?.loadedModelsKnown === true && Array.isArray(snapshot.runtime.loadedModels);
+  const loadedKeys = new Set(loadedModelsKnown && snapshotFresh
     ? (snapshot.runtime.loadedModels ?? []).map((item) => `${String(item.runtime ?? "").toLowerCase()}|${String(item.model ?? "").toLowerCase()}`)
     : []);
   const roleEstimates = ROLE_KEYS.map((key) => roleEstimate(key, roles[key], engineCapabilities, loadedKeys));
@@ -208,22 +208,26 @@ export function planModelFit({ roles = {}, hardware = null, engineCapabilities =
       vramBytes: total.vramBytes === null ? null : addBytes(total.vramBytes, contextVram),
     };
   }, { ramBytes: 0, vramBytes: 0 });
-  const required = {
+  // The accumulators are only partial sums when a role lacks evidence.
+  // Zero from a skipped role is not an estimate of zero incremental demand.
+  const estimatesKnown = enabled.length > 0 && enabled.every((item) => item.state === "estimated") && !reasons.length;
+  const demandKnown = estimatesKnown && loadedModelsKnown && snapshotFresh;
+  const unknownPair = { ramBytes: null, vramBytes: null };
+  const required = demandKnown ? {
     ramBytes: extraWeights.ramBytes === null || sessionCosts.ramBytes === null ? null : addBytes(extraWeights.ramBytes, sessionCosts.ramBytes),
     vramBytes: extraWeights.vramBytes === null || sessionCosts.vramBytes === null ? null : addBytes(extraWeights.vramBytes, sessionCosts.vramBytes),
-  };
+  } : unknownPair;
   const capacity = { ram: snapshotResource(snapshot, "ram", snapshotFresh), vram: snapshotResource(snapshot, "vram", snapshotFresh) };
-  const resourceStatus = (resource, requiredBytes, estimated) => {
+  const resourceStatus = (resource, requiredBytes) => {
     if (requiredBytes === 0) return { status: "not-required", requiredBytes, availableBytes: capacity[resource].bytes, basis: capacity[resource].basis };
-    if (!estimated || !isBytes(requiredBytes) || capacity[resource].bytes === null) return { status: "unknown", requiredBytes: estimated && isBytes(requiredBytes) ? requiredBytes : null, availableBytes: capacity[resource].bytes, basis: isBytes(requiredBytes) ? capacity[resource].basis : "unknown: combined estimate exceeds safe numeric bounds" };
+    if (!isBytes(requiredBytes) || capacity[resource].bytes === null) return { status: "unknown", requiredBytes: isBytes(requiredBytes) ? requiredBytes : null, availableBytes: capacity[resource].bytes, basis: capacity[resource].basis };
     const fits = requiredBytes <= capacity[resource].bytes;
     const confidence = enabled.every((item) => item.evidence === "measured") ? "measured" : "estimated";
     return { status: fits ? confidence === "measured" ? "fits-measured" : "fits-estimate" : "pressure", confidence, requiredBytes, availableBytes: capacity[resource].bytes, basis: capacity[resource].basis };
   };
 
-  const estimatesKnown = enabled.length > 0 && enabled.every((item) => item.state === "estimated") && !reasons.length;
-  const ram = resourceStatus("ram", required.ramBytes, estimatesKnown);
-  const vram = resourceStatus("vram", required.vramBytes, estimatesKnown);
+  const ram = resourceStatus("ram", required.ramBytes);
+  const vram = resourceStatus("vram", required.vramBytes);
   let state = enabled.length > 0 ? "fits" : "unknown";
   let suggestion = enabled.length > 0 ? "start" : "hold-for-measurement";
   if (!enabled.length) reasons.push("Select at least one enabled role to evaluate a configuration.");
@@ -264,8 +268,8 @@ export function planModelFit({ roles = {}, hardware = null, engineCapabilities =
     models: uniqueModels.map(({ identity, runtime, modelId, placement, weightPair, weightEvidence, alreadyResident, conflict }) => ({ identity, runtime, modelId, placement, weightsCountedOnce: !conflict, alreadyResident, weightEvidence, incrementalWeights: conflict ? null : alreadyResident ? { ramBytes: 0, vramBytes: 0 } : weightPair, state: conflict ? "unknown" : weightEvidence })),
     roles: roleEstimates.map((item) => ({ role: item.role, enabled: item.enabled, runtime: item.runtime ?? null, modelId: item.modelId ?? null, placement: item.placement, evidence: item.evidence ?? "unknown", sessionsToAdmit: item.sessions, weightsAlreadyResident: item.weightsAlreadyResident, perSession: item.perSession, state: item.state, reasons: item.reasons })),
     incremental: {
-      sharedWeights: extraWeights,
-      contextsAndPeakBuffers: sessionCosts,
+      sharedWeights: demandKnown ? extraWeights : unknownPair,
+      contextsAndPeakBuffers: demandKnown ? sessionCosts : unknownPair,
       total: required,
       basis: "Estimates for new weights, configured per-session KV/context, and per-session peak buffers. Existing jobs and resident weights are informational and assumed reflected in current free-memory readings; no allocation or reservation is made.",
     },

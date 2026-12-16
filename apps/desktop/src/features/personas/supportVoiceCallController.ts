@@ -3,6 +3,7 @@ export type SupportVoiceCallState =
   | "connecting"
   | "picked-up"
   | "greeting"
+  | "starting-capture"
   | "listening"
   | "cancelled"
   | "failed"
@@ -36,6 +37,7 @@ export type SupportVoiceCallController = {
   markReady(kind: CallReadyKind, token?: number): void;
   greetingStarted(token?: number): void;
   greetingEnded(token?: number): void;
+  captureReady(token: number): void;
   cancel(): void;
   end(): void;
   fail(message: string): void;
@@ -54,11 +56,13 @@ const browserClock: SupportVoiceCallClock = {
 export function createSupportVoiceCallController(options: {
   clock?: SupportVoiceCallClock;
   timeoutMs?: number;
+  captureTimeoutMs?: number;
   callSoundsEnabled?: boolean;
   onEvent?: (event: SupportVoiceCallEvent) => void;
 } = {}): SupportVoiceCallController {
   const clock = options.clock ?? browserClock;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const captureTimeoutMs = options.captureTimeoutMs ?? DEFAULT_TIMEOUT_MS;
   let state: SupportVoiceCallState = "idle";
   let token = 0;
   let callSoundsEnabled = options.callSoundsEnabled ?? true;
@@ -150,9 +154,21 @@ export function createSupportVoiceCallController(options: {
     },
     greetingEnded(eventToken) {
       if (!isCurrent(eventToken) || state !== "greeting") return;
+      const captureToken = token;
+      state = "starting-capture";
+      timeoutHandle = clock.setTimeout(() => {
+        if (captureToken !== token || state !== "starting-capture") return;
+        fail("failed", "error", "Local microphone and speech recognition did not start in time.");
+      }, captureTimeoutMs);
+      emitState();
+      if (token === captureToken && controller.state === "starting-capture") emit({ type: "mic.start", token: captureToken });
+    },
+    captureReady(eventToken) {
+      if (eventToken !== token || state !== "starting-capture") return;
+      clearTimer(timeoutHandle);
+      timeoutHandle = null;
       state = "listening";
       emitState();
-      emit({ type: "mic.start", token });
     },
     cancel() { fail("cancelled", "cancel"); },
     end() { fail("ended", "end"); },

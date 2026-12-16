@@ -25,18 +25,21 @@ export function useThemeEngine(request: Request, themeMode: ThemeMode) {
     let generation = 0;
     let confirmed = { background: "", foreground: "" };
     const toolbar = () => root.querySelector<HTMLElement>(".app-toolbar");
+    const chromeControls = () => root.querySelectorAll<HTMLElement>(
+      ".app-toolbar :is(.app-menu-trigger, .toolbar-sidebar-toggle, .toolbar-history button, .toolbar-route-context-copy strong, .toolbar-route-context-copy small, .toolbar-route-context > .nav-icon)",
+    );
     const applyInlinePair = (pair: { background: string; foreground: string }) => {
       toolbar()?.style.setProperty("background", pair.background, "important");
-      root.querySelectorAll<HTMLElement>(".app-toolbar .app-menu-trigger").forEach((trigger) => {
-        trigger.style.setProperty("color", pair.foreground, "important");
-        trigger.style.setProperty("transition", "none", "important");
+      chromeControls().forEach((control) => {
+        control.style.setProperty("color", pair.foreground, "important");
+        control.style.setProperty("transition", "none", "important");
       });
     };
     const clearInlinePair = () => {
       toolbar()?.style.removeProperty("background");
-      root.querySelectorAll<HTMLElement>(".app-toolbar .app-menu-trigger").forEach((trigger) => {
-        trigger.style.removeProperty("color");
-        trigger.style.removeProperty("transition");
+      chromeControls().forEach((control) => {
+        control.style.removeProperty("color");
+        control.style.removeProperty("transition");
       });
     };
     const sync = () => {

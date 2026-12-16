@@ -1,0 +1,138 @@
+
+.support-workbench {
+  min-width: 0;
+  overflow: auto;
+  background: var(--skai-color-canvas);
+}
+.support-workbench-inner { width: min(100% - 36px, 740px); margin: 34px auto 30px; }
+.support-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--skai-color-border);
+}
+.support-top > div { min-width: 0; flex: 1 1 auto; }
+.support-top h1 { margin: 0 0 3px; color: var(--skai-color-text); font-size: 22px; }
+.support-top h1:focus:not(:focus-visible) { outline: none; }
+.support-top p, .support-start p, .support-boundaries span, .support-session-note, .support-inline-note {
+  margin: 0;
+  color: var(--skai-color-text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.support-emblem {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: 11px;
+  color: var(--skai-color-accent-text);
+  background: var(--skai-color-surface);
+}
+.support-emblem .nav-icon { width: 19px; height: 19px; }
+.support-home { display: grid; min-width: 0; gap: 16px; padding-top: 16px; }
+.support-start {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(14px, 2vw, 25px);
+  border: 1px solid var(--skai-color-border);
+  border-radius: 14px;
+  background: var(--skai-color-surface);
+}
+.support-start h2, .support-session-list h2 { margin: 0 0 5px; font-size: 18px; color: var(--skai-color-text); }
+.support-start p { max-width: 52ch; }
+.support-start .support-model-status { margin-top: 8px; }
+.support-model-status strong { color: var(--skai-color-text); }
+.support-start-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.support-boundaries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(176px, 100%), 1fr));
+  gap: 10px;
+}
+.support-boundaries > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 11px;
+  min-width: 0;
+  border: 1px solid var(--skai-color-border);
+  border-radius: 9px;
+}
+.support-boundaries strong { font-size: 13px; }
+.support-preferences {
+  background: var(--skai-color-surface);
+  min-width: 0;
+  border: 1px solid var(--skai-color-border);
+  border-radius: 10px;
+}
+.support-preferences summary { padding: 10px 12px; font-size: 13px; cursor: pointer; }
+.support-preferences summary:focus-visible { outline: 2px solid var(--skai-color-accent); outline-offset: 2px; }
+.support-preferences-body { display: grid; justify-items: start; gap: 9px; padding: 10px 12px; border-top: 1px solid var(--skai-color-border); }
+.support-preferences label { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.support-preferences input { accent-color: var(--skai-color-accent); }
+.support-session-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.support-session-list h2 { flex-basis: 100%; font-size: 14px; }
+.support-session-note, .persona-support-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  padding: 6px 0;
+  color: var(--skai-color-text-muted);
+}
+.support-session-note > .ui-button { min-height: 30px; }
+.support-workbench .persona-workshop-content { width: auto; min-width: 0; margin: 0; padding: 0; }
+.support-workbench .persona-chat-content > .page-header { margin: 0; padding: 4px 0 12px; }
+.support-workbench .persona-chat-transcript { min-width: 0; overflow-wrap: anywhere; }
+.support-workbench .persona-chat-content .page-header h1 { font-size: 20px; }
+.support-workbench .persona-chat-content .page-header .eyebrow { display: none; }
+.support-workbench .persona-chat-composer { max-width: 100%; min-width: 0; }
+.support-inline-note { border-left: 2px solid var(--skai-color-accent); padding: 3px 9px; }
+.persona-support-link { border-bottom: 1px solid var(--skai-color-border); margin-bottom: 14px; }
+@media (max-width: 680px) {
+  .support-workbench-inner { width: min(100% - 24px, 740px); margin-top: 17px; }
+  .support-top { gap: 8px; }
+}
+
+.support-session-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 7px; }
+.support-session-heading > div:last-child { display: flex; flex-wrap: wrap; gap: 5px; }
+.support-session-heading h2 { margin: 0 0 3px; font-size: 17px; }
+.support-session-heading p { margin: 0; font-size: 12px; color: var(--skai-color-text-muted); }
+.support-workbench .persona-chat-content { gap: 10px; }
+.persona-workshop-page { container: persona-workspace / inline-size; }
+.persona-workshop-main { container: persona-content / inline-size; }
+.persona-workshop-main .persona-workshop-content > .page-header { margin: 0; min-width: 0; }
+.persona-workshop-main .persona-library-detail-layout {
+  grid-template-columns: minmax(140px, .66fr) minmax(0, 1.34fr);
+  gap: 12px;
+  min-height: 0;
+}
+.persona-workshop-main .persona-library-profile-actions { justify-self: start; flex-wrap: wrap; }
+.persona-workshop-main .persona-library-detail { min-width: 0; overflow-wrap: anywhere; }
+.persona-workshop-main .persona-library-picker { min-width: 0; border-radius: 10px; }
+.persona-workshop-main .persona-library-picker > button { gap: 7px; padding: 7px; border-radius: 8px; }
+.persona-workshop-main .persona-library-picker > button:focus-visible { outline: 2px solid var(--skai-color-accent); outline-offset: -2px; }
+@container persona-workspace (max-width: 720px) {
+  .app-content-persona .persona-workshop-page > .persona-workshop-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .persona-workshop-page .persona-workshop-nav {
+    flex-direction: row;
+    padding: 5px 8px;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--skai-color-border);
+  }
+  .persona-workshop-page .persona-workshop-nav > button { width: auto; max-width: 100%; min-height: 32px; padding: 4px 7px; }
+  .persona-workshop-page .persona-workshop-nav > p { margin: 0; align-self: center; }
+}
+@container persona-content (max-width: 560px) {
+  .persona-workshop-main .persona-library-detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .persona-workshop-main .persona-library-picker { grid-template-columns: repeat(auto-fit, minmax(min(153px, 100%), 1fr)); }
+  .persona-workshop-main .persona-library-detail-heading { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; }
+  .persona-workshop-main .persona-library-detail-heading .persona-avatar { width: 44px; height: 44px; }
+}

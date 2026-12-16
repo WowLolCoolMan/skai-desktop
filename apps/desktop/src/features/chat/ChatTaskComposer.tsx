@@ -9,7 +9,7 @@ const PREFILL_KEY = "skai.chat.taskPrefill";
 type TaskPrefill = { title: string; instruction: string; environment: TaskEnvironment };
 type TaskTemplate = { id: string; label: string; title: string; instruction: string; acceptance: string; environment: TaskEnvironment };
 
-const TASK_TEMPLATES: TaskTemplate[] = [
+export const TASK_TEMPLATES: TaskTemplate[] = [
   { id: "bug-fix", label: "Bug fix", title: "Fix a reported bug", instruction: "Reproduce the reported issue, identify the smallest safe fix, implement it, and verify the affected workflow without changing unrelated behavior.", acceptance: "The issue is reproducible before the change, the focused fix is implemented, and a regression check passes.", environment: "local" },
   { id: "feature", label: "Feature", title: "Implement a focused feature", instruction: "Design and implement the requested feature in small, reviewable steps. Preserve existing behavior outside the feature and document important decisions.", acceptance: "The feature works through its primary UI path, handles its failure state, and has focused verification evidence.", environment: "worktree" },
   { id: "refactor", label: "Refactor", title: "Refactor without behavior change", instruction: "Map the current behavior, make the smallest structural improvement, and keep public behavior stable while removing duplication or unnecessary complexity.", acceptance: "The refactor preserves existing behavior and the relevant typecheck, build, or test checks pass.", environment: "worktree" },
@@ -18,7 +18,7 @@ const TASK_TEMPLATES: TaskTemplate[] = [
   { id: "security", label: "Security review", title: "Review a security boundary", instruction: "Inspect the requested code path for trust boundaries, unsafe inputs, secrets, permissions, and failure handling. Report concrete findings before proposing changes.", acceptance: "Findings include severity, evidence, affected files, and a safe remediation or an explicit no-findings note.", environment: "local" },
 ];
 
-const SCOPE_OPTIONS = [
+export const SCOPE_OPTIONS = [
   ["workspace", "Workspace files", "Read or edit files in the selected project"],
   ["git", "Git changes", "Inspect or create a reviewable branch/diff"],
   ["runtime", "Local runtime", "Use the configured local model or service"],
@@ -26,7 +26,7 @@ const SCOPE_OPTIONS = [
   ["external", "External access", "Only when a specific approved integration is needed"],
 ] as const;
 
-function consumeTaskPrefill(): TaskPrefill | null {
+export function consumeTaskPrefill(): TaskPrefill | null {
   try {
     const raw = localStorage.getItem(PREFILL_KEY);
     if (!raw) return null;

@@ -85,6 +85,8 @@ const cpuRole = { chat: role(model("FixtureCPU", "cpu-qwen", "cpu", 8 * GiB, 0, 
 const cpuPlan = evaluate({ roles: cpuRole, hardware: hardware(32 * GiB, null), engineCapabilities: engines });
 assert.equal(cpuPlan.state, "fits");
 assert.equal(cpuPlan.resources.vram.status, "not-required");
+assert.equal(cpuPlan.resources.vram.requiredBytes, 0, "known CPU-only zero VRAM is not unknown");
+assert.equal(cpuPlan.incremental.total.vramBytes, 0);
 const cpuCapabilityUnknown = evaluate({ roles: cpuRole, hardware: hardware(), engineCapabilities: {} });
 assert.equal(cpuCapabilityUnknown.state, "unknown");
 const cpuUnsupported = evaluate({ roles: cpuRole, hardware: hardware(), engineCapabilities: { FixtureCPU: { cpuOnly: false } } });
@@ -120,6 +122,31 @@ assert.equal(unknownPlan.state, "unknown");
 assert.equal(unknownPlan.suggestion, "hold-for-measurement");
 assert.equal(unknownPlan.resources.ram.status, "unknown");
 assert.equal(unknownPlan.resources.vram.status, "unknown");
+const noDemand = { ramBytes: null, vramBytes: null };
+const ordinaryUnknown = evaluate({
+  roles: Object.fromEntries(["chat", "coding", "subagents", "image", "companionTts"].map(key => [key, role({ runtime: "FixtureGPU", id: key })])),
+  hardware: { ...hardware(12 * GiB), gpu: null },
+  engineCapabilities: {},
+});
+assert.equal(ordinaryUnknown.state, "unknown");
+assert.deepEqual(ordinaryUnknown.incremental.total, noDemand, "unknown role estimates cannot sum to a known zero");
+assert.deepEqual(ordinaryUnknown.incremental.sharedWeights, noDemand);
+assert.deepEqual(ordinaryUnknown.incremental.contextsAndPeakBuffers, noDemand);
+assert.equal(ordinaryUnknown.resources.ram.availableBytes, 12 * GiB);
+assert.equal(ordinaryUnknown.resources.ram.requiredBytes, null);
+assert.equal(ordinaryUnknown.resources.ram.status, "unknown");
+assert.equal(ordinaryUnknown.resources.vram.availableBytes, null);
+assert.equal(ordinaryUnknown.resources.vram.requiredBytes, null);
+assert.equal(ordinaryUnknown.resources.vram.status, "unknown");
+const partialParallel = evaluate({ roles: {
+  coding: role(shared),
+  companionTts: role({ runtime: "FixtureCPU", id: "voice-awaiting-data" }),
+}, hardware: hardware(), engineCapabilities: engines });
+assert.equal(partialParallel.state, "unknown", "one complete Coding estimate does not prove parallel voice");
+assert.deepEqual(partialParallel.incremental.total, noDemand, "partial estimates cannot become total or zero demand");
+const malformedLoaded = evaluate({ roles: cpuRole, hardware: { ...hardware(), runtime: { loadedModelsKnown: true, loadedModels: null } }, engineCapabilities: engines });
+assert.equal(malformedLoaded.state, "unknown", "a claimed loaded inventory without entries is not trusted evidence");
+assert.deepEqual(malformedLoaded.incremental.total, noDemand);
 assert.notEqual(unknownPlan.state, "fits");
 assert.equal(evaluate({ roles: {}, hardware: hardware(), engineCapabilities: engines }).state, "unknown");
 const stalePlan = planModelFit({ roles: { chat: role(model("FixtureGPU", "stale", "gpu", GiB, GiB)) }, hardware: hardware(), engineCapabilities: engines, evaluatedAtUtc: "2026-12-11T20:01:00Z" });

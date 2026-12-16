@@ -301,3 +301,72 @@ await stalledBufferTimeoutAndLateReadiness();
 await cancelledPickupCannotStartGreetingOnRetry();
 absentLocalDependencyFailsVisibly();
 console.log("support voice session passed: playable buffer gate, single pickup and greeting, timeout and decode failure, cancellation, stale callback isolation, and microphone gating");
+
+async function captureAcknowledgementBoundary() {
+  const clock = new FakeClock();
+  const synthetic = syntheticAdapter();
+  const pending: Array<{ gate: Deferred<void>; signal: AbortSignal }> = [];
+  let failImmediately = false;
+  synthetic.adapter.startMicrophone = (_token, signal) => {
+    if (failImmediately) throw new Error("fixture could not start local capture");
+    const gate = new Deferred<void>();
+    pending.push({ gate, signal });
+    return gate.promise;
+  };
+  const errors: string[] = [];
+  const session = createSupportVoiceCallSession({
+    adapter: synthetic.adapter, clock, captureTimeoutMs: 25,
+    onEvent: event => { if (event.type === "error") errors.push(event.message); },
+  });
+  const throughGreeting = async (attempt: number, begin: () => number) => {
+    const token = begin();
+    assert.equal(pending.length, attempt, "no passive capture during prepare");
+    synthetic.prepares.at(-1)!.resolve(ready);
+    await flush();
+    clock.tick(0);
+    await flush();
+    assert.equal(session.controller.state, "greeting");
+    assert.equal(pending.length, attempt, "no capture before greeting ends");
+    synthetic.greetings.at(-1)!.completed.resolve();
+    await flush();
+    return token;
+  };
+  assert.equal(pending.length, 0, "constructing the session does not start capture");
+  const first = await throughGreeting(0, session.start);
+  assert.equal(session.controller.canCapture, false, "must not advertise listening before capture acknowledges");
+  assert.equal(session.controller.state, "starting-capture");
+  assert.equal(session.start(), first, "double click does not start another session while capture starts");
+  session.end();
+  assert.equal(pending[0].signal.aborted, true);
+  pending[0].gate.resolve();
+  await flush();
+  assert.equal(session.controller.state, "ended", "late success after end remains ended");
+
+  await throughGreeting(1, session.retry);
+  clock.tick(25);
+  assert.equal(session.controller.state, "failed", "capture startup has its own deadline");
+  assert.match(errors.at(-1)!, /did not start in time/);
+  assert.equal(pending[1].signal.aborted, true);
+
+  await throughGreeting(2, session.retry);
+  pending[1].gate.resolve();
+  await flush();
+  assert.equal(session.controller.state, "starting-capture", "previous attempt cannot mark the new call ready");
+  pending[2].gate.resolve();
+  await flush();
+  assert.equal(session.controller.state, "listening");
+  assert.equal(session.controller.canCapture, true);
+  clock.tick(25);
+  assert.equal(session.controller.state, "listening", "capture deadline is cleared on acknowledgement");
+  session.end();
+
+  failImmediately = true;
+  await throughGreeting(3, session.retry);
+  assert.equal(session.controller.state, "failed");
+  assert.match(errors.at(-1)!, /could not start local capture/);
+  assert.equal(session.controller.canCapture, false);
+  session.dispose();
+  console.log("capture ack regression passed: passive guard, active start dedupe, late end/retry, capture deadline, successful ack, immediate failure");
+}
+
+await captureAcknowledgementBoundary();

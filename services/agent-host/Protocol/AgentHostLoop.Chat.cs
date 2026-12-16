@@ -21,7 +21,8 @@ public static partial class AgentHostLoop
         var model = RequiredString(request, "model");
         var timeoutSeconds = OptionalInt(request, "timeoutSeconds") ?? 60;
         if (timeoutSeconds is < 5 or > 120) throw new InvalidOperationException("timeoutSeconds must be between 5 and 120.");
-        var settings = CreateSettingsStore().Load();
+        var store = CreateSettingsStore();
+        var settings = store.Load();
         settings.Endpoint = endpoint;
         settings.Model = model;
         var provider = settings.ModelProvider;
@@ -62,10 +63,8 @@ public static partial class AgentHostLoop
         var elapsedMilliseconds = (long)Math.Round((completed - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
         var firstTokenMilliseconds = (long)Math.Round((firstToken.Value - started) * 1000d / System.Diagnostics.Stopwatch.Frequency);
         var key = LocalModelPerformance.Key(endpoint, model);
-        settings.LocalModelPerformance.TryGetValue(key, out var previous);
-        settings.LocalModelPerformance[key] = LocalModelPerformance.AddSample(previous, responseCharacters, elapsedMilliseconds, firstTokenMilliseconds, DateTimeOffset.UtcNow);
-        CreateSettingsStore().Save(settings);
-        var saved = settings.LocalModelPerformance[key];
+        var saved = store.BenchmarkHistory().Record(key, responseCharacters, elapsedMilliseconds, firstTokenMilliseconds,
+            DateTimeOffset.UtcNow, settings.LocalModelPerformance);
         return new(ProtocolVersion, request.Id, true, new
         {
             key,

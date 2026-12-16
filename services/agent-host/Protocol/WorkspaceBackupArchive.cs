@@ -123,6 +123,9 @@ internal static class WorkspaceBackupArchive
         try { payload = JsonSerializer.Deserialize<WorkspaceBackupPayload>(plaintext, options) ?? throw new InvalidDataException("The backup payload is empty."); }
         catch (JsonException error) { throw new InvalidDataException("The backup payload could not be read; no data was restored.", error); }
         ValidatePayload(payload);
+        // Authenticate the original bytes first so legacy v1 preview/apply
+        // identity stays stable. Never carry donor machine measurements forward.
+        ExcludeBenchmarkHistory(payload.Settings);
         return new(payload, envelope, actualDigest);
     }
 
@@ -137,6 +140,7 @@ internal static class WorkspaceBackupArchive
         settings.LocalRamBudgetBytes = 0;
         settings.LocalGpuBudgetBytes = 0;
         settings.PinnedModelConnections = [];
+        ExcludeBenchmarkHistory(settings);
         settings.ProjectPath = null;
         settings.ProjectInstructions = null;
         settings.LastProjectFileProjectId = null;
@@ -161,6 +165,9 @@ internal static class WorkspaceBackupArchive
         restored.LocalRamBudgetBytes = current.LocalRamBudgetBytes;
         restored.LocalGpuBudgetBytes = current.LocalGpuBudgetBytes;
         restored.PinnedModelConnections = current.PinnedModelConnections;
+        restored.LocalModelPerformance = current.LocalModelPerformance is { } history
+            ? new(history, StringComparer.Ordinal)
+            : new(StringComparer.Ordinal);
         restored.GitHubAppClientId = current.GitHubAppClientId;
         restored.ProjectPath = current.ProjectPath;
         restored.ProjectInstructions = current.ProjectInstructions;
@@ -181,7 +188,16 @@ internal static class WorkspaceBackupArchive
         var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(payload, options));
         count = 0;
         var redacted = RedactNode(node, ref count);
-        return redacted?.Deserialize<WorkspaceBackupPayload>(options) ?? new WorkspaceBackupPayload();
+        var portable = redacted?.Deserialize<WorkspaceBackupPayload>(options) ?? new WorkspaceBackupPayload();
+        ExcludeBenchmarkHistory(portable.Settings);
+        return portable;
+    }
+
+    private static void ExcludeBenchmarkHistory(AppSettings? settings)
+    {
+        // Legacy benchmark identities embed local endpoint + model in JSON
+        // property names, not just values. Omit the collection as a whole.
+        if (settings is not null) settings.LocalModelPerformance = new(StringComparer.Ordinal);
     }
 
     private static System.Text.Json.Nodes.JsonNode? RedactNode(System.Text.Json.Nodes.JsonNode? node, ref int count)

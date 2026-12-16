@@ -8,6 +8,7 @@ export type DesktopWorkspace = {
   routeActions: AppRouteActions;
   route: Route;
   settingsReturnRoute: Route;
+  settingsPersona: import("./navigation").PersonaWorkshopLocation | null;
   workspaceTabs: WorkspaceSessionTab[];
   canRestoreWorkspaceTab: boolean;
   activeWorkspaceTabId: string;
@@ -27,7 +28,7 @@ export type DesktopWorkspace = {
   retryConnection: () => void;
   conversations: DesktopConversation[];
   agentMode: "ChatBot" | "Coding Agent";
-  setAgentMode: (mode: "ChatBot" | "Coding Agent") => void;
+  openHomeMode: (mode: "ChatBot" | "Coding Agent") => void;
   conversationQuery: string;
   setConversationQuery: (query: string) => void;
   sidebarWidth: number;

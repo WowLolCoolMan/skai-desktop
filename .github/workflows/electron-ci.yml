@@ -59,6 +59,11 @@ jobs:
           npm run audit:bridge-methods
           npm run audit:local-only
 
+      - name: Chat and Coding source regressions
+        run: |
+          node scripts/test-navigation-matrix.cjs
+          node scripts/test-chat-coding-visual-contract.cjs
+
       - name: Model fit contracts
         run: npm run test:model-fit
 

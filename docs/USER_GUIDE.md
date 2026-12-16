@@ -31,6 +31,8 @@ See [Conversation Import](guides/CONVERSATION_IMPORT.md) for archive preview,
 merge, collision, and duplicate behavior. The supported file types and
 limitations are in the [Capability Matrix](planning/CAPABILITY_MATRIX.md).
 
+In Chat, type `/plan` or open Add and choose “Choose a project to plan”. Choose a project first to open its planner. In a project thread, Plan opens the review form without submitting a task.
+
 ## Work in a project
 
 1. Open **Projects** and connect a project folder you want Skai to use.

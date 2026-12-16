@@ -47,6 +47,7 @@ export function reduceChatRunActivities(current: ChatRunActivity[], action: Chat
   if (index < 0) return current;
   const existing = current[index];
   let updated: ChatRunActivity;
+  if (existing.status === "completed" || existing.status === "stopped" || existing.status === "failed") return current;
   if (action.type === "finish") {
     updated = { ...existing, status: action.status, ...(action.error ? { error: action.error.slice(0, 800) } : {}) };
   } else {

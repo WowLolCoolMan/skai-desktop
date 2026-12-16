@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { DesktopConversation, DesktopPersona, DesktopProject, DesktopScheduledTask, DesktopTask } from "../../../shared/contracts";
 import type { MemoryEntry, Model, Route } from "../../app/types";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
@@ -20,6 +20,7 @@ export type WorkspaceSearchResult = {
 
 type SearchFilters = { type: string; project: string; date: string; model: string; status: string };
 type ActivityFilter = "all" | "tools" | "files" | "git" | "decisions";
+type SearchSnapshot = { query: string; results: WorkspaceSearchResult[]; error?: string };
 const QUERY_KEY = "skai.workspace-search.query.v1";
 const FILTERS_KEY = "skai.workspace-search.filters.v1";
 const SAVED_KEY = "skai.workspace-search.saved.v1";
@@ -65,12 +66,21 @@ type Props = {
 };
 
 export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledTasks, models, airLlmReady = null, personas, memories, references, images, onSearchWorkspace, onNavigate, onOpenConversation, onOpenProject, onOpenFile, onTransitionTask, onExecuteTask }: Props) {
-  const [query, setQuery] = useState(() => localStorage.getItem(QUERY_KEY) ?? "");
+  const [query, setQueryValue] = useState(() => localStorage.getItem(QUERY_KEY) ?? "");
   const [filters, setFilters] = useState<SearchFilters>(readFilters);
   const [savedSearches, setSavedSearches] = useState(readSavedSearches);
-  const [remoteResults, setRemoteResults] = useState<WorkspaceSearchResult[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<SearchSnapshot | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const normalizedQuery = query.trim();
+  const activeSnapshot = snapshot?.query === normalizedQuery ? snapshot : null;
+  const searching = normalizedQuery.length >= 2 && activeSnapshot === null;
+  const searchError = activeSnapshot?.error;
+  const setQuery = (value: string) => {
+    if (value.trim() !== normalizedQuery) setSnapshot(null);
+    setQueryValue(value);
+  };
   const [view, setView] = useState<"search" | "activity">("search");
   const [groupBy, setGroupBy] = useState<"status" | "project" | "agent">("status");
   const [lastActivityVisit, setLastActivityVisit] = useState(() => Number(localStorage.getItem("skai.workspace-activity.last-visit.v1") ?? 0));
@@ -81,17 +91,18 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
   useEffect(() => { localStorage.setItem(QUERY_KEY, query); }, [query]);
   useEffect(() => { localStorage.setItem(FILTERS_KEY, JSON.stringify(filters)); }, [filters]);
   useEffect(() => {
-    const normalized = query.trim();
+    if (normalizedQuery.length < 2) return;
     let current = true;
-    if (normalized.length < 2) { setRemoteResults([]); setSearchError(null); return; }
-    setSearching(true);
     const timer = window.setTimeout(() => {
-      void onSearchWorkspace(normalized).then((results) => { if (current) { setRemoteResults(results); setSearchError(null); } })
-        .catch((error: unknown) => { if (current) setSearchError(error instanceof Error ? error.message : "Workspace search is unavailable."); })
-        .finally(() => { if (current) setSearching(false); });
+      // Only the current query may populate results or announce a failure.
+      void Promise.resolve().then(() => onSearchWorkspace(normalizedQuery))
+        .then((results) => { if (current) setSnapshot({ query: normalizedQuery, results }); })
+        .catch((error: unknown) => {
+          if (current) setSnapshot({ query: normalizedQuery, results: [], error: error instanceof Error ? error.message : "Workspace search is unavailable." });
+        });
     }, 180);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [onSearchWorkspace, query]);
+  }, [attempt, normalizedQuery, onSearchWorkspace]);
   useEffect(() => {
     if (view !== "activity") return;
     const now = Date.now();
@@ -118,7 +129,11 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
   }, [conversations, images, memories, personas, projects, query, references, scheduledTasks, tasks, visibleModels]);
 
   const filteredResults = useMemo(() => {
-    const merged = [...remoteResults, ...localResults].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index).filter((item) => matchesText(item, query));
+    const unique = new Map<string, WorkspaceSearchResult>();
+    for (const result of [...(activeSnapshot?.results ?? []), ...localResults]) {
+      if (!unique.has(result.id)) unique.set(result.id, result);
+    }
+    const merged = [...unique.values()].filter((item) => matchesText(item, normalizedQuery));
     const since = filters.date === "7" ? Date.now() - 7 * 86400000 : filters.date === "30" ? Date.now() - 30 * 86400000 : null;
     return merged.filter((item) => filters.type === "all" || item.type === filters.type)
       .filter((item) => filters.project === "all" || item.projectId === filters.project)
@@ -126,7 +141,30 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
       .filter((item) => filters.status === "all" || item.status === filters.status)
       .filter((item) => !since || (item.updatedAt && Date.parse(item.updatedAt) >= since))
       .sort((a, b) => Date.parse(b.updatedAt ?? "") - Date.parse(a.updatedAt ?? ""));
-  }, [filters, localResults, query, remoteResults]);
+  }, [activeSnapshot, filters, localResults, normalizedQuery]);
+
+  // Native buttons remain in normal Tab order. Arrow keys are optional shortcuts.
+  const moveResultFocus = (event: KeyboardEvent<HTMLElement>, fromInput = false) => {
+    if (event.key === "Escape" && !fromInput) {
+      event.preventDefault();
+      event.stopPropagation();
+      inputRef.current?.focus();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const buttons = [...(resultsRef.current?.querySelectorAll<HTMLButtonElement>(".workspace-search-result") ?? [])];
+    if (!buttons.length) return;
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const current = buttons.findIndex((button) => button === document.activeElement);
+    const next = fromInput ? (step === 1 ? 0 : buttons.length - 1) : Math.max(0, Math.min(buttons.length - 1, current + step));
+    event.preventDefault();
+    buttons[next]?.focus();
+  };
+  const retrySearch = () => {
+    inputRef.current?.focus();
+    setSnapshot(null);
+    setAttempt((value) => value + 1);
+  };
 
   const taskLanes = useMemo(() => {
     const matchesActivity = (task: DesktopTask) => {
@@ -187,9 +225,9 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
   };
 
   return <div className="feature-page workspace-search-page">
-    <PageHeader eyebrow="WORKSPACE" title={view === "search" ? "Search everything" : "Activity"} description={view === "search" ? "Find chats, projects, files, tasks, skills, memories, and saved media in one place." : "See what is running, waiting on you, queued, or recently complete."} actions={<div className="workspace-search-view-toggle" role="group" aria-label="Workspace search view"><Button variant={view === "search" ? "primary" : "secondary"} onClick={() => setView("search")}>Search</Button><Button variant={view === "activity" ? "primary" : "secondary"} onClick={() => setView("activity")}>Activity{newCompletions > 0 ? ` · ${newCompletions} new` : ""}</Button></div>} />
+    <PageHeader eyebrow="WORKSPACE" title={view === "search" ? "Search workspace" : "Activity"} description={view === "search" ? "Find chats, projects, files, tasks, skills, memories, and saved media in one place." : "See what is running, waiting on you, queued, or recently complete."} actions={<div className="workspace-search-view-toggle" role="group" aria-label="Workspace search view"><Button variant={view === "search" ? "primary" : "secondary"} onClick={() => setView("search")}>Search</Button><Button variant={view === "activity" ? "primary" : "secondary"} onClick={() => setView("activity")}>Activity{newCompletions > 0 ? ` · ${newCompletions} new` : ""}</Button></div>} />
     {view === "search" ? <>
-      <Card className="workspace-search-toolbar"><label className="workspace-search-input"><span className="sr-only">Search workspace</span><span aria-hidden="true">⌕</span><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search chats, projects, tasks, files…" type="search" /></label><Button variant="secondary" disabled={!query.trim()} onClick={saveSearch}>Save search</Button></Card>
+      <Card className="workspace-search-toolbar"><label className="workspace-search-input"><span className="sr-only">Search workspace</span><span aria-hidden="true">⌕</span><input ref={inputRef} autoFocus onKeyDown={(event) => moveResultFocus(event, true)} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search chats, projects, tasks, files…" type="search" /></label><Button variant="secondary" disabled={!query.trim()} onClick={saveSearch}>Save search</Button></Card>
       {savedSearches.length > 0 && <div className="workspace-saved-searches" aria-label="Saved searches">{savedSearches.map((item) => <button key={item} type="button" onClick={() => setQuery(item)}>{item}</button>)}</div>}
       <Card className="workspace-search-filters" aria-label="Search filters">
         <label>Type<select value={filters.type} onChange={(event) => updateFilter("type", event.target.value)}><option value="all">All content</option>{["chat", "project", "file", "task", "schedule", "skill", "persona", "memory", "reference", "image", "model"].map((item) => <option key={item} value={item}>{titleCase(item)}</option>)}</select></label>
@@ -199,8 +237,8 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
         <label>Status<select value={filters.status} onChange={(event) => updateFilter("status", event.target.value)}><option value="all">Any status</option>{[...new Set([...tasks.map((item) => item.status), ...scheduledTasks.map((item) => item.status)])].sort().map((item) => <option key={item} value={item}>{titleCase(item)}</option>)}</select></label>
       </Card>
       <div className="workspace-search-results-heading"><strong>{query.trim().length < 2 ? "Start with a search" : searching ? "Searching your workspace…" : `${filteredResults.length} result${filteredResults.length === 1 ? "" : "s"}`}</strong><span>Files are matched by name and path; their contents stay unopened.</span></div>
-      {searchError && <p className="workspace-search-error" role="alert">{searchError}</p>}
-      {query.trim().length < 2 ? <Card className="workspace-search-empty"><EmptyState title="Search your local workspace" description="Search requires at least two characters. Recent queries stay on this device, and opening a result preserves your filters." /></Card> : filteredResults.length === 0 && !searching ? <Card className="workspace-search-empty"><EmptyState title="No matching results" description="Try a shorter phrase or clear one of the filters." action={<Button variant="secondary" onClick={() => { setQuery(""); setFilters(defaultFilters); }}>Clear search and filters</Button>} /></Card> : <div className="workspace-search-results">{filteredResults.slice(0, 100).map((result) => <button key={result.id} type="button" className="workspace-search-result" onClick={() => openResult(result)}><span className="workspace-search-result-type">{titleCase(result.type)}</span><span className="workspace-search-result-copy"><strong>{result.title}</strong><small>{result.detail}</small>{result.content && <span>{result.content.slice(0, 220)}</span>}</span><span className="workspace-search-result-date">{formatDate(result.updatedAt)}</span></button>)}</div>}
+      {searchError && <div className="workspace-search-recovery"><p className="workspace-search-error" role="alert">{searchError}</p><Button variant="secondary" onClick={retrySearch}>Retry search</Button></div>}
+      {query.trim().length < 2 ? <Card className="workspace-search-empty"><EmptyState title="Search your local workspace" description="Search requires at least two characters. Recent queries stay on this device, and opening a result preserves your filters." /></Card> : filteredResults.length === 0 && !searching && !searchError ? <Card className="workspace-search-empty"><EmptyState title="No matching results" description="Try a shorter phrase or clear one of the filters." action={<Button variant="secondary" onClick={() => { setQuery(""); setFilters(defaultFilters); inputRef.current?.focus(); }}>Clear search and filters</Button>} /></Card> : <div ref={resultsRef} className="workspace-search-results" onKeyDown={(event) => moveResultFocus(event)}>{filteredResults.slice(0, 100).map((result) => <button key={result.id} type="button" className="workspace-search-result" onClick={() => openResult(result)}><span className="workspace-search-result-type">{titleCase(result.type)}</span><span className="workspace-search-result-copy"><strong>{result.title}</strong><small>{result.detail}</small>{result.content && <span>{result.content.slice(0, 220)}</span>}</span><span className="workspace-search-result-date">{formatDate(result.updatedAt)}</span></button>)}</div>}
     </> : <>
       <div className="workspace-activity-toolbar"><p>Live task state with recent tool, file, Git, and decision events.</p><div className="workspace-activity-controls"><label>Show<select value={activityFilter} onChange={(event) => setActivityFilter(event.target.value as ActivityFilter)}><option value="all">All activity</option><option value="tools">Tool calls</option><option value="files">File changes</option><option value="git">Git and checks</option><option value="decisions">User decisions</option></select></label><label>Group by<select value={groupBy} onChange={(event) => setGroupBy(event.target.value as typeof groupBy)}><option value="status">Status</option><option value="project">Project</option><option value="agent">Agent</option><option value="environment">Environment</option></select></label></div></div>
       <div className="workspace-activity-board">{taskLanes.map((lane) => <Card className="workspace-activity-lane" key={lane.id}><header><h2>{lane.title}</h2><StatusBadge tone={lane.id === "active" || lane.id === "decision" || lane.id === "failed" ? "warning" : "neutral"}>{lane.tasks.length}</StatusBadge></header>{lane.tasks.length ? lane.groups.map((group) => <section className="workspace-activity-group" key={group.label || lane.id}>{group.label && <h3>{group.label}</h3>}{group.tasks.map((task) => { const busy = busyTask === task.id; const project = projects.find((item) => item.id === task.projectId); const events = (task.activity ?? []).slice(-3); return <article className="workspace-activity-task" key={task.id}><div><strong>{task.title}</strong><small>{project?.name ?? "Workspace"} · {task.role} · {task.environment === "worktree" ? "Worktree" : "Local"} · {formatDate(task.updatedAt)}</small><span className={`usage-task-status is-${task.status}`}>{titleCase(task.status)}</span>{task.resultSummary && <p>{task.resultSummary}</p>}{task.status === "failed" && <small>Recovery: review the failure, then retry or create a new approval-gated plan.</small>}{task.worktreeBranch && <small>Branch · {task.worktreeBranch}</small>}{task.gitHubIssueUrl && <small>Issue · {task.gitHubIssueUrl}</small>}{task.changedFiles?.slice(0, 4).map((file) => <small key={file}>File · {file}</small>)}{task.verificationEvidence && <small>Check · {task.verificationEvidence.checkLabel} · {task.verificationEvidence.exitCode === 0 ? "passed" : "failed"}</small>}{events.map((event) => <small key={event.sequence}>{titleCase(event.type)} · {event.actor} · {formatDate(event.timestamp)}</small>)}</div><div className="workspace-activity-actions">{task.status === "awaiting_approval" && <><Button variant="primary" disabled={busy} onClick={() => void transition(task, "approve")}>Approve</Button><Button variant="secondary" disabled={busy} onClick={() => void transition(task, "deny")}>Decline</Button></>}{task.status === "proposed" && <Button variant="secondary" disabled={busy} onClick={() => void transition(task, "queue")}>Queue plan</Button>}{task.status === "queued" && <Button variant="primary" disabled={busy} onClick={() => onExecuteTask(task.id)}>Start</Button>}{["running", "verifying"].includes(task.status) && <Button variant="secondary" disabled={busy} onClick={() => void transition(task, "cancel")}>Stop</Button>}{["blocked", "failed"].includes(task.status) && <Button variant="secondary" disabled={busy} onClick={() => void transition(task, "retry")}>Retry</Button>}{project && <Button variant="ghost" onClick={() => onOpenProject(project)}>Project</Button>}</div></article>})}</section>) : <p className="workspace-activity-empty">No tasks in this lane.</p>}</Card>)}</div>

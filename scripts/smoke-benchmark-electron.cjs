@@ -159,7 +159,7 @@ async function evaluateFunction(socket, callback, args = []) {
       assert.equal(codingEntry, true, "the ordinary project sidebar exposes its New coding thread action");
       const codingStarted = Date.now();
       while (Date.now() - codingStarted < 12_000) {
-        codingReady = await evaluate(socket, "Boolean([...document.querySelectorAll('textarea,[contenteditable=true]')].some((node) => node.getClientRects().length && /coding agent/i.test(node.getAttribute('placeholder') ?? node.getAttribute('aria-label') ?? node.innerText ?? '')))").catch(() => false);
+        codingReady = await evaluate(socket, "Boolean(document.querySelector('.coding-session-grid')?.dataset.conversationId && [...document.querySelectorAll('textarea,[contenteditable=true]')].some((node) => node.getClientRects().length && /coding agent/i.test(node.getAttribute('placeholder') ?? node.getAttribute('aria-label') ?? node.innerText ?? '')))").catch(() => false);
         if (codingReady) break;
         await delay(150);
       }
@@ -181,6 +181,9 @@ async function evaluateFunction(socket, callback, args = []) {
         const plan = await evaluateFunction(socket, function (prompt) {
           const form = document.querySelector("#chat-task-composer-fields");
           if (!form) return null;
+          const options = form.querySelector(".coding-plan-options");
+          if (!(options instanceof HTMLDetailsElement)) return null;
+          options.open = true;
           const setReactValue = (node, value, prototype) => {
             Object.getOwnPropertyDescriptor(prototype, "value").set.call(node, value);
             node._valueTracker?.setValue("");
@@ -194,14 +197,19 @@ async function evaluateFunction(socket, callback, args = []) {
           return true;
         }, [prompt]);
         assert.equal(plan, true, "the Coding planner fields can be filled");
-        const planState = await evaluate(socket, "(() => { const form = document.querySelector('#chat-task-composer-fields'); const title = [...form.querySelectorAll('input')].find((node) => node.closest('label')?.innerText.trim() === 'Task title'); const brief = [...form.querySelectorAll('textarea')].find((node) => node.closest('label')?.innerText.trim() === 'Task brief'); const approval = [...form.querySelectorAll('input[type=checkbox]')].find((node) => node.closest('label')?.innerText.includes('Require approval')); return { title: title?.value, brief: brief?.value, scope: [...form.querySelectorAll('.task-scope-options input[type=checkbox]')].filter((node) => node.checked).map((node) => node.closest('label')?.innerText.trim()), environment: [...form.querySelectorAll('input[type=radio]')].find((node) => node.checked)?.value, requiresApproval: approval?.checked, saveDisabled: form.querySelector('button[type=submit]')?.disabled }; })()");
+        const planState = await evaluate(socket, "(() => { const form = document.querySelector('#chat-task-composer-fields'); const title = [...form.querySelectorAll('input')].find((node) => node.closest('label')?.querySelector('.coding-plan-label')?.textContent === 'Task title'); const brief = [...form.querySelectorAll('textarea')].find((node) => node.closest('label')?.querySelector('.coding-plan-label')?.textContent === 'Task brief'); const review = [...form.querySelectorAll('button')].find((node) => node.innerText.trim() === 'Review plan'); return { title: title?.value, brief: brief?.value, scope: [...form.querySelectorAll('.task-scope-options input[type=checkbox]')].filter((node) => node.checked).map((node) => node.closest('label')?.innerText.trim()), environment: [...form.querySelectorAll('input[type=radio]')].find((node) => node.checked)?.value, reviewDisabled: review?.disabled }; })()");
         assert.equal(planState?.title, "Create a self-contained browser wilderness adventure", `the UI contains the exact task title (${JSON.stringify(planState)})`);
         assert.equal(planState?.brief, prompt, "the UI contains the pinned prompt without edits");
         assert.deepEqual(planState.scope, ["Workspace files\nRead or edit files in the selected project"], "only the granted project workspace scope is selected");
         assert.equal(planState.environment, "local", "the task uses local execution");
-        assert.equal(planState.requiresApproval, true, "the task keeps its explicit approval gate");
-        assert.equal(planState.saveDisabled, false, "the UI enables saving after typing the task brief");
-        await evaluate(socket, "document.querySelector('#chat-task-composer-fields button[type=submit]')?.click()");
+        assert.equal(planState.reviewDisabled, false, "the pinned brief can be reviewed");
+        const reviewed = await evaluate(socket, "(() => { const button = [...document.querySelectorAll('.coding-plan-footer button')].find(node => node.innerText.trim() === 'Review plan'); if (!button || button.disabled) return false; button.click(); return true; })()");
+        assert.equal(reviewed, true, "the review step is explicit");
+        const confirmation = await evaluate(socket, "(() => { const form = document.querySelector('#chat-task-composer-fields'); const save = [...form.querySelectorAll('button')].find(node => node.innerText.trim() === 'Save plan in thread'); return { approval: form.innerText.includes('Approval required before run'), brief: form.querySelector('.coding-plan-preview p')?.textContent, saveDisabled: save?.disabled }; })()");
+        assert.equal(confirmation.approval, true, "the task keeps its explicit approval gate");
+        assert.equal(confirmation.brief, prompt, "the reviewed brief matches the pinned prompt");
+        assert.equal(confirmation.saveDisabled, false, "the reviewed proposal can be saved");
+        await evaluate(socket, "[...document.querySelectorAll('.coding-plan-footer button')].find(node => node.innerText.trim() === 'Save plan in thread').click()");
         const plannedAt = Date.now();
         let tasks = null;
         while (Date.now() - plannedAt < 10_000) {

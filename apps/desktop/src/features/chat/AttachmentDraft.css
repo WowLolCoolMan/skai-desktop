@@ -1,0 +1,23 @@
+.attachment-list.attachment-list-composer,
+.chat-page .composer-card .attachment-list-composer {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 5px 6px;
+  max-block-size: 152px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.attachment-list-composer .attachment-draft-heading {
+  grid-column: 1 / -1;
+  display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline;
+  margin: 0; color: var(--skai-color-text); font-size: var(--skai-text-sm);
+}
+.attachment-draft-heading small { color: var(--skai-color-text-muted); }
+.attachment-list-composer .attachment-card,
+.chat-page .composer-card .attachment-list-composer .attachment-card {
+  min-width: 0; grid-template-columns: 24px minmax(0, 1fr) 28px; gap: 5px; padding: 4px;
+}
+.attachment-list-composer .attachment-preview { width: 24px; height: 25px; }
+.attachment-list-composer .attachment-file-mark { font-size: var(--skai-text-2xs); }
+.attachment-list-composer .attachment-remove { display: grid; min-width: 28px; min-height: 28px; place-items: center; padding: 0; }
+.attachment-list-composer .attachment-remove:focus-visible { outline: 2px solid var(--skai-color-focus-ring); outline-offset: 1px; }

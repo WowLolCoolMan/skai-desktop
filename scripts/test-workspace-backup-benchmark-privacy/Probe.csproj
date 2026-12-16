@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../services/agent-host/Protocol/WorkspaceBackupArchive.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/AppSettings.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/ChatAttachment.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/ChatMessage.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/ChatSession.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/ChatSource.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/PromptSnippet.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/Quicklink.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/SavedPersona.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/SavedPreset.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/VoiceProfile.cs" />
+    <Compile Include="../../native/SkaiDesktop.Core/Models/WorkspaceModes.cs" />
+  </ItemGroup>
+</Project>

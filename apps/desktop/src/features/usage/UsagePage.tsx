@@ -1,7 +1,12 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { DesktopConversation, DesktopProject, DesktopScheduledTask, DesktopTask, LocalCapacitySnapshot } from "../../../shared/contracts";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
 import { formatTaskCompletion, formatTaskElapsed } from "./taskTiming";
+
+import { ProviderLimits } from "./ProviderLimits";
+import "./UsagePage.css";
+
+const views = ["Workspace", "Provider limits"] as const;
 
 type UsagePageProps = {
   conversations: DesktopConversation[];
@@ -35,7 +40,7 @@ const usagePercent = (used: number | null, total: number | null) => used == null
 function UsageMeter({ label, detail, value, source = "Measured locally" }: { label: string; detail: string; value: number | null; source?: string }) {
   return <div className="usage-meter">
     <div className="usage-meter-heading"><strong>{label}</strong><span>{detail}</span></div>
-    <div className="usage-meter-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? undefined}><span style={{ width: value == null ? "0%" : `${value}%` }} /></div>
+    {value != null && <div className="usage-meter-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}><span style={{ width: `${value}%` }} /></div>}
     <small>{source} · {value == null ? "Not measured" : `${Math.round(value)}% in use`}</small>
   </div>;
 }
@@ -45,6 +50,8 @@ function StatCard({ label, value, detail }: { label: string; value: number | str
 }
 
 export function UsagePage({ conversations, projects, tasks, scheduledTasks, memoryCount, corpusCount, savedImageCount, provider, model, capacity, onTransitionTask, onExecuteTask, onOpenProject, onOpenConversation }: UsagePageProps) {
+  const [view, setView] = useState(0);
+  const id = useId();
   const [taskFilter, setTaskFilter] = useState("all");
   const [pendingTask, setPendingTask] = useState<string | null>(null);
   const messages = conversations.flatMap((conversation) => conversation.messages.filter((message) => message.role !== "system"));
@@ -82,7 +89,24 @@ export function UsagePage({ conversations, projects, tasks, scheduledTasks, memo
   const hasActivity = conversations.length + projects.length + tasks.length + memoryCount + corpusCount + savedImageCount > 0;
 
   return <div className="feature-page usage-page">
-    <PageHeader eyebrow="LOCAL RUNTIME" title="Usage" description="Understand your workspace activity, agent workload, and the local resources currently in use." />
+    <PageHeader eyebrow="INSIGHTS" title="Usage" description="Check workspace activity, local resources and provider limits." />
+    <div className="usage-views" role="tablist" aria-label="Usage views">
+      {views.map((name, index) => <button key={name} type="button" role="tab" id={id + "-tab-" + index}
+        aria-selected={view === index} aria-controls={id + "-panel-" + index} tabIndex={view === index ? 0 : -1}
+        onClick={() => setView(index)} onKeyDown={(event) => {
+          const next = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1 :
+            event.key === "ArrowRight" ? (index + 1) % views.length :
+            event.key === "ArrowLeft" ? (index + views.length - 1) % views.length : null;
+          if (next == null) return;
+          event.preventDefault();
+          setView(next);
+          document.getElementById(id + "-tab-" + next)?.focus();
+        }}>{name}</button>)}
+    </div>
+    <div role="tabpanel" id={id + "-panel-1"} aria-labelledby={id + "-tab-1"} hidden={view !== 1}>
+      <ProviderLimits active={view === 1} />
+    </div>
+    <div role="tabpanel" id={id + "-panel-0"} aria-labelledby={id + "-tab-0"} hidden={view !== 0}>
     <section className="usage-overview" aria-label="Workspace totals">
       <StatCard label="Saved conversations" value={formatCount(conversations.length)} detail={`${formatCount(userPrompts)} prompts · ${formatCount(messages.length)} messages`} />
       <StatCard label="Agent tasks" value={formatCount(tasks.length)} detail={`${formatCount(completedTasks)} completed · ${formatCount(attentionTasks)} need attention`} />
@@ -119,8 +143,8 @@ export function UsagePage({ conversations, projects, tasks, scheduledTasks, memo
       </Card>
 
       <Card className="usage-card usage-capacity">
-        <div className="usage-card-heading"><div><p className="section-kicker">LIVE CAPACITY</p><h3>Local machine</h3></div><span className="usage-updated">{capacity ? `Updated ${formatDate(capacity.capturedAtUtc)}` : "Waiting for runtime"}</span></div>
-        {capacity ? <>
+        <div className="usage-card-heading"><div><p className="section-kicker">DEVICE CAPACITY</p><h3>Local machine</h3></div><span className="usage-updated">{capacity?.capturedAtUtc ? `Updated ${formatDate(capacity.capturedAtUtc)}` : "Waiting for runtime"}</span></div>
+        {capacity?.capturedAtUtc ? <>
           <UsageMeter label="System memory" detail={`${formatBytes(ramUsed)} / ${formatBytes(capacity.ramTotalBytes)}`} value={usagePercent(ramUsed, capacity.ramTotalBytes)} />
           {capacity.gpu && <UsageMeter label={gpuBudgetView ? `${capacity.gpu.name} · agent host` : capacity.gpu.name || "GPU memory"} detail={`${formatBytes(gpuUsed)} / ${formatBytes(gpuMeterTotal)}${gpuBudgetView ? " Windows app budget" : " dedicated"}`} value={usagePercent(gpuUsed, gpuMeterTotal)} source={capacity.gpu.measurementSource ?? "Provider-reported"} />}
           <UsageMeter label="CPU" detail={cpuValue == null ? "Usage unavailable" : `${Math.round(cpuValue)}% in use`} value={cpuValue} />
@@ -158,6 +182,7 @@ export function UsagePage({ conversations, projects, tasks, scheduledTasks, memo
         </div> : <EmptyState title="Your workspace is empty" description="Activity and saved local data will appear here as you use Skai." />}
         <p className="usage-privacy-note">This view reads local workspace and runtime state. It does not send telemetry or estimate token counts, cost, or latency.</p>
       </Card>
+    </div>
     </div>
   </div>;
 }

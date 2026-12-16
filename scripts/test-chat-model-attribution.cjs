@@ -36,7 +36,13 @@ assert.match(messageModel, /new\(Role, content, Attachments\?\.ToList\(\)\)/, "l
 assert.match(chatPage, /const failedSendsStore = new Map<string, FailedSend>\(\)/);
 assert.match(chatPage, /const chatScope = `\$\{workspaceTabId\}:\$\{conversationId \?\? "new"\}`;/);
 assert.match(chatPage, /failedSendsStore\.get\(chatScope\)/);
-assert.match(chatPage, /\[sendScope\.key\]: \{ text/);
+// First send can give a new draft its permanent conversation ID. The original
+// tab owns recovery even when navigation races a failed response.
+assert.match(chatPage, /const sendScope = operationScope;\s*let recoveryScope = sendScope\.key;/);
+assert.match(chatPage, /if \(chatScopeRef\.current\.key === recoveryScope\) \{/);
+assert.match(chatPage, /\[recoveryScope\]: \{ text,[^\n]+scope: recoveryScope \}/);
+assert.ok(chatPage.includes("false, workspaceTabId, (id) => { recoveryScope = `${workspaceTabId}:${id}`; }"), "a new conversation rekeys failures to the assigned thread in the original workspace tab");
+assert.match(chatPage, /delete next\[recoveryScope\]/);
 assert.match(chatPage, /\[retry\.scope\]: \{ \.\.\.retry, retrying: true \}/);
 assert.doesNotMatch(chatPage, /failedSendsByTab|updateFailedSendsByTab|failedSendsStore\.get\(workspaceTabId\)|delete next\[workspaceTabId\]/);
 

@@ -1,30 +1,66 @@
+import { readSupportShortcut } from "../../features/personas/supportVisibility";
+import { navigatePersonaWorkshop, personaWorkshopLocation } from "../../app/navigation";
+import { createShortcut, marketplaceShortcut } from "../../app/viewShortcut";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "../../app/types";
 import type { DesktopTask } from "../../../shared/contracts";
 import { NavIcon, type NavIconName } from "../ui/NavIcon";
+import { HomeModeSwitch } from "../../features/chat/HomeModeSwitch";
 import { installedVoiceModels } from "../../services/nativeTts";
 
+export const trayOwner = {
+  chat: "Home", workbench: "Home", compare: "Home", search: "Search",
+  projects: "Projects", coding: "Projects", terminal: "Projects",
+  "persona-workshop": "Companion", personas: "Companion", "persona-groups": "Companion", "voice-workbench": "Companion",
+  images: "Create", video: "Create", marketplace: "Marketplace", models: "Marketplace", plugins: "Marketplace",
+  memory: "Profiler", settings: "Profiler", "pet-workshop": "Profiler",
+  scheduled: "More", onboarding: "More", usage: "More",
+} as const satisfies Record<Route, string>;
+
 const destinations: Array<{ route: Route; icon: NavIconName; label: string }> = [
-  { route: "chat", icon: "chat", label: "Chat" },
+  { route: "chat", icon: "home", label: "Home" },
+  { route: "search", icon: "search", label: "Search" },
   { route: "projects", icon: "project", label: "Projects" },
-  { route: "scheduled", icon: "clock", label: "Tasks" },
-  { route: "coding", icon: "code", label: "Files" },
+  { route: "persona-workshop", icon: "headset", label: "Companion" },
+  { route: "images", icon: "image", label: "Create" },
   { route: "marketplace", icon: "marketplace", label: "Marketplace" },
-  { route: "images", icon: "image", label: "Visuals Workshop" },
-  { route: "usage", icon: "activity", label: "Usage" },
+];
+
+type FeatureShortcut = {
+  id: string;
+  route: Route;
+  label: string;
+  icon: NavIconName;
+  area: string;
+  description: string;
+  keywords: string;
+  activate?: () => void;
+};
+
+const featureShortcuts: FeatureShortcut[] = [
+  { id: "local-support", route: "persona-workshop", label: "Skai Support", icon: "chat", area: "Personal", description: "Optional private reflection with a local model", keywords: "therapist support journal reflection", },
+  { id: "voice-setup", route: "voice-workbench", label: "Voice Setup", icon: "audio", area: "Voice", description: "Check local speech, voice models, and microphone readiness", keywords: "stt tts text to speech whisper kokoro call companion", },
+  { id: "mcp", route: "marketplace", label: "MCP servers", icon: "terminal", area: "Marketplace", description: "Browse and review local server connections", keywords: "mcp servers model context protocol tools connectors", activate: () => marketplaceShortcut.open("MCP Servers") },
+  { id: "tools", route: "marketplace", label: "Tools", icon: "terminal", area: "Marketplace", description: "Browse available tool integrations", keywords: "tools plugins extensions compatible apps", activate: () => marketplaceShortcut.open("Plugins") },
+  { id: "create-video", route: "images", label: "Create video", icon: "video", area: "Create", description: "Open the video workspace for local ComfyUI workflows", keywords: "movie clip animation video gen wan workflow", activate: () => createShortcut.open("video") },
+  { id: "create-3d", route: "images", label: "Create 3D", icon: "model", area: "Create", description: "Open 3D generation and review its ComfyUI requirements", keywords: "mesh 3d model tridimensional trellis asset", activate: () => createShortcut.open("threeD") },
+  { id: "create-music", route: "images", label: "Music (planned)", icon: "audio", area: "Create", description: "See the planned tool without starting generation", keywords: "music audio generation soundtrack", activate: () => createShortcut.open("plannedMusic") },
 ];
 
 const recentExtraRoutes: Route[] = ["memory", "voice-workbench", "pet-workshop"];
 const railOrderKey = "skai.global-rail.order.v1";
 const pinnedRoutesKey = "skai.global-rail.pinned.v1";
-const pinnableRoutes: Route[] = ["search", "onboarding", "compare", "terminal", "persona-workshop", "memory", "voice-workbench", "pet-workshop"];
+const pinnableRoutes: Route[] = ["onboarding", "compare", "terminal", "memory", "voice-workbench", "pet-workshop", "scheduled", "usage", "models", "video"];
 
 function readRailOrder(): Route[] {
   const fallback = destinations.map((item) => item.route);
   try {
     const value = JSON.parse(localStorage.getItem(railOrderKey) ?? "[]") as unknown;
     if (!Array.isArray(value)) return fallback;
-    const stored = value.filter((item): item is Route => fallback.includes(item as Route));
+    const stored = value.filter((item, index): item is Route => [...fallback, ...pinnableRoutes].includes(item as Route) && value.indexOf(item) === index);
+    // v1 always persisted the default icon rail on mount. Do not inherit that
+    // incidental ordering or rewrite the old key when rendering the new Tray.
+    if (stored.join() === "chat,projects,scheduled,marketplace,images,usage") return fallback;
     return [...stored, ...fallback.filter((route) => !stored.includes(route))];
   } catch { return fallback; }
 }
@@ -36,11 +72,30 @@ function readPinnedRoutes(): Route[] {
   } catch { return []; }
 }
 
-export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: DesktopTask[]; onNavigate: (route: Route) => void }) {
+export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss, compact, companionOpen }: {
+  route: Route; tasks: DesktopTask[]; onNavigate: (route: Route) => void; onHome: () => void;
+  onMode: (mode: "ChatBot" | "Coding Agent") => void; onDismiss: () => void; compact: boolean; companionOpen: boolean;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setQuery("");
+    trigger.current?.focus({ preventScroll: true });
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const [customizeRail, setCustomizeRail] = useState(false);
   const [railOrder, setRailOrder] = useState<Route[]>(readRailOrder);
   const [pinnedRoutes, setPinnedRoutes] = useState<Route[]>(readPinnedRoutes);
+  const [showSupportShortcut, setShowSupportShortcut] = useState(readSupportShortcut);
+  const supportOpen = route === "persona-workshop" && personaWorkshopLocation().page === "support";
+  const owner = supportOpen ? (showSupportShortcut ? "Support" : "More") : trayOwner[route];
+  const openSupport = () => { setMenuOpen(false); setQuery(""); navigatePersonaWorkshop("support", "skai-local-support"); onDismiss(); };
+  useEffect(() => {
+    const refresh = () => setShowSupportShortcut(readSupportShortcut());
+    window.addEventListener("skai:support-visibility", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener("skai:support-visibility", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
   const [showPetWorkshop, setShowPetWorkshop] = useState(() => localStorage.getItem("skai.pet.workshop.enabled") === "true");
   const [hasInstalledVoiceModels, setHasInstalledVoiceModels] = useState(() => installedVoiceModels.length > 0);
   const [query, setQuery] = useState("");
@@ -70,20 +125,18 @@ export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: 
     return () => { window.removeEventListener("storage", refresh); window.removeEventListener("skai:workspace-activity-read", refresh); };
   }, []);
   useEffect(() => {
-    localStorage.setItem("skai.extras.recent", JSON.stringify(recentRoutes));
-  }, [recentRoutes]);
-  useEffect(() => { localStorage.setItem(railOrderKey, JSON.stringify(railOrder)); }, [railOrder]);
-  useEffect(() => { localStorage.setItem(pinnedRoutesKey, JSON.stringify(pinnedRoutes)); }, [pinnedRoutes]);
-  useEffect(() => {
     if (!menuOpen) return;
     const closeOutside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false); };
-    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); closeMenu(); } };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeEscape);
     return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeEscape); };
   }, [menuOpen]);
   const menuItems = useMemo<Array<{ route: Route; label: string; icon: NavIconName; description: string; unavailable: boolean; attention?: number }>>(() => [
     { route: "search" as Route, label: "Search & Activity", icon: "search" as NavIconName, description: "Find work or review live task progress", unavailable: false, attention: tasks.filter((task) => ["awaiting_approval", "blocked", "paused", "proposed", "failed"].includes(task.status) || (task.status === "completed" && Date.parse(task.updatedAt) > lastActivityVisit)).length },
+    { route: "scheduled", label: "Scheduled tasks", icon: "clock", description: "View scheduled work", unavailable: false },
+    { route: "models", label: "My models", icon: "model", description: "Installed models and benchmarks", unavailable: false },
+    { route: "video", label: "Video timeline preview", icon: "video", description: "See the planned timeline editor, not video generation", unavailable: false },
     { route: "onboarding" as Route, label: "Getting started", icon: "sparkle" as NavIconName, description: "Setup checklist, privacy, and local readiness", unavailable: false },
     { route: "compare" as Route, label: "Compare", icon: "compare" as NavIconName, description: "Compare model responses", unavailable: false },
     { route: "marketplace" as Route, label: "Marketplace", icon: "marketplace" as NavIconName, description: "Browse models, media, skills, tools, and MCP servers", unavailable: false },
@@ -95,9 +148,21 @@ export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: 
     { route: "voice-workbench" as Route, label: "Voice Workbench", icon: "audio" as NavIconName, description: "Choose and preview local voices", unavailable: !hasInstalledVoiceModels },
     ...(showPetWorkshop ? [{ route: "pet-workshop" as Route, label: "Pets", icon: "sparkle" as NavIconName, description: "Customize your desktop companion", unavailable: false }] : []),
   ], [hasInstalledVoiceModels, lastActivityVisit, showPetWorkshop, tasks]);
-  const filteredItems = menuItems.filter((item) => !query.trim() || item.label.toLowerCase().includes(query.trim().toLowerCase()));
-  const pinnedItems = filteredItems.filter((item) => pinnedRoutes.includes(item.route));
-  const availableItems = filteredItems.filter((item) => !pinnedRoutes.includes(item.route));
+  const searchQuery = query.trim().toLowerCase();
+  const words = searchQuery.split(/\s+/);
+  const matchingShortcuts = searchQuery ? [
+    ...featureShortcuts,
+    ...menuItems.filter((item) => item.route !== "voice-workbench").map((item): FeatureShortcut => ({
+      ...item,
+      id: item.route,
+      area: item.route === "video" ? "Planned" : trayOwner[item.route],
+      keywords: item.route === "images" ? "create image generate generation" : "",
+    })),
+  ].filter((item) => {
+    const searchable = [item.label, item.area, item.description, item.keywords].join(" ").toLowerCase();
+    return words.every((word) => searchable.includes(word));
+  }).sort((a, b) => Number(b.label.toLowerCase() === searchQuery) - Number(a.label.toLowerCase() === searchQuery)) : [];
+
   const pinnedDestinations = pinnedRoutes.map((itemRoute) => menuItems.find((item) => item.route === itemRoute)).filter((item): item is (typeof menuItems)[number] => Boolean(item));
   const railDestinations = [...destinations, ...pinnedDestinations];
   const railRoutes = railDestinations.map((item) => item.route);
@@ -106,60 +171,122 @@ export function GlobalRail({ route, tasks, onNavigate }: { route: Route; tasks: 
     const sourceRoute = draggedRailRouteRef.current;
     draggedRailRouteRef.current = null;
     if (!sourceRoute || sourceRoute === targetRoute) return;
-    setRailOrder((current) => {
-      const next = current.filter((item) => item !== sourceRoute);
-      const targetIndex = Math.max(0, next.indexOf(targetRoute));
-      next.splice(targetIndex, 0, sourceRoute);
-      return next;
-    });
+    const next = railOrder.filter((item) => item !== sourceRoute);
+    next.splice(Math.max(0, next.indexOf(targetRoute)), 0, sourceRoute);
+    setRailOrder(next);
+    localStorage.setItem(railOrderKey, JSON.stringify(next));
   };
   const togglePinned = (itemRoute: Route) => {
-    setPinnedRoutes((current) => {
-      const isPinned = current.includes(itemRoute);
-      setRailOrder((order) => isPinned ? order.filter((route) => route !== itemRoute) : [...order.filter((route) => route !== itemRoute), itemRoute]);
-      return isPinned ? current.filter((route) => route !== itemRoute) : [...current, itemRoute];
-    });
+    const pinned = pinnedRoutes.includes(itemRoute);
+    const pins = pinned ? pinnedRoutes.filter((id) => id !== itemRoute) : [...pinnedRoutes, itemRoute];
+    const order = railOrder.filter((id) => id !== itemRoute);
+    if (!pinned) order.push(itemRoute);
+    setPinnedRoutes(pins);
+    setRailOrder(order);
+    localStorage.setItem(pinnedRoutesKey, JSON.stringify(pins));
+    localStorage.setItem(railOrderKey, JSON.stringify(order));
   };
   const openExtra = (itemRoute: Route) => {
-    const next = recentExtraRoutes.includes(itemRoute)
-      ? [itemRoute, ...recentRoutes.filter((route) => route !== itemRoute)].slice(0, 3)
-      : recentRoutes;
-    setRecentRoutes(next);
-    localStorage.setItem("skai.extras.recent", JSON.stringify(next));
+    if (recentExtraRoutes.includes(itemRoute)) {
+      const next = [itemRoute, ...recentRoutes.filter((route) => route !== itemRoute)].slice(0, 3);
+      setRecentRoutes(next);
+      localStorage.setItem("skai.extras.recent", JSON.stringify(next));
+    }
     setMenuOpen(false);
     setQuery("");
-    onNavigate(itemRoute);
+    if (itemRoute === "persona-workshop") { navigatePersonaWorkshop("library"); onDismiss(); }
+    else onNavigate(itemRoute);
   };
-  const renderExtraRow = (item: (typeof menuItems)[number]) => {
-    const isPinned = pinnedRoutes.includes(item.route);
-    return <div className="global-rail-extra-row" key={item.route}>
-      <button className="global-rail-extra" type="button" onClick={() => openExtra(item.route)}>
-        <span className="global-rail-extra-icon"><NavIcon name={item.icon} /></span>
-        <span className="global-rail-extra-copy"><strong>{item.label}</strong><small>{item.description}</small></span>
-        {item.attention ? <span className="global-rail-extra-status">{item.attention} new</span> : item.unavailable ? <span className="global-rail-extra-status">Set up</span> : <span className="global-rail-extra-arrow">↗</span>}
+  const groups: Array<[string, Route[]]> = [
+    ["Workspace", ["scheduled", "terminal", "usage"]],
+    ["Models & media", ["models", "compare", "video"]],
+    ["Personal", ["persona-workshop", "voice-workbench", "memory", "pet-workshop"]],
+    ["Help", ["onboarding"]],
+  ];
+  const attention = menuItems.find((item) => item.route === "search")?.attention;
+  const activate = (target: Route) => {
+    if (target === "chat") onHome();
+    else if (target === "persona-workshop") {
+      if (!companionOpen) navigatePersonaWorkshop("companion");
+      onDismiss();
+    } else openExtra(target);
+  };
+  const shortcut = (item: (typeof menuItems)[number]) => {
+    const pinned = pinnedRoutes.includes(item.route);
+    return <div className="tray-extra-row" key={item.route}>
+      <button type="button" className="tray-link" onClick={() => openExtra(item.route)} title={item.description} data-feature={item.route}>
+        <NavIcon name={item.icon} /><span>{item.label}</span>{item.unavailable ? <small>Set up</small> : recentRoutes.includes(item.route) && <small>Recent</small>}
       </button>
-      <button type="button" className={`global-rail-pin-toggle${isPinned ? " is-pinned" : ""}`} aria-pressed={isPinned} aria-label={isPinned ? `Remove ${item.label} from the rail` : `Add ${item.label} to the rail`} title={isPinned ? `Remove ${item.label} from the rail` : `Add ${item.label} to the rail`} onClick={() => togglePinned(item.route)}>{isPinned ? "Remove" : "Add"}</button>
+      {pinnableRoutes.includes(item.route) && <button type="button" aria-pressed={pinned}
+        aria-label={(pinned ? "Unpin " : "Pin ") + item.label} onClick={() => togglePinned(item.route)}>{pinned ? "Unpin" : "Pin"}</button>}
     </div>;
   };
-  return <aside className="global-rail" aria-label="Global navigation">
-    <nav className="global-rail-destinations" aria-label="Primary navigation">
-      {orderedDestinations.map((item) => <button key={item.route} className={`${route === item.route ? "is-active" : ""}${customizeRail ? " is-customizing" : ""}`} draggable={customizeRail} type="button" aria-current={route === item.route ? "page" : undefined} aria-label={item.label} title={customizeRail ? `Drag to reorder ${item.label}` : item.label} onDragStart={() => { draggedRailRouteRef.current = item.route; }} onDragOver={(event) => { if (customizeRail) event.preventDefault(); }} onDrop={() => { if (customizeRail) moveRailRoute(item.route); }} onClick={() => { if (!customizeRail) onNavigate(item.route); }}><NavIcon name={item.icon} /></button>)}
-      <div className="global-rail-app-menu" ref={menuRef}>
-        <button className={menuOpen ? "is-active" : ""} type="button" aria-label="Extras" title="Extras" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}><NavIcon name="more" />{menuItems.some((item) => item.unavailable) && <span className="global-rail-attention-dot" aria-label="Setup needs attention" />}</button>
-        {menuOpen && <section className="global-rail-extras-panel" aria-label="Extras">
-          <header><div><p className="section-kicker">YOUR WORKSPACE</p><strong>Extras</strong><span>Open a destination or manage your rail</span></div><div className="global-rail-extras-header-actions"><button type="button" className="global-rail-customize-toggle" onClick={() => setCustomizeRail((open) => !open)} aria-pressed={customizeRail}>{customizeRail ? "Done" : "Arrange"}</button><button type="button" aria-label="Close Extras" onClick={() => setMenuOpen(false)}>×</button></div></header>
-          {customizeRail && <p className="global-rail-customize-hint" role="status">Drag the primary destinations to reorder them. Add or remove extras below; changes stay on this device.</p>}
-          {menuItems.length > 5 && <label className="global-rail-extras-search"><NavIcon name="search" /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search features" aria-label="Search features" /></label>}
-          <div className="global-rail-extras-list">
-            {recentRoutes.length > 0 && <div className="global-rail-extras-group"><p className="global-rail-extras-label">RECENTLY OPENED</p>{recentRoutes.map((recent) => { const item = menuItems.find((entry) => entry.route === recent); return item ? <button className="global-rail-extra is-recent" type="button" key={`recent-${item.route}`} onClick={() => openExtra(item.route)}><span className="global-rail-extra-icon"><NavIcon name={item.icon} /></span><span className="global-rail-extra-copy"><strong>{item.label}</strong><small>Recently opened</small></span><span className="global-rail-extra-arrow">↗</span></button> : null; })}</div>}
-            {pinnedItems.length > 0 && <div className="global-rail-extras-group"><p className="global-rail-extras-label">PINNED TO RAIL</p>{pinnedItems.map(renderExtraRow)}</div>}
-            <div className="global-rail-extras-group"><p className="global-rail-extras-label">{pinnedItems.length > 0 ? "AVAILABLE FEATURES" : "FEATURES"}</p>{filteredItems.length === 0 ? <p className="global-rail-extras-empty">No matching features.</p> : availableItems.length === 0 && pinnedItems.length > 0 ? <p className="global-rail-extras-empty">Everything matching your search is already pinned.</p> : availableItems.map(renderExtraRow)}</div>
-          </div>
-        </section>}
-      </div>
-    </nav>
-    <div className="global-rail-more">
-      <button className={route === "settings" ? "is-active" : ""} type="button" aria-current={route === "settings" ? "page" : undefined} aria-label="Settings" title="Settings" onClick={() => onNavigate("settings")}><NavIcon name="settings" /></button>
+  return <nav className="tray-navigation" aria-label="Primary navigation">
+    {orderedDestinations.map((item) => {
+      const active = owner === item.label;
+      const home = item.route === "chat";
+      return <div key={item.route} className="tray-row" data-active={active}
+        draggable={customizeRail} onDragStart={() => { draggedRailRouteRef.current = item.route; }}
+        onDragOver={(event) => { if (customizeRail) event.preventDefault(); }}
+        onDrop={() => { if (customizeRail) moveRailRoute(item.route); }}>
+        <button type="button" className="tray-link" data-owner={item.label} aria-current={active ? "page" : undefined}
+          title={customizeRail ? "Drag to reorder " + item.label : item.label}
+          aria-label={item.label === "Companion" ? "Skai Companion" : item.label} onClick={() => activate(item.route)}>
+          <NavIcon name={item.icon} /><span>{item.label === "Companion" ? "Skai Companion" : item.label}</span>
+          {item.route === "search" && !!attention && <small aria-label={attention + " updates"}>{attention}</small>}
+          {customizeRail && <NavIcon name="more" />}
+        </button>
+        {home && !compact && (route === "chat" || route === "coding") && <HomeModeSwitch coding={route === "coding"} onChange={onMode} />}
+      </div>;
+    })}
+    <div className="tray-menu" ref={menuRef} onBlur={(event) => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+    }}>
+      <button className="tray-link" type="button" title="More" ref={trigger} data-owner="More" aria-label="More"
+        aria-current={owner === "More" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={menuOpen}
+        onClick={() => menuOpen ? closeMenu() : setMenuOpen(true)}>
+        <NavIcon name="more" /><span>More</span><NavIcon name="chevron-right" />
+      </button>
+      {menuOpen && <section className="tray-catalog" role="dialog" aria-label="More features">
+        <header><strong>More</strong><button type="button" aria-pressed={customizeRail} onClick={() => {
+          setCustomizeRail(!customizeRail); closeMenu();
+        }}>{customizeRail ? "Done arranging" : "Arrange"}</button>
+        <button type="button" aria-label="Close More" onClick={closeMenu}><NavIcon name="close" /></button></header>
+        <input autoFocus type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowDown" || !matchingShortcuts.length) return;
+            event.preventDefault();
+            menuRef.current?.querySelector<HTMLButtonElement>(".tray-feature-result")?.focus();
+          }} placeholder="Find a feature" aria-label="Search features" />
+        {searchQuery ? <>
+          <p className="tray-search-status" role="status">{matchingShortcuts.length ? `${matchingShortcuts.length} matching feature${matchingShortcuts.length === 1 ? "" : "s"}` : "No matching features. Try a feature name, such as Voice Setup or Video."}</p>
+          <ul className="tray-search-results" aria-label="Feature results">{matchingShortcuts.map((item) => <li key={item.id}>
+            <button type="button" className="tray-link tray-feature-result" aria-label={item.label} data-feature={item.id} onClick={() => {
+              if (item.id === "local-support") { openSupport(); return; }
+              item.activate?.();
+              openExtra(item.route);
+            }}>
+              <NavIcon name={item.icon} />
+              <span className="tray-feature-copy">
+                <span className="tray-feature-title"><strong>{item.label}</strong>{item.area !== item.label && <small className="tray-feature-area">{item.area}</small>}</span>
+                <small className="tray-feature-description">{item.description}</small>
+              </span>
+              <NavIcon name="chevron-right" />
+            </button>
+          </li>)}</ul>
+        </> : groups.map(([label, routes]) => {
+          const items = menuItems.filter((item) => routes.includes(item.route));
+          return items.length ? <section key={label} aria-label={label}><h3>{label}</h3>{items.map(shortcut)}{label === "Personal" && <div className="tray-extra-row"><button type="button" className="tray-link" onClick={openSupport}><NavIcon name="chat" /><span>Skai Support</span></button></div>}</section> : null;
+        })}
+      </section>}
     </div>
-  </aside>;
+    {showSupportShortcut && <div className="tray-row tray-support-shortcut" data-active={supportOpen}><button className="tray-link" type="button" title="Skai Support" aria-label="Skai Support" aria-current={supportOpen ? "page" : undefined} onClick={openSupport}><NavIcon name="chat" /><span>Skai Support</span></button></div>}
+    {customizeRail && !compact && <button type="button" className="tray-done" onClick={() => setCustomizeRail(false)}>Drag to reorder · Done</button>}
+    {!compact && owner === "Companion" && <div className="tray-context" aria-label="Companion tools">
+      <button type="button" className="tray-link" onClick={() => openExtra("persona-workshop")}
+        aria-pressed={route === "persona-workshop" && !companionOpen && !supportOpen}><NavIcon name="sparkle" /><span>Personas</span></button>
+      {!pinnedRoutes.includes("voice-workbench") && <button type="button" className="tray-link" onClick={() => openExtra("voice-workbench")}
+        aria-pressed={route === "voice-workbench"}><NavIcon name="audio" /><span>Voice Workbench</span></button>}
+    </div>}
+  </nav>;
 }

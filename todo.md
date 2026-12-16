@@ -25,6 +25,10 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 
 **Evidence grades:** **LIVE** = observed on a real app/runtime, with the named scope only; **MOUNTED** = actual desktop UI rendered with an inert backend; **FIXTURE** = deterministic data, injected adapters or source contract; **FAIL** = an observed failing check, not necessarily a confirmed user-visible defect; **BLOCKED** = named prerequisite missing; **NOT RUN** = no qualifying evidence. Different grades are not interchangeable. Keep this file current with source SHA, renderer/Host hashes, exact command, output, and a reproduction for every result. Do not promote a checkpoint because a neighboring feature passed.
 
+## Current review checkpoint (2026-12-16)
+
+**Not ready to publish.** The Windows x64 portable candidate for source tree `434ab64cb41ade9870fe4c73f367693c0434ac87` compiled and passed independent static verification. It has not been launched. **Ready** in SKAI-101 means eligible for isolated QA, not accepted. The three SKAI completion gates remain unchanged. The existing audit below is historical where it names an older tree or candidate. For later evidence grades and the signed upgrade gate, see [release readiness](docs/operations/RELEASE_READINESS.md).
+
 ## 1. Reliable Chat and Coding first
 
 | Surface | Evidence now and limits | Remaining work and definition of done |
@@ -59,7 +63,7 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 Audit both narrow and wide windows and keyboard-only paths. Every page needs a readable default, purposeful loading/empty/error/blocked/completed states, focus restoration, accessible controls, consistent spacing and GitHub Dark after restart. The maintainer reviews the same app build hands-on; hidden captures are supporting evidence, not sign-off.
 
 - [ ] **Global shell:** navigation and back/forward restore the right workspace; settings gear left of avatar/name/status and a single Call/Hang up action on the right; call availability must be truthful; check sidebar compact mode, titlebar drag regions, screen scaling, startup readiness and skeletons instead of fake empty history.
-- [ ] **Chat/Coding layout:** separate modes cleanly, seed no diagnostics in the wrong thread, editor on demand and a single clean split; preserve pending drafts, scroll and unsaved file changes when closing; run keyboard/drag/close checks at both widths.
+- [ ] **Chat/Coding layout:** separate modes cleanly, seed no diagnostics in the wrong thread, a single split open by default only in saved, project-bound Coder threads; single-pane Chat and projectless Coding; explicit close persists and Editor remains available on demand; preserve pending drafts, scroll and unsaved file changes when closing; run keyboard/drag/close checks at both widths.
 - [ ] **Settings/Profile/Themes:** GitHub Dark across the whole app; persist intentional selections and custom avatar/presence; confirm rename, fallback initials, privacy toggles, accessibility contrast, reduced motion and restart.
 - [ ] **History, memory, search, attachments and scheduled work:** verify real UX with synthetic records including archive/search/restore, export/import/backups, failed and successful attachments, scoped memory reading and deletion, pause/resume behavior, and safe background notifications. No use of personal history as test data.
 - [ ] **Pets/onboarding/help/tray:** install/launch with empty test profile and again with existing fixture; verify opt-in, persistence, click-through behavior, disable/cleanup, no-focus-stealing and clear failures; confirm keyboard, screen-reader labels and support links.
@@ -131,6 +135,23 @@ Node `24.20.0`, current Windows working tree, not a clean release artifact. Root
 - Review ARTEX API/MCP capabilities and authentication before exposing any data or task actions inside Skai. Keep testing actions outside Skai until scope, authorization, approval, and audit controls can be represented and enforced end to end.
 - Review AGPL-3.0 implications before bundling, modifying, or redistributing ARTEX components.
 - Add Marketplace UI coverage for the External apps tab, ARTEX details, and the loopback-only open action.
+
+## SKAI-101 mounted Coding split evidence
+
+**SKAI-101 · Coding split layout · 2026-12-15 · Chat/Coding QA · MOUNTED, live proof pending.**
+Against 59a13928, the renderer CSS gives an active task its own bounded scroll area.
+With Editor open and a rejected synthetic send, the message viewport grew from 28 to 143 px
+at 1024×768 and 103 to 212 px at 1440×900. Desktop TypeScript and Vite build passed.
+See [split regression](docs/DEVELOPMENT_AND_QA.md#coding-split-regression-skai-101).
+Release QA still needs the pinned Windows build, real Chat and disposable-project Coding proof.
+The initial layout slice had a disabled last-tab close button. See the follow-up for the fixed behavior.
+
+**SKAI-101 last Editor close follow-up:** Last-tab X now uses Close split without removing the
+retained pane page or changing file state. In the inert mounted fixture, clicking it at
+1024×768 and 1440×900 restored the chat-only layout with the draft intact, and Editor reopened.
+Space also closed it at 1440×900. The Editor options menu now uses the same hide-split path for the last pane. The inert Windows workflow retains a synthetic dirty Monaco buffer, separate Coding chat draft, and the same visible message after close/reopen. It does not save a file or run a task. Native typing, actual local inference and edits, and installed-build acceptance remain pending.
+
+**SKAI-101 · Composer Plan navigation · FIXTURE:** Standalone Plan now directs to Projects, while project Plan opens the scoped review form. Keyboard and command contract tested; mounted visual acceptance remains pending.
 
 ## Windows acceptance review
 

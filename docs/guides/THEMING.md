@@ -87,7 +87,9 @@ license could be confirmed.
 | Import Base16/Base24… | Converts a [Tinted Theming](https://github.com/tinted-theming/schemes) `.yaml` scheme into a theme file and switches to it |
 | Export current theme… | Saves the active theme as a standalone JSON file anywhere |
 | Reload themes | Re-reads the folder (it's also watched automatically) |
-| Reset to default | Switches back to Skai Light and Skai Dark (your files are kept) |
+| Reset to default | Resets the light and dark picks to Skai Light and GitHub Dark. Custom themes, fonts, and other appearance options are kept. |
+
+A new profile uses Skai Light for the light scheme and GitHub Dark for the dark scheme. An existing saved theme pick, including Skai Dark, is not changed by this default.
 
 `theme.schema.json` is written into the themes folder, and new theme files point their `$schema` at it.
 

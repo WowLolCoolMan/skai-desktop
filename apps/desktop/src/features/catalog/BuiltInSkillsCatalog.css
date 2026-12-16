@@ -1,0 +1,24 @@
+.builtin-skill-directory { display: grid; gap: 14px; min-width: 0; }
+.builtin-skill-directory header h2 { margin: 3px 0; color: var(--skai-color-text); font-size: var(--skai-text-xl); }
+.builtin-skill-directory p { margin: 0; color: var(--skai-color-text-muted); line-height: 1.5; }
+.builtin-skill-controls, .builtin-skill-pagination, .builtin-skill-copy { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.builtin-skill-controls { justify-content: space-between; }
+.builtin-skill-controls label { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.builtin-skill-controls select { max-width: 100%; padding: 6px 8px; }
+.builtin-skill-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.builtin-skill-list li { min-width: 0; }
+.builtin-skill-list details, .builtin-skill-empty { padding: 9px 12px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-md); background: var(--skai-color-surface); }
+.builtin-skill-list summary { display: flex; align-items: flex-start; gap: 8px 10px; flex-wrap: wrap; justify-content: space-between; cursor: pointer; }
+.builtin-skill-list summary::before { content: ""; width: .45em; height: .45em; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); margin: .45em 0 0 .15em; }
+.builtin-skill-list details[open] summary::before { transform: rotate(45deg); }
+.builtin-skill-list summary > span:first-of-type { display: grid; gap: 3px; flex: 1 1 190px; min-width: 0; }
+.builtin-skill-list summary small, .builtin-skill-source { color: var(--skai-color-text-muted); overflow-wrap: anywhere; }
+.builtin-skill-list summary strong { overflow-wrap: anywhere; }
+.builtin-skill-list summary:focus-visible, .builtin-skill-list a:focus-visible { outline: 2px solid var(--skai-color-focus-ring); outline-offset: 3px; }
+.builtin-skill-detail { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--skai-color-border); }
+.builtin-skill-detail label { display: grid; gap: 6px; }
+.builtin-skill-detail textarea { width: 100%; min-width: 0; resize: vertical; }
+.builtin-skill-detail a { width: fit-content; max-width: 100%; overflow-wrap: anywhere; text-decoration: underline; }
+.builtin-skill-pagination { justify-content: flex-end; }
+.builtin-skill-pagination button[aria-disabled="true"] { opacity: .62; cursor: default; }
+.builtin-skill-empty { display: grid; gap: 8px; justify-items: start; }

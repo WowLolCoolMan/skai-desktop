@@ -1,0 +1,379 @@
+/* Reading layout is opt-in: project sessions and side-chat keep their own controls. */
+.app-content-chat .feature-page.chat-page[data-reading] {
+  --reading-width: 760px;
+
+  .chat-context-bar {
+    flex-flow: row nowrap;
+    min-height: 0;
+    padding: 0 0 8px;
+    gap: 8px;
+  }
+  .chat-context-bar .home-mode-control {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: none;
+  }
+  .chat-heading-copy strong {
+    max-width: 100%;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .chat-header-actions { flex-wrap: nowrap; gap: 2px; }
+  .chat-header-actions .ui-button { font-size: 13px; padding-inline: 8px; }
+  .chat-header-actions .overflow-menu-trigger { width: 34px; }
+
+  .chat-layout .chat-column {
+    margin-inline: auto;
+    width: min(100%, var(--reading-width));
+    min-width: 0;
+    gap: 10px;
+  }
+  .chat-column .conversation-surface { width: 100%; }
+  .conversation-surface .message-list {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px 4px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable both-edges;
+  }
+  .message-list .chat-message {
+    min-width: 0;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .chat-message .message-meta {
+    min-width: 0;
+    margin: 0 0 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--skai-color-text-muted);
+  }
+  .chat-message .message-meta > span {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 550;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .chat-message .message-content { line-height: 1.62; }
+  .chat-message.user {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    width: fit-content;
+    max-width: min(85%, 620px);
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+  .chat-message.user .message-meta > span:first-child { display: none; }
+  .chat-message.user .message-meta:not(:has(time)) { margin: 0; min-height: 0; }
+  .chat-message.user .message-content-region {
+    max-width: 100%;
+    padding: 10px 16px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--skai-color-text) 7%, transparent);
+  }
+  .chat-message.user:has(.message-edit-form) { width: 100%; max-width: 100%; align-items: stretch; }
+  .conversation-surface .message-list .chat-message .message-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1px;
+    margin: 4px 0 0;
+    max-width: 100%;
+    opacity: 1;
+    color: var(--skai-color-text-muted);
+  }
+  .message-actions .ui-button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 4px;
+    color: inherit;
+    border-radius: 8px;
+  }
+  .message-actions .message-retry-model {
+    width: auto;
+    max-width: min(100%, 140px);
+    min-height: 28px;
+    font-size: 12px;
+    border: none;
+    color: inherit;
+    background: transparent;
+  }
+  .message-actions .message-retry-model option {
+    color: var(--skai-color-text);
+    background: var(--skai-color-surface-raised);
+  }
+  .chat-latest-action {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    padding: 0;
+  }
+  .chat-latest-action .ui-button {
+    font-size: 12px;
+    min-height: 28px;
+    padding-block: 4px;
+  }
+
+  .reading-welcome {
+    display: grid;
+    place-items: center;
+    gap: 16px;
+    margin: auto;
+    text-align: center;
+  }
+  @media (min-height: 680px) {
+    .reading-welcome::before {
+      content: "";
+      width: clamp(48px, 6.4vh, 64px);
+      aspect-ratio: 1;
+      background: url("../../../../../assets/branding/skaiwolficon.png") center / contain no-repeat;
+    }
+  }
+  .reading-welcome h2 {
+    font-family: var(--skai-font-heading);
+    font-size: clamp(var(--skai-text-4xl), 2.65vw, var(--skai-text-6xl));
+    line-height: 1.2;
+    font-weight: 600;
+    letter-spacing: -.035em;
+    margin: 0;
+  }
+  .reading-welcome div { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+  .reading-welcome button svg { flex: none; width: 16px; height: 16px; color: var(--skai-color-accent); }
+  .reading-welcome button {
+    width: auto;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: var(--skai-radius-pill);
+    border: 1px solid var(--skai-color-border);
+    font: inherit;
+    font-size: var(--skai-text-base);
+    font-weight: 500;
+    color: var(--skai-color-text);
+    background: var(--skai-color-surface);
+    cursor: pointer;
+  }
+  @media (min-height: 680px) {
+    .is-start-screen:not(.has-chat-details) .chat-column:not(:has(.attachment-list-composer, .composer-command-menu, .composer-add-menu, .composer-access-popover, .composer-context-preview, .queued-messages)) {
+      justify-content: center;
+      padding-bottom: 7vh;
+      gap: 24px;
+    }
+    .chat-column:has(.reading-welcome):not(:has(.attachment-list-composer, .composer-command-menu, .composer-add-menu, .composer-access-popover, .composer-context-preview, .queued-messages)) .conversation-surface { flex: 0 0 auto; }
+  }
+  .chat-column:has(.reading-welcome) .conversation-surface { overflow-y: auto; }
+
+  .chat-column .composer-card {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    isolation: isolate;
+  }
+  .composer-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 1px 34px;
+    pointer-events: none;
+    z-index: -1;
+    border-radius: var(--skai-radius-3xl);
+    border: 1px solid var(--skai-color-border-strong, var(--skai-color-border));
+    background: var(--skai-color-surface-raised);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--skai-color-shadow) 11%, transparent);
+  }
+  .composer-card:has(> textarea:focus-visible)::before {
+    border-color: var(--skai-color-focus-ring);
+    box-shadow: inset 0 0 0 1px var(--skai-color-focus-ring);
+  }
+  .chat-column .composer-card > textarea {
+    field-sizing: content;
+    min-height: 54px;
+    height: auto;
+    max-height: min(22vh, 210px);
+    resize: none;
+    padding: 18px 20px 8px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    font-size: max(15px, var(--skai-text-xl));
+    line-height: 1.5;
+    overflow-y: auto;
+  }
+  .chat-column .composer-card > textarea::placeholder {
+    color: color-mix(in srgb, var(--skai-color-text-muted) 82%, var(--skai-color-text));
+    opacity: 1;
+  }
+  .chat-column .composer-card > textarea:focus-visible { outline: 0; }
+  .chat-column .composer-card .composer-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 0;
+    padding: 4px 13px 12px;
+    border: 0;
+    background: transparent;
+  }
+  .composer-card .composer-actions .composer-action-left,
+  .composer-card .composer-actions .composer-action-right {
+    display: flex;
+    width: auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+  }
+  .composer-card .composer-action-right { flex: none; }
+  .composer-card .composer-action-left { flex: 1 1 auto; }
+  .composer-card .composer-add-anchor { flex: none; gap: 0; }
+  .composer-card .composer-actions .composer-tool-button {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    gap: 0;
+  }
+  .composer-card .composer-actions .composer-tool-button:not(.is-active,.composer-stop-button),
+  .composer-card .composer-actions .model-picker-trigger {
+    border: 0;
+    background: transparent;
+    color: var(--skai-color-text);
+  }
+  .composer-card .composer-actions .composer-toolbar-label { display: none; }
+  .composer-card .composer-actions .composer-send-button {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    padding: 0;
+    border-radius: 50%;
+    gap: 0;
+  }
+  .composer-card .composer-actions .model-picker {
+    min-width: 0;
+    flex: 0 1 auto;
+    max-width: min(48cqw, 300px);
+    width: auto;
+  }
+  .composer-card .composer-actions .model-picker-trigger {
+    padding: 4px 10px;
+    min-height: 34px;
+    gap: 6px;
+    border-radius: var(--skai-radius-pill);
+    background: var(--skai-color-surface-soft);
+    border: 1px solid var(--skai-color-border);
+  }
+  .model-picker-trigger-copy { min-width: 0; }
+  .model-picker-trigger-copy strong { font-size: 13px; font-weight: 550; }
+  .model-picker-trigger-copy .model-picker-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .composer-card .reading-route {
+    display: flex;
+    position: relative;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    min-height: 34px;
+    padding: 4px 5px 0;
+    color: var(--skai-color-text-muted);
+  }
+  .reading-route .composer-access-button, .reading-route .composer-locality-indicator { font-size: 12px; }
+  .reading-route .composer-locality-indicator.is-local {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding-inline: 0;
+  }
+  .reading-route .composer-locality-indicator.is-local > span { background: var(--skai-color-success); }
+  .reading-route .composer-access-button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    min-height: 28px;
+    padding: 0 6px;
+  }
+  .reading-route .composer-context-meter {
+    margin-left: auto;
+    min-height: 28px;
+    justify-content: center;
+  }
+  .reading-route .composer-context-meter > [role="meter"] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .reading-route .composer-context-meter-track {
+    width: 44px;
+    flex: 0 0 44px;
+    height: 4px;
+  }
+  .reading-route .composer-context-meter-label { font-size: 12px; }
+  .composer-card .reading-route :is(.composer-context-preview, .composer-access-popover),
+  .composer-card .composer-add-menu {
+    max-width: calc(100cqw - 14px);
+    max-height: min(52vh, 420px);
+    overflow: auto;
+  }
+  .reading-welcome button:hover, .reading-welcome button:focus-visible {
+    border-color: var(--skai-color-accent);
+    background: color-mix(in srgb, var(--skai-color-accent) 10%, var(--skai-color-surface));
+  }
+  .message-actions .ui-button:hover,
+  .composer-card .composer-actions :is(.composer-tool-button,.model-picker-trigger):hover,
+  .reading-route .composer-access-button:hover {
+    color: var(--skai-color-text);
+    background: var(--skai-color-surface-soft);
+  }
+  .composer-card .composer-actions .model-picker-trigger:is(:hover, [aria-expanded="true"]) {
+    border-color: var(--skai-color-accent);
+  }
+  .composer-card .attachment-list-composer {
+    margin: 0;
+    padding: 10px 12px 0;
+    max-height: min(128px, 22vh);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    scrollbar-width: thin;
+  }
+  .composer-card .attachment-list-composer .attachment-card {
+    background: color-mix(in srgb, var(--skai-color-text) 4%, transparent);
+    border-color: var(--skai-color-border);
+    border-radius: 10px;
+  }
+  .reading-route .composer-access-popover { left: 0; right: auto; }
+  .composer-card .attachment-list-composer .attachment-draft-heading { font-weight: 500; font-size: 12px; }
+  .composer-card:has(.attachment-list-composer) :is(.composer-command-menu,.composer-add-menu) {
+    max-height: min(29vh, 290px);
+    overflow-y: auto;
+  }
+  .composer-card .composer-actions .model-picker-trigger-copy strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @container (max-width: 370px) {
+    .composer-card .composer-actions .model-picker-trigger { gap: 2px; padding-inline: 2px; }
+    .composer-card .composer-actions .composer-action-left, .composer-card .composer-actions .composer-action-right { gap: 0; }
+  }
+}

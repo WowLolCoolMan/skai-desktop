@@ -1,0 +1,39 @@
+.memory-workspace { container: skai-memory / inline-size; }
+.memory-workspace .memory-editor, .memory-workspace .memory-results, .memory-workspace .corpus-panel, .memory-workspace .memory-entry > div { min-width: 0; }
+.memory-workspace .memory-entry strong, .memory-workspace .memory-provenance { overflow-wrap: anywhere; }
+.memory-workspace .memory-view-tabs { gap: 6px; flex-wrap: wrap; }
+.memory-workspace .ui-empty { min-height: 130px; padding: 12px; }
+.memory-workspace .memory-destination { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; border-bottom: 1px solid var(--skai-color-border); padding-block-end: 10px; }
+.memory-workspace .memory-destination label { display: grid; gap: 4px; min-width: 0; color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.memory-workspace .memory-destination select { max-width: 100%; min-width: 0; }
+.memory-workspace .corpus-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  padding: clamp(12px, 2.5cqi, 18px);
+}
+.memory-workspace .corpus-panel > .settings-help,
+.memory-workspace .corpus-panel .section-kicker { margin: 0; }
+.memory-workspace .corpus-panel .memory-editor-heading { display: grid; gap: 4px; }
+.memory-workspace .corpus-panel .memory-editor-heading > div { display: grid; gap: 6px; }
+.memory-workspace .corpus-panel .memory-scope-picker { min-width: 0; flex-wrap: wrap; }
+.memory-workspace .corpus-panel select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-md);
+  color: var(--skai-color-text);
+  background-color: var(--skai-color-surface-soft);
+  font-size: var(--skai-text-md);
+}
+.memory-workspace .corpus-panel .memory-scope-picker select { max-width: min(100%, 260px); }
+.memory-workspace .corpus-panel :is(input, textarea)::placeholder { color: var(--skai-color-text-muted); opacity: 1; }
+@container skai-memory (max-width: 690px) {
+  .memory-workspace .memory-layout { grid-template-columns: minmax(0, 1fr); }
+  .memory-workspace .memory-layout > .memory-editor, .memory-workspace .memory-layout > .memory-results { grid-column: 1; grid-row: auto; }
+  .memory-workspace .memory-inputs, .memory-workspace .corpus-panel .memory-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .memory-workspace .memory-entry { flex-wrap: wrap; }
+}

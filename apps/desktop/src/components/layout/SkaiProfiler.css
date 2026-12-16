@@ -1,0 +1,25 @@
+.skai-profiler {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 6px; min-width: 0; flex: 0 0 auto; margin-top: auto; padding: 6px;
+  border: 1px solid var(--skai-color-border, #30363d); border-radius: var(--skai-radius-lg, 8px);
+  background: var(--skai-color-sidebar, #161b22); color: var(--skai-color-sidebar-text, #e6edf3);
+}
+.skai-profiler > button { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: var(--skai-radius-md, 6px); color: inherit; }
+.skai-profiler > button:hover { border-color: var(--skai-color-border, #30363d); }
+.skai-profiler > button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.skai-profiler > button svg { width: 18px; height: 18px; }
+.skai-profiler-identity { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.skai-profiler-avatar { display: grid; place-items: center; flex: 0 0 26px; width: 26px; height: 26px; border: 1px solid var(--skai-color-border, #30363d); border-radius: 50%; overflow: hidden; }
+.skai-profiler-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.skai-profiler-copy { display: grid; min-width: 0; }
+.skai-profiler-copy strong, .skai-profiler-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skai-profiler-copy small { color: var(--skai-color-sidebar-muted, #8b949e); }
+.skai-profiler-call-reason { grid-column: 1 / -1; max-width: 100%; padding: 5px; overflow-wrap: anywhere; }
+.skai-profiler--compact { grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 3px; }
+.skai-profiler--compact .skai-profiler-copy { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.skai-profiler--compact .skai-profiler-call-reason { position: absolute; z-index: 10; inset: auto auto 0 calc(100% + 8px); width: 185px; max-width: none; padding: 8px; border: 1px solid var(--skai-color-border, #30363d); border-radius: var(--skai-radius-md, 6px); background: var(--skai-color-sidebar, #161b22); }
+.skai-profiler-rail { display: none; width: 100%; margin-top: auto; }
+.workspace-sidebar-collapsed .skai-profiler-rail { display: block; }
+@media (max-width: 640px) {
+  .app-shell:not(.mobile-sidebar-open) .skai-profiler-rail { display: block; }
+}

@@ -1,0 +1,65 @@
+.project-github-catalog {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.project-github-catalog .project-directory-github-heading h2:focus-visible {
+  outline: 2px solid var(--skai-color-accent);
+  outline-offset: 3px;
+}
+.project-github-catalog .project-directory-github-heading > div:first-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.project-github-catalog-toolbar, .project-github-result-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.project-github-catalog .project-directory-github-search {
+  flex: 0 1 380px;
+  min-inline-size: 0;
+}
+.project-github-result-count, .project-github-result-footer > span {
+  color: var(--skai-color-text-muted);
+  font-size: var(--skai-text-xs);
+}
+.project-github-result-footer {
+  justify-content: space-between;
+}
+.project-github-catalog .project-directory-github-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.project-github-catalog .project-directory-github-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.project-github-catalog .project-github-repo-details {
+  overflow-wrap: anywhere;
+}
+.project-github-catalog .project-github-repo-details strong, .project-github-catalog .project-github-repo-details small {
+  white-space: normal;
+}
+.project-directory-github-empty > .project-github-error-detail {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 520px) {
+  .project-github-catalog .project-directory-github-heading {
+    display: grid;
+    gap: 10px;
+  }
+  .project-github-catalog .project-directory-github-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .project-github-catalog .project-directory-github-row-actions {
+    justify-content: flex-start;
+  }
+  .project-github-catalog .project-directory-github-search {
+    flex-basis: 100%;
+  }
+}

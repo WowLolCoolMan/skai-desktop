@@ -28,7 +28,8 @@ public static partial class AgentHostLoop
 
     private static AgentResponse GetSettings(AgentRequest request)
     {
-        var settings = CreateSettingsStore().Load();
+        var store = CreateSettingsStore();
+        var settings = store.Load();
         return new(ProtocolVersion, request.Id, true, new
         {
             // A settings file may have been written by the legacy surface before
@@ -68,7 +69,7 @@ public static partial class AgentHostLoop
             taskRetentionDays = settings.TaskRetentionDays,
             taskLogRetentionDays = settings.TaskLogRetentionDays,
             githubAppClientId = settings.GitHubAppClientId,
-            localModelPerformance = settings.LocalModelPerformance
+            localModelPerformance = store.BenchmarkHistory().Load(settings.LocalModelPerformance)
                 .Take(128)
                 .Select(entry => new
                 {

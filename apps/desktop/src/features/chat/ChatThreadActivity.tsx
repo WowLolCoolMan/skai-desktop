@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { CodingTaskReview } from "../coding/CodingPlanAction";
+import { useContext, useState } from "react";
 import type { DesktopTask } from "../../../shared/contracts";
 import type { Route } from "../../app/types";
 import { Button } from "../../components/ui/Primitives";
@@ -17,13 +18,16 @@ type ChatThreadActivityProps = {
 const activeStatuses = ["queued", "running", "verifying", "awaiting_approval", "failed", "blocked"];
 
 export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskAction, onOpenFile, onNavigate }: ChatThreadActivityProps) {
+  const reviewTask = useContext(CodingTaskReview);
   const [copiedCorrelationId, setCopiedCorrelationId] = useState<string | null>(null);
   const [exportedFailureId, setExportedFailureId] = useState<string | null>(null);
   const activeCount = tasks.filter((task) => task.status === "running" || task.status === "verifying").length;
   const queuedCount = tasks.filter((task) => task.status === "queued").length;
   const approvalCount = tasks.filter((task) => task.status === "awaiting_approval").length;
   const attentionCount = tasks.filter((task) => task.status === "failed" || task.status === "blocked").length;
-  const currentTasks = tasks.filter((task) => activeStatuses.includes(task.status));
+  const proposals = workspaceMode === "project" ? tasks.filter(task => task.status === "proposed") : [];
+  const currentTasks = tasks.filter((task) => activeStatuses.includes(task.status) || proposals.includes(task));
+  const oneProposal = currentTasks.length === 1 && proposals.length === 1 && reviewTask ? proposals[0] : null;
   const earlierTasks = tasks.filter((task) => !currentTasks.includes(task));
   const dependencyTasks = tasks.filter((task) => task.dependsOn.length > 0);
   const taskById = new Map(tasks.map((task) => [task.id, task]));
@@ -36,7 +40,6 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
     }))).filter((event) => event.detail && Number.isFinite(Date.parse(event.timestamp)))
     .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
     .slice(0, 24);
-  const openWorkCount = activeCount + queuedCount + approvalCount + attentionCount;
 
   if (!tasks.length) return null;
 
@@ -71,12 +74,20 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
 
   const renderTask = (task: DesktopTask) => <article className={`thread-run-card thread-run-${task.status}`} key={task.id}>
     <div className="thread-run-heading"><strong>{task.title}</strong><span>{task.status.replaceAll("_", " ")}{formatTaskElapsed(task) ? ` · ${formatTaskElapsed(task)}` : ""}{formatTaskCompletion(task) ? ` · ${formatTaskCompletion(task)}` : ""}</span></div>
-    <div className="thread-run-correlation"><span>Run ID</span><button type="button" title={`Copy correlation ID ${task.id}`} aria-label={`Copy correlation ID ${task.id}`} onClick={() => void copyCorrelationId(task.id)}>{copiedCorrelationId === task.id ? "Copied" : task.id.slice(0, 16)}</button></div>
+    <div className="thread-run-correlation"><span>{task.status === "proposed" ? "Plan ID" : "Run ID"}</span><button type="button" title={`Copy correlation ID ${task.id}`} aria-label={`Copy correlation ID ${task.id}`} onClick={() => void copyCorrelationId(task.id)}>{copiedCorrelationId === task.id ? "Copied" : task.id.slice(0, 16)}</button></div>
     {task.resultSummary && <p>{task.resultSummary}</p>}
     {(task.status === "failed" || task.status === "blocked") && <section className="thread-run-failure" aria-label="Failure recovery guidance"><strong>{task.status === "blocked" ? "Blocked safely" : "Run failed"}</strong><dl><div><dt>Cause</dt><dd>{task.capacityWaitReason || task.resultSummary || "The local runtime did not provide a cause."}</dd></div><div><dt>Scope</dt><dd>{task.changedFiles?.length ? `${task.changedFiles.length} file${task.changedFiles.length === 1 ? "" : "s"} may have changed` : task.environment === "worktree" ? "Isolated worktree · no project files expected" : "No changed files recorded"}</dd></div><div><dt>Retry</dt><dd>{task.status === "blocked" ? "Retry only after resolving the blocker or adding user input." : task.verificationEvidence ? "Retry from the last verified boundary; review the check output first." : "Review the local result before retrying."}</dd></div></dl></section>}
     {task.status === "completed" && <details className="thread-run-report"><summary>Completion report</summary><dl><div><dt>Requested</dt><dd>{task.instruction || "No instruction recorded"}</dd></div><div><dt>Verified</dt><dd>{task.verificationEvidence ? `${task.verificationEvidence.checkLabel} · exit ${task.verificationEvidence.exitCode}` : "No verification evidence recorded"}</dd></div><div><dt>Artifacts</dt><dd>{task.changedFiles?.length || task.artifactLabels?.length ? `${(task.changedFiles ?? task.artifactLabels ?? []).length} local artifact${(task.changedFiles ?? task.artifactLabels ?? []).length === 1 ? "" : "s"}` : "None recorded"}</dd></div><div><dt>Deferred</dt><dd>{task.verificationEvidence?.exitCode === 0 ? "Nothing marked deferred" : "Verification remains open"}</dd></div></dl></details>}
     {(task.changedFiles?.length || task.artifactLabels?.length) ? <div className="thread-run-files">{(task.changedFiles?.length ? task.changedFiles : task.artifactLabels ?? []).map((file) => <code key={file}>{file}</code>)}</div> : null}
+    {reviewTask && ["proposed", "awaiting_approval", "queued"].includes(task.status) && <details className="thread-plan-request">
+      <summary>Plan details</summary>
+      <p>{task.instruction}</p>
+      {task.acceptanceCriteria && <p><strong>Acceptance criteria</strong><br />{task.acceptanceCriteria}</p>}
+      <p>{task.environment === "worktree" ? "Isolated worktree" : "Local"}{task.requiresApproval ? " · Requires approval" : ""}</p>
+    </details>}
     <div className="thread-run-actions">
+      {reviewTask && !oneProposal && ["proposed", "awaiting_approval", "queued", "running", "verifying", "blocked", "failed"].includes(task.status) &&
+        <Button variant="secondary" type="button" onClick={() => reviewTask(task.id)}>Review in split</Button>}
       {["queued", "running", "verifying"].includes(task.status) && <Button variant="ghost" type="button" disabled={taskBusy === task.id} onClick={() => onTaskAction(task.id, "cancel")}>Stop</Button>}
       {task.status === "blocked" && <Button variant="secondary" type="button" disabled={taskBusy === task.id} onClick={() => onTaskAction(task.id, "retry")}>Retry</Button>}
       {(task.status === "failed" || task.status === "blocked") && <Button variant="secondary" type="button" onClick={() => exportFailureBundle(task)}>{exportedFailureId === task.id ? "Bundle downloaded" : "Export safe bundle"}</Button>}
@@ -85,7 +96,13 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
   </article>;
 
   return <>
-    {timelineEvents.length > 0 && <details className="thread-activity-timeline" open={openWorkCount > 0}>
+    {currentTasks.length > 0 && <div className={oneProposal ? "thread-plan-row" : "thread-work-row"}><details className="thread-run-current" open={workspaceMode === "project" ? approvalCount > 0 || attentionCount > 0 : currentTasks.length === 1 || activeCount > 0}>
+      <summary><strong>{oneProposal ? "Plan ready" : "Task activity"}</strong><span title={currentTasks.length === 1 ? currentTasks[0].title : undefined}>{oneProposal ? oneProposal.title : <>{[proposals.length ? proposals.length + (proposals.length === 1 ? " proposed plan" : " proposed plans") : "", activeCount ? `${activeCount} active` : "", queuedCount ? `${queuedCount} queued` : "", approvalCount ? `${approvalCount} awaiting approval` : "", attentionCount ? `${attentionCount} need attention` : ""].filter(Boolean).join(" · ") || `${currentTasks.length} open`}{workspaceMode === "project" && currentTasks.length === 1 ? ` · ${currentTasks[0].title}` : ""}</>}</span></summary>
+      <div className="thread-run-current-list">{currentTasks.map(renderTask)}</div>
+    </details>
+      {oneProposal && reviewTask && <Button variant="ghost" type="button" onClick={() => reviewTask(oneProposal.id)}>Review in split</Button>}
+    </div>}
+    {timelineEvents.length > 0 && <details className="thread-activity-timeline">
       <summary><strong>Run activity</strong><span>{timelineEvents.length} recorded event{timelineEvents.length === 1 ? "" : "s"}</span></summary>
       <ol aria-label="Conversation and task activity">
         {timelineEvents.map((event) => <li className={`thread-activity-event is-${event.kind}`} key={event.id}>
@@ -95,13 +112,9 @@ export function ChatThreadActivity({ tasks, taskBusy, workspaceMode, onTaskActio
         </li>)}
       </ol>
     </details>}
-    {dependencyTasks.length > 0 && <details className="thread-dependency-graph" open>
+    {dependencyTasks.length > 0 && <details className="thread-dependency-graph">
       <summary><strong>Task dependencies</strong><span>{dependencyTasks.length} waiting chain{dependencyTasks.length === 1 ? "" : "s"}</span></summary>
       <div className="thread-dependency-list">{dependencyTasks.map((task) => { const prerequisites = task.dependsOn.map((id) => taskById.get(id)); const ready = prerequisites.every((item) => item?.status === "completed"); return <div className={`thread-dependency-row is-${ready ? "ready" : "waiting"}`} key={task.id}><div><strong>{task.title}</strong><small>{ready ? "Ready to run" : "Waiting on prerequisites"}</small></div><span aria-label={`${prerequisites.length} prerequisites`}>{prerequisites.map((item, index) => <span key={task.dependsOn[index]} className={`thread-dependency-chip is-${item?.status ?? "missing"}`} title={item ? `${item.title} · ${item.status}` : `Missing task ${task.dependsOn[index]}`}>{item?.title ?? "Missing task"}</span>)}</span></div>; })}</div>
-    </details>}
-    {currentTasks.length > 0 && <details className="thread-run-current" open={currentTasks.length === 1 || activeCount > 0}>
-      <summary><strong>Task activity</strong><span>{[activeCount ? `${activeCount} active` : "", queuedCount ? `${queuedCount} queued` : "", approvalCount ? `${approvalCount} awaiting approval` : "", attentionCount ? `${attentionCount} need attention` : ""].filter(Boolean).join(" · ") || `${currentTasks.length} open`}</span></summary>
-      <div className="thread-run-current-list">{currentTasks.map(renderTask)}</div>
     </details>}
     {earlierTasks.length > 0 && <details className="thread-run-history"><summary><strong>Earlier tasks · {earlierTasks.length}</strong><span>Plans and past runs</span></summary><div>{earlierTasks.map(renderTask)}</div></details>}
   </>;

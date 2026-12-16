@@ -1,0 +1,480 @@
+/* Keep the active tab as the thread title, and the project as a single
+   disclosure. Never collapse warnings, live tasks, or temporary mode. */
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys:has(#coding-secondary-tab-group) {
+  container: desk-tabs / inline-size;
+  align-items: center;
+  padding-inline: 8px;
+  background: var(--skai-color-canvas);
+}
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys:has(#coding-secondary-tab-group) .workspace-tab-strip {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab:only-child {
+  max-width: 100%;
+  width: fit-content;
+  flex: 0 1 auto;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  outline: none;
+}
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys .workspace-tab-select {
+  height: 32px;
+  font-size: 14px;
+  background: transparent;
+  border: none;
+  color: inherit;
+}
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys .workspace-tab-select:focus-visible {
+  outline: 2px solid var(--skai-color-accent);
+  outline-offset: -2px;
+}
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab-select span {
+  font-size: 14px;
+  font-weight: 600;
+}
+#coding-secondary-tab-group .coding-split-launcher { gap: 2px; }
+#coding-secondary-tab-group .coding-split-launcher > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 9px;
+  height: 32px;
+  min-width: 32px;
+  border: none;
+  border-radius: 8px;
+  color: var(--skai-color-text-muted);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#coding-secondary-tab-group .coding-split-launcher > button:hover,
+#coding-secondary-tab-group .coding-split-launcher > button:focus-visible {
+  color: var(--skai-color-text);
+  background: var(--skai-color-surface-soft);
+}
+#coding-secondary-tab-group .coding-split-launcher > button .nav-icon { width: 16px; height: 16px; }
+@container desk-tabs (max-width: 690px) {
+  #coding-secondary-tab-group .desk-pane-launch span { display: none; }
+}
+
+.app-content-coding .coding-page-active {
+  container: desk / inline-size;
+  gap: 4px;
+}
+.app-content-coding .coding-page-active > .coding-project-heading {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: start;
+  padding: 0;
+  gap: 0;
+  min-height: 36px;
+  border: none;
+}
+.app-content-coding .coding-page-active > .coding-project-heading > .coding-project-heading-actions {
+  grid-area: 1 / 2;
+  align-self: start;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 1px;
+  padding-block: 2px;
+  z-index: 1;
+}
+.app-content-coding .coding-page-active .coding-project-heading-actions .ui-button {
+  min-height: 32px;
+  max-width: none;
+  font-size: 13px;
+  color: var(--skai-color-text-muted);
+  white-space: nowrap;
+}
+.app-content-coding .coding-page-active .coding-project-heading-actions .ui-button:is(:hover,:focus-visible,[aria-expanded="true"]) {
+  color: var(--skai-color-text);
+  background: var(--skai-color-surface-soft);
+}
+.app-content-coding .coding-page-active .coding-project-heading > .coding-project-details {
+  grid-area: 1 / 1 / 2 / -1;
+  margin: 0;
+  padding: 0;
+  border: none;
+  max-height: none;
+  background: transparent;
+  overflow: visible;
+}
+.app-content-coding .coding-page-active .coding-project-details > summary {
+  width: fit-content;
+  max-width: max(80px, calc(100% - 330px));
+  min-height: 36px;
+  padding: 4px 8px;
+  gap: 7px;
+  border-radius: 8px;
+  font-size: 13px;
+  list-style: none;
+}
+.app-content-coding .coding-page-active .coding-project-details > summary:is(:hover,:focus-visible) { background: var(--skai-color-surface-soft); }
+.app-content-coding .coding-page-active .coding-project-details > summary strong {
+  min-width: 0;
+  overflow: hidden;
+  flex-shrink: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.app-content-coding .coding-page-active .coding-project-details > summary svg { flex: none; width: 15px; height: 15px; color: var(--skai-color-text-muted); }
+.app-content-coding .coding-page-active .coding-project-details > summary .desk-disclosure { width: 12px; transform: rotate(90deg); }
+.app-content-coding .coding-page-active .coding-project-details[open] > summary .desk-disclosure { transform: rotate(-90deg); }
+.app-content-coding .coding-page-active .coding-project-details > summary :is(.desk-branch,.desk-changes) {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 5px;
+  max-width: 12em;
+  flex: 0 0 auto;
+}
+.app-content-coding .coding-page-active .coding-project-details .desk-branch b { text-overflow: ellipsis; overflow: hidden; font-weight: 450; }
+.app-content-coding .coding-page-active .desk-overview-content {
+  max-height: min(42vh, 420px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.app-content-coding .coding-page-active .desk-overview-content .coding-project-overview { margin: 0; background: var(--skai-color-surface); }
+@container desk (max-width: 680px) {
+  .app-content-coding .coding-page-active .coding-project-details > summary :is(.desk-branch,.desk-changes) { display: none; }
+}
+@container desk (max-width: 455px) {
+  .app-content-coding .coding-page-active > .coding-project-heading > .coding-project-heading-actions { grid-area: 2 / 1 / 3 / -1; justify-content: flex-start; flex-wrap: wrap; }
+  .app-content-coding .coding-page-active .coding-project-details > summary { max-width: 100%; }
+}
+
+/* Do not reserve a third toolbar for labels already in the workspace tabs.
+   Keep the mode switch and its keyboard path in compact navigation. */
+.app-shell[data-route="coding"]:has(.workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab-select[aria-current=page])
+  .coding-page-active .project-thread-panel .chat-page.is-coding-agent .chat-context-bar:not(:has(.chat-temporary-indicator)) .chat-heading-copy { display: none; }
+.app-content-coding .coding-page-active .coding-session-grid .project-thread-panel .chat-page.is-coding-agent .chat-context-bar {
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border: none;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-header-actions:not(:has(.project-task-plan-trigger)) { min-height: 0; }
+.app-content-coding .coding-page-active .coding-session-grid .project-thread-panel {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.app-content-coding .coding-page-active .coding-project-browser > .panel-heading .section-kicker { display: none; }
+.app-content-coding .coding-page-active .coding-session-grid .project-thread-panel .chat-page .chat-layout {
+  width: 100%;
+  padding: 0 4px 6px;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .chat-column {
+  width: min(100%, 760px);
+  margin-inline: auto;
+  gap: 8px;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .conversation-surface .message-list {
+  padding: 12px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--skai-color-text-muted) 38%, transparent) transparent;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-bubble.chat-message {
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  padding: 0 4px;
+  max-width: 100%;
+  box-shadow: none;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-bubble.chat-message.user {
+  width: fit-content;
+  max-width: 88%;
+  padding: 9px 15px;
+  background: var(--skai-color-surface-soft);
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-content {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta {
+  min-height: 23px;
+  gap: 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--skai-color-text-muted);
+}
+.app-content-coding .coding-page-active .project-thread-panel .message-actions .ui-button {
+  min-height: 25px;
+  font-size: 12px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-content-coding .coding-page-active .project-thread-panel .message-bubble:not(:hover,:focus-within) .message-actions:not(:has([aria-expanded=true])) { opacity: 0; }
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-activity-inline:has(> .thread-run-history:only-of-type):not(:has(.thread-run-current)) > .chat-activity-heading { display: none; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .chat-activity-inline { padding: 2px 0; border: 0; background: transparent; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .thread-run-history:not([open]) { border: 0; background: transparent; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .thread-run-history > summary { min-height: 34px; font-size: 13px; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card {
+  width: 100%;
+  background: var(--skai-color-surface);
+  border: 1px solid var(--skai-color-border);
+  border-radius: 18px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 6%);
+  padding: 6px 8px;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card:focus-within { border-color: var(--skai-color-text-muted); }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card > textarea {
+  padding: 10px 13px;
+  min-height: 54px;
+  height: 54px;
+  font-size: 15px;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-actions { border: none; min-height: 42px; gap: 6px; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card :is(.model-picker-trigger,.composer-access-button) {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 12px;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card :is(.model-picker-trigger,.composer-access-button):is(:hover,:focus-visible) {
+  background: var(--skai-color-surface-soft);
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-toolbar-label { display: none; }
+.app-content-coding .coding-page-active .coding-health-banner > div span { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+
+
+/* Project chats offered only the planner in this action group. Without that
+   first child the global :first-child rule would leak the Chat share button. */
+.app-content-coding .coding-page-active:has(.desk-plan-slot > .project-task-plan-trigger) .project-task-chat .chat-context-bar > .chat-header-actions { display: none; }
+.app-content-coding .coding-page-active .project-thread-panel .message-meta > span:first-child,
+.app-content-coding .coding-page-active .project-thread-panel .thread-run-history summary > :is(strong,span) {
+  font-family: inherit;
+  font-size: 12px;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta .message-actions {
+  min-width: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.app-content-coding .coding-page-active .project-thread-panel .message-meta .message-actions > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@container coding-thread (min-width: 761px) {
+  body .app-content-coding .coding-page-active .coding-session-grid .project-thread-panel .chat-page .composer-card > textarea {
+    min-height: 54px;
+    height: 54px;
+    padding: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .app-content-coding .coding-page-active:not(:has(.is-split-open)) {
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+  }
+  .app-content-coding .coding-page-active .coding-session-grid.is-chat:not(.is-split-open) {
+    flex: 1 1 auto;
+    min-height: 380px;
+    overflow: hidden;
+  }
+}
+
+
+/* Planner controls take the full row, even when a field has help text. Keep
+   the local scope and approval choices reachable inside short panes. */
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot:not([hidden]) {
+  min-height: min(250px, 32vh);
+  max-height: min(64vh, 680px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .chat-task-composer {
+  padding: 16px;
+  background: var(--skai-color-surface);
+  border-radius: 14px;
+}
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-heading h3 { font-size: 16px; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-heading p:not(.section-kicker) {
+  display: block;
+  color: var(--skai-color-text-muted);
+  font-size: 13px;
+  margin: 6px 0;
+}
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot form { display: grid; gap: 16px; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields { display: grid; gap: 14px; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields label {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  font-size: 13px;
+  gap: 5px;
+  min-width: 0;
+}
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields :is(input,textarea,select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--skai-color-border);
+  color: var(--skai-color-text);
+  background: var(--skai-color-canvas);
+}
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields textarea { min-height: 76px; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields .settings-help { font-size: 12px; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-scope-options { grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot :is(fieldset,.task-plan-preview,.environment-options) { min-width: 0; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-footer { flex-wrap: wrap; }
+/* A narrow Monaco viewport must not flex-shrink the action strip to zero. */
+body .app-content-coding .coding-page-active .coding-session-grid.is-chat .coding-project-browser.is-editor-panel .file-editor-heading {
+  flex: 0 0 auto;
+  min-height: max-content;
+  height: auto;
+  overflow: visible;
+  padding: 5px 8px;
+}
+body .app-content-coding .coding-page-active .coding-session-grid.is-chat .coding-project-browser.is-editor-panel .file-editor-heading > .file-editor-heading-copy {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 2px 6px;
+}
+.app-content-coding .coding-page-active .file-editor-heading-copy > button { grid-area: 1 / 2 / 3 / 3; }
+.app-content-coding .coding-page-active .file-editor-heading-copy > :is(span,small) { min-width: 0; }
+.app-content-coding .coding-page-active .coding-session-grid .file-editor-heading .ui-button { padding: 4px 6px; min-height: 29px; font-size: 12px; }
+
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-list,
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-bubble.chat-message {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta > .message-actions { flex: 0 1 auto; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta > span:first-child { flex: 0 0 auto; max-width: 45%; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta:has(.message-route-attribution) { flex-wrap: wrap; }
+
+/* File names first. A closed scratchpad must never consume half the sidebar. */
+.app-content-coding .coding-page-active .coding-session-grid.is-chat .project-file-explorer > details.coding-project-scratchpad {
+  flex: 0 0 auto;
+  display: block;
+  margin: 4px 0 0;
+}
+.app-content-coding .coding-page-active .coding-session-grid.is-chat .project-file-explorer > details.coding-project-scratchpad textarea { min-height: 86px; }
+.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page { overflow-y: auto; }
+.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page > .coding-explorer-project-files { min-height: 82px; }
+.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page :is(.coding-explorer-change-name, .project-file-tree-name, .file-list-toolbar input) { font-size: 13px; }
+.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page :is(.coding-explorer-section-heading, .coding-explorer-changes summary) { font-size: 12px; }
+
+/* Review is hosted in a resizable pane, not necessarily the full window. */
+.coding-page-active .coding-project-browser .git-review-workbench {
+  container: coding-review / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+.coding-page-active .coding-project-browser .git-review-toolbar-options label { white-space: normal; }
+@container coding-review (max-width: 550px) {
+  .coding-page-active .coding-project-browser .git-review-workbench-heading,
+  .coding-page-active .coding-project-browser .git-review-file-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+  .coding-page-active .coding-project-browser .git-review-workbench-heading > .git-review-toolbar-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .coding-page-active .coding-project-browser .git-review-toolbar-options label {
+    font-size: 12px;
+    min-height: 22px;
+    overflow-wrap: anywhere;
+  }
+  .coding-page-active .coding-project-browser .git-review-toolbar-options .ui-button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    height: auto;
+    padding: 6px;
+  }
+  .coding-page-active .coding-project-browser .git-review-hunk-toggle,
+  .coding-page-active .coding-project-browser .git-review-comment-form > div { flex-wrap: wrap; }
+  .coding-page-active .coding-project-browser .git-review-line {
+    grid-template-columns: 3ch 3ch minmax(0, 1fr) auto;
+    padding: 4px;
+    gap: 4px;
+    min-width: 0;
+  }
+  .coding-page-active .coding-project-browser .git-review-line > span { overflow-wrap: anywhere; }
+  .coding-page-active .coding-project-browser .git-review-line > .git-review-line-note-count {
+    grid-column: 3 / -1;
+    justify-self: end;
+  }
+  .coding-page-active .coding-project-browser .git-review-comment-form :is(label, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+.coding-page-active .coding-project-browser .git-review-comment-form textarea {
+  padding: 8px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: 8px;
+  background: var(--skai-color-canvas);
+  color: var(--skai-color-text);
+  font: inherit;
+  font-size: 13px;
+}
+.coding-page-active .coding-project-browser .git-review-comment-form textarea:focus {
+  outline: 2px solid var(--skai-color-accent);
+  outline-offset: 1px;
+}
+.coding-page-active .coding-project-browser .git-review-comment-form textarea::placeholder { color: var(--skai-color-text-muted); }
+.coding-page-active .coding-project-browser :is(.git-review-line, .git-review-workbench-heading span, .git-change-list li label, .git-review-file-heading b) { font-size: max(12px, var(--skai-text-sm)); }
+
+/* Match the thread to the visible dock strip. Leave room for its overlaid X. */
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys:has(#coding-secondary-tab-group)
+  > .workspace-tab-strip .workspace-tab-list {
+  height: 100%;
+}
+
+.app-shell[data-route="coding"] .workspace-tabs-hotkeys:has(#coding-secondary-tab-group)
+  > .workspace-tab-strip .workspace-tab-select {
+  padding-inline-end: 40px;
+}
+
+/* Keep the model on the left and Dictate and Voice/Send at the trailing edge. */
+@container coding-thread (width < 560px) {
+  .app-content-coding .coding-session-grid.is-split-open .project-thread-panel .composer-action-right .model-picker {
+    margin-inline-end: auto;
+  }
+}
+
+/* A split can fit both groups on one line before it reaches full desktop width. */
+@container coding-thread (560px <= width <= 760px) {
+  body .app-content-coding .coding-page-active .coding-session-grid.is-split-open .project-thread-panel .chat-page .composer-card .composer-actions {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+
+  body .app-content-coding .coding-page-active .coding-session-grid.is-split-open .project-thread-panel .chat-page .composer-card .composer-action-right {
+    justify-content: flex-end;
+  }
+}

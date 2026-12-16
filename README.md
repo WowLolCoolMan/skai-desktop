@@ -20,6 +20,8 @@
 
 See the [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md) for tested paths and limits. Companion calls remain a prototype. Check the current backlog for routes and runtimes that still need live verification.
 
+> **Release status:** [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) is the latest public **unsigned test build**, not a production release. A newer Windows review snapshot has been built and hash-checked but has not passed native launch, the Chat/Coding walkthrough, or installer and update acceptance. Direct runtime tests do not certify Skai's integration. See [release readiness](docs/operations/RELEASE_READINESS.md).
+
 ## Get started
 
 1. Check [Releases](https://github.com/WowLolCoolMan/skai-desktop/releases) and the [release readiness evidence](docs/operations/RELEASE_READINESS.md) for your platform.
@@ -72,7 +74,7 @@ before reusing anything from the repository.
 
 Chat inference in the shipped release runs through the local model runtime you select. Skai does not send chat prompts to hosted model providers or silently fall back to a cloud model. Skai does not sell model access; you choose and configure your own runtimes.
 
-Some actions connect to their own services, for example,, web search, GitHub operations, or catalog and model downloads. Those integrations use the network to perform the action you selected. Optional user-connected cloud and hybrid **chat model** routes are planned, but are not available in the current release. Before those routes ship, the provider gateway must provide explicit routing, protected credentials, clear data disclosure, and an offline-only mode.
+Some actions connect to their own services, for example, web search, GitHub operations, or catalog and model downloads. Those integrations use the network to perform the action you selected. Optional user-connected cloud and hybrid **chat model** routes are planned, but are not available in the current release. Before those routes ship, the provider gateway must provide explicit routing, protected credentials, clear data disclosure, and an offline-only mode.
 
 ## Safer project commands
 

@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState, type ChangeEvent, type CSSProperties } fr
 import type { PetBehaviorSettings } from "../../../shared/contracts";
 import { PetFrameEditor } from "./PetFrameEditor";
 import { blobAsDataUrl, loadImage } from "./petWorkshopImageUtils";
+import "./PetWorkshopOverview.css";
+import { NavIcon } from "../../components/ui/NavIcon";
 import { Button, PageHeader } from "../../components/ui/Primitives";
-import { applyPetVisibilityPreference, readPetVisibilityPreference } from "./petPreferences";
+import { applyPetVisibilityPreference, readPetCharacterPreference, readPetVisibilityPreference } from "./petPreferences";
 import { defaultPetBehavior, deletePetSpriteProfile, listPetSpriteProfiles, normalizePetBehavior, PET_ACTIONS, PET_ANIMATIONS, PET_BLINK_DURATION_DEFAULT_MS, PET_BLINK_DURATION_MAX_MS, PET_BLINK_DURATION_MIN_MS, PET_FRAME_COUNT, readPetBehavior, readPetBlinkDuration, savePetBehavior, savePetBlinkDuration, savePetSpriteProfile, validatePetProfileImport, validatePetStrip, type PetActionId, type PetAnimationId, type PetSpriteProfile, type PetStrip } from "../settings/petSprites";
 
 const BUILTIN_NAMES = ["percy", "byte", "ember", "blaze", "nova", "rocky", "sprout"] as const;
@@ -100,14 +102,86 @@ function stripPreviewStyle(strip: PetStrip, maxDimension = 72): CSSProperties {
   return {
     backgroundImage: `url(${strip.dataUrl})`,
     backgroundSize: `${width * (strip.frameCount ?? 6)}px ${strip.frameHeight * scale}px`,
+    "--pet-preview-width": width + "px",
+    "--pet-preview-height": strip.frameHeight * scale + "px",
     "--pet-preview-strip-end": `${-width * ((strip.frameCount ?? 6) - 1)}px`,
     "--pet-preview-steps": (strip.frameCount ?? 6) - 1,
   } as CSSProperties;
 }
 
+const PREVIEW_TRICKS = [
+  { id: "walking", label: "Walk", icon: "activity", reply: "Going for a walk" },
+  { id: "thinking", label: "Think", icon: "sparkle", reply: "Deep in thought" },
+  { id: "working", label: "Work", icon: "code", reply: "Hard at work" },
+] as const;
+
+type PreviewTrick = typeof PREVIEW_TRICKS[number]["id"] | "success";
+
+// Reactions belong to this preview, never to the desktop pet or its saved behavior.
+function PetPlayground({ profile, idle, still, onToggleMotion }: {
+  profile: PetSpriteProfile;
+  idle: PetStrip;
+  still: boolean;
+  onToggleMotion: () => void;
+}) {
+  const [reaction, setReaction] = useState<{ id: PreviewTrick; take: number } | null>(null);
+  const play = (id: PreviewTrick) => setReaction((previous) => ({ id, take: (previous?.take ?? 0) + 1 }));
+  const tricks = PREVIEW_TRICKS.filter(({ id }) => profile.strips[id]?.dataUrl);
+  const selected = reaction && profile.strips[reaction.id];
+  const strip = selected?.dataUrl ? selected : idle;
+  const frames = Math.max(2, strip.frameCount ?? 6);
+  const duration = Math.round(frames * 1000 / (strip.fps || (reaction ? 10 : 12)));
+  const happy = reaction?.id === "success";
+  const reply = happy ? "Feeling loved" : tricks.find(({ id }) => id === reaction?.id)?.reply;
+
+  // A replay replaces the old timeout. Keying the playground by profile also retires
+  // a reaction immediately when the user switches pets or opens an incomplete draft.
+  useEffect(() => {
+    if (!reaction) return;
+    const end = window.setTimeout(() => setReaction(null), Math.max(1100, duration));
+    return () => window.clearTimeout(end);
+  }, [reaction, duration]);
+
+  return <div className="pet-playground" data-still={still}>
+    <button type="button" className="pet-workshop-hero-sprite" data-trick={reaction?.id ?? "idle"} data-loop={idle.loop !== false}
+      aria-label={`Pet ${profile.name}`} onClick={() => play("success")}>
+      <i aria-hidden="true" key={reaction?.take ?? 0} style={{
+        ...stripPreviewStyle(strip, 148),
+        "--play-duration": `${duration}ms`,
+        "--play-still": reaction ? Math.floor((frames - 1) / 2) / (frames - 1) * 100 + "%" : "0%",
+      } as CSSProperties} />
+      {happy && <span className="pet-affection" aria-hidden="true" key={`love-${reaction.take}`}>♥</span>}
+      <span className="pet-play-caption" aria-hidden="true">
+        {!reaction && <span>♡</span>}<span>{reply ?? `Pet ${profile.name}`}</span>
+      </span>
+    </button>
+    <span role="status" className="pet-play-feedback">{reply && `${profile.name}: ${reply}`}</span>
+    <div className="pet-play-controls" role="group" aria-label="Preview actions">
+      {tricks.map(({ id, label, icon }) => <button type="button" key={id}
+        data-active={reaction?.id === id} onClick={() => play(id)}>
+        <NavIcon name={icon} />{label}
+      </button>)}
+      <button type="button" className="pet-motion-control" aria-label="Still poses" aria-pressed={still}
+        title={still ? "Animate the preview" : "Show still poses"} onClick={onToggleMotion}>
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path d={still ? "M5 3 17 10 5 17Z" : "M5 3h3v14H5zm7 0h3v14h-3z"} />
+        </svg>
+      </button>
+    </div>
+  </div>;
+}
+
 export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void }) {
   const [profiles, setProfiles] = useState<PetSpriteProfile[]>([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(() => {
+    const saved = readPetCharacterPreference(localStorage);
+    return saved.startsWith("custom:") ? "builtin:percy" : `builtin:${saved}`;
+  });
+  const [stillPreview, setStillPreview] = useState(false);
+  const [desktopCharacter, setDesktopCharacter] = useState(() => readPetCharacterPreference(localStorage));
+  const [listState, setListState] = useState<"loading" | "ready" | "error">("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [overlayNotice, setOverlayNotice] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -118,20 +192,41 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
   const builtinProfile = BUILTIN_PROFILES.find((item) => item.id === selectedId) ?? null;
   const activeProfile = profile ?? builtinProfile;
   const isBuiltin = Boolean(builtinProfile);
-  const chooseCompanion = (character: string) => {
-    const id = character.startsWith("custom:") ? character.slice("custom:".length) : `builtin:${character}`;
+  const previewCharacter = profile ? `custom:${profile.id}` : builtinProfile?.id.replace("builtin:", "") ?? "";
+  const desktopProfile = desktopCharacter.startsWith("custom:")
+    ? profiles.find((item) => `custom:${item.id}` === desktopCharacter)
+    : BUILTIN_PROFILES.find((item) => item.id === `builtin:${desktopCharacter}`);
+  const overlayAvailable = typeof window.skaiAgent?.pet?.setVisible === "function";
+  const canAssign = Boolean(activeProfile?.strips.idle) && desktopCharacter !== previewCharacter;
+  const previewPet = (id: string) => {
     setSelectedId(id);
     setSelectedAnimation("idle");
-    localStorage.setItem("skai.pet.character", character);
-    window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.character", newValue: character }));
+    setOverlayNotice(null);
+  };
+  const assignPreview = () => {
+    if (!canAssign) return;
+    try {
+      localStorage.setItem("skai.pet.character", previewCharacter);
+      setDesktopCharacter(previewCharacter);
+      window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.character", newValue: previewCharacter }));
+      setOverlayNotice(null);
+    } catch {
+      setOverlayNotice("Desktop selection was not saved. Try Use on desktop again.");
+    }
   };
   const setCompanionVisible = (visible: boolean) => {
-    applyPetVisibilityPreference(visible, localStorage, setPetVisible, window.skaiAgent?.pet);
-    window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.visible", newValue: String(visible) }));
+    if (!overlayAvailable || (visible && !desktopProfile?.strips.idle)) return;
+    try {
+      applyPetVisibilityPreference(visible, localStorage, setPetVisible, window.skaiAgent?.pet);
+      window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.visible", newValue: String(visible) }));
+      setOverlayNotice(null);
+    } catch {
+      setOverlayNotice("Could not set desktop visibility. Try changing it again.");
+    }
   };
   const revealEditor = (targetId: string) => {
     setEditorOpen(true);
-    window.setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    window.requestAnimationFrame(() => document.getElementById(targetId)?.querySelector("input")?.focus());
   };
   const behavior = useMemo(() => profile ? normalizePetBehavior(profile.behavior, profile.name) : builtinProfile ? readPetBehavior(builtinProfile.name.toLocaleLowerCase(), builtinProfile.name) : null, [profile, builtinProfile]);
   const [behaviorPreview, setBehaviorPreview] = useState<PetBehaviorSettings | null>(null);
@@ -143,10 +238,19 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
     void listPetSpriteProfiles().then((stored) => {
       if (!active) return;
       setProfiles(stored);
-      const selected = localStorage.getItem("skai.pet.character")?.replace(/^custom:/, "") ?? "";
-      setSelectedId(stored.some((item) => item.id === selected) ? selected : `builtin:${selected && BUILTIN_NAMES.includes(selected as (typeof BUILTIN_NAMES)[number]) ? selected : "percy"}`);
-    }).catch((error) => setLoadError(error instanceof Error ? error.message : "Companion profiles could not be loaded."));
+      setListState("ready");
+    }).catch(() => {
+      if (active) setListState("error");
+    });
     return () => { active = false; };
+  }, [loadAttempt]);
+  useEffect(() => {
+    const syncDesktopPet = (event: StorageEvent) => {
+      if (event.key === "skai.pet.character") setDesktopCharacter(readPetCharacterPreference(localStorage));
+      if (event.key === "skai.pet.visible") setPetVisible(event.newValue === "true");
+    };
+    window.addEventListener("storage", syncDesktopPet);
+    return () => window.removeEventListener("storage", syncDesktopPet);
   }, []);
   useEffect(() => { setBehaviorPreview(behavior); }, [behavior]);
   useEffect(() => { if (preferenceId) setBlinkDuration(readPetBlinkDuration(preferenceId)); }, [preferenceId]);
@@ -174,11 +278,6 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
       }
     } catch (error) { setLoadError(error instanceof Error ? error.message : "This strip could not be imported."); }
   };
-  const activateProfile = (id: string) => {
-    setSelectedId(id);
-    localStorage.setItem("skai.pet.character", `custom:${id}`);
-    window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.character", newValue: `custom:${id}` }));
-  };
   const createProfile = async () => {
     const name = newName.trim().slice(0, 48);
     if (!name) { setLoadError("Name the companion first."); return; }
@@ -190,8 +289,7 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
       setNewName("");
       setSelectedAnimation("idle");
       setLoadError(null);
-      localStorage.setItem("skai.pet.character", `custom:${created.id}`);
-      window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.character", newValue: `custom:${created.id}` }));
+
     } catch (error) { setLoadError(error instanceof Error ? error.message : "The companion could not be created."); }
   };
   const createGeneratedProfile = async (name: string, concept: string, forkFrom: string | null) => {
@@ -205,7 +303,7 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
     setProfiles((current) => [...current, created]);
     setSelectedId(created.id);
     setSelectedAnimation("idle");
-    if (source) activateProfile(created.id);
+
   };
   const importProfile = async (file?: File) => {
     if (!file) return;
@@ -213,7 +311,7 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
       const imported = await validatePetProfileImport(file);
       await savePetSpriteProfile(imported);
       setProfiles((current) => [...current, imported]);
-      activateProfile(imported.id);
+      previewPet(imported.id);
       setLoadError(null);
     } catch (error) { setLoadError(error instanceof Error ? error.message : "The profile could not be imported."); }
   };
@@ -247,13 +345,19 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
   const removeAction = (index: number) => saveRoutineSteps(routineSteps.filter((_, actionIndex) => actionIndex !== index));
   const removeProfile = async () => {
     if (!profile || !window.confirm(`Delete ${profile.name} and its custom animations?`)) return;
-    await deletePetSpriteProfile(profile.id);
-    const next = profiles.filter((item) => item.id !== profile.id);
-    setProfiles(next);
-    setSelectedId(next[0]?.id ?? "");
-    if (localStorage.getItem("skai.pet.character") === `custom:${profile.id}`) {
-      localStorage.setItem("skai.pet.character", "percy");
-      window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.character", newValue: "percy" }));
+    try {
+      if (desktopCharacter === `custom:${profile.id}`) {
+        localStorage.setItem("skai.pet.character", "percy");
+        setDesktopCharacter("percy");
+        window.dispatchEvent(new StorageEvent("storage", { key: "skai.pet.character", newValue: "percy" }));
+      }
+      await deletePetSpriteProfile(profile.id);
+      const next = profiles.filter((item) => item.id !== profile.id);
+      setProfiles(next);
+      previewPet(next[0]?.id ?? "builtin:percy");
+      setLoadError(null);
+    } catch {
+      setLoadError("Could not remove this profile. Try again.");
     }
   };
   const exportProfile = () => {
@@ -267,38 +371,55 @@ export function PetWorkshopPage({ onReturnToWork }: { onReturnToWork: () => void
   };
 
   return <section className="pet-workshop-page">
-    <PageHeader eyebrow="OPTIONAL DESKTOP COMPANION" title="Pets Workshop" description="Choose a companion for your desktop. Pets are optional, and you can keep working without one." />
+    <PageHeader eyebrow="OPTIONAL DESKTOP PET" title="Pets Workshop" description="Pet a companion, try its moves, or give it a spot on your desktop." />
     {loadError && <p className="form-error" role="alert">{loadError}</p>}
-    {activeProfile && <div className="pet-workshop-overview">
-      <section className="pet-workshop-overview-preview" aria-label="Choose a companion">
-        <div className="pet-workshop-hero-sprite" role="img" aria-label={`${activeProfile.name} companion preview`}><i style={activeProfile.strips.idle ? stripPreviewStyle(activeProfile.strips.idle, 180) : undefined} /></div>
-        <h2>{activeProfile.name}</h2>
-        <p>{isBuiltin ? "A Skai original companion." : "Your custom companion."}</p>
-        <div className="pet-workshop-quick-picks" role="listbox" aria-label="Choose a companion">
-          {BUILTIN_PROFILES.map((item, index) => <button key={item.id} type="button" role="option" aria-selected={item.id === selectedId} className={item.id === selectedId ? "is-active" : ""} onClick={() => chooseCompanion(BUILTIN_NAMES[index])}><span><i style={stripPreviewStyle(item.strips.idle!)} /></span><strong>{item.name}</strong></button>)}
-          {profiles.map((item) => <button key={item.id} type="button" role="option" aria-selected={item.id === selectedId} className={item.id === selectedId ? "is-active" : ""} onClick={() => chooseCompanion(`custom:${item.id}`)}><span>{item.strips.idle ? <i style={stripPreviewStyle(item.strips.idle)} /> : "✦"}</span><strong>{item.name}</strong></button>)}
+    <div className="pet-workshop-overview pet-workshop-overview-v2">
+      <section className="pet-workshop-overview-preview" aria-labelledby="pet-preview-heading">
+        <div className="pet-workshop-preview-heading">
+          <label className="section-kicker" htmlFor="pet-preview-select" id="pet-preview-heading">PREVIEW</label>
+          <select id="pet-preview-select" value={selectedId} onChange={(event) => previewPet(event.target.value)}>
+            <optgroup label="Skai originals">
+              {BUILTIN_PROFILES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </optgroup>
+            {profiles.length > 0 && <optgroup label="Custom profiles">
+              {profiles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </optgroup>}
+          </select>
         </div>
+        {activeProfile?.strips.idle
+          ? <PetPlayground key={activeProfile.id} profile={activeProfile} idle={activeProfile.strips.idle}
+            still={stillPreview} onToggleMotion={() => setStillPreview((value) => !value)} />
+          : <div className="pet-workshop-hero-sprite">No idle artwork</div>}
+        <p>{profile ? (activeProfile?.strips.idle ? "Custom profile" : "Add an idle animation before using this draft on the desktop.") : "Built-in pet"} · Preview only</p>
+        {listState === "loading" && <p role="status">Loading custom profiles…</p>}
+        {listState === "ready" && profiles.length === 0 && <p>No custom profiles yet. Create one in the Pet editor.</p>}
+        {listState === "error" && <div className="pet-workshop-retry"><span role="alert">Custom profiles couldn’t load. Built-in pets still work.</span><Button variant="secondary" onClick={() => { setListState("loading"); setLoadAttempt((attempt) => attempt + 1); }}>Retry loading</Button></div>}
       </section>
-      <section className="pet-workshop-overview-actions" aria-label="Companion settings">
-        <div className="pet-workshop-optional-callout"><span aria-hidden="true">ⓘ</span><p><strong>Optional:</strong> Pets are a friendly companion for your desktop. You can use Skai Desktop without a pet, and the companion never covers the composer.</p></div>
-        <label className="pet-workshop-show-toggle"><span><strong>Show companion</strong><small>Keep your selected pet visible above your windows.</small></span><input type="checkbox" checked={petVisible} onChange={(event) => setCompanionVisible(event.target.checked)} /></label>
-        <button className="pet-workshop-action-card" type="button" onClick={() => revealEditor("pet-workshop-library")}><span className="pet-workshop-action-icon" aria-hidden="true">✦</span><span><strong>Customize appearance</strong><small>Change your companion’s look or import a profile.</small></span><b aria-hidden="true">›</b></button>
-        <button className="pet-workshop-action-card" type="button" onClick={() => revealEditor("pet-workshop-animation-section")}><span className="pet-workshop-action-icon" aria-hidden="true">▷</span><span><strong>Customize animation</strong><small>Choose how your companion moves and reacts.</small></span><b aria-hidden="true">›</b></button>
-        <Button variant="secondary" className="pet-workshop-return" onClick={onReturnToWork}>Return to work</Button>
+      <section className="pet-workshop-overview-actions" aria-labelledby="pet-desktop-heading">
+        <div className="pet-desktop-heading"><p className="section-kicker">DESKTOP OVERLAY</p>
+          <div className="pet-assigned-identity">
+            {desktopProfile?.strips.idle && <i aria-hidden="true" style={stripPreviewStyle(desktopProfile.strips.idle, 56)} />}
+            <h2 id="pet-desktop-heading">{desktopProfile?.name ?? "Saved pet not available"}</h2>
+          </div>
+          <p>Previewing here doesn’t change your desktop pet.</p></div>
+        <Button variant="primary" disabled={!canAssign} onClick={assignPreview}>{desktopCharacter === previewCharacter ? "Selected for desktop" : "Use on desktop"}</Button>
+        <label className="pet-workshop-show-toggle"><span><strong>Show on desktop</strong><small>{!overlayAvailable ? "Desktop controls are unavailable here." : !desktopProfile?.strips.idle ? "Assign a pet with idle artwork first." : "You can turn it off at any time."}</small></span><input type="checkbox" checked={petVisible} disabled={!overlayAvailable || (!petVisible && !desktopProfile?.strips.idle)} onChange={(event) => setCompanionVisible(event.target.checked)} /></label>
+        {overlayNotice && <p className="form-error" role="alert">{overlayNotice}</p>}
+        <div className="pet-workshop-overview-shortcuts"><Button variant="secondary" onClick={() => revealEditor("pet-workshop-library")}>Open Pet editor</Button><Button variant="ghost" onClick={onReturnToWork}>Return to work</Button></div>
       </section>
-    </div>}
+    </div>
     <details className="pet-workshop-full-editor" open={editorOpen} onToggle={(event) => setEditorOpen(event.currentTarget.open)}>
       <summary><span><strong>Pet editor</strong><small>Sprite frames, behavior, and custom profiles</small></span><span aria-hidden="true">⌄</span></summary>
       <div className="pet-workshop-layout">
       <aside className="pet-workshop-library" id="pet-workshop-library">
         <div className="pet-workshop-create"><label htmlFor="pet-workshop-name">New companion</label><input id="pet-workshop-name" value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={48} placeholder="Name your pet" /><Button variant="primary" onClick={() => void createProfile()}>Create pet</Button><label className="ui-button ui-button-secondary pet-workshop-import"><span>Import profile</span><input type="file" accept="application/json,.json" onChange={(event) => { void importProfile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div>
-        <p className="section-kicker pet-workshop-library-label">SKAI ORIGINALS</p><div className="pet-workshop-profile-list" role="listbox" aria-label="Built-in companions">{BUILTIN_PROFILES.map((item) => <button key={item.id} type="button" className={item.id === selectedId ? "is-active" : ""} role="option" aria-selected={item.id === selectedId} onClick={() => { setSelectedId(item.id); setSelectedAnimation("idle"); }}><span className="pet-workshop-profile-avatar"><i style={stripPreviewStyle(item.strips.idle!)} /></span><span><strong>{item.name}</strong><small>Built-in · 8 states + blink</small></span><b>›</b></button>)}</div>
+        <p className="section-kicker pet-workshop-library-label">SKAI ORIGINALS</p><div className="pet-workshop-profile-list" role="group" aria-label="Built-in companions">{BUILTIN_PROFILES.map((item) => <button key={item.id} type="button" className={item.id === selectedId ? "is-active" : ""} aria-pressed={item.id === selectedId} onClick={() => previewPet(item.id)}><span className="pet-workshop-profile-avatar"><i style={stripPreviewStyle(item.strips.idle!)} /></span><span><strong>{item.name}</strong><small>Built-in · 8 states + blink</small></span><b>›</b></button>)}</div>
         <PetGenerationGuide onApprove={createGeneratedProfile} />
-        {profiles.length > 0 && <><p className="section-kicker pet-workshop-library-label">YOUR COMPANIONS</p><div className="pet-workshop-profile-list" role="listbox" aria-label="Custom companions">{profiles.map((item) => <button key={item.id} type="button" className={item.id === selectedId ? "is-active" : ""} role="option" aria-selected={item.id === selectedId} onClick={() => { activateProfile(item.id); setSelectedAnimation("idle"); }}><span className="pet-workshop-profile-avatar">{item.strips.idle ? <i style={stripPreviewStyle(item.strips.idle)} /> : "✦"}</span><span><strong>{item.name}</strong><small>{Object.keys(item.strips).length} animations · custom pet</small></span><b>›</b></button>)}</div></>}
+        {profiles.length > 0 && <><p className="section-kicker pet-workshop-library-label">YOUR COMPANIONS</p><div className="pet-workshop-profile-list" role="group" aria-label="Custom companions">{profiles.map((item) => <button key={item.id} type="button" className={item.id === selectedId ? "is-active" : ""} aria-pressed={item.id === selectedId} onClick={() => previewPet(item.id)}><span className="pet-workshop-profile-avatar">{item.strips.idle ? <i style={stripPreviewStyle(item.strips.idle)} /> : "✦"}</span><span><strong>{item.name}</strong><small>{Object.keys(item.strips).length} animations · custom pet</small></span><b>›</b></button>)}</div></>}
       </aside>
       <main className="pet-workshop-main">
         {activeProfile && (isBuiltin || behaviorPreview) ? <>
-          <header className="pet-workshop-profile-heading"><div><p className="section-kicker">{isBuiltin ? "SKAI ORIGINAL · BUILT-IN REFERENCE" : "COMPANION PROFILE"}</p>{isBuiltin ? <h2>{activeProfile.name}</h2> : <input aria-label="Companion name" value={profile!.name} maxLength={48} onChange={(event) => setProfiles((current) => current.map((item) => item.id === profile!.id ? { ...item, name: event.target.value } : item))} onBlur={() => { const next = profiles.find((item) => item.id === profile!.id); if (next?.name.trim()) void updateProfile({ ...next, name: next.name.trim() }); }} />}<p>{isBuiltin ? "Production sprite strips, frame by frame. This is the artwork shipped with Skai Desktop." : profile?.strips.idle ? "Custom artwork and behavior stay with this profile." : "Draft pet · create its idle strip before using it on the desktop."}</p></div><div>{isBuiltin ? <Button variant="secondary" disabled={saving} onClick={() => void createGeneratedProfile(activeProfile.name + " copy", "", activeProfile.id)}>Fork this pet</Button> : <><Button variant="secondary" disabled={!profile?.strips.idle || localStorage.getItem("skai.pet.character") === `custom:${profile!.id}`} onClick={() => activateProfile(profile!.id)}>Use this pet</Button><Button variant="secondary" onClick={exportProfile}>Export profile</Button><Button variant="ghost" onClick={() => void removeProfile()}>Delete</Button></>}</div></header>
+          <header className="pet-workshop-profile-heading"><div><p className="section-kicker">{isBuiltin ? "SKAI ORIGINAL · BUILT-IN REFERENCE" : "COMPANION PROFILE"}</p>{isBuiltin ? <h2>{activeProfile.name}</h2> : <input aria-label="Companion name" value={profile!.name} maxLength={48} onChange={(event) => setProfiles((current) => current.map((item) => item.id === profile!.id ? { ...item, name: event.target.value } : item))} onBlur={() => { const next = profiles.find((item) => item.id === profile!.id); if (next?.name.trim()) void updateProfile({ ...next, name: next.name.trim() }); }} />}<p>{isBuiltin ? "Production sprite strips, frame by frame. This is the artwork shipped with Skai Desktop." : profile?.strips.idle ? "Custom artwork and behavior stay with this profile." : "Draft pet · create its idle strip before using it on the desktop."}</p></div><div>{isBuiltin ? <Button variant="secondary" disabled={saving} onClick={() => void createGeneratedProfile(activeProfile.name + " copy", "", activeProfile.id)}>Fork this pet</Button> : <><Button variant="secondary" onClick={exportProfile}>Export profile</Button><Button variant="ghost" onClick={() => void removeProfile()}>Delete</Button></>}</div></header>
           {!isBuiltin && profile?.referenceImageDataUrl && <div className="pet-generation-reference"><div><strong>Approved concept reference</strong><span>Use this local image while drawing the companion’s animation strips below.</span></div><img src={profile.referenceImageDataUrl} alt={`${profile.name} concept reference`} /></div>}
           {behaviorPreview && <>
           <section className="pet-workshop-behavior">

@@ -204,6 +204,18 @@ async function serviceTests() {
   const opened = [];
   const service = createThemeService({ userDataPath: dir, getWindow: () => null, shell: { openPath: async (file) => { opened.push(file); return ""; } }, dialog: {} });
   try {
+    const defaults = { lightTheme: "builtin:Skai/Skai Light", darkTheme: "builtin:GitHub/GitHub Dark" };
+    assert.deepEqual((await service.snapshot()).picks, defaults);
+    assert.equal(fs.existsSync(service.appearancePath), false);
+    const partial = JSON.stringify({ textScale: 1.2 });
+    fs.writeFileSync(service.appearancePath, partial);
+    assert.deepEqual((await service.snapshot()).picks, defaults);
+    assert.equal(fs.readFileSync(service.appearancePath, "utf8"), partial);
+    const savedPicks = JSON.stringify({ ...defaults, darkTheme: "builtin:Skai/Skai Dark", textScale: 1.2 });
+    fs.writeFileSync(service.appearancePath, savedPicks);
+    assert.equal((await service.snapshot()).picks.darkTheme, "builtin:Skai/Skai Dark");
+    assert.equal(fs.readFileSync(service.appearancePath, "utf8"), savedPicks);
+    fs.unlinkSync(service.appearancePath);
     service.start();
     assert.ok(fs.existsSync(path.join(dir, "themes", "theme.schema.json")), "schema copy is written next to themes");
     const skaiDark = buildSkaiFamily().themes[0];
@@ -241,7 +253,7 @@ async function serviceTests() {
     for (const bad of [{ textScale: 3 }, { cornerStyle: "pointy" }, { accent: "red" }, { accent: "#33f; x" }, { motion: true }, { sidebarSecret: 1 }]) await assert.rejects(service.handle("appearance.saveAppearanceOptions", bad), JSON.stringify(bad));
     assert.equal((await service.handle("appearance.resetAppearance", {})).ok, true);
     const reset = await service.snapshot();
-    assert.deepEqual([reset.options.textScale, reset.options.cornerStyle, reset.options.accent, reset.picks.darkTheme, reset.fonts], [1, "default", null, "builtin:Skai/Skai Dark", {}]);
+    assert.deepEqual([reset.options.textScale, reset.options.cornerStyle, reset.options.accent, reset.picks.darkTheme, reset.fonts], [1, "default", null, "builtin:GitHub/GitHub Dark", {}]);
     // Custom fonts: real signature + caps; junk, oversize and symlinks are reported, not loaded.
     const fontsDir = path.join(dir, "fonts");
     fs.writeFileSync(path.join(fontsDir, "Good-Sans.ttf"), Buffer.concat([Buffer.from([0, 1, 0, 0]), Buffer.alloc(60)]));

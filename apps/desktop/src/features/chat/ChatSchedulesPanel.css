@@ -1,0 +1,50 @@
+.chat-schedules-panel.thread-schedule-card {
+  container-type: inline-size;
+}
+
+.thread-schedule-card .chat-schedule-form {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.thread-schedule-card .chat-schedule-form label {
+  min-inline-size: 0;
+}
+
+.thread-schedule-card .chat-schedule-form label:first-child,
+.thread-schedule-card .chat-schedule-timezone {
+  grid-column: 1 / -1;
+}
+
+.thread-schedule-card .chat-schedule-form input,
+.thread-schedule-card .chat-schedule-form select {
+  min-inline-size: 0;
+  box-sizing: border-box;
+}
+
+.thread-schedule-card .chat-schedule-timezone {
+  color: var(--skai-color-text-muted);
+  font-size: var(--skai-text-xs);
+  margin-top: -3px;
+  overflow-wrap: anywhere;
+}
+
+.thread-schedule-card .chat-schedule-form > .ui-button {
+  width: 100%;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+@container (max-width: 260px) {
+  .thread-schedule-card .chat-schedule-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.thread-schedule-card .chat-schedule-preview,
+.thread-schedule-card .chat-schedule-row {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
