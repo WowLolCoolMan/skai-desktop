@@ -234,6 +234,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   const stoppedChatOperations = useRef(new Set<string>());
   const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string; activityId?: string; kind: "chat" | "image"; pending?: boolean; restoreOnCancel?: () => void } | null>(null);
   const cancelledImageOperationIds = useRef(new Set<string>());
+  const pendingConversationSendRef = useRef<{ generation: number; stopped: boolean; saved: Promise<string | null> } | null>(null);
   const [responseMode, setResponseModeState] = useState<ChatResponseMode>(() => normalizeResponseMode(localStorage.getItem("skai.chat.responseMode")));
 
   useEffect(() => {
@@ -401,7 +402,18 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       ? messages
       : [...messages, { role: "user" as const, content: text || "Attached files", createdAtUtc: new Date().toISOString(), attachments: messageAttachments.length ? messageAttachments : undefined }];
     setMessages(next); setAttachments([]); setBusy(true); onError(null);
-    const savedId = temporary ? null : await saveConversation(next, operationConversationId, undefined, {}, isCurrentOperation);
+    let savedId: string | null = null;
+    const saving = temporary ? null : { generation: operationGeneration, stopped: false, saved: saveConversation(next, operationConversationId, undefined, {}, isCurrentOperation) };
+    if (saving) {
+      pendingConversationSendRef.current = saving;
+      try { savedId = await saving.saved; }
+      catch {
+        if (isCurrentOperation()) { setBusy(false); onError("Conversation could not be saved."); }
+        return false;
+      } finally {
+        if (pendingConversationSendRef.current === saving) pendingConversationSendRef.current = null;
+      }
+    }
     if (!temporary && !savedId) {
       if (isCurrentOperation()) setBusy(false);
       return false;
@@ -413,6 +425,8 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       return false;
     }
     if (savedId) onSavedConversation?.(savedId);
+    // Stop cancels the reply, not the already-started save of the user turn.
+    if (saving?.stopped) { setBusy(false); return true; }
     if (localImageIntent) {
       const workflowCapability = inspectLocalTextToImageWorkflow(imageWorkflow);
       const operationId = crypto.randomUUID();
@@ -695,6 +709,15 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   };
 
   const cancelMessage = async () => {
+    const saving = pendingConversationSendRef.current;
+    if (saving?.generation === chatGenerationRef.current) {
+      if (saving.stopped) return false;
+      saving.stopped = true;
+      // The prompt still belongs to this thread. Let its save settle before
+      // returning focus, without asking the Host to cancel a nonexistent run.
+      await saving.saved.catch(() => null);
+      return chatGenerationRef.current === saving.generation;
+    }
     const activeOperation = activeChatOperationId.current;
     if (!activeOperation || activeOperation.generation !== chatGenerationRef.current) return false;
     const operationId = activeOperation.id;

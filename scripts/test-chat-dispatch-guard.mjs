@@ -20,7 +20,7 @@ async function scenario(change) {
     classifyLocalImageIntent:()=>null, classifyLocalArtifactIntent:()=>null,
     isLocalEndpoint:()=>true, endpoint:"local", stopNativeSpeech:()=>{},
     messages:[], setMessages:()=>{}, setAttachments:()=>{}, setBusy:()=>{}, onError:()=>{},
-    saveConversation:()=>save, project:{id:"project-a"}, modelMetadata:undefined, model:"fixture", provider:"Ollama",
+    pendingConversationSendRef:{current:null}, saveConversation:()=>save, project:{id:"project-a"}, modelMetadata:undefined, model:"fixture", provider:"Ollama",
     readPreferredModel:()=> "fixture", responseMode:"coding",
     request:async method=>{calls.push(method);return {ok:true,result:{id:"fixture-task"}};},
     formatModelConnectionError:()=> "failed"
@@ -46,7 +46,7 @@ const cancelCode = stripTypeScriptTypes(source.slice(cancelStart, cancelEnd) + "
   const generation = {current:2};
   const active = {current:{id:"old",generation:1,kind:"chat",activityScope:"a"}};
   const cancel = vm.runInNewContext(cancelCode, {
-    activeChatOperationId:active, chatGenerationRef:generation,
+    activeChatOperationId:active, pendingConversationSendRef:{current:null}, chatGenerationRef:generation,
     request:async method=>{calls.push(method);return {ok:true,result:{cancelled:true}};},
     stoppedChatOperations:{current:new Set()}, setBusy:()=>calls.push("busy"),
     updateRunActivity:()=>calls.push("activity"), stopNativeSpeech:()=>calls.push("speech"),
