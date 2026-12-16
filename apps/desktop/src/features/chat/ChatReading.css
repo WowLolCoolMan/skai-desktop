@@ -15,11 +15,11 @@
   }
   .chat-heading-copy strong {
     max-width: 100%;
-    font-size: 14px;
+    font-size: var(--skai-text-lg);
     line-height: 1.5;
   }
   .chat-header-actions { flex-wrap: nowrap; gap: 2px; }
-  .chat-header-actions .ui-button { font-size: 13px; padding-inline: 8px; }
+  .chat-header-actions .ui-button { font-size: var(--skai-text-base); padding-inline: 8px; }
   .chat-header-actions .overflow-menu-trigger { width: 34px; }
 
   .chat-layout .chat-column {
@@ -46,13 +46,13 @@
   .chat-message .message-meta {
     min-width: 0;
     margin: 0 0 6px;
-    font-size: 12px;
+    font-size: var(--skai-text-md);
     line-height: 1.4;
     color: var(--skai-color-text-muted);
   }
   .chat-message .message-meta > span {
     font-family: inherit;
-    font-size: 12px;
+    font-size: var(--skai-text-md);
     font-weight: 550;
     letter-spacing: 0;
     text-transform: none;
@@ -73,7 +73,7 @@
   .chat-message.user .message-content-region {
     max-width: 100%;
     padding: 10px 16px;
-    border-radius: 18px;
+    border-radius: calc((var(--skai-radius-2xl) + var(--skai-radius-3xl)) / 2);
     background: color-mix(in srgb, var(--skai-color-text) 7%, transparent);
   }
   .chat-message.user:has(.message-edit-form) { width: 100%; max-width: 100%; align-items: stretch; }
@@ -94,13 +94,13 @@
     min-height: 30px;
     padding: 4px;
     color: inherit;
-    border-radius: 8px;
+    border-radius: var(--skai-radius-md);
   }
   .message-actions .message-retry-model {
     width: auto;
     max-width: min(100%, 140px);
     min-height: 28px;
-    font-size: 12px;
+    font-size: var(--skai-text-md);
     border: none;
     color: inherit;
     background: transparent;
@@ -116,7 +116,7 @@
     padding: 0;
   }
   .chat-latest-action .ui-button {
-    font-size: 12px;
+    font-size: var(--skai-text-md);
     min-height: 28px;
     padding-block: 4px;
   }
@@ -285,7 +285,7 @@
     border: 1px solid var(--skai-color-border);
   }
   .model-picker-trigger-copy { min-width: 0; }
-  .model-picker-trigger-copy strong { font-size: 13px; font-weight: 550; }
+  .model-picker-trigger-copy strong { font-size: var(--skai-text-base); font-weight: 550; }
   .model-picker-trigger-copy .model-picker-label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .composer-card .reading-route {
     display: flex;
@@ -297,7 +297,7 @@
     padding: 4px 5px 0;
     color: var(--skai-color-text-muted);
   }
-  .reading-route .composer-access-button, .reading-route .composer-locality-indicator { font-size: 12px; }
+  .reading-route .composer-access-button, .reading-route .composer-locality-indicator { font-size: var(--skai-text-md); }
   .reading-route .composer-locality-indicator.is-local {
     border: 0;
     background: transparent;
@@ -328,7 +328,7 @@
     flex: 0 0 44px;
     height: 4px;
   }
-  .reading-route .composer-context-meter-label { font-size: 12px; }
+  .reading-route .composer-context-meter-label { font-size: var(--skai-text-md); }
   .composer-card .reading-route :is(.composer-context-preview, .composer-access-popover),
   .composer-card .composer-add-menu {
     max-width: calc(100cqw - 14px);
@@ -358,10 +358,10 @@
   .composer-card .attachment-list-composer .attachment-card {
     background: color-mix(in srgb, var(--skai-color-text) 4%, transparent);
     border-color: var(--skai-color-border);
-    border-radius: 10px;
+    border-radius: var(--skai-radius-lg);
   }
   .reading-route .composer-access-popover { left: 0; right: auto; }
-  .composer-card .attachment-list-composer .attachment-draft-heading { font-weight: 500; font-size: 12px; }
+  .composer-card .attachment-list-composer .attachment-draft-heading { font-weight: 500; font-size: var(--skai-text-md); }
   .composer-card:has(.attachment-list-composer) :is(.composer-command-menu,.composer-add-menu) {
     max-height: min(29vh, 290px);
     overflow-y: auto;

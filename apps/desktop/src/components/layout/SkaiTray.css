@@ -139,7 +139,7 @@
 .tray-footer .skai-profiler > button[data-call-state=unavailable] { color: var(--skai-color-sidebar-subtle); background: transparent; }
 .tray-footer .skai-profiler > button[data-call-state=unavailable]::after {
   content: ""; position: absolute; width: 21px; height: 2px; transform: rotate(-45deg);
-  border-radius: 1px; background: currentColor; box-shadow: 0 1px var(--skai-color-sidebar);
+  border-radius: var(--skai-radius-pill); background: currentColor; box-shadow: 0 1px var(--skai-color-sidebar);
 }
 .tray-footer .skai-profiler > button { width: 36px; height: 36px; }
 .tray-footer .skai-profiler-avatar { flex-basis: 32px; width: 32px; height: 32px; color: var(--skai-color-sidebar-strong); background: var(--skai-color-sidebar-active); font-weight: 600; }

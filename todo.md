@@ -29,6 +29,14 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 
 **Not ready to publish.** The Windows x64 portable candidate for source tree `434ab64cb41ade9870fe4c73f367693c0434ac87` compiled and passed independent static verification. It has not been launched. **Ready** in SKAI-101 means eligible for isolated QA, not accepted. The three SKAI completion gates remain unchanged. The existing audit below is historical where it names an older tree or candidate. For later evidence grades and the signed upgrade gate, see [release readiness](docs/operations/RELEASE_READINESS.md).
 
+**Windows signing integration (2026-12-16):** SKAI-101 remains Ready, owned by Release and Chat/Coding QA. Review baseline
+`0f0753cd`; keep the checkout-bound provenance finalizer and avoid PowerShell's
+reserved `$Host` variable. **FIXTURE PASS:** `node scripts/audit-release-workflow.cjs`,
+`node scripts/check-project-docs.cjs`, `git diff --check`, and 28 release/provenance
+fixtures (including wrong checkout, missing finalizer and reserved-variable rejection).
+See the [release guide](docs/operations/RELEASING.md) for focused commands. Native signing
+and installation remain NOT RUN; no release approval implied.
+
 ## 1. Reliable Chat and Coding first
 
 | Surface | Evidence now and limits | Remaining work and definition of done |

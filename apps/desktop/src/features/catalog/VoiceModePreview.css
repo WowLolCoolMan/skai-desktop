@@ -4,7 +4,7 @@
 .voice-mode-entry-card p, .voice-mode-entry-card ol { margin: 0; line-height: 1.45; }
 .voice-mode-entry-label { color: var(--skai-color-text-muted); font-size: .72rem; font-weight: 700; letter-spacing: .09em; }
 .voice-mode-entry-label span { margin-inline-end: 6px; color: var(--skai-color-accent-text); }
-.voice-mode-entry-state { width: fit-content; padding: 3px 9px; border: 1px solid var(--skai-color-border); border-radius: 99px; font-size: .81rem; font-weight: 600; }
+.voice-mode-entry-state { width: fit-content; padding: 3px 9px; border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-pill); font-size: .81rem; font-weight: 600; }
 .voice-mode-entry details { border-block-start: 1px solid var(--skai-color-border); margin-block-start: 5px; padding-block-start: 10px; }
 .voice-mode-entry summary { width: fit-content; font-size: .875rem; font-weight: 600; cursor: pointer; }
 .voice-mode-entry summary:focus-visible { outline: 2px solid var(--skai-color-focus-ring); outline-offset: 4px; }

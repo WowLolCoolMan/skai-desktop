@@ -35,21 +35,21 @@
 .usage-page .quota-card {
   padding: clamp(14px, 2cqw, 22px);
   background: var(--skai-color-surface);
-  border: 1px solid var(--skai-color-border); border-radius: 15px;
+  border: 1px solid var(--skai-color-border); border-radius: var(--skai-radius-2xl);
 }
 .usage-page .quota-card[data-product] {
   --quota-hue: var(--skai-color-accent);
   background: linear-gradient(125deg, color-mix(in srgb, var(--quota-hue) 7%, transparent), transparent 62%),
     var(--skai-color-surface);
 }
-.usage-page .quota-card[data-product="claude-code"] { --quota-hue: #dc8652; }
+.usage-page .quota-card[data-product="claude-code"] { --quota-hue: color-mix(in srgb, var(--skai-color-warning) 72%, var(--skai-color-danger)); }
 .usage-page :is(.quota-line, .quota-title, .quota-actions, .quota-counter dl div) {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0;
 }
 .usage-page :is(.quota-line, .quota-counter dl div) { justify-content: space-between; }
 .usage-page .quota-title .nav-icon {
   box-sizing: content-box; width: 17px; height: 17px; padding: 7px;
-  border-radius: 10px;
+  border-radius: var(--skai-radius-lg);
   background: color-mix(in srgb, var(--quota-hue, var(--skai-color-text-muted)) 14%, transparent);
   color: color-mix(in srgb, var(--quota-hue, var(--skai-color-text)) 64%, var(--skai-color-text));
 }
@@ -64,25 +64,25 @@
   padding-top: 14px; margin-top: 7px;
 }
 .usage-page .quota-row [role="meter"] {
-  height: 7px; border-radius: 6px; overflow: hidden;
+  height: 7px; border-radius: var(--skai-radius-sm); overflow: hidden;
   background: color-mix(in srgb, var(--skai-color-text-muted) 18%, transparent);
 }
 .usage-page .quota-row i { display: block; height: 100%; background: var(--quota-hue); border-radius: inherit; }
-.usage-page .quota-row[data-level="high"] i { background: var(--skai-color-warning, #d99229); }
-.usage-page .quota-row[data-level="full"] i { background: var(--skai-color-danger, #de506f); }
+.usage-page .quota-row[data-level="high"] i { background: var(--skai-color-warning); }
+.usage-page .quota-row[data-level="full"] i { background: var(--skai-color-danger); }
 .usage-page .quota-row[data-level="stale"] span { color: var(--skai-color-text-muted); }
 .usage-page .quota-form { gap: 14px; }
 .usage-page .quota-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .usage-page .quota-form label { font-size: max(12px, var(--skai-text-sm)); font-weight: 600; }
 .usage-page .quota-form :is(input, textarea, code) {
   min-width: 0; width: 100%; box-sizing: border-box;
-  padding: 9px 10px; border-radius: 9px; border: 1px solid var(--skai-color-border);
+  padding: 9px 10px; border-radius: var(--skai-radius-md); border: 1px solid var(--skai-color-border);
   color: var(--skai-color-text); background: var(--skai-color-surface-soft);
   font-size: max(13px, var(--skai-text-sm)); line-height: 1.5; font-weight: 400;
 }
 .usage-page .quota-form code { font-family: var(--skai-font-mono); user-select: text; white-space: pre-wrap; }
 .usage-page .quota-form textarea { resize: none; }
-.usage-page .quota-form [role="alert"] { border-left: 3px solid var(--skai-color-danger, #de506f); padding-left: 8px; color: var(--skai-color-text); }
+.usage-page .quota-form [role="alert"] { border-left: 3px solid var(--skai-color-danger); padding-left: 8px; color: var(--skai-color-text); }
 .usage-page .quota-preview { display: grid; gap: 8px; justify-items: start; }
 .usage-page .quota-actions { justify-content: flex-end; }
 @container (max-width: 730px) {

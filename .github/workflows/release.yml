@@ -39,8 +39,8 @@ jobs:
       - run: npm run audit:electron-tray
       - run: npm run audit:local-only
       - run: npm run check:release-readiness
-      - name: Verify Windows artifact provenance contract
-        run: node --test scripts/test-finalize-windows-provenance.cjs
+      - name: Verify Windows signing and artifact provenance contracts
+        run: node --test scripts/test-finalize-windows-provenance.cjs scripts/test-release-signing-audit.cjs
       - run: npm run check:acceptance-evidence
       - run: npm run agent-host:build
       - name: Model fit contracts
@@ -175,8 +175,8 @@ jobs:
           "WIN_CSC_KEY_PASSWORD=$env:WINDOWS_CODESIGN_CERT_PASSWORD" | Add-Content -Encoding utf8 $env:GITHUB_ENV
           $signtool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Filter signtool.exe -Recurse | Where-Object FullName -Match '\\x64\\signtool.exe$' | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) { throw 'signtool.exe was not found on the Windows runner.' }
-          $host = Join-Path $publish 'resources/agent-host/SkaiDesktop.AgentHost.exe'
-          $targets = @((Join-Path $publish 'Skai Desktop.exe'), $host)
+          $agentHostExe = Join-Path $publish 'resources/agent-host/SkaiDesktop.AgentHost.exe'
+          $targets = @((Join-Path $publish 'Skai Desktop.exe'), $agentHostExe)
           $signatureEvidence = Join-Path $env:RUNNER_TEMP 'SIGNATURES-electron-win-x64.txt'
           foreach ($target in $targets) {
             if (-not (Test-Path $target)) { throw "Windows signing target is missing: $target" }

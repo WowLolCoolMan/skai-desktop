@@ -22,7 +22,7 @@
 }
 .app-shell[data-route="coding"] .workspace-tabs-hotkeys .workspace-tab-select {
   height: 32px;
-  font-size: 14px;
+  font-size: var(--skai-text-lg);
   background: transparent;
   border: none;
   color: inherit;
@@ -32,7 +32,7 @@
   outline-offset: -2px;
 }
 .app-shell[data-route="coding"] .workspace-tabs-hotkeys > .workspace-tab-strip .workspace-tab-select span {
-  font-size: 14px;
+  font-size: var(--skai-text-lg);
   font-weight: 600;
 }
 #coding-secondary-tab-group .coding-split-launcher { gap: 2px; }
@@ -45,12 +45,12 @@
   height: 32px;
   min-width: 32px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--skai-radius-md);
   color: var(--skai-color-text-muted);
   background: transparent;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--skai-text-base);
   white-space: nowrap;
 }
 #coding-secondary-tab-group .coding-split-launcher > button:hover,
@@ -89,7 +89,7 @@
 .app-content-coding .coding-page-active .coding-project-heading-actions .ui-button {
   min-height: 32px;
   max-width: none;
-  font-size: 13px;
+  font-size: var(--skai-text-base);
   color: var(--skai-color-text-muted);
   white-space: nowrap;
 }
@@ -112,8 +112,8 @@
   min-height: 36px;
   padding: 4px 8px;
   gap: 7px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--skai-radius-md);
+  font-size: var(--skai-text-base);
   list-style: none;
 }
 .app-content-coding .coding-page-active .coding-project-details > summary:is(:hover,:focus-visible) { background: var(--skai-color-surface-soft); }
@@ -123,7 +123,7 @@
   flex-shrink: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--skai-text-base);
 }
 .app-content-coding .coding-page-active .coding-project-details > summary svg { flex: none; width: 15px; height: 15px; color: var(--skai-color-text-muted); }
 .app-content-coding .coding-page-active .coding-project-details > summary .desk-disclosure { width: 12px; transform: rotate(90deg); }
@@ -131,7 +131,7 @@
 .app-content-coding .coding-page-active .coding-project-details > summary :is(.desk-branch,.desk-changes) {
   display: flex;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--skai-text-md);
   gap: 5px;
   max-width: 12em;
   flex: 0 0 auto;
@@ -187,7 +187,7 @@
 }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .message-bubble.chat-message {
   border: none;
-  border-radius: 16px;
+  border-radius: var(--skai-radius-2xl);
   background: transparent;
   padding: 0 4px;
   max-width: 100%;
@@ -200,19 +200,19 @@
   background: var(--skai-color-surface-soft);
 }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .message-content {
-  font-size: 15px;
+  font-size: calc((var(--skai-text-lg) + var(--skai-text-xl)) / 2);
   line-height: 1.55;
 }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta {
   min-height: 23px;
   gap: 8px;
-  font-size: 12px;
+  font-size: var(--skai-text-md);
   font-family: inherit;
   color: var(--skai-color-text-muted);
 }
 .app-content-coding .coding-page-active .project-thread-panel .message-actions .ui-button {
   min-height: 25px;
-  font-size: 12px;
+  font-size: var(--skai-text-md);
 }
 @media (hover: hover) and (pointer: fine) {
   .app-content-coding .coding-page-active .project-thread-panel .message-bubble:not(:hover,:focus-within) .message-actions:not(:has([aria-expanded=true])) { opacity: 0; }
@@ -220,13 +220,13 @@
 .app-content-coding .coding-page-active .project-thread-panel .chat-activity-inline:has(> .thread-run-history:only-of-type):not(:has(.thread-run-current)) > .chat-activity-heading { display: none; }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .chat-activity-inline { padding: 2px 0; border: 0; background: transparent; }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .thread-run-history:not([open]) { border: 0; background: transparent; }
-.app-content-coding .coding-page-active .project-thread-panel .chat-page .thread-run-history > summary { min-height: 34px; font-size: 13px; }
+.app-content-coding .coding-page-active .project-thread-panel .chat-page .thread-run-history > summary { min-height: 34px; font-size: var(--skai-text-base); }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card {
   width: 100%;
   background: var(--skai-color-surface);
   border: 1px solid var(--skai-color-border);
-  border-radius: 18px;
-  box-shadow: 0 3px 10px rgb(0 0 0 / 6%);
+  border-radius: calc((var(--skai-radius-2xl) + var(--skai-radius-3xl)) / 2);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--skai-color-shadow) 6%, transparent);
   padding: 6px 8px;
 }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card:focus-within { border-color: var(--skai-color-text-muted); }
@@ -234,14 +234,14 @@
   padding: 10px 13px;
   min-height: 54px;
   height: 54px;
-  font-size: 15px;
+  font-size: calc((var(--skai-text-lg) + var(--skai-text-xl)) / 2);
 }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-actions { border: none; min-height: 42px; gap: 6px; }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card :is(.model-picker-trigger,.composer-access-button) {
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--skai-radius-md);
   background: transparent;
-  font-size: 12px;
+  font-size: var(--skai-text-md);
 }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .composer-card :is(.model-picker-trigger,.composer-access-button):is(:hover,:focus-visible) {
   background: var(--skai-color-surface-soft);
@@ -256,7 +256,7 @@
 .app-content-coding .coding-page-active .project-thread-panel .message-meta > span:first-child,
 .app-content-coding .coding-page-active .project-thread-panel .thread-run-history summary > :is(strong,span) {
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--skai-text-md);
 }
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .message-meta {
   flex-wrap: nowrap;
@@ -306,13 +306,13 @@
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .chat-task-composer {
   padding: 16px;
   background: var(--skai-color-surface);
-  border-radius: 14px;
+  border-radius: calc((var(--skai-radius-xl) + var(--skai-radius-2xl)) / 2);
 }
-.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-heading h3 { font-size: 16px; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-heading h3 { font-size: var(--skai-text-xl); }
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-heading p:not(.section-kicker) {
   display: block;
   color: var(--skai-color-text-muted);
-  font-size: 13px;
+  font-size: var(--skai-text-base);
   margin: 6px 0;
 }
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot form { display: grid; gap: 16px; }
@@ -320,7 +320,7 @@
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields label {
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  font-size: 13px;
+  font-size: var(--skai-text-base);
   gap: 5px;
   min-width: 0;
 }
@@ -331,14 +331,14 @@
   min-height: 36px;
   padding: 8px 10px;
   font: inherit;
-  font-size: 14px;
-  border-radius: 8px;
+  font-size: var(--skai-text-lg);
+  border-radius: var(--skai-radius-md);
   border: 1px solid var(--skai-color-border);
   color: var(--skai-color-text);
   background: var(--skai-color-canvas);
 }
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields textarea { min-height: 76px; }
-.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields .settings-help { font-size: 12px; }
+.app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-fields .settings-help { font-size: var(--skai-text-md); }
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-scope-options { grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); }
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot :is(fieldset,.task-plan-preview,.environment-options) { min-width: 0; }
 .app-content-coding .coding-page-active .project-thread-panel .project-task-planner-slot .task-composer-footer { flex-wrap: wrap; }
@@ -357,7 +357,7 @@ body .app-content-coding .coding-page-active .coding-session-grid.is-chat .codin
 }
 .app-content-coding .coding-page-active .file-editor-heading-copy > button { grid-area: 1 / 2 / 3 / 3; }
 .app-content-coding .coding-page-active .file-editor-heading-copy > :is(span,small) { min-width: 0; }
-.app-content-coding .coding-page-active .coding-session-grid .file-editor-heading .ui-button { padding: 4px 6px; min-height: 29px; font-size: 12px; }
+.app-content-coding .coding-page-active .coding-session-grid .file-editor-heading .ui-button { padding: 4px 6px; min-height: 29px; font-size: var(--skai-text-md); }
 
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .message-list,
 .app-content-coding .coding-page-active .project-thread-panel .chat-page .message-bubble.chat-message {
@@ -381,8 +381,8 @@ body .app-content-coding .coding-page-active .coding-session-grid.is-chat .codin
 .app-content-coding .coding-page-active .coding-session-grid.is-chat .project-file-explorer > details.coding-project-scratchpad textarea { min-height: 86px; }
 .app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page { overflow-y: auto; }
 .app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page > .coding-explorer-project-files { min-height: 82px; }
-.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page :is(.coding-explorer-change-name, .project-file-tree-name, .file-list-toolbar input) { font-size: 13px; }
-.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page :is(.coding-explorer-section-heading, .coding-explorer-changes summary) { font-size: 12px; }
+.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page :is(.coding-explorer-change-name, .project-file-tree-name, .file-list-toolbar input) { font-size: var(--skai-text-base); }
+.app-content-coding .coding-page-active .coding-session-grid .is-standalone-files-page :is(.coding-explorer-section-heading, .coding-explorer-changes summary) { font-size: var(--skai-text-md); }
 
 /* Review is hosted in a resizable pane, not necessarily the full window. */
 .coding-page-active .coding-project-browser .git-review-workbench {
@@ -403,7 +403,7 @@ body .app-content-coding .coding-page-active .coding-session-grid.is-chat .codin
     gap: 6px;
   }
   .coding-page-active .coding-project-browser .git-review-toolbar-options label {
-    font-size: 12px;
+    font-size: var(--skai-text-md);
     min-height: 22px;
     overflow-wrap: anywhere;
   }
@@ -435,11 +435,11 @@ body .app-content-coding .coding-page-active .coding-session-grid.is-chat .codin
 .coding-page-active .coding-project-browser .git-review-comment-form textarea {
   padding: 8px;
   border: 1px solid var(--skai-color-border);
-  border-radius: 8px;
+  border-radius: var(--skai-radius-md);
   background: var(--skai-color-canvas);
   color: var(--skai-color-text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--skai-text-base);
 }
 .coding-page-active .coding-project-browser .git-review-comment-form textarea:focus {
   outline: 2px solid var(--skai-color-accent);

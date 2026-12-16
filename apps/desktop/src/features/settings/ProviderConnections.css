@@ -11,18 +11,18 @@
   box-sizing: border-box;
   min-width: 0;
   border: 1px solid var(--skai-color-border);
-  border-radius: 12px;
+  border-radius: var(--skai-radius-xl);
   background: var(--skai-color-surface);
 }
 .provider-local, .provider-usage { padding: 14px; }
 .provider-card-title { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
 .provider-card-title > div { min-width: 0; flex: 1 1 auto; }
-.provider-card-title h2 { margin: 0 0 3px; font-size: 15px; font-weight: 650; color: var(--skai-color-text); }
+.provider-card-title h2 { margin: 0 0 3px; font-size: var(--skai-text-xl); font-weight: 650; color: var(--skai-color-text); }
 .provider-card-title p, .provider-note, .provider-status, .provider-hosted-details p, .provider-route-list dd {
   margin: 0;
   line-height: 1.45;
   color: var(--skai-color-text-muted);
-  font-size: 12px;
+  font-size: var(--skai-text-md);
   overflow-wrap: anywhere;
 }
 .provider-icon {
@@ -30,7 +30,7 @@
   flex: 0 0 30px;
   height: 30px;
   border: 1px solid var(--skai-color-border);
-  border-radius: 8px;
+  border-radius: var(--skai-radius-md);
   background: var(--skai-color-canvas);
   color: var(--skai-color-accent-text);
   place-items: center;
@@ -42,7 +42,7 @@
   gap: 10px;
   margin: 16px 0 6px;
 }
-.provider-local-fields label { display: grid; align-content: start; min-width: 0; gap: 5px; font-size: 12px; }
+.provider-local-fields label { display: grid; align-content: start; min-width: 0; gap: 5px; font-size: var(--skai-text-md); }
 .provider-local-fields :is(input, select) {
   width: 100%;
   box-sizing: border-box;
@@ -50,7 +50,7 @@
   min-height: 36px;
   padding: 5px 8px;
   border: 1px solid var(--skai-color-border);
-  border-radius: 7px;
+  border-radius: var(--skai-radius-md);
   background: var(--skai-color-canvas);
   color: var(--skai-color-text);
   font: inherit;
@@ -89,14 +89,14 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
-  font-size: 13px;
+  font-size: var(--skai-text-base);
   font-weight: 600;
 }
 .provider-route-list dt .status-badge { font-weight: 500; }
 .provider-connections .provider-route-list + .routing-readiness { margin-top: 12px; }
 .provider-connections .provider-hosted-name { overflow-wrap: anywhere; }
 .provider-connections .provider-local-fields label { font-weight: 600; }
-.provider-connections .provider-local-fields :is(input, select) { font-weight: 400; font-size: 13px; }
+.provider-connections .provider-local-fields :is(input, select) { font-weight: 400; font-size: var(--skai-text-base); }
 .provider-connections .provider-local-fields input[aria-invalid="true"] {
   border-color: var(--skai-color-warning);
 }
@@ -130,8 +130,8 @@
 .provider-hosted-row > summary:hover { background: var(--skai-color-surface-soft); }
 .provider-hosted-row[open] > summary > .nav-icon { transform: rotate(90deg); }
 .provider-hosted-name { display: flex; min-width: 0; flex-wrap: wrap; gap: 2px 10px; flex: 1 1 auto; align-items: baseline; }
-.provider-hosted-name strong { font-size: 13px; }
-.provider-hosted-name small { color: var(--skai-color-text-muted); font-size: 12px; }
+.provider-hosted-name strong { font-size: var(--skai-text-base); }
+.provider-hosted-name small { color: var(--skai-color-text-muted); font-size: var(--skai-text-md); }
 .provider-hosted-details {
   display: grid;
   justify-items: start;
@@ -141,5 +141,5 @@
 }
 .provider-usage { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .provider-usage .provider-card-title { flex: 1 1 220px; }
-.provider-connections .status-badge { font-size: 11px; white-space: nowrap; }
+.provider-connections .status-badge { font-size: var(--skai-text-sm); white-space: nowrap; }
 .provider-connections button { white-space: normal; overflow-wrap: anywhere; max-width: 100%; text-align: left; }
