@@ -132,6 +132,8 @@ Node `24.20.0`, current Windows working tree, not a clean release artifact. Root
 - Review AGPL-3.0 implications before bundling, modifying, or redistributing ARTEX components.
 - Add Marketplace UI coverage for the External apps tab, ARTEX details, and the loopback-only open action.
 
+## SKAI-101 mounted Coding split evidence
+
 **SKAI-101 · Coding split layout · 2026-12-15 · Chat/Coding QA · MOUNTED, live proof pending.**
 Against 59a13928, the renderer CSS gives an active task its own bounded scroll area.
 With Editor open and a rejected synthetic send, the message viewport grew from 28 to 143 px
@@ -144,3 +146,7 @@ The initial layout slice had a disabled last-tab close button. See the follow-up
 retained pane page or changing file state. In the inert mounted fixture, clicking it at
 1024×768 and 1440×900 restored the chat-only layout with the draft intact, and Editor reopened.
 Space also closed it at 1440×900. The Editor options menu now uses the same hide-split path for the last pane. The inert Windows workflow retains a synthetic dirty Monaco buffer, separate Coding chat draft, and the same visible message after close/reopen. It does not save a file or run a task. Native typing, actual local inference and edits, and installed-build acceptance remain pending.
+
+## Windows acceptance review
+
+See [Windows candidate acceptance](docs/WINDOWS_CANDIDATE_ACCEPTANCE.md). Keep SKAI-101 open until real local acceptance. Mounted fixtures and unrelated CI are not live acceptance. Native Windows contrast and toolbar synchronization must pass on the exact artifact. The personal launcher and live provider remain unverified.

@@ -14,8 +14,17 @@ const keepScratch = process.argv.includes("--keep-temp");
 if (!packagedArg || !currentArg) throw new Error("Usage: node scripts/smoke-windows-update-feed.cjs <packaged-app-directory> <current-installer.exe>");
 const packagedApp = path.resolve(packagedArg);
 const currentInstaller = path.resolve(currentArg);
+const {read, assertInstallerName, assertFeedVersion} = require("./release-version.cjs");
+const {version: targetVersion} = read();
+assertInstallerName(currentInstaller, targetVersion);
 if (!fs.existsSync(path.join(packagedApp, "Skai Desktop.exe")) || !fs.existsSync(path.join(packagedApp, "resources", "app", "package.json"))) throw new Error(`Packaged app directory is incomplete: ${packagedApp}`);
 if (!fs.existsSync(currentInstaller)) throw new Error(`Current installer not found: ${currentInstaller}`);
+
+const packagedVersion = JSON.parse(fs.readFileSync(path.join(packagedApp,"resources","app","package.json"),"utf8")).version;
+if (packagedVersion !== targetVersion) throw new Error("Packaged app version does not match release source.");
+const metadataPath = path.join(path.dirname(currentInstaller), "latest.yml");
+const metadata = yaml.load(fs.readFileSync(metadataPath, "utf8"));
+assertFeedVersion(metadata,targetVersion);
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "skai-update-feed-smoke-"));
 const installDir = path.join(scratch, "installed-app");
@@ -181,10 +190,6 @@ async function main() {
   const previousInstaller = path.join(baselineInstallerDirectory, "Skai-Desktop-0.1.4-Setup-x64.exe");
   if (!fs.existsSync(previousInstaller)) throw new Error("The disposable 0.1.4 updater baseline installer is missing.");
 
-  const metadataPath = path.join(path.dirname(currentInstaller), "latest.yml");
-  if (!fs.existsSync(metadataPath)) throw new Error(`Current update metadata is missing: ${metadataPath}`);
-  const metadata = yaml.load(fs.readFileSync(metadataPath, "utf8"));
-  if (metadata.version !== "0.1.6") throw new Error(`Expected the feed target to be 0.1.6, found ${metadata.version}.`);
   const currentName = path.basename(currentInstaller);
   const metadataEntry = metadata.files.find(item => item.url === currentName);
   if (!metadataEntry) throw new Error(`latest.yml does not describe ${currentName}.`);
@@ -244,7 +249,7 @@ async function main() {
     if (state?.status === "error") throw new Error(`The real updater failed: ${state.error || state.message}. ${processOutput.slice(-2_000)}`);
     await sleep(1500);
   }
-  if (state?.status !== "downloaded") throw new Error(`The updater did not stage 0.1.6 before timeout; last state: ${JSON.stringify(state)}. ${processOutput.slice(-2_000)}`);
+  if (state?.status !== "downloaded") throw new Error(`The updater did not stage ${targetVersion} before timeout; last state: ${JSON.stringify(state)}. ${processOutput.slice(-2_000)}`);
   if (serverRequests < 2) throw new Error(`The app did not contact the isolated update feed; requests=${serverRequests}.`);
   if (!state.message?.includes("verified")) throw new Error(`The downloaded update is not reported as verified: ${JSON.stringify(state)}`);
 
@@ -278,10 +283,10 @@ async function main() {
     catch (error) {
       if (!["ENOENT", "EBUSY", "EPERM", "EACCES"].includes(error.code)) throw error;
     }
-    if (upgradedVersion === "0.1.6") break;
+    if (upgradedVersion === targetVersion) break;
     await sleep(1000);
   }
-  if (upgradedVersion !== "0.1.6") throw new Error(`The in-app update installer did not upgrade the disposable directory; found ${upgradedVersion}. ${processOutput.slice(-2_000)}`);
+  if (upgradedVersion !== targetVersion) throw new Error(`The in-app update installer did not upgrade the disposable directory; found ${upgradedVersion}. ${processOutput.slice(-2_000)}`);
   if (!fs.existsSync(marker)) throw new Error("The in-app update removed the user's disposable profile marker.");
 
   stage = "wait for update installer to finish";
@@ -310,12 +315,12 @@ async function main() {
     stopUpdatedAppProcesses();
     uninstallerName = fs.readdirSync(installDir).find(entry => /^uninstall.*\.exe$/i.test(entry));
     registry = registryEntries();
-    if (uninstallerName && registry.length && registry.every(entry => entry.displayVersion === "0.1.6" && entry.installLocation?.toLowerCase() === installDir.toLowerCase()) && processTreeCount() === 0) break;
+    if (uninstallerName && registry.length && registry.every(entry => entry.displayVersion === targetVersion && entry.installLocation?.toLowerCase() === installDir.toLowerCase()) && processTreeCount() === 0) break;
     await sleep(500);
   }
-  if (!uninstallerName || !registry.length || registry.some(entry => entry.displayVersion !== "0.1.6" || entry.installLocation?.toLowerCase() !== installDir.toLowerCase()) || processTreeCount() !== 0) {
+  if (!uninstallerName || !registry.length || registry.some(entry => entry.displayVersion !== targetVersion || entry.installLocation?.toLowerCase() !== installDir.toLowerCase()) || processTreeCount() !== 0) {
     preserveScratch = true;
-    throw new Error(`The update installer did not finish registering version 0.1.6 and exit its process tree; pendingInstaller=${pendingInstallerPath} exists=${fs.existsSync(pendingInstallerPath)} processTree=${processTreeCount()} registry=${JSON.stringify(registry)}. The disposable directory was retained. ${processOutput.slice(-2_000)}`);
+    throw new Error(`The update installer did not finish registering version ${targetVersion} and exit its process tree; pendingInstaller=${pendingInstallerPath} exists=${fs.existsSync(pendingInstallerPath)} processTree=${processTreeCount()} registry=${JSON.stringify(registry)}. The disposable directory was retained. ${processOutput.slice(-2_000)}`);
   }
 
   stage = "uninstall disposable updated app";
@@ -329,7 +334,7 @@ async function main() {
   const stillRunning = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "$app=[IO.Path]::GetFullPath($env:SKAI_TEST_APP); Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and [IO.Path]::GetFullPath($_.ExecutablePath).Equals($app,[StringComparison]::OrdinalIgnoreCase) } | Select-Object -ExpandProperty ProcessId"], { env: { ...process.env, SKAI_TEST_APP: appExecutable }, encoding: "utf8", windowsHide: true, timeout: 10_000 });
   if (stillRunning.error || stillRunning.status !== 0 || stillRunning.stdout.trim()) throw new Error(`Disposable app processes remain before uninstall: ${stillRunning.stdout.trim() || stillRunning.stderr || stillRunning.error?.message || stillRunning.status}`);
   const uninstaller = path.join(installDir, uninstallerName);
-  if (registry.some(entry => !entry.displayName || entry.displayVersion !== "0.1.6" || !entry.installLocation || !entry.uninstallString)) throw new Error("The updated installation did not register a complete Windows uninstall entry.");
+  if (registry.some(entry => !entry.displayName || entry.displayVersion !== targetVersion || !entry.installLocation || !entry.uninstallString)) throw new Error("The updated installation did not register a complete Windows uninstall entry.");
   if (registry.some(entry => !entry.uninstallString.toLowerCase().includes(installDir.toLowerCase()))) throw new Error("The updater uninstall command does not resolve inside the disposable install root.");
   const updatedExecutableSha256 = require("node:crypto").createHash("sha256").update(fs.readFileSync(appExecutable)).digest("hex");
   run(uninstaller, ["/S"], "Uninstall disposable updated app");
