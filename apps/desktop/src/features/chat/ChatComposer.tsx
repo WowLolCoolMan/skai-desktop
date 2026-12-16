@@ -459,7 +459,12 @@ export function ChatComposer({ reading = false, draft, busy, rewriteBusy = false
     }
     if (!count || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
     event.preventDefault();
-    setCommandIndex(event.key === "Home" ? 0 : event.key === "End" ? count - 1 : Math.max(0, Math.min(count - 1, activeCommandIndex + (event.key === "ArrowDown" ? 1 : -1))));
+    if (event.key === "Home" || event.key === "End") {
+      setCommandIndex(event.key === "Home" ? 0 : count - 1);
+    } else {
+      const step = event.key === "ArrowDown" ? 1 : count - 1;
+      setCommandIndex((index) => (Math.max(0, Math.min(count - 1, index)) + step) % count);
+    }
     return true;
   };
   useEffect(() => { if (browseCommands) commandSearch.current?.focus(); }, [browseCommands]);

@@ -77,9 +77,12 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
   onMode: (mode: "ChatBot" | "Coding Agent") => void; onDismiss: () => void; compact: boolean; companionOpen: boolean;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const closeMenu = () => {
+  const dismissMenu = () => {
     setMenuOpen(false);
     setQuery("");
+  };
+  const closeMenu = () => {
+    dismissMenu();
     trigger.current?.focus({ preventScroll: true });
   };
   const [menuOpen, setMenuOpen] = useState(false);
@@ -126,7 +129,7 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
   }, []);
   useEffect(() => {
     if (!menuOpen) return;
-    const closeOutside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false); };
+    const closeOutside = (event: PointerEvent) => { if (!menuRef.current?.contains(event.target as Node)) dismissMenu(); };
     const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); closeMenu(); } };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeEscape);
@@ -240,7 +243,7 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
       </div>;
     })}
     <div className="tray-menu" ref={menuRef} onBlur={(event) => {
-      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) dismissMenu();
     }}>
       <button className="tray-link" type="button" title="More" ref={trigger} data-owner="More" aria-label="More"
         aria-current={owner === "More" ? "page" : undefined} aria-haspopup="dialog" aria-expanded={menuOpen}

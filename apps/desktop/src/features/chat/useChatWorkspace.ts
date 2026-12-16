@@ -911,54 +911,71 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     return true;
   };
 
+  const attachmentRequestIsCurrent = () => {
+    // A file picker, PDF extraction, or frame sampler can settle after another
+    // tab has taken over this hook's composer. Never commit it to that draft.
+    const generation = chatGenerationRef.current;
+    const draftConversationId = conversationIdRef.current;
+    const draftMode = modeRef.current;
+    return () => chatGenerationRef.current === generation && conversationIdRef.current === draftConversationId && modeRef.current === draftMode;
+  };
+
   const pickAttachments = async () => {
-    const response = await request("workspace.pickFiles");
-    if (!response.ok) { onError(response.error?.message ?? "File selection failed."); return; }
-    const selected = (response.result as { attachments: ChatAttachment[] }).attachments ?? [];
-    const extracted: ChatAttachment[] = [];
+    const isCurrentDraft = attachmentRequestIsCurrent();
     try {
+      const response = await request("workspace.pickFiles");
+      if (!isCurrentDraft()) return;
+      if (!response.ok) { onError(response.error?.message ?? "File selection failed."); return; }
+      const selected = (response.result as { attachments: ChatAttachment[] }).attachments ?? [];
+      const extracted: ChatAttachment[] = [];
       for (const attachment of selected) {
         if (isVideoAttachment(attachment)) {
-          extracted.push(...await extractVideoFrameAttachments(base64ToBlob(attachment.content, attachment.mediaType!), attachment.fileName));
+          const frames = await extractVideoFrameAttachments(base64ToBlob(attachment.content, attachment.mediaType!), attachment.fileName);
+          if (!isCurrentDraft()) return;
+          extracted.push(...frames);
         } else if (attachment.fileName.toLowerCase().endsWith(".pdf")) {
           const extraction = await request("workspace.attachment.extract", { fileName: attachment.fileName, content: attachment.content, sizeBytes: attachment.sizeBytes });
+          if (!isCurrentDraft()) return;
           if (!extraction.ok) { onError(extraction.error?.message ?? `Could not read ${attachment.fileName}.`); return; }
           extracted.push(extraction.result as ChatAttachment);
         } else extracted.push(attachment);
         if (extracted.length >= 5) break;
       }
+      if (extracted.length) setAttachments((current) => [...current, ...extracted].slice(0, 5));
     } catch (error) {
-      onError(error instanceof Error ? error.message : "The selected video could not be sampled locally.");
-      return;
+      if (isCurrentDraft()) onError(error instanceof Error ? error.message : "The selected file could not be processed locally.");
     }
-    setAttachments((current) => [...current, ...extracted].slice(0, 5));
   };
 
   const importDroppedFiles = async (files: File[]) => {
     if (files.length === 0) return;
+    const isCurrentDraft = attachmentRequestIsCurrent();
     try {
       const attachments: ChatAttachment[] = [];
       for (const file of files.slice(0, 5)) {
         const mediaType = videoMediaType(file.name, file.type);
         if (mediaType) attachments.push(...await extractVideoFrameAttachments(file, file.name));
         else attachments.push({ fileName: file.name, mediaType: file.type || null, content: await readFileAsBase64(file), sizeBytes: file.size });
+        if (!isCurrentDraft()) return;
         if (attachments.length >= 5) break;
       }
       const response = await request("workspace.importDroppedFiles", { attachments });
+      if (!isCurrentDraft()) return;
       if (!response.ok) { onError(response.error?.message ?? "Dropped files could not be attached."); return; }
       const imported = (response.result as { attachments: ChatAttachment[] }).attachments ?? [];
       const extracted: ChatAttachment[] = [];
       for (const attachment of imported) {
         if (attachment.fileName.toLowerCase().endsWith(".pdf")) {
           const extraction = await request("workspace.attachment.extract", { fileName: attachment.fileName, content: attachment.content, sizeBytes: attachment.sizeBytes });
+          if (!isCurrentDraft()) return;
           if (!extraction.ok) { onError(extraction.error?.message ?? `Could not read ${attachment.fileName}.`); return; }
           extracted.push(extraction.result as ChatAttachment);
         } else extracted.push(attachment);
       }
-      setAttachments((current) => [...current, ...extracted].slice(0, 5));
+      if (extracted.length) setAttachments((current) => [...current, ...extracted].slice(0, 5));
       onError(null);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Dropped files could not be processed locally.");
+      if (isCurrentDraft()) onError(error instanceof Error ? error.message : "Dropped files could not be processed locally.");
     }
   };
 

@@ -53,3 +53,62 @@ for (const projectId of [null, "project-fixture"]) {
   assert.ok(!calls.includes("unexpected-route"));
 }
 console.log("PASS Plan selection opens the supplied action in both contexts");
+
+const commandItems = [standalone, {id:"fixture-middle"}, project, {id:"fixture-last"}];
+const navigate = (key, initial, extra = {}, items = commandItems) => {
+  let next = initial;
+  let preventCount = 0;
+  const nextEvent = { ...event(key), preventDefault: () => preventCount++, ...extra };
+  const action = vm.runInNewContext(handler, {
+    commandMatches: items, activeCommandIndex: Math.max(0, Math.min(initial, items.length - 1)),
+    selectComposerCommand: () => assert.fail("unexpected command invocation"), dismissCommands: () => {},
+    setCommandIndex: update => { next = typeof update === "function" ? update(next) : update; }
+  });
+  return [action(nextEvent), next, preventCount];
+};
+assert.deepEqual(navigate("ArrowDown", 3), [true, 0, 1], "slash Down wraps tail to head");
+assert.deepEqual(navigate("ArrowUp", 0), [true, 3, 1], "slash Up wraps head to tail");
+assert.deepEqual(navigate("ArrowDown", 2), [true, 3, 1]);
+assert.deepEqual(navigate("ArrowUp", 2), [true, 1, 1]);
+assert.deepEqual(navigate("Home", 2), [true, 0, 1]);
+assert.deepEqual(navigate("End", 1), [true, 3, 1]);
+assert.deepEqual(navigate("ArrowDown", 6), [true, 0, 1], "use visible last item when the list has shrunk");
+assert.deepEqual(navigate("ArrowDown", 1, {shiftKey:true}), [false, 1, 0], "preserve native Shift+Arrow");
+assert.deepEqual(navigate("ArrowUp", 0, {}, []), [false, 0, 0], "no option when the list is empty");
+assert.deepEqual(navigate("ArrowUp", 0, {}, [standalone]), [true, 0, 1], "single option wraps to itself");
+const contextStart = composer.indexOf("const handleKeyDown = ");
+const contextEnd = composer.indexOf("    if (commandQuery !== null && handleCommandKeys(event)) return;", contextStart);
+assert.ok(contextStart >= 0 && contextEnd > contextStart);
+const contextHandler = stripTypeScriptTypes(composer.slice(contextStart, contextEnd) + "\n}; handleKeyDown");
+for (const [key, start, expected] of [["ArrowDown", 2, 0], ["ArrowUp", 0, 2]]) {
+  let next = start;
+  const action = vm.runInNewContext(contextHandler, {
+    contextQuery:"", contextMatches:["a","b","c"],
+    setCommandIndex: update => { next = update(next); }, selectContextCommand: () => assert.fail("unexpected selection")
+  });
+  action(event(key));
+  assert.equal(next, expected, "@ context wraps in both directions");
+}
+const optionId = /^ +const activeCommandId = (.+);$/m.exec(composer)?.[1];
+const contextId = /^ +const activeContextId = (.+);$/m.exec(composer)?.[1];
+const textareaOwns = /aria-activedescendant=\{([^{}]+)\}/.exec(composer)?.[1];
+const menu = readFileSync(new URL("../../components/ui/ComposerCommandMenu.tsx", root), "utf8");
+const searchOwns = /aria-activedescendant=\{(.*)\} \/>\}/.exec(menu)?.[1];
+assert.ok(optionId && contextId && textareaOwns && searchOwns, "both input owners derive IDs from current options");
+assert.ok(menu.includes('id={`composer-command-${command.id}`}') && menu.includes('aria-selected={index === activeIndex}'));
+function ids({browseCommands = false, typed = "/", contextQuery = null, commands = commandItems, contexts = [], index = 0}) {
+  const activeCommandId = vm.runInNewContext(optionId, {commandMatches:commands, activeCommandIndex:index});
+  const activeContextId = vm.runInNewContext(contextId, {contextMatches:contexts, commandIndex:index, activeContextIndex:index});
+  const commandQuery = typed === null ? null : "";
+  return [
+    vm.runInNewContext(textareaOwns, {browseCommands, commandQuery, contextQuery, activeCommandId, activeContextId}),
+    browseCommands ? vm.runInNewContext(searchOwns, {commands, activeIndex:index}) : undefined
+  ];
+}
+assert.deepEqual(ids({index:3}), ["composer-command-fixture-last",undefined]);
+assert.deepEqual(ids({browseCommands:true,index:3}), [undefined,"composer-command-fixture-last"]);
+assert.deepEqual(ids({browseCommands:true,commands:[]}), [undefined,undefined]);
+assert.deepEqual(ids({typed:null,contextQuery:"",contexts:[{id:"fixture-context"}]}), ["composer-command-fixture-context",undefined]);
+assert.deepEqual(ids({typed:null}), [undefined,undefined]);
+assert.deepEqual(ids({commands:[]}), [undefined,undefined]);
+console.log("PASS slash and @ wrap, shortcut modifiers, no empty or hidden focused option ID");
