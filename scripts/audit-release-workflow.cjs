@@ -22,9 +22,7 @@ const namedStepText = (source, name) => {
 };
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, "apps", "desktop", "package.json"), "utf8"));
-const [releaseMajor, releaseMinor, releasePatch] = packageJson.version.split(".").map(Number);
 const currentVersion = packageJson.version;
-const previousVersion = `${releaseMajor}.${releaseMinor}.${releasePatch - 1}`;
 
 let workflow = "";
 try {
@@ -49,9 +47,7 @@ const requireContract = (label, pattern) => {
   if (workflow && !pattern.test(workflow)) errors.push(`Missing release contract: ${label}`);
 };
 
-requireContract("tag-triggered release workflow", /tags:\s*\[['\"]v\*['\"]\]/);
 requireContract("diagnostic manual dispatch trigger", /workflow_dispatch:/);
-requireContract("tag-only release job", /if:\s*startsWith\(github\.ref,\s*['\"]refs\/tags\/['\"]\)/);
 requireContract("release signing gate", /RELEASE_SIGNING_READY/);
 requireContract("packaged smoke gate", /PACKAGED_SMOKE_READY/);
 requireContract("literal true gate enforcement", /\$\{!gate\}[\s\S]*!=[\s\S]*true/);
@@ -62,24 +58,37 @@ requireContract("Windows manifest hashes refresh after signing", /artifact-manif
 requireContract("Signed per-user NSIS installer is built", /package:windows:installer/);
 requireContract("Installer and uninstaller signatures are verified", /SKAI_REQUIRE_SIGNED_INSTALLER:\s*'true'[\s\S]*Get-AuthenticodeSignature/);
 requireContract("Root and desktop package versions match", { test: () => desktopPackage.version === currentVersion });
-requireContract("Previous release installer is used for upgrade smoke", new RegExp(`ref:\\s+v${previousVersion.replaceAll(".", "\\.")}[\\s\\S]*smoke-windows-installer\\.cjs`));
+requireContract("Validated previous release runs upgrade smoke", /ref:\s+\$\{\{ steps\.release-version\.outputs\.previous-tag \}\}[\s\S]*smoke-windows-installer\.cjs/);
 requireContract("Clean install, upgrade, uninstall evidence is published", /windows-install-lifecycle-evidence\.json/);
 requireContract("Updater-enabled previous-version fixture exercises the local feed and installer", /smoke-windows-update-feed\.cjs/);
 requireContract("Linux signing material", /RELEASE_GPG_PRIVATE_KEY/);
 requireContract("Linux detached signature", /--detach-sign/);
-requireContract("Electron release packaging job", /\n  electron:\s*\n\s+name:\s+Package Electron/);
+requireContract("Electron release packaging job", /\n  electron:\s*\n\s+if:[^\n]*\n\s+name:\s+Package Electron/);
 requireContract("Electron Windows and Linux matrix", /rid:\s+win-x64[\s\S]*rid:\s+linux-x64/);
 requireContract("Electron packaged smoke gate", /smoke:electron:artifact/);
 requireContract("Electron Windows signature evidence", /SIGNATURES-electron-win-x64\.txt/);
 requireContract("Electron Linux signature evidence", /SIGNATURES-electron-linux-x64\.txt/);
 requireContract("Linux updater-compatible AppImage build", /package:linux:appimage/);
 requireContract("Windows updater metadata is attached", /dist\/installer\/win-x64\/latest\.yml/);
-requireContract("Windows installer and Linux AppImage use the package version", { test: (text) => text.includes(`Skai-Desktop-${currentVersion}-Setup-x64.exe`) && text.includes(`Skai-Desktop-${currentVersion}-x64.AppImage`) });
-requireContract("Linux updater metadata and AppImage are attached", new RegExp(`latest-linux\\.yml[\\s\\S]*Skai-Desktop-${currentVersion.replaceAll(".", "\\.")}-x64\\.AppImage`));
+requireContract("Windows installer and Linux AppImage use validated filenames", /node scripts\/release-version\.cjs github[\s\S]*env\.SKAI_WINDOWS_INSTALLER[\s\S]*env\.SKAI_LINUX_APPIMAGE/);
+requireContract("Linux updater metadata and AppImage are attached", /latest-linux\.yml[\s\S]*env\.SKAI_LINUX_APPIMAGE/);
 requireContract("AppImage metadata validator checks artifact integrity", /validate-update-metadata\.cjs/);
 requireContract("Electron release readiness gate", /ELECTRON_PACKAGED_READY/);
 requireContract("Release waits for Electron packaging", /needs:\s*\[electron\]/);
 requireContract("no legacy Uno packaging", { test: (text) => !/SkaiDesktop\.Native|NATIVE_MIGRATION_COMPLETE|\n  package:/.test(text) });
+const candidateJob = workflow.replace(/\r\n/g, "\n").split("\n  candidate:\n")[1] || "";
+const stagedStepOrder = [
+  "actions/checkout@v4", "actions/download-artifact@v8", "Stage exactly this run and attempt",
+  "Generate release checksums", "Seal unpublished candidate inventory", "actions/upload-artifact@v4",
+];
+const order = stagedStepOrder.map(marker => candidateJob.indexOf(marker));
+const checkouts = [...candidateJob.matchAll(/actions\/checkout@/g)];
+if (!/needs:\s*\[electron\]/.test(candidateJob) ||
+    !candidateJob.includes("actions/checkout@v4\n        with:\n          persist-credentials: false") ||
+    !/^\s*- uses: actions\/checkout@v4\s*$/m.test(candidateJob.split("steps:")[1]?.split("\n").slice(0,2).join("\n") || "") ||
+    checkouts.length !== 1 || order.some((position,index) => position < 0 || (index > 0 && position <= order[index-1]))) {
+  errors.push("Candidate must check out first, then download, stage, checksum, seal, and upload without another checkout.");
+}
 const releaseCoreTestStep = namedStepText(workflow, "Core tests");
 const releaseLinuxDepsStep = namedStepText(workflow, "Install Linux sandbox and credential test dependencies");
 if (!/^\s+shell:\s*bash\s*$/m.test(releaseCoreTestStep) || !/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(releaseCoreTestStep)) {
@@ -88,12 +97,18 @@ if (!/^\s+shell:\s*bash\s*$/m.test(releaseCoreTestStep) || !/^\s+run:\s*bash scr
 for (const packageName of ["dbus-daemon", "gnome-keyring", "libsecret-tools"]) {
   if (!releaseLinuxDepsStep.includes(packageName)) errors.push(`Release verify job must install ${packageName} for its Secret Service fixture.`);
 }
-requireContract("Release downloads Electron artifacts", /pattern:\s+Skai-Desktop-\*/);
+for (const platform of ["win-x64","linux-x64"]) {
+  const exact = "name: Skai-Desktop-electron-" + platform + "-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}";
+  requireContract("Download exact " + platform + " run/attempt", {test: text => text.includes(exact)});
+}
+if (/merge-multiple:\s*true|pattern:\s*Skai-Desktop-electron/.test(workflow)) errors.push("Candidate cannot merge artifact globs across attempts.");
 requireContract("release signature evidence gate", /Require signed artifact evidence/);
 requireContract("release requires lifecycle evidence", /missing clean Windows install\/upgrade\/uninstall evidence/);
 requireContract("non-empty signature evidence check", /if \[ ! -s "\$signature" \]/);
 requireContract("every-artifact signature evidence check", /required_signatures=\([\s\S]*SIGNATURES-electron-linux-x64\.txt[\s\S]*if \[ ! -s "\$signature" \]/);
-requireContract("release contents write permission", /contents:\s*write/);
+requireContract("candidate main only", /if:\s*github\.ref == 'refs\/heads\/main'/);
+requireContract("candidate upload", /skai-reviewed-candidate-/);
+if (/softprops\/action-gh-release|gh\s+release\s+(create|upload|edit)|contents:\s*write|tags:\s*\[/.test(workflow)) errors.push("Candidate workflow must not publish or be triggered by tags.");
 requireContract("checksum generation", /sha256sum/);
 
 let installerSmoke = "";
@@ -147,4 +162,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log("Release workflow audit passed (Electron-only, tag-only, gated, signed-evidence contract).");
+console.log("Release workflow audit passed (Electron-only, private main candidate, gated, signed-evidence contract).");

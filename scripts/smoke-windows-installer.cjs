@@ -9,6 +9,10 @@ const [previousArg, currentArg, previousSmokeArg] = process.argv.slice(2);
 if (!previousArg || !currentArg) throw new Error("Usage: node scripts/smoke-windows-installer.cjs <previous-installer.exe> <current-installer.exe>");
 const previousInstaller = path.resolve(previousArg);
 const currentInstaller = path.resolve(currentArg);
+const {read, assertInstallerName} = require("./release-version.cjs");
+const releaseVersions = read();
+assertInstallerName(previousInstaller, releaseVersions.previousVersion);
+assertInstallerName(currentInstaller, releaseVersions.version);
 for (const installer of [previousInstaller, currentInstaller]) if (!fs.existsSync(installer)) throw new Error(`Installer not found: ${installer}`);
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "skai-windows-installer-lifecycle-"));
@@ -95,7 +99,7 @@ try {
   const previousInstallerSignature = signature(previousInstaller);
   const currentInstallerSignature = signature(currentInstaller);
   const previousInstallLog = install(previousInstaller, "Clean install of previous version");
-  const previousVersion = assertInstalledVersion("0.1.5");
+  const previousVersion = assertInstalledVersion(releaseVersions.previousVersion);
   const previousUninstallerSignature = signature(uninstallerPath());
   const previousRegistry = uninstallRegistryEntry();
   const previousSmoke = verifyPackagedApp(`Installed ${previousVersion}`, previousSmokeScript);
@@ -103,7 +107,7 @@ try {
   fs.mkdirSync(path.dirname(marker), { recursive: true });
   fs.writeFileSync(marker, JSON.stringify({ createdBy: "Skai Desktop installer lifecycle smoke", previousVersion, createdAt: new Date().toISOString() }, null, 2));
   const currentInstallLog = install(currentInstaller, "Upgrade to current version");
-  const currentVersion = assertInstalledVersion("0.1.6");
+  const currentVersion = assertInstalledVersion(releaseVersions.version);
   const currentUninstallerSignature = signature(uninstallerPath());
   const currentRegistry = uninstallRegistryEntry();
   if (!fs.existsSync(marker)) throw new Error("Upgrade removed existing user data.");
@@ -124,7 +128,7 @@ try {
     currentVersion,
     previousInstaller: { name: path.basename(previousInstaller), sha256: sha256(previousInstaller) },
     currentInstaller: { name: path.basename(currentInstaller), sha256: sha256(currentInstaller) },
-    checks: ["clean install", "packaged runtime smoke", "0.1.5 to 0.1.6 upgrade", "user data retained through upgrade", "uninstall registry present", "silent uninstall", "application files removed", "uninstall registry removed", "user data retained through uninstall"],
+    checks: ["clean install", "packaged runtime smoke", `${previousVersion} to ${currentVersion} upgrade`, "user data retained through upgrade", "uninstall registry present", "silent uninstall", "application files removed", "uninstall registry removed", "user data retained through uninstall"],
     uninstallRegistry: { previous: previousRegistry, current: currentRegistry },
     signatures: { previousInstaller: previousInstallerSignature, currentInstaller: currentInstallerSignature, previousUninstaller: previousUninstallerSignature, currentUninstaller: currentUninstallerSignature },
     userDataMarkerRetained: true,

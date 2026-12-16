@@ -12,12 +12,9 @@ const required = [
   ["Updater metadata verification", "validate-update-metadata.cjs"],
 ];
 for (const [label, marker] of required) if (!workflow.includes(marker)) throw new Error(`Release workflow is missing the ${label} gate.`);
-const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-const desktopPackage = JSON.parse(fs.readFileSync(path.join(root, "apps", "desktop", "package.json"), "utf8"));
-if (!/^\d+\.\d+\.\d+$/.test(packageJson.version)) throw new Error(`Release version must be a stable semantic version; found ${packageJson.version}.`);
-if (desktopPackage.version !== packageJson.version) throw new Error(`Root and desktop package versions differ (${packageJson.version} vs ${desktopPackage.version}).`);
-for (const artifact of [`Skai-Desktop-${packageJson.version}-Setup-x64.exe`, `Skai-Desktop-${packageJson.version}-x64.AppImage`]) {
-  if (!workflow.includes(artifact)) throw new Error(`Release workflow does not publish the versioned artifact ${artifact}.`);
+require("./release-version.cjs").read(root);
+for (const reference of ["node scripts/release-version.cjs github","env.SKAI_WINDOWS_INSTALLER","env.SKAI_LINUX_APPIMAGE"]) {
+  if (!workflow.includes(reference)) throw new Error(`Release workflow does not use versioned package metadata: ${reference}.`);
 }
 const artifactRoot = process.env.SKAI_ARTIFACT_ROOT;
 if (artifactRoot) {

@@ -16,6 +16,37 @@ Last audited: 2026-12-03
 
 **v0.1.6 is published as an unsigned testing build.**
 
+## Candidate promotion
+
+Dispatch the release candidate workflow on main. It does not run on tag pushes
+and cannot create releases. Download only the sealed candidate from the
+approved run and attempt. These are unpublished GitHub Actions artifacts, not necessarily private to repo collaborators or visitors. A partial rerun cannot seal a candidate; rerun all jobs together. Review exact platform signatures,
+native install/update/recovery and first-run consent before approving a candidate.
+A CI seal alone does not verify Authenticode and is not signature or acceptance evidence.
+
+In a trusted checkout with the intended tag fetched or checked against the
+GitHub reference, run:
+
+```bash
+node scripts/release-candidate.cjs verify ./release-assets ./trusted-approval.json
+```
+
+The independently recorded approval is not the manifest copied from the
+download. It pins schema 1, repository, run and attempt (as decimal strings),
+commit, tree, version, tag, signed=true and manifestSha256. The verifier checks
+the local peeled tag/tree and emits the exact SHA-256 inventory without changing
+any files or publishing anything. Verify the remote peeled tag still resolves to the
+same source on the canonical WowLolCoolMan/skai-desktop repo, and match the
+download's immutable Actions artifact ID, run ID and attempt to the reviewed
+records before promotion. Do not publish unsigned candidates. A maintainer
+may separately upload those same verified files to a **new** GitHub draft on
+the canonical repository after acceptance. Never rebuild or replace an existing
+tag, release, or asset. Verify the draft's release and asset IDs and compare
+each draft asset byte-for-byte against the approved inventory before publishing;
+after publication check the public installer SHA-256 and feed metadata again.
+Keep the storefront on hold until then. The candidate receipt need not be
+attached to the public release.
+
 ## Ready now
 
 - Electron renderer typecheck and production build pass.
