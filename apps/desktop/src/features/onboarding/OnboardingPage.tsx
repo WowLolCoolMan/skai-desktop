@@ -8,7 +8,8 @@ import { isAirLlmProvider, isLocalEndpoint, isLocalProvider } from "../../servic
 import { request } from "../catalog/marketplaceRequest";
 import "./LocalChatSetup.css";
 
-type ChecklistId = "privacy" | "sample";
+type ChecklistId = "privacy" | "verifiedSample";
+type SampleState = { scope: string; phase: "running" | "failed" | "verified"; detail?: string };
 type DemoWorkflow = "task" | "git" | "media";
 type OnboardingPageProps = {
   connection: "checking" | "ready" | "error";
@@ -24,21 +25,19 @@ type OnboardingPageProps = {
   connectedFolderCount: number;
   ramTotalBytes: number | null;
   onNavigate: (route: Route) => void;
-  onSendSample: (prompt: string) => void;
 };
 
 const PROGRESS_KEY = "skai.onboarding.progress.v1";
 const COMPLETED_KEY = "skai.onboarding.completed.v1";
-const samplePrompt = "In one short reply, introduce yourself and suggest one useful thing I can do with this local workspace.";
 
 function readProgress(): Set<ChecklistId> {
   try {
     const value = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? "[]");
-    return new Set(Array.isArray(value) ? value.filter((item): item is ChecklistId => item === "privacy" || item === "sample") : []);
+    return new Set(Array.isArray(value) ? value.filter((item): item is ChecklistId => item === "privacy" || item === "verifiedSample") : []);
   } catch { return new Set(); }
 }
 
-export function OnboardingPage({ connection, health, selectedModel, provider, endpoint, returnedFromMarketplace, onConsumeReturn, onBrowseModels, onChooseModel, projectCount, connectedFolderCount, ramTotalBytes, onNavigate, onSendSample }: OnboardingPageProps) {
+export function OnboardingPage({ connection, health, selectedModel, provider, endpoint, returnedFromMarketplace, onConsumeReturn, onBrowseModels, onChooseModel, projectCount, connectedFolderCount, ramTotalBytes, onNavigate }: OnboardingPageProps) {
   const [progress, setProgress] = useState(readProgress);
   const [showDemo, setShowDemo] = useState(false);
   const [demoWorkflow, setDemoWorkflow] = useState<DemoWorkflow>("task");
@@ -59,6 +58,47 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
   const selectedLocalModel = canCheckModels ? routeModels.find((item) => item.model === selectedModel) : undefined;
   const chosenModel = routeModels.find((item) => item.model === choice) ?? routeModels[0];
   const sampleReady = Boolean(selectedLocalModel) && inventoryState === "checked";
+  const sampleSupported = Boolean(health?.capabilities.includes("chat.complete.setup-sample"));
+  const sampleScope = JSON.stringify([routeKey, sampleReady ? selectedLocalModel?.model : null, sampleSupported]);
+  const activeSample = useRef<{ scope: string; id: string } | null>(null);
+  const [sample, setSample] = useState<SampleState | null>(null);
+  const currentSample = sample?.scope === sampleScope ? sample : null;
+  const abandonSample = () => {
+    const active = activeSample.current;
+    if (!active || active.scope !== sampleScope) return;
+    activeSample.current = null;
+    void request("chat.cancel", { operationId: active.id }).catch(() => undefined);
+  };
+  useLayoutEffect(() => {
+    setSample(null);
+    return abandonSample;
+  }, [sampleScope]);
+
+  const sendSample = async () => {
+    if (!sampleReady || !selectedLocalModel || !sampleSupported || progress.has("verifiedSample") || activeSample.current) return;
+    const operation = { scope: sampleScope, id: crypto.randomUUID() };
+    activeSample.current = operation;
+    const model = selectedLocalModel.model;
+    setSample({ scope: sampleScope, phase: "running" });
+    const isCurrent = () => activeSample.current === operation;
+    try {
+      const reply = await request("chat.complete", { provider, endpoint, model, operationId: operation.id, setupSample: true });
+      if (!isCurrent()) return;
+      const result = reply.ok ? reply.result as { provider?: unknown; model?: unknown; endpoint?: unknown; content?: unknown; fallback?: unknown; cancelled?: unknown } | null : null;
+      if (!result || result.cancelled === true || result.fallback !== false || result.model !== model ||
+        typeof result.provider !== "string" || typeof result.endpoint !== "string" ||
+        inventoryRouteKey(result.provider, result.endpoint) !== inventoryRouteKey(provider, endpoint) ||
+        typeof result.content !== "string" || !result.content.trim()) throw new Error("Unverified local sample.");
+      setSample({ scope: sampleScope, phase: "verified", detail: result.content.slice(0, 2_048) });
+      const next = readProgress().add("verifiedSample");
+      try { localStorage.setItem(PROGRESS_KEY, JSON.stringify([...next])); } catch { /* This session can still show a verified reply. */ }
+      setProgress(next);
+    } catch {
+      if (isCurrent()) setSample({ scope: sampleScope, phase: "failed" });
+    } finally {
+      if (isCurrent()) activeSample.current = null;
+    }
+  };
   const readLocalInventory = async () => {
     if (!canCheckModels) return;
     const ticket = beginInventoryRead(false);
@@ -148,7 +188,7 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
     { id: "model", title: "Choose a chat model", detail: sampleReady ? "Your selected local model is available." : "Use the local chat check above, or manage your models here.", done: sampleReady, action: "Open Models", route: "models" as Route },
     { id: "workspace", title: "Connect a project folder", detail: connectedFolderCount ? `${connectedFolderCount} connected folder${connectedFolderCount === 1 ? "" : "s"} across ${projectCount} project${projectCount === 1 ? "" : "s"}.` : "Optional for chat. Connect a folder when you want project-aware coding tools.", done: connectedFolderCount > 0, action: "Open projects", route: "projects" as Route },
     { id: "privacy", title: "Review what stays local", detail: "Local chat runs on your device. Optional web searches and integrations can send data to other services.", done: complete.has("privacy"), action: complete.has("privacy") ? "Reviewed" : "Mark reviewed", route: null },
-    { id: "sample", title: "Try a safe sample chat", detail: sampleReady ? "Sends one short prompt to your selected local chat model. No files or projects are changed." : "Select an available model on the current local runtime before sending.", done: complete.has("sample"), action: complete.has("sample") ? "Sent" : "Send sample", route: null },
+    { id: "sample", title: "Try a safe sample chat", detail: !sampleSupported ? "This build does not support a private setup sample. You can still open local Chat." : sampleReady ? "Tests the selected local model here without sending your chat, draft or files." : "Select an available model on the current local runtime before sending.", done: complete.has("verifiedSample"), action: complete.has("verifiedSample") ? "Sample verified" : currentSample?.phase === "running" ? "Checking sample" : currentSample?.phase === "failed" ? "Retry sample" : "Send sample", route: null },
   ];
   const doneCount = checklist.filter((item) => item.done).length;
   const updateProgress = (id: ChecklistId) => setProgress((current) => {
@@ -162,6 +202,8 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
     onNavigate("chat");
   };
   const resetOnboarding = () => {
+    abandonSample();
+    setSample(null);
     localStorage.removeItem(PROGRESS_KEY);
     localStorage.removeItem(COMPLETED_KEY);
     localStorage.removeItem("skai.onboarding.navigation-guide-dismissed.v1");
@@ -198,8 +240,8 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
         <div className="onboarding-progress" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={checklist.length} aria-valuenow={doneCount}><span style={{ width: `${doneCount / checklist.length * 100}%` }} /></div>
         <ol className="onboarding-checklist">{checklist.map((item) => <li key={item.id} className={item.done ? "is-complete" : ""}>
           <span className="onboarding-check-icon" aria-hidden="true">{item.done ? "✓" : <span>{checklist.findIndex((step) => step.id === item.id) + 1}</span>}</span>
-          <div className="onboarding-check-copy"><strong>{item.title}</strong><p>{item.detail}</p></div>
-          {item.route ? <Button variant="secondary" onClick={() => onNavigate(item.route!)}>{item.action}</Button> : item.id === "privacy" ? <Button variant="secondary" onClick={() => updateProgress("privacy")}>{item.action}</Button> : <Button variant="secondary" disabled={!sampleReady} onClick={() => { onSendSample(samplePrompt); updateProgress("sample"); }}>{item.action}</Button>}
+          <div className="onboarding-check-copy"><strong>{item.title}</strong><p>{item.detail}</p>{item.id === "sample" && currentSample?.phase === "failed" && <p role="alert">The local model didn’t return a verified sample. Check the runtime and retry.</p>}{item.id === "sample" && currentSample?.phase === "running" && <p role="status">Waiting for the local reply.</p>}{item.id === "sample" && currentSample?.phase === "verified" && <p role="status"><strong>Local reply:</strong> {currentSample.detail}</p>}</div>
+          {item.route ? <Button variant="secondary" onClick={() => onNavigate(item.route!)}>{item.action}</Button> : item.id === "privacy" ? <Button variant="secondary" onClick={() => updateProgress("privacy")}>{item.action}</Button> : <Button variant="secondary" disabled={!sampleReady || !sampleSupported || item.done || currentSample?.phase === "running"} onClick={() => void sendSample()}>{item.action}</Button>}
         </li>)}</ol>
         <div className="onboarding-footer"><span>Setup progress is stored on this device. Resetting it does not remove chats, projects, or installed models.</span><Button variant="ghost" onClick={resetOnboarding}>Reset checklist</Button></div>
       </Card>

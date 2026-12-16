@@ -481,11 +481,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
 
     public async Task<IReadOnlyList<ProviderModelDescriptor>> DiscoverModelProfilesAsync(string endpoint, CancellationToken cancellationToken = default, string? apiKey = null)
     {
-        var root = BuildBaseUri(endpoint);
-        var path = root.AbsolutePath.TrimEnd('/');
-        var modelsUri = path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)
-            ? new UriBuilder(root) { Path = path + "/models", Query = "" }.Uri
-            : new UriBuilder(root) { Path = path + "/v1/models", Query = "" }.Uri;
+        var modelsUri = BuildModelsUri(endpoint);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         using var request = new HttpRequestMessage(HttpMethod.Get, modelsUri);
@@ -528,6 +524,15 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
                 ? CapabilitySupport.Supported
                 : CapabilitySupport.Unknown;
         return new(model, vision, capabilities);
+    }
+
+    /// <summary>Resolve the configured local OpenAI-compatible model-list URI.</summary>
+    public static Uri BuildModelsUri(string endpoint)
+    {
+        var root = BuildBaseUri(endpoint);
+        var path = root.AbsolutePath.TrimEnd('/');
+        if (!path.EndsWith("/v1", StringComparison.OrdinalIgnoreCase)) path += "/v1";
+        return new UriBuilder(root) { Path = path + "/models", Query = "" }.Uri;
     }
 
     private static Uri BuildChatUri(string endpoint)

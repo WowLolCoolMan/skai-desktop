@@ -15,6 +15,11 @@ public static partial class AgentHostLoop
         Timeout = Timeout.InfiniteTimeSpan,
     };
 
+    private static readonly HttpClient SetupSampleLoopbackHttp = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+    }) { Timeout = Timeout.InfiniteTimeSpan };
+
     private static async Task<AgentResponse> BenchmarkModelAsync(AgentRequest request)
     {
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
@@ -188,6 +193,8 @@ public static partial class AgentHostLoop
 
     private static async Task<AgentResponse> CompleteChatCoreAsync(AgentRequest request, CancellationToken cancellationToken = default)
     {
+        if (OptionalBoolean(request, "setupSample"))
+            return await CompleteSetupSampleAsync(request, cancellationToken).ConfigureAwait(false);
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
         var model = RequiredString(request, "model");
         var timeoutSeconds = OptionalInt(request, "timeoutSeconds") ?? 285;
@@ -491,6 +498,44 @@ public static partial class AgentHostLoop
             endpoint = requireExactRoute && !explicitAirLlm && !usedFallback ? settings.Endpoint : null,
             content = responseText,
         });
+    }
+
+    // Getting started samples never read profile, memory, files, personas or attached
+    // content. The Host, not a caller-supplied message list, owns the one fixed turn.
+    private static async Task<AgentResponse> CompleteSetupSampleAsync(AgentRequest request, CancellationToken cancellationToken)
+    {
+        if (BenchmarkExecutionPolicy.Enabled)
+            throw new InvalidOperationException("Setup samples are unavailable in benchmark sessions.");
+        var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
+        if (!string.IsNullOrEmpty(new Uri(endpoint).Query))
+            throw new InvalidOperationException("A sample endpoint must not include a query string.");
+        var provider = RequiredBoundedString(request, "provider", 64);
+        if (provider is not ("Ollama" or "LM Studio" or "Local API"))
+            throw new InvalidOperationException("Choose a standard local runtime for the sample.");
+        var model = RequiredBoundedString(request, "model", 512);
+        var settings = new AppSettings { Endpoint = endpoint, Model = model, ModelProvider = provider, Temperature = 0.2 };
+        var text = new StringBuilder();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(35));
+        var client = new OpenAiCompatibleProvider(SetupSampleLoopbackHttp, includeChatErrorDetails: false);
+        try
+        {
+            await client.StreamChatAsync(settings,
+                [new ChatMessage("user", "In one short sentence, introduce yourself as a local model.")],
+                chunk =>
+                {
+                    var remaining = 2_048 - text.Length;
+                    if (remaining > 0) text.Append(chunk.AsSpan(0, Math.Min(remaining, chunk.Length)));
+                }, deadline.Token, maxTokens: 96).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException("The local sample did not finish within 35 seconds.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var content = StripModelReasoningMarkup(text.ToString()).Trim();
+        if (string.IsNullOrEmpty(content)) throw new InvalidOperationException("The local sample returned no text.");
+        return new(ProtocolVersion, request.Id, true, new { provider, model, endpoint, fallback = false, content });
     }
 
     private static string ReadSupportReflectionContext(AgentRequest request)

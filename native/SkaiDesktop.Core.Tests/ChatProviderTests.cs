@@ -27,6 +27,21 @@ internal static class ChatProviderTests
         var provider = new OpenAiCompatibleProvider(new HttpClient(discoveryHandler));
         var models = await provider.DiscoverModelsAsync("http://localhost:11434/v1");
         Check(models.SequenceEqual(["local-a", "local-b"]), "model discovery reads model IDs");
+
+        foreach (var endpoint in new[] { "http://127.0.0.1:19211/prefixed", "http://127.0.0.1:19211/prefixed/v1/" })
+        {
+            using var compatibleHttp = new HttpClient(new StubHandler((request, _) =>
+            {
+                Check(request.RequestUri?.AbsoluteUri == "http://127.0.0.1:19211/prefixed/v1/models",
+                    "compatible inventory preserves a configured URL prefix");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"data\":[{\"id\":\"fixture/model:review\"}]}", Encoding.UTF8, "application/json")
+                });
+            }));
+            var prefixedModels = await new OpenAiCompatibleProvider(compatibleHttp).DiscoverModelsAsync(endpoint);
+            Check(prefixedModels.SequenceEqual(["fixture/model:review"]), "prefixed compatible inventory keeps the exact model ID");
+        }
         var profileProvider = new OpenAiCompatibleProvider(new HttpClient(new StubHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("{\"data\":[{\"id\":\"vision-model\",\"capabilities\":[\"text\",\"vision\"]},{\"id\":\"text-model\",\"modalities\":[\"text\"]},{\"id\":\"flagged-model\",\"supports_vision\":true}]}", Encoding.UTF8, "application/json")

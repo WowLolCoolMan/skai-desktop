@@ -342,9 +342,13 @@ async function main() {
   const optionState = JSON.parse(await waitFor(devtools.evaluate, "JSON.stringify({ radius: getComputedStyle(document.documentElement).getPropertyValue('--skai-radius-scale').trim(), width: document.documentElement.dataset.chatWidth, accent: document.documentElement.style.getPropertyValue('--skai-color-accent') })", (value) => { const parsed = JSON.parse(value); return parsed.radius === "0" && parsed.width === "wide" && parsed.accent.startsWith("#"); }, "appearance options to apply"));
   await devtools.evaluate("[...document.querySelectorAll('.appearance-preview-reset button')].find((button) => button.textContent?.startsWith('Reset appearance'))?.click(); 1");
   await devtools.evaluate("[...document.querySelectorAll('.appearance-preview-reset button')].find((button) => button.textContent === 'Reset')?.click(); 1");
-  await waitFor(devtools.evaluate, "JSON.stringify([getComputedStyle(document.documentElement).getPropertyValue('--skai-radius-scale').trim(), document.documentElement.dataset.chatWidth, document.documentElement.style.getPropertyValue('--skai-color-accent')])", (value) => value === JSON.stringify(["1", "default", ""]), "Reset appearance to restore the defaults");
+  // GitHub Dark is the shipped dark default. Its preset supplies an inline
+  // accent token even when the user's accent override has been cleared.
+  const defaultDarkTheme = "builtin:GitHub/GitHub Dark";
+  const defaultLightTheme = "builtin:Skai/Skai Light";
+  await waitFor(devtools.evaluate, "JSON.stringify([document.documentElement.dataset.themeId, getComputedStyle(document.documentElement).getPropertyValue('--skai-radius-scale').trim(), document.documentElement.dataset.chatWidth, document.documentElement.style.getPropertyValue('--skai-color-accent')])", (value) => value === JSON.stringify([defaultDarkTheme, "1", "default", "#4493f8"]), "Reset appearance to restore the defaults");
   const afterReset = JSON.parse(fs.readFileSync(path.join(smokeUserDataDir, "appearance.json"), "utf8"));
-  if (afterReset.cornerStyle !== "default" || afterReset.accent !== null || afterReset.darkTheme !== "builtin:Skai/Skai Dark") throw new Error(`Reset appearance did not reset appearance.json: ${JSON.stringify(afterReset)}`);
+  if (afterReset.cornerStyle !== "default" || afterReset.chatWidth !== "default" || afterReset.accent !== null || afterReset.darkTheme !== defaultDarkTheme || afterReset.lightTheme !== defaultLightTheme) throw new Error(`Reset appearance did not reset appearance.json: ${JSON.stringify(afterReset)}`);
   void optionState;
   fs.mkdirSync(outputDir, { recursive: true });
   // Best effort: on a busy desktop the compositor may not hand over a frame in time.
