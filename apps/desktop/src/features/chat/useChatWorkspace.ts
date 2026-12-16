@@ -235,6 +235,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   const activeChatOperationId = useRef<{ id: string; generation: number; activityScope: string; activityId?: string; kind: "chat" | "image"; pending?: boolean; restoreOnCancel?: () => void } | null>(null);
   const cancelledImageOperationIds = useRef(new Set<string>());
   const pendingConversationSendRef = useRef<{ generation: number; stopped: boolean; saved: Promise<string | null> } | null>(null);
+  const pendingCodingHandoffRef = useRef<{ generation: number; stopped: boolean; settled: Promise<boolean>; cancelExecuting?: () => Promise<boolean> } | null>(null);
   const [responseMode, setResponseModeState] = useState<ChatResponseMode>(() => normalizeResponseMode(localStorage.getItem("skai.chat.responseMode")));
 
   useEffect(() => {
@@ -274,7 +275,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     }).catch(() => { if (shouldHydrateActiveConversation()) onError("Chat workspace data could not be loaded."); });
   }, [connection, onError, request]);
 
-  const saveConversation = async (nextMessages: Message[], id = conversationId, modelOverride?: string, overrides: ConversationSaveOverrides = {}, shouldActivate: () => boolean = () => true) => {
+  const saveConversation = async (nextMessages: Message[], id = conversationId, modelOverride?: string, overrides: ConversationSaveOverrides = {}, shouldActivate: () => boolean = () => true, beforeActivate?: (id: string) => void) => {
     const conversationModel = modelOverride?.trim() || model;
     const conversationMode = overrides.mode ?? mode;
     const conversationProject = overrides.project === undefined ? project : overrides.project;
@@ -306,6 +307,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     if (!response.ok) { if (shouldActivate()) onError(response.error?.message ?? "Conversation could not be saved."); return null; }
     const savedId = (response.result as { id: string }).id;
     if (shouldActivate()) {
+      beforeActivate?.(savedId);
       conversationIdRef.current = savedId;
       setConversationId(savedId);
       localStorage.setItem("skai.conversation.active", savedId);
@@ -403,7 +405,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       : [...messages, { role: "user" as const, content: text || "Attached files", createdAtUtc: new Date().toISOString(), attachments: messageAttachments.length ? messageAttachments : undefined }];
     setMessages(next); setAttachments([]); setBusy(true); onError(null);
     let savedId: string | null = null;
-    const saving = temporary ? null : { generation: operationGeneration, stopped: false, saved: saveConversation(next, operationConversationId, undefined, {}, isCurrentOperation) };
+    const saving = temporary ? null : { generation: operationGeneration, stopped: false, saved: saveConversation(next, operationConversationId, undefined, {}, isCurrentOperation, (id) => { if (modeRef.current === mode) onSavedConversation?.(id); }) };
     if (saving) {
       pendingConversationSendRef.current = saving;
       try { savedId = await saving.saved; }
@@ -424,7 +426,6 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       if (isCurrentOperation()) setBusy(false);
       return false;
     }
-    if (savedId) onSavedConversation?.(savedId);
     // Stop cancels the reply, not the already-started save of the user turn.
     if (saving?.stopped) { setBusy(false); return true; }
     if (localImageIntent) {
@@ -569,6 +570,36 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     }
     if (mode === "Coding Agent") {
       const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
+      let taskId: string | null = null;
+      let planWasNotDispatched = false;
+      let cancellationConfirmed = false;
+      let settleStop!: (cancelled: boolean) => void;
+      const handoff: NonNullable<typeof pendingCodingHandoffRef.current> = {
+        generation: operationGeneration, stopped: false,
+        settled: new Promise((resolve) => { settleStop = resolve; }),
+      };
+      pendingCodingHandoffRef.current = handoff;
+      const ownsHandoff = () => isCurrentOperation() && modeRef.current === mode;
+      const cancelTask = async (id: string, executing = false) => {
+        try {
+          const cancelled = await request("tasks.cancel", { id });
+          const task = cancelled.result as { id?: unknown; status?: unknown; cancellationRequested?: unknown } | undefined;
+          const activeCancellationRequested = executing && (task?.status === "queued" || task?.status === "running") && task.cancellationRequested === true;
+          if (cancelled.ok && task?.id === id && (task.status === "cancelled" || activeCancellationRequested)) return true;
+        } catch { /* report only if the send still owns the visible workspace */ }
+        if (ownsHandoff()) onError("Cancellation could not be confirmed. Check the task in Coding Activity before retrying.");
+        return false;
+      };
+      const stopHandoff = async () => {
+        if (handoff.cancelExecuting) cancellationConfirmed = await handoff.cancelExecuting();
+        else if (taskId) cancellationConfirmed = await cancelTask(taskId);
+        else {
+          cancellationConfirmed = planWasNotDispatched;
+          if (!cancellationConfirmed && ownsHandoff()) onError("Coding didn’t start, but Skai couldn’t verify whether a plan was saved. Check Coding Activity before retrying.");
+        }
+        // The user turn was already saved; Stop only cancels its Coding work.
+        return handoff.stopped && ownsHandoff();
+      };
       try {
         const planned = await request("tasks.plan", {
           title: text.slice(0, 200) || "Coding task",
@@ -583,20 +614,31 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
           modelContextLength: modelMetadata?.contextLength ?? null,
           airLlmCompatible: (modelMetadata?.provider ?? provider).toLowerCase() === "airllm" || taskModel.includes("/"),
         });
-        if (!planned.ok) throw new Error(planned.error?.message ?? "The coding task could not be created.");
-        const taskId = (planned.result as { id: string }).id;
+        // Only these bridge responses are emitted before writing the request.
+        // A lost reply or a Host error can follow a successful durable Plan write.
+        planWasNotDispatched = !planned.ok && ["HOST_UNAVAILABLE", "METHOD_NOT_ALLOWED", "INVALID_PARAMS"].includes(planned.error?.code ?? "");
+        const plannedId = planned.ok ? (planned.result as { id?: unknown } | undefined)?.id : null;
+        taskId = typeof plannedId === "string" && plannedId ? plannedId : null;
+        if (handoff.stopped || !ownsHandoff()) return await stopHandoff();
+        if (!taskId) throw new Error(planned.error?.message ?? "The coding task could not be created.");
         const queued = await request("tasks.queue", { id: taskId });
+        if (handoff.stopped || !ownsHandoff()) return await stopHandoff();
         if (!queued.ok) throw new Error(queued.error?.message ?? "The coding task could not be queued.");
-        const started = await request("tasks.execute", { id: taskId });
+        const executingId = taskId;
+        let cancelExecuting: Promise<boolean> | undefined;
+        handoff.cancelExecuting = () => cancelExecuting ??= cancelTask(executingId, true);
+        const started = await request("tasks.execute", { id: executingId });
+        if (handoff.stopped) return await stopHandoff();
         if (!started.ok) throw new Error(started.error?.message ?? "The coding task could not start.");
-        if (isCurrentOperation()) setBusy(false);
         return true;
       } catch (error) {
-        if (isCurrentOperation()) {
-          setBusy(false);
-          onError(formatModelConnectionError(error, "The coding task could not start.", { provider: modelMetadata?.provider ?? provider, model: taskModel }));
-        }
+        if (handoff.stopped || (!handoff.cancelExecuting && !ownsHandoff())) return await stopHandoff();
+        if (ownsHandoff()) onError(formatModelConnectionError(error, "The coding task could not start.", { provider: modelMetadata?.provider ?? provider, model: taskModel }));
         return false;
+      } finally {
+        if (pendingCodingHandoffRef.current === handoff) pendingCodingHandoffRef.current = null;
+        if (isCurrentOperation()) setBusy(false);
+        settleStop(cancellationConfirmed);
       }
     }
     const hasImageAttachment = messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/"));
@@ -717,6 +759,16 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       // returning focus, without asking the Host to cancel a nonexistent run.
       await saving.saved.catch(() => null);
       return chatGenerationRef.current === saving.generation;
+    }
+    const handoff = pendingCodingHandoffRef.current;
+    if (handoff?.generation === chatGenerationRef.current) {
+      if (handoff.stopped) return false;
+      handoff.stopped = true;
+      // Before Execute, wait for the RPC to reveal the exact task to cancel.
+      // Once Execute was sent, cancellation may already target an active task.
+      void handoff.cancelExecuting?.();
+      const cancelled = await handoff.settled;
+      return cancelled && handoff.generation === chatGenerationRef.current;
     }
     const activeOperation = activeChatOperationId.current;
     if (!activeOperation || activeOperation.generation !== chatGenerationRef.current) return false;

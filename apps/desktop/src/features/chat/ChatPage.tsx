@@ -116,7 +116,7 @@ export function ChatPage({ savedConversation = null, workspaceTabId, capacity, p
   const selectedModel = optionalModelUnavailable ? undefined : selectedModelEntry;
   const displayModel = optionalModelUnavailable ? "Optional runtime unavailable" : selectedModel?.displayName || model || "Not selected";
   const displayProvider = optionalModelUnavailable ? "Optional runtime unavailable" : provider || "Local API";
-  const { draft, updateDraft, persistenceWarning: draftPersistenceWarning } = useChatDraft(workspaceTabId, conversationId, attachments, onSetAttachments);
+  const { draft, updateDraft, persistenceWarning: draftPersistenceWarning, prepareFirstSave } = useChatDraft(workspaceTabId, conversationId, attachments, onSetAttachments);
   const [documentsOnly, setDocumentsOnly] = useState(false);
   const [temporaryChat, setTemporaryChat] = useState(false);
   const [copiedMessage, setCopiedMessage] = useState<number | null>(null);
@@ -144,12 +144,18 @@ export function ChatPage({ savedConversation = null, workspaceTabId, capacity, p
   const operationScope = chatScopeRef.current.key === chatScope
     ? chatScopeRef.current
     : { key: chatScope, epoch: chatScopeRef.current.epoch + 1 };
+  const promotedStopScope = useRef<{ target: string; source: typeof operationScope } | null>(null);
+  const promotedScope = promotedStopScope.current;
+  const followsOwnFirstSave = promotedScope?.target === chatScope && operationScope.epoch === promotedScope.source.epoch + 1;
+  const stopFocusOwner = followsOwnFirstSave ? promotedScope.source : operationScope;
   const composerRevisionRef = useRef({ draft: 0, attachments: 0, documentsOnly: 0 });
   const composerSnapshotRef = useRef({ draft, attachments, documentsOnly });
   useLayoutEffect(() => {
+    const promoted = promotedStopScope.current;
+    if (promoted && operationScope !== promoted.source && !followsOwnFirstSave) promotedStopScope.current = null;
     chatScopeRef.current = operationScope;
     composerSnapshotRef.current = { draft, attachments, documentsOnly };
-  }, [operationScope, draft, attachments, documentsOnly]);
+  }, [operationScope, draft, attachments, documentsOnly, followsOwnFirstSave]);
   const [rewritePreview, setRewritePreview] = useState<{ original: string; candidate: string } | null>(null);
   const [rewriteToolIds, setRewriteToolIds] = useState<string[]>([]);
   const [checkpoints, setCheckpoints] = useState<ConversationCheckpoint[]>([]);
@@ -272,7 +278,16 @@ export function ChatPage({ savedConversation = null, workspaceTabId, capacity, p
         }
         updateFailedSends((current) => ({ ...current, [recoveryScope]: { text, draftValue: previousDraft, attachments: previousAttachments, documentsOnly: previousDocumentsOnly, speakReply, temporary: temporaryChat, selectedToolIds, scope: recoveryScope } }));
     };
-    void Promise.resolve(onSend(text, previousAttachments, previousDocumentsOnly, speakReply, temporaryChat, selectedToolIds, false, workspaceTabId, (id) => { recoveryScope = `${workspaceTabId}:${id}`; })).then((sent) => {
+    void Promise.resolve(onSend(text, previousAttachments, previousDocumentsOnly, speakReply, temporaryChat, selectedToolIds, false, workspaceTabId, (id) => {
+      recoveryScope = `${workspaceTabId}:${id}`;
+      // Only the save that promotes this blank draft may transfer its newer edits.
+      if (conversationId !== null || chatScopeRef.current !== sendScope) return;
+      const current = composerSnapshotRef.current;
+      const newerDraft = composerRevisionRef.current.draft !== draftRevision ? current.draft : "";
+      const newerAttachments = current.attachments !== previousAttachments ? current.attachments : [];
+      prepareFirstSave(id, newerDraft, newerAttachments);
+      promotedStopScope.current = { target: recoveryScope, source: sendScope };
+    })).then((sent) => {
       const sameTab = chatScopeRef.current.key === recoveryScope;
       if (sent === false) { restoreComposer(); return; }
       if (sameTab && composerRevisionRef.current.draft === draftRevision) updateDraft("");
@@ -527,7 +542,7 @@ export function ChatPage({ savedConversation = null, workspaceTabId, capacity, p
         {draftPersistenceWarning && <p className="chat-draft-save-warning" role="status">{draftPersistenceWarning}</p>}
         {failedSend?.scope === chatScope && <div className="chat-send-recovery" role="alert"><span>{failedSend.retrying ? "Retrying your local send…" : "The local send failed. Your draft is preserved."}</span><Button variant="secondary" type="button" onClick={retryFailedSend} disabled={busy || failedSend.retrying}>Retry send</Button></div>}
     {catchup && visibleCatchupScope === chatScope && <section className="composer-catchup" aria-label="Current thread recap"><Button type="button" variant="ghost" onClick={() => setVisibleCatchupScope(null)}>Close recap</Button><strong>Current thread recap</strong><p>{catchup.userMessages} user messages · {catchup.assistantReplies} replies · {catchup.taskCount} linked tasks</p>{catchup.recentTasks.length > 0 && <ul>{catchup.recentTasks.map((item, index) => <li key={index}>{item.title} · {item.state === "awaitingApproval" ? "needs approval" : item.state}</li>)}</ul>}</section>}
-    <ChatComposer reading={reading} onOpenCatchup={catchup ? () => setVisibleCatchupScope((current) => current === chatScope ? null : chatScope) : undefined} draft={draft} busy={busy} rewriteBusy={rewriteBusy} documentsOnly={documentsOnly} attachments={attachments} queuedMessages={queuedMessages} onDraftChange={onComposerDraftChange} onSubmit={submit} onStop={onStop} stopFocusScope={chatScope} stopFocusEpoch={operationScope.epoch} onQueueRemove={onRemoveQueued} onUpdateQueued={onUpdateQueued} onMoveQueued={onMoveQueued} onAttach={() => { composerRevisionRef.current.attachments += 1; onAttach(); }} onFilesDropped={(files) => { composerRevisionRef.current.attachments += 1; onFilesDropped(files); }} onRemoveAttachment={(index) => { composerRevisionRef.current.attachments += 1; onRemoveAttachment(index); }} onNavigate={onNavigate} onToggleDocumentsOnly={onComposerToggleDocumentsOnly} onVoiceTranscript={submitVoiceTranscript} onAudioTranscript={(fileName, transcript) => onComposerSetAttachments([...attachments, { fileName: `${fileName}.audio-transcript.txt`, mediaType: "text/plain", content: transcript }].slice(0, 5))} onSetAttachments={onComposerSetAttachments} provider={provider} endpoint={endpoint} model={model} models={models} airLlmReady={capacity?.runtime?.airLlmReady} placeholder={isCodingAgent ? "Message your coding agent…" : undefined} accessLabel={isCodingAgent ? "Project access" : "Local access"} projects={projects} projectId={projectId} onOpenProject={onOpenProject} modeLabel={modeLabel} modeDescription={modeDescription} target={composerTarget} contextItems={composerContextItems} contextMessages={messages.map(({ role, content }) => ({ role, content }))} onOpenTaskPlanner={() => workspaceMode === "project" ? openPlanner() : onNavigate("projects")} modelControl={<ModelPicker providerLabelVisuallyHidden={reading} model={model} provider={provider} endpoint={endpoint} models={models} airLlmReady={capacity?.runtime?.airLlmReady} onChange={onModelChange} onOpenModels={() => onNavigate("models")} />} />
+    <ChatComposer reading={reading} onOpenCatchup={catchup ? () => setVisibleCatchupScope((current) => current === chatScope ? null : chatScope) : undefined} draft={draft} busy={busy} rewriteBusy={rewriteBusy} documentsOnly={documentsOnly} attachments={attachments} queuedMessages={queuedMessages} onDraftChange={onComposerDraftChange} onSubmit={submit} onStop={onStop} stopFocusScope={stopFocusOwner.key} stopFocusEpoch={stopFocusOwner.epoch} onQueueRemove={onRemoveQueued} onUpdateQueued={onUpdateQueued} onMoveQueued={onMoveQueued} onAttach={() => { composerRevisionRef.current.attachments += 1; onAttach(); }} onFilesDropped={(files) => { composerRevisionRef.current.attachments += 1; onFilesDropped(files); }} onRemoveAttachment={(index) => { composerRevisionRef.current.attachments += 1; onRemoveAttachment(index); }} onNavigate={onNavigate} onToggleDocumentsOnly={onComposerToggleDocumentsOnly} onVoiceTranscript={submitVoiceTranscript} onAudioTranscript={(fileName, transcript) => onComposerSetAttachments([...attachments, { fileName: `${fileName}.audio-transcript.txt`, mediaType: "text/plain", content: transcript }].slice(0, 5))} onSetAttachments={onComposerSetAttachments} provider={provider} endpoint={endpoint} model={model} models={models} airLlmReady={capacity?.runtime?.airLlmReady} placeholder={isCodingAgent ? "Message your coding agent…" : undefined} accessLabel={isCodingAgent ? "Project access" : "Local access"} projects={projects} projectId={projectId} onOpenProject={onOpenProject} modeLabel={modeLabel} modeDescription={modeDescription} target={composerTarget} contextItems={composerContextItems} contextMessages={messages.map(({ role, content }) => ({ role, content }))} onOpenTaskPlanner={() => workspaceMode === "project" ? openPlanner() : onNavigate("projects")} modelControl={<ModelPicker providerLabelVisuallyHidden={reading} model={model} provider={provider} endpoint={endpoint} models={models} airLlmReady={capacity?.runtime?.airLlmReady} onChange={onModelChange} onOpenModels={() => onNavigate("models")} />} />
       </main>
       {!isCodingAgent && showConversationDetails && <aside className="chat-context-pane" aria-label="Conversation context">
         <div className="chat-context-pane-heading"><h2>{conversationPane === "details" ? "Details" : conversationPane === "files" ? "Files" : "Security"}</h2><div className="chat-context-pane-tabs" role="tablist" aria-label="Conversation context">

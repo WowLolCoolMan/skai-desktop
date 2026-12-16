@@ -26,14 +26,14 @@ async function scenario({mode, stop=false, switchThread=false, saveFailed=false,
   const activeOperation = {current:null};
   const context = {
     mode, modeRef:{current:mode}, chatGenerationRef:generation, conversationId:id,
-    pendingConversationSendRef:{current:null}, activeChatOperationId:activeOperation,
+    pendingConversationSendRef:{current:null}, pendingCodingHandoffRef:{current:null}, activeChatOperationId:activeOperation,
     classifyLocalImageIntent:()=>null, classifyLocalArtifactIntent:()=>null, isLocalEndpoint:()=>true,
     endpoint:"local", stopNativeSpeech:()=>{}, stoppedChatOperations:{current:new Set()},
     updateRunActivity:()=>{}, messages:[], setMessages:()=>{}, setAttachments:()=>{},
     setBusy:(now)=>{busy=now;}, onError:()=>{}, project:{id:"project-a"},
     modelMetadata:undefined, model:"fixture", provider:"Ollama", readPreferredModel:()=> "fixture",
     responseMode:"coding", formatModelConnectionError:()=>"fixture error",
-    saveConversation:async (messages)=>{ calls.push("conversation.save"); const saved = await holdSave; if(saved) committed=messages[0]; return saved; },
+    saveConversation:async (messages, _id, _model, _overrides, shouldActivate, beforeActivate)=>{ calls.push("conversation.save"); const saved = await holdSave; if(saved) { committed=messages[0]; if(shouldActivate()) beforeActivate?.(saved); } return saved; },
     request:async (method)=>{calls.push(method);return {ok:true,result:{id:"fixture-task",cancelled:true}};}
   };
   const {sendMessage,cancelMessage}=vm.runInNewContext(code,context);

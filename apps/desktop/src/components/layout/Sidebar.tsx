@@ -53,9 +53,14 @@ export function Sidebar({ route, inert, children, footer, compact, activeConvers
     if (previousActiveConversationIdRef.current === activeConversationId) return;
     previousActiveConversationIdRef.current = activeConversationId;
     if (!activeConversationId) return;
-    requestAnimationFrame(() => {
-      document.querySelector<HTMLButtonElement>(`#workspace-sidebar .sidebar-history-row.is-active .sidebar-history-item`)?.focus();
+    const originatingFocus = document.activeElement;
+    const sidebar = document.getElementById("workspace-sidebar");
+    // A new saved conversation may appear while focus belongs to the composer.
+    if (!(originatingFocus instanceof HTMLButtonElement) || !originatingFocus.matches(".sidebar-history-item") || !sidebar?.contains(originatingFocus)) return;
+    const focusFrame = requestAnimationFrame(() => {
+      if (document.activeElement === originatingFocus) sidebar.querySelector<HTMLButtonElement>(".sidebar-history-row.is-active .sidebar-history-item")?.focus();
     });
+    return () => cancelAnimationFrame(focusFrame);
   }, [activeConversationId, agentMode]);
   useEffect(() => {
     if (!menuConversationId && !menuProjectId) return;
