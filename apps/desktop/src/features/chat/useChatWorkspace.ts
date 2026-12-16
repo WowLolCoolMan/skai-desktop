@@ -281,8 +281,15 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     const conversationProvider = overrides.modelProvider ?? modelMetadata?.provider ?? provider;
     const conversationSizeBytes = overrides.modelSizeBytes ?? modelMetadata?.sizeBytes ?? null;
     const conversationContextLength = overrides.modelContextLength ?? modelMetadata?.contextLength ?? null;
-    const existingTitle = id ? conversations.find((conversation) => conversation.id === id)?.title : undefined;
-    const title = overrides.title?.trim() || existingTitle || nextMessages.find((item) => item.role === "user")?.content.slice(0, 80) || (conversationMode === "Coding Agent" ? "New coding thread" : "New chat");
+    const existingConversation = id ? conversations.find((conversation) => conversation.id === id) : undefined;
+    const existingTitle = existingConversation?.title;
+    const generatedTitle = conversationMode === "Coding Agent" ? "New coding thread" : "New chat";
+    // Eagerly created empty tabs use a placeholder. Promote it on the first
+    // user turn, but leave named threads and threads with prior user turns alone.
+    const isEmptyPlaceholder = existingTitle === generatedTitle
+      && !existingConversation?.messages.some((message) => message.role === "user");
+    const title = overrides.title?.trim() || (isEmptyPlaceholder ? undefined : existingTitle)
+      || nextMessages.find((item) => item.role === "user")?.content.slice(0, 80) || generatedTitle;
     const payload = { id: id ?? undefined, title, mode: conversationMode, responseMode: conversationResponseMode, model: conversationModel, modelProvider: conversationProvider, ...(typeof conversationSizeBytes === "number" ? { modelSizeBytes: conversationSizeBytes } : {}), ...(typeof conversationContextLength === "number" ? { modelContextLength: conversationContextLength } : {}), messages: nextMessages, ...(conversationMode === "Coding Agent" && conversationProject ? { projectId: conversationProject.id, projectName: conversationProject.name, projectInstructions: conversationProject.instructions ?? "" } : {}) };
     // Keep a bounded local recovery copy while the host write is in flight. This
     // mirrors the durable-draft behavior used by local-first chat clients and
