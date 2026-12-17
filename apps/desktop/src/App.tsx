@@ -95,22 +95,19 @@ export default function App() {
   }, [mobileSidebarOpen, closeCompactTray]);
   const shellStyle = { "--skai-sidebar-width": `${workspace.sidebarWidth}px` } as CSSProperties;
   const mainContentRoute = workspace.routeState.route;
-  // Ordinary Chat uses the sidebar as its conversation switcher. Coding Agent
-  // keeps its thread tabs even when it is opened through the chat route.
-  const workspaceTabsVisible = mainContentRoute === "coding"
-    || (mainContentRoute === "chat" && workspace.agentMode === "Coding Agent");
-  const codingAgentWorkspace = mainContentRoute === "coding"
-    || (mainContentRoute === "chat" && workspace.agentMode === "Coding Agent");
-  const hasCodingTools = workspaceTabsVisible && mainContentRoute === "coding" && Boolean(workspace.routeState.selectedProject);
-  const codingProjectTabs = mainContentRoute === "coding" && workspace.routeState.selectedProject
-    ? workspace.workspaceTabs.filter((tab) => tab.projectId === workspace.routeState.selectedProject?.id)
-    : [];
-  const activeCodingProjectTab = codingProjectTabs.find((tab) => tab.id === workspace.activeWorkspaceTabId) ?? codingProjectTabs[0];
-  const workspaceTabItems = mainContentRoute === "coding" && workspace.routeState.selectedProject
+  // Chat and Coding keep their own sessions and drafts; a Chat tab never
+  // appears as a Coding action, including on the unbound Coding landing.
+  const codingProjectId = mainContentRoute === "coding" ? workspace.routeState.selectedProject?.id : undefined;
+  const codingTabs = workspace.workspaceTabs.filter((tab) => tab.route === "coding" &&
+    (codingProjectId ? tab.projectId === codingProjectId : !tab.projectId));
+  const activeCodingProjectTab = codingTabs.find((tab) => tab.id === workspace.activeWorkspaceTabId) ?? codingTabs[0];
+  const workspaceTabItems = codingProjectId
     ? [activeCodingProjectTab].filter((tab) => tab !== undefined)
-    : workspace.workspaceTabs;
-  const contextualTabAction = mainContentRoute === "coding" && workspace.routeState.selectedProject ? workspace.openSideChat : workspace.openNewWorkspaceTab;
-  const contextualTabLabel = mainContentRoute === "coding" && workspace.routeState.selectedProject ? "New side chat" : codingAgentWorkspace ? "New coding thread" : "New tab";
+    : codingTabs;
+  const workspaceTabsVisible = mainContentRoute === "coding" && (Boolean(codingProjectId) || workspaceTabItems.length > 0);
+  const hasCodingTools = workspaceTabsVisible && Boolean(codingProjectId);
+  const contextualTabAction = codingProjectId ? workspace.openSideChat : workspace.openNewWorkspaceTab;
+  const contextualTabLabel = codingProjectId ? "New side chat" : "New coding thread";
   const applyLayoutPreset = useCallback((preset: WorkspaceLayoutPreset) => {
     const layouts: Record<WorkspaceLayoutPreset, { route: Parameters<typeof workspace.onNavigate>[0]; sidebarOpen: boolean; sidebarWidth: number }> = {
       chat: { route: "chat", sidebarOpen: false, sidebarWidth: 276 },

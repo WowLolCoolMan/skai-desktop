@@ -94,11 +94,20 @@ async function main() {
     if (!document.querySelector('.chat-layout.has-chat-tools')) {
       if (!trigger) return false;
       trigger.click();
-      for (let i = 0; i < 30 && !document.querySelector('.overflow-menu-item'); i++) await new Promise((resolve) => setTimeout(resolve, 50));
-      [...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent.includes('Show task tools'))?.click();
+      const findAction = (label) => [...document.querySelectorAll('.overflow-menu-panel[aria-label="Chat options"] .overflow-menu-item')]
+        .find((item) => item.textContent.trim() === label);
+      for (let i = 0; i < 30 && !findAction('More chat actions…'); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+      const more = findAction('More chat actions…');
+      if (!more) return false;
+      more.click();
+      for (let i = 0; i < 30 && !findAction('Show task tools'); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+      const tools = findAction('Show task tools');
+      if (!tools) return false;
+      tools.click();
     }
-    for (let i = 0; i < 30 && !document.querySelector('.chat-task-composer'); i++) await new Promise((resolve) => setTimeout(resolve, 50));
-    return Boolean(document.querySelector('.chat-task-composer'));
+    const planner = '.chat-layout.has-chat-tools .chat-task-composer';
+    for (let i = 0; i < 30 && !document.querySelector(planner); i++) await new Promise((resolve) => setTimeout(resolve, 50));
+    return Boolean(document.querySelector(planner));
   })()`);
   if (!readyChat) throw new Error("Could not enable the Chat task planner from Chat options.");
   const staged = await evaluate(target, `localStorage.setItem(${JSON.stringify(prefillKey)}, JSON.stringify({ title: "Recover local task", instruction: "Review the failed result and produce a verified local plan.", environment: "local" })); window.dispatchEvent(new Event('skai:task-prefill')); "staged"`);

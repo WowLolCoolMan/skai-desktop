@@ -379,19 +379,25 @@ export function CodingSessionView({ projectThreadId, workspaceTabId = "workspace
   useEffect(() => { localStorage.setItem(terminalStorageKey(selectedProject.id), String(terminalOpen)); }, [selectedProject.id, terminalOpen]);
   useEffect(() => {
     const onShortcut = (event: globalThis.KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
+      const key = event.key.toLowerCase();
+      if (event.defaultPrevented || (!event.ctrlKey && !event.metaKey) || !["p", "j", "s"].includes(key)) return;
+      // Keep window-level Coding shortcuts behind the currently open dialog or menu.
+      if (Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"], [role="menu"]')).some((overlay) =>
+        overlay.getClientRects().length > 0 && !overlay.closest('[hidden], [inert], [aria-hidden="true"]')
+        && getComputedStyle(overlay).visibility !== "hidden")) return;
+      if (key === "p") {
         event.preventDefault();
         setFilesChangesView("files");
         openCodingPanePanel("files-changes");
         setFocusFileSearchAfterPaneSwitch(true);
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "j") {
+      if (key === "j") {
         event.preventDefault();
         setWorkspaceView("chat");
         setInspectorTab((current) => current === "terminal" && taskInspectorOpen ? "changes" : "terminal");
         setTaskInspectorOpen((open) => !(open && inspectorTab === "terminal"));
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && selectedFile && hasChanges && !fileBusy) {
+      if (key === "s" && selectedFile && hasChanges && !fileBusy) {
         event.preventDefault();
         void saveFileWithConfirmation();
       }

@@ -507,7 +507,26 @@ export function ChatPage({ savedConversation = null, workspaceTabId, capacity, p
       <div className="chat-header-actions">
         {workspaceMode === "project" && <CodingPlanAction><Button className="project-task-plan-trigger" variant={showProjectTaskPlanner ? "secondary" : "ghost"} type="button" aria-expanded={showProjectTaskPlanner} onClick={showProjectTaskPlanner ? closePlanner : openPlanner}>{showProjectTaskPlanner ? "Close planner" : "Plan task"}</Button></CodingPlanAction>}
         <ChatCollaboration conversationId={conversationId} title={conversationTitle} messages={messages} onAddToDraft={(text) => updateDraft(`${draft.trimEnd()}${draft.trim() ? "\n\n" : ""}${text}`)} />
-        <OverflowMenu label="Chat options" icon={reading ? <NavIcon name="more" /> : undefined} portalMenu={reading} items={[{ label: showConversationDetails ? "Hide conversation details" : "Show conversation details", onSelect: toggleConversationDetails }, ...(showResponseModeItems ? [{ label: "Chat · balanced", checked: responseMode === "think", onSelect: () => changeResponseMode("think") }, { label: "Coding · implementation", checked: responseMode === "coding", onSelect: () => changeResponseMode("coding") }, { label: "Security · review", checked: responseMode === "security", onSelect: () => changeResponseMode("security") }] : []), { label: temporaryChat ? "End temporary chat" : "Make temporary chat", onSelect: () => { if (!temporaryChat) onStartTemporaryChat(); setTemporaryChat((value) => !value); } }, { label: "Rename chat…", disabled: temporaryChat || !conversationId, onSelect: () => setRenameOpen(true) }, { label: "Save checkpoint…", disabled: temporaryChat || !conversationId || messages.length === 0, onSelect: () => setCheckpointOpen(true) }, { label: "Compare response branches", disabled: responseBranches.length === 0, onSelect: () => setResponseBranchesOpen(true) }, { label: "Import JSON chat archive…", onSelect: () => void beginConversationImport() }, { label: "Export Markdown transcripts", onSelect: onExport }, { label: showCodingWorkflowTools ? "Hide task tools" : "Show task tools", onSelect: () => setShowCodingWorkflowTools((value) => !value) }, { label: pinned ? "Unpin chat" : "Pin chat", disabled: temporaryChat || !conversationId, onSelect: onTogglePinned }, { label: "Fork chat", disabled: temporaryChat || !conversationId, onSelect: onFork }, { label: archived ? "Unarchive chat" : "Archive chat", disabled: temporaryChat || !conversationId, onSelect: onArchive }]} />
+        <OverflowMenu label="Chat options" icon={<NavIcon name="more" />} portalMenu={reading} items={[
+          { label: showConversationDetails ? "Hide conversation details" : "Show conversation details", onSelect: toggleConversationDetails },
+          { label: temporaryChat ? "End temporary chat" : "Make temporary chat", onSelect: () => { if (!temporaryChat) onStartTemporaryChat(); setTemporaryChat((value) => !value); } },
+          ...(showResponseModeItems ? [{ label: "Response style…", onSelect: () => {}, submenu: [
+            { label: "Chat · balanced", checked: responseMode === "think", onSelect: () => changeResponseMode("think") },
+            { label: "Coding · implementation", checked: responseMode === "coding", onSelect: () => changeResponseMode("coding") },
+            { label: "Security · review", checked: responseMode === "security", onSelect: () => changeResponseMode("security") },
+          ] }] : []),
+          { label: "More chat actions…", onSelect: () => {}, submenu: [
+            { label: "Rename chat…", disabled: temporaryChat || !conversationId, onSelect: () => setRenameOpen(true) },
+            { label: "Save checkpoint…", disabled: temporaryChat || !conversationId || messages.length === 0, onSelect: () => setCheckpointOpen(true) },
+            { label: "Compare response branches", disabled: responseBranches.length === 0, onSelect: () => setResponseBranchesOpen(true) },
+            { label: "Import JSON chat archive…", onSelect: () => void beginConversationImport() },
+            { label: "Export Markdown transcripts", onSelect: onExport },
+            { label: showCodingWorkflowTools ? "Hide task tools" : "Show task tools", onSelect: () => setShowCodingWorkflowTools((value) => !value) },
+            { label: pinned ? "Unpin chat" : "Pin chat", disabled: temporaryChat || !conversationId, onSelect: onTogglePinned },
+            { label: "Fork chat", disabled: temporaryChat || !conversationId, onSelect: onFork },
+            { label: archived ? "Unarchive chat" : "Archive chat", disabled: temporaryChat || !conversationId, onSelect: onArchive },
+          ] },
+        ]} />
       </div>
     </div>
     <div className={`chat-layout${messages.length === 0 ? " is-start-screen" : ""}${showCodingWorkflowTools ? " has-chat-tools" : ""}${showConversationDetails ? " has-chat-details" : ""}${!isCodingAgent && showConversationDetails ? " has-split-context-pane" : ""}`}>
