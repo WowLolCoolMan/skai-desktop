@@ -81,6 +81,18 @@ The [Voice Architecture reference](engineering/ELECTRON_CSHARP_VOICE_ARCHITECTUR
 and [Capability Matrix](planning/CAPABILITY_MATRIX.md) distinguish working
 paths from features that still need live hardware or platform acceptance.
 
+### Name your Companion
+
+In the source under review, open **Companion > Settings > Identity**, set a
+display name, and select **Save name**. Use at least one visible character. The
+name appears in the Tray, More, local search, Companion Chat, and the sample
+call walkthrough. In Quick Actions, search for the name or type the exact
+**Open** command, such as **Open Juniper**. **Reset to default** brings back
+Skai Companion.
+This name stays in this device profile. It does not rename your own profile,
+Skai Support, or your desktop pets, and it does not enable live calls or send
+notifications outside Skai.
+
 ## Skai Support
 
 The standalone Skai Support route is in the source under review with fixture

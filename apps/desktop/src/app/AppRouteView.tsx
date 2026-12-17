@@ -2,6 +2,8 @@ import { canFollowCompanionVoiceReturn, readVoiceReturn, rememberVoiceReturn, ta
 import { navigatePersonaWorkshop } from "./navigation";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createSupportSessionStore } from "../features/support/supportSessionStore";
+import { isolateCompanionDisplayName } from "../features/companion/companionIdentity";
+import { useCompanionDisplayName } from "../features/companion/useCompanionDisplayName";
 import type { ChatAttachment, DesktopConversation, DesktopGitDiff, DesktopGitStatus, DesktopHarnessAdapter, DesktopPersona, DesktopProject, DesktopProjectActivityEvent, DesktopProjectCheck, DesktopProjectFile, DesktopProjectPreflight, DesktopProjectPreview, DesktopQueuedMessage, DesktopScheduledTask, DesktopTask, DesktopTaskWorkerDraft, LocalCapacitySnapshot, RuntimeHealth, ScheduledTaskDraft, TaskEnvironment } from "../../shared/contracts";
 import type { ChatResponseMode, ConversationImportPreview } from "../features/chat/useChatWorkspace";
 import type { ChatRunActivity } from "../features/chat/chatRunActivity";
@@ -232,6 +234,7 @@ export type AppRouteActions = {
 function AppRouteContent({ state, actions, homeModeControl, companionOpen, foreground = true }: { state: AppRouteState; actions: AppRouteActions; companionOpen?: boolean; foreground?: boolean; homeModeControl?: import("react").ReactNode }) {
   const { route } = state;
   const [supportSessions] = useState(createSupportSessionStore);
+  const companionName = useCompanionDisplayName();
   const [chatSetup, setChatSetup] = useState<"shopping" | "returning" | null>(null);
   useEffect(() => { if (route !== "marketplace" && route !== "onboarding") setChatSetup(null); }, [route]);
   const chat = (workspaceMode: "conversation" | "project" = "conversation", projectId?: string | null) => <ChatPage savedConversation={state.conversations.find((thread) => thread.id === state.conversationId) ?? null} homeModeControl={homeModeControl} workspaceTabId={state.workspaceTabId} capacity={state.capacity} provider={state.provider} model={state.model} responseMode={state.responseMode} onResponseModeChange={actions.onResponseModeChange} endpoint={state.endpoint} models={state.models} messages={state.messages} busy={state.busy} runActivities={state.runActivities} taskBusy={state.taskBusy} tasks={state.tasks} scheduledTasks={state.scheduledTasks} attachments={state.attachments} queuedMessages={state.queuedMessages} conversationId={state.conversationId} conversationTitle={state.conversationTitle} pinned={state.pinned} archived={state.archived} smartPromptRewritingEnabled={state.smartPromptRewritingEnabled} onRewritePrompt={actions.onRewritePrompt} onSend={actions.onSend} onStop={actions.onStop} onStartTemporaryChat={actions.onStartTemporaryChat} onQueue={actions.onQueue} onRemoveQueued={actions.onRemoveQueued} onUpdateQueued={actions.onUpdateQueued} onMoveQueued={actions.onMoveQueued} onAttach={actions.onAttach} onFilesDropped={actions.onFilesDropped} onRemoveAttachment={actions.onRemoveAttachment} onSetAttachments={actions.onSetAttachments} onModelChange={actions.onModelChange} onNavigate={actions.onNavigate} onTaskAction={actions.onTaskAction} onOpenFile={actions.onOpenFile} onPlanTask={actions.onPlanTask} onScheduleTask={actions.onScheduleTask} onPreviewScheduledTask={actions.onPreviewScheduledTask} onTransitionScheduledTask={actions.onTransitionScheduledTask} onExport={actions.onExportConversations} onPreviewImport={actions.onPreviewConversationImport} onApplyImport={actions.onApplyConversationImport} onFork={actions.onFork} onForkFromMessage={actions.onForkFromMessage} onRetryMessage={actions.onRetryMessage} onRetryLocalArtifact={actions.onRetryLocalArtifact} onRestoreConversationMessages={actions.onRestoreConversationMessages} onEditMessage={actions.onEditMessage} onTogglePinned={actions.onTogglePinned} onArchive={actions.onArchive} onRenameConversation={actions.onRenameConversation} workspaceMode={workspaceMode} projectId={projectId} worktreeAvailable={Boolean(projectId && state.gitStatus && state.selectedProject?.folderPaths.length === 1)} onNewWorkspaceTab={actions.onNewWorkspaceTab} onImageIntent={actions.onImageIntent} projects={state.projects} onOpenProject={actions.onOpenProject} />;
@@ -248,8 +251,8 @@ function AppRouteContent({ state, actions, homeModeControl, companionOpen, foreg
   if (route === "pet-workshop") return <PetWorkshopPage onReturnToWork={() => actions.onNavigate("chat")} />;
   if (route === "voice-workbench") {
     const source = readVoiceReturn().route;
-    const returnLabel = source === "companion" ? "Back to Companion" : source === "marketplace" ? "Back to Marketplace" : "Back to workspace";
-    return <div className="feature-page voice-workbench-page"><VoiceWorkbench models={state.models} onNavigate={actions.onNavigate} returnLabel={returnLabel} onBack={() => {
+    const returnLabel = source === "companion" ? "Back to " + isolateCompanionDisplayName(companionName) : source === "marketplace" ? "Back to Marketplace" : "Back to workspace";
+    return <div className="feature-page voice-workbench-page"><VoiceWorkbench companionName={companionName} models={state.models} onNavigate={actions.onNavigate} returnLabel={returnLabel} onBack={() => {
       const origin = takeVoiceReturn();
       if (canFollowCompanionVoiceReturn(origin)) window.history.back();
       else if (origin.route === "companion") navigatePersonaWorkshop("companion", null, null, true);

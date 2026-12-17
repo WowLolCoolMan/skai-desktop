@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { NavIcon } from "../ui/NavIcon";
+import { companionIdentityEvent, isolateCompanionDisplayName } from "../../features/companion/companionIdentity";
+import { useCompanionDisplayName } from "../../features/companion/useCompanionDisplayName";
 import "./SkaiProfiler.css";
 
+export { companionIdentityEvent };
 const profileKey = "skai.local-profile.v1";
-const companionKey = "skai.companion.preferences.v1";
-export const companionIdentityEvent = "skai-companion-preferences-changed";
 
 function readObject(key: string): Record<string, unknown> {
   try {
@@ -24,7 +25,6 @@ function readIdentity() {
     avatar: typeof profile.avatar === "string" && profile.avatar.length < 200_000 && /^data:image\/webp;base64,[a-z\d+/=]+$/i.test(profile.avatar) ? profile.avatar : "",
     presence: ["DND", "Do not disturb", "Invisible"].includes(String(profile.status)) ? "Do not disturb"
       : ["IDLE", "Idle"].includes(String(profile.status)) ? "Idle" : "Available",
-    companionName: label(readObject(companionKey).name, 32) || "Companion",
   };
 }
 
@@ -38,6 +38,7 @@ export function SkaiProfiler({ onSettings, onVoiceSetup, compact = false, call =
   onSettings(): void; onVoiceSetup(): void; compact?: boolean; call?: ProfilerCall;
 }) {
   const [identity, setIdentity] = useState(readIdentity);
+  const companionName = useCompanionDisplayName();
   const [showReason, setShowReason] = useState(false);
   const reasonId = useId();
   const callButton = useRef<HTMLButtonElement>(null);
@@ -51,7 +52,7 @@ export function SkaiProfiler({ onSettings, onVoiceSetup, compact = false, call =
     };
   }, []);
   const unavailable = call.state === "unavailable";
-  const callLabel = (call.state === "active" ? "Hang up with " : unavailable ? "Why calling is unavailable: " : "Call ") + identity.companionName;
+  const callLabel = (call.state === "active" ? "Hang up with " : unavailable ? "Why calling is unavailable: " : "Call ") + isolateCompanionDisplayName(companionName);
   const expandedReason = unavailable && showReason;
   return <section className={`skai-profiler${compact ? " skai-profiler--compact" : ""}`} aria-label="Skai Profiler"
     onKeyDown={(event) => {

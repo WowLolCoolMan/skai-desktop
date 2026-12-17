@@ -1,4 +1,7 @@
 import { readSupportShortcut } from "../../features/personas/supportVisibility";
+import { COMPANION_SEARCH_TERMS } from "../../features/companion/companionIdentity";
+import { useCompanionDisplayName } from "../../features/companion/useCompanionDisplayName";
+import { rememberVoiceReturn } from "../../app/voiceReturn";
 import { navigatePersonaWorkshop, navigateSupportSession, supportSessionId } from "../../app/navigation";
 import { createShortcut, marketplaceShortcut } from "../../app/viewShortcut";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -75,6 +78,7 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
   route: Route; tasks: DesktopTask[]; onNavigate: (route: Route) => void; onHome: () => void;
   onMode: (mode: "ChatBot" | "Coding Agent") => void; onDismiss: () => void; compact: boolean; companionOpen: boolean;
 }) {
+  const companionName = useCompanionDisplayName();
   const trigger = useRef<HTMLButtonElement>(null);
   const dismissMenu = () => {
     setMenuOpen(false);
@@ -150,9 +154,14 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
     { route: "voice-workbench" as Route, label: "Voice Workbench", icon: "audio" as NavIconName, description: "Choose and preview local voices", unavailable: !hasInstalledVoiceModels },
     ...(showPetWorkshop ? [{ route: "pet-workshop" as Route, label: "Pets", icon: "sparkle" as NavIconName, description: "Customize your desktop companion", unavailable: false }] : []),
   ], [hasInstalledVoiceModels, lastActivityVisit, showPetWorkshop, tasks]);
-  const searchQuery = query.trim().toLowerCase();
+  const companionShortcut: FeatureShortcut = {
+    id: "companion-home", route: "persona-workshop", label: companionName, icon: "headset", area: "Personal",
+    description: "Open your Companion workspace", keywords: COMPANION_SEARCH_TERMS,
+  };
+  const searchQuery = query.normalize("NFC").trim().toLowerCase();
   const words = searchQuery.split(/\s+/);
   const matchingShortcuts = searchQuery ? [
+    companionShortcut,
     ...featureShortcuts,
     ...menuItems.filter((item) => item.route !== "voice-workbench").map((item): FeatureShortcut => ({
       ...item,
@@ -161,7 +170,7 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
       keywords: item.route === "images" ? "create image generate generation" : item.route === "skai-support" ? "therapist counseling journal reflection" : "",
     })),
   ].filter((item) => {
-    const searchable = [item.label, item.area, item.description, item.keywords].join(" ").toLowerCase();
+    const searchable = [item.label, item.area, item.description, item.keywords].join(" ").normalize("NFC").toLowerCase();
     return words.every((word) => searchable.includes(word));
   }).sort((a, b) => Number(b.label.toLowerCase() === searchQuery) - Number(a.label.toLowerCase() === searchQuery)) : [];
 
@@ -198,7 +207,10 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
     setQuery("");
     if (itemRoute === "persona-workshop") { navigatePersonaWorkshop("library"); onDismiss(); }
     else if (itemRoute === "skai-support" && supportOpen && supportSessionId()) { navigateSupportSession(null); onDismiss(); }
-    else onNavigate(itemRoute);
+    else {
+      if (itemRoute === "voice-workbench" && companionOpen) rememberVoiceReturn("companion");
+      onNavigate(itemRoute);
+    }
   };
   const groups: Array<[string, Route[]]> = [
     ["Workspace", ["scheduled", "terminal", "usage"]],
@@ -208,12 +220,16 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
     ["Help", ["onboarding"]],
   ];
   const attention = menuItems.find((item) => item.route === "search")?.attention;
+  const openCompanion = () => {
+    if (companionOpen && menuOpen) closeMenu();
+    else dismissMenu();
+    if (!companionOpen) navigatePersonaWorkshop("companion");
+    onDismiss();
+  };
   const activate = (target: Route) => {
     if (target === "chat") onHome();
-    else if (target === "persona-workshop") {
-      if (!companionOpen) navigatePersonaWorkshop("companion");
-      onDismiss();
-    } else openExtra(target);
+    else if (target === "persona-workshop") openCompanion();
+    else openExtra(target);
   };
   const shortcut = (item: (typeof menuItems)[number]) => {
     const pinned = pinnedRoutes.includes(item.route);
@@ -229,14 +245,15 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
     {orderedDestinations.map((item) => {
       const active = owner === item.label;
       const home = item.route === "chat";
+      const label = item.label === "Companion" ? companionName : item.label;
       return <div key={item.route} className="tray-row" data-active={active}
         draggable={customizeRail} onDragStart={() => { draggedRailRouteRef.current = item.route; }}
         onDragOver={(event) => { if (customizeRail) event.preventDefault(); }}
         onDrop={() => { if (customizeRail) moveRailRoute(item.route); }}>
         <button type="button" className="tray-link" data-owner={item.label} aria-current={active ? "page" : undefined}
-          title={customizeRail ? "Drag to reorder " + item.label : item.label}
-          aria-label={item.label === "Companion" ? "Skai Companion" : item.label} onClick={() => activate(item.route)}>
-          <NavIcon name={item.icon} /><span>{item.label === "Companion" ? "Skai Companion" : item.label}</span>
+          title={customizeRail ? "Drag to reorder " + label : label}
+          aria-label={label} onClick={() => activate(item.route)}>
+          <NavIcon name={item.icon} /><span><bdi>{label}</bdi></span>
           {item.route === "search" && !!attention && <small aria-label={attention + " updates"}>{attention}</small>}
           {customizeRail && <NavIcon name="more" />}
         </button>
@@ -266,12 +283,13 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
           <p className="tray-search-status" role="status">{matchingShortcuts.length ? `${matchingShortcuts.length} matching feature${matchingShortcuts.length === 1 ? "" : "s"}` : "No matching features. Try a feature name, such as Voice Setup or Video."}</p>
           <ul className="tray-search-results" aria-label="Feature results">{matchingShortcuts.map((item) => <li key={item.id}>
             <button type="button" className="tray-link tray-feature-result" aria-label={item.label} data-feature={item.id} onClick={() => {
+              if (item.id === companionShortcut.id) { openCompanion(); return; }
               item.activate?.();
               openExtra(item.route);
             }}>
               <NavIcon name={item.icon} />
               <span className="tray-feature-copy">
-                <span className="tray-feature-title"><strong>{item.label}</strong>{item.area !== item.label && <small className="tray-feature-area">{item.area}</small>}</span>
+                <span className="tray-feature-title"><strong><bdi>{item.label}</bdi></strong>{item.area !== item.label && <small className="tray-feature-area">{item.area}</small>}</span>
                 <small className="tray-feature-description">{item.description}</small>
               </span>
               <NavIcon name="chevron-right" />
@@ -279,7 +297,10 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
           </li>)}</ul>
         </> : groups.map(([label, routes]) => {
           const items = menuItems.filter((item) => routes.includes(item.route));
-          return items.length ? <section key={label} aria-label={label}><h3>{label}</h3>{items.map(shortcut)}</section> : null;
+          return items.length ? <section key={label} aria-label={label}><h3>{label}</h3>
+            {label === "Personal" && <div className="tray-extra-row"><button type="button" className="tray-link" data-feature={companionShortcut.id}
+              title={companionName} onClick={openCompanion}><NavIcon name="headset" /><span><bdi>{companionName}</bdi></span></button></div>}
+            {items.map(shortcut)}</section> : null;
         })}
       </section>}
     </div>

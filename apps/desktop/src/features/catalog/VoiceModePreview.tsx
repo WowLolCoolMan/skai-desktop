@@ -4,11 +4,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Button, Card } from "../../components/ui/Primitives";
 import { VoiceSetupDemo } from "./VoiceSetupDemo";
 import { createCompanionGuideIntent, type PreviewCallIntent } from "./companion-guide-intent.mjs";
+import { DEFAULT_COMPANION_NAME } from "../companion/companionIdentity";
 import "./VoiceModePreview.css";
 
 type Turn = "idle" | "replying" | "paused" | "ended";
 
-export function VoiceModePreview({ railMount, restoreFocus, guideTabActive }: { railMount?: HTMLElement | null; restoreFocus?: () => void; guideTabActive: boolean }) {
+export function VoiceModePreview({ railMount, restoreFocus, guideTabActive, companionName = DEFAULT_COMPANION_NAME }: { railMount?: HTMLElement | null; restoreFocus?: () => void; guideTabActive: boolean; companionName?: string }) {
   const [formatSample, setFormatSample] = useState("");
   const [turn, setTurn] = useState<Turn>("idle");
   const [guideRequest, setGuideRequest] = useState("");
@@ -92,7 +93,7 @@ export function VoiceModePreview({ railMount, restoreFocus, guideTabActive }: { 
 
   const rail = inCall ? <div className="voice-mode-call-rail" role="group" aria-label="Sample call controls">
       <div role="status" aria-atomic="true">
-        <span>Sample call · No audio</span>
+        <span>Sample call · No audio</span><span className="voice-preview-companion-label">With <bdi>{companionName}</bdi></span>
         <strong>{turn === "paused" ? "Reply stopped" : "Reply in progress"}</strong>
       </div>
       <button type="button" ref={replyControl} className="ui-button ui-button-secondary" onClick={() => setTurn((current) => current === "replying" ? "paused" : current === "paused" ? "replying" : current)}>{turn === "paused" ? "Resume reply" : "Stop reply"}</button>

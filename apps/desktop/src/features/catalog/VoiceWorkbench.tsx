@@ -142,7 +142,7 @@ function saveWorkbenchProfiles(profiles: WorkbenchVoiceProfile[]) {
   localStorage.setItem(WORKBENCH_PROFILES_KEY, JSON.stringify(profiles.slice(0, 24)));
 }
 
-export function VoiceWorkbench({ onBack, onNavigate, models, returnLabel = "Back to Marketplace" }: { returnLabel?: string; onBack: () => void; onNavigate: (route: Route) => void; models: Model[] }) {
+export function VoiceWorkbench({ onBack, onNavigate, models, companionName, returnLabel = "Back to Marketplace" }: { returnLabel?: string; companionName?: string; onBack: () => void; onNavigate: (route: Route) => void; models: Model[] }) {
   const [settings, setSettings] = useState(selectedVoiceSettings);
   const [workbenchProfiles, setWorkbenchProfiles] = useState<WorkbenchVoiceProfile[]>(loadWorkbenchProfiles);
   const [activeWorkbenchId, setActiveWorkbenchId] = useState(() => loadWorkbenchProfiles()[0]?.id ?? "");
@@ -387,7 +387,7 @@ export function VoiceWorkbench({ onBack, onNavigate, models, returnLabel = "Back
           <p>Shape Skai’s local voice without leaving the catalog.</p>
         </div>
       </header>
-      <VoiceSetupGuide models={models} onNavigate={onNavigate} />
+      <VoiceSetupGuide companionName={companionName} models={models} onNavigate={onNavigate} />
       {rightsNoticeOpen && <Card className="voice-workbench-notice"><p className="section-kicker">ONE-TIME NOTICE</p><h3>Use voice clips responsibly</h3><p>Only create an identifiable voice profile when you have the person’s permission or the rights to use the recordings. Skai keeps profile metadata local and does not treat a voice profile as proof of identity.</p><Button variant="primary" type="button" onClick={acknowledgeRightsNotice}>I understand</Button></Card>}
       <details onToggle={(event) => setDiagnosticsOpen(event.currentTarget.open)}><summary>Advanced diagnostics</summary>
       <Card className="voice-preflight-card"><div className="voice-preflight-heading"><div><p className="section-kicker">VOICE PREFLIGHT</p><h3>Check voice setup evidence</h3><p className="marketplace-muted">Inspect local status without opening a microphone or playing audio. These checks cannot enable live calling.</p></div><Button variant="secondary" type="button" disabled={voicePreflightRunning} aria-busy={voicePreflightRunning} onClick={() => void runVoicePreflight()}>{voicePreflightRunning ? "Checking…" : "Run voice preflight"}</Button></div><div className="voice-preflight-grid">{voicePreflight.map((check) => <div className="voice-preflight-row" key={check.label}><span><strong>{check.label}</strong><small>{check.detail}</small></span><StatusBadge tone={check.status === "pass" ? "success" : check.status === "fail" ? "danger" : check.status === "warn" ? "warning" : "neutral"}>{check.status === "pass" ? "Responded" : check.status === "fail" ? "Blocked" : check.status === "warn" ? "Not tested" : check.status === "checking" ? "Checking" : "Not checked"}</StatusBadge></div>)}</div><WorkbenchKokoroSample visible={diagnosticsOpen}
