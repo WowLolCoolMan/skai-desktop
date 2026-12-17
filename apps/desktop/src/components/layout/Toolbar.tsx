@@ -1,4 +1,3 @@
-import { personaWorkshopLocation } from "../../app/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Route } from "../../app/types";
 import { Button, StatusBadge } from "../ui/Primitives";
@@ -12,7 +11,7 @@ const SKAI_WOLF_ICON = new URL("../../../../../assets/branding/skaiwolficon.png"
 
 type MenuItem = { label: string; shortcut?: string; onSelect: () => void; separatorBefore?: boolean };
 export type WorkspaceLayoutPreset = "chat" | "coding" | "review" | "research" | "media";
-const routeLabels: Partial<Record<Route, string>> = { chat: "Chat", projects: "Projects", coding: "Coding", models: "My models", compare: "Compare", images: "Create", video: "Video", marketplace: "Marketplace", plugins: "Marketplace", terminal: "Terminal", memory: "Memory", usage: "Usage", scheduled: "Scheduled", search: "Search", settings: "Settings", onboarding: "Getting started", workbench: "Workspace", "voice-workbench": "Voice", "persona-workshop": "Personas", personas: "Personas", "persona-groups": "Personas", "pet-workshop": "Pet workshop" };
+const routeLabels: Partial<Record<Route, string>> = { chat: "Chat", projects: "Projects", coding: "Coding", models: "My models", compare: "Compare", images: "Create", video: "Video", marketplace: "Marketplace", plugins: "Marketplace", terminal: "Terminal", memory: "Memory", usage: "Usage", scheduled: "Scheduled", search: "Search", settings: "Settings", onboarding: "Getting started", workbench: "Workspace", "voice-workbench": "Voice", "persona-workshop": "Personas", personas: "Personas", "persona-groups": "Personas", "pet-workshop": "Pet workshop", "skai-support": "Skai Support" };
 
 function AppMenu({ label, items }: { label: string; items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
@@ -23,8 +22,8 @@ function AppMenu({ label, items }: { label: string; items: MenuItem[] }) {
 }
 
 export function Toolbar({ inert, route = "chat", companionOpen, contextDetail, modeLabel, connection, canGoBack, canGoForward, onBack, onForward, onRetryConnection, onNavigate, onNewChat, onOpenCommandPalette, onApplyLayoutPreset, onToggleSidebar, sidebarOpen = false, windowsTitleBarOverlay = false }: { inert?: boolean; route?: Route; companionOpen?: boolean; contextDetail?: string; modeLabel?: string; connection: "checking" | "ready" | "error"; canGoBack: boolean; canGoForward: boolean; onBack: () => void; onForward: () => void; onRetryConnection: () => void; onNavigate: (route: Route) => void; onNewChat: () => void; onOpenCommandPalette: () => void; onApplyLayoutPreset: (preset: WorkspaceLayoutPreset) => void; onToggleSidebar?: () => void; sidebarOpen?: boolean; windowsTitleBarOverlay?: boolean }) {
-  const supportOpen = route === "persona-workshop" && personaWorkshopLocation().page === "support";
-  const contextTitle = supportOpen ? "Skai Support" : companionOpen ? "Companion" : routeLabels[route] ?? "Workspace";
+  const supportOpen = route === "skai-support";
+  const contextTitle = companionOpen ? "Companion" : routeLabels[route] ?? "Workspace";
   const [helpPanel, setHelpPanel] = useState<"shortcuts" | "about" | null>(null);
   const [shortcuts, setShortcuts] = useState(() => readCommandPreferences().shortcuts);
   const [otherSessionCount, setOtherSessionCount] = useState(0);

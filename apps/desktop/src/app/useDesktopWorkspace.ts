@@ -5,7 +5,7 @@ import type { AgentResponse, DesktopPersona, DesktopProject, DesktopProjectPrefl
 import { PRODUCT_DISPLAY_NAME } from "../../shared/productIdentity";
 import type { AppRouteActions, AppRouteState } from "./AppRouteView";
 import type { WorkspaceSearchResult } from "../features/search/WorkspaceSearchPage";
-import { initializeNavigation, navigate, navigatePersonaWorkshop, readNavigationState, rememberWorkspaceRoute, routeFromLocation, settingsOrigin, type NavigationState } from "./navigation";
+import { initializeNavigation, navigate, navigatePersonaWorkshop, readNavigationState, rememberWorkspaceRoute, routeFromLocation, settingsOrigin, SKAI_SUPPORT_ID, type NavigationState } from "./navigation";
 import type { ConnectionState, CorpusDocument, MemoryEntry, Model, Route, ThemeMode } from "./types";
 import type { DesktopWorkspace } from "./desktopWorkspaceTypes";
 import { defaultEndpoint, defaultModel, defaultProvider, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, readAgentMode, readPetInteractionDemoPreference, readSidebarWidth, readStoredBoolean, readThemeMode, SIDEBAR_WIDTH_KEY } from "./workspacePreferences";
@@ -203,7 +203,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     void request("persona.list").then((response) => {
       if (!response.ok) return;
       const result = response.result as { personas?: DesktopPersona[] };
-      setPersonas(result.personas ?? []);
+      setPersonas((result.personas ?? []).filter(item => item.id !== SKAI_SUPPORT_ID));
     });
   }, [connection, request]);
 
@@ -244,7 +244,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       rememberWorkspaceRoute(nextRoute);
       setError(null);
       setWorkspaceLocation({ route: nextRoute, settingsReturn: settingsOrigin() });
-      setNavigation(readNavigationState(nextRoute));
+      setNavigation(nextRoute === "skai-support" ? initializeNavigation(nextRoute) : readNavigationState(nextRoute));
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);

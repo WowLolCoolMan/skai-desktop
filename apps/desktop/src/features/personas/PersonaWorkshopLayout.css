@@ -1,0 +1,31 @@
+.persona-workshop-page { container: persona-workspace / inline-size; }
+.persona-workshop-main { container: persona-content / inline-size; }
+.persona-workshop-main .persona-workshop-content > .page-header { margin: 0; min-width: 0; }
+.persona-workshop-main .persona-library-detail-layout {
+  grid-template-columns: minmax(140px, .66fr) minmax(0, 1.34fr);
+  gap: 12px;
+  min-height: 0;
+}
+.persona-workshop-main .persona-library-profile-actions { justify-self: start; flex-wrap: wrap; }
+.persona-workshop-main .persona-library-detail { min-width: 0; overflow-wrap: anywhere; }
+.persona-workshop-main .persona-library-picker { min-width: 0; border-radius: var(--skai-radius-lg); }
+.persona-workshop-main .persona-library-picker > button { gap: 7px; padding: 7px; border-radius: var(--skai-radius-md); }
+.persona-workshop-main .persona-library-picker > button:focus-visible { outline: 2px solid var(--skai-color-accent); outline-offset: -2px; }
+@container persona-workspace (max-width: 720px) {
+  .app-content-persona .persona-workshop-page > .persona-workshop-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .persona-workshop-page .persona-workshop-nav {
+    flex-direction: row;
+    padding: 5px 8px;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--skai-color-border);
+  }
+  .persona-workshop-page .persona-workshop-nav > button { width: auto; max-width: 100%; min-height: 32px; padding: 4px 7px; }
+  .persona-workshop-page .persona-workshop-nav > p { margin: 0; align-self: center; }
+}
+@container persona-content (max-width: 560px) {
+  .persona-workshop-main .persona-library-detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .persona-workshop-main .persona-library-picker { grid-template-columns: repeat(auto-fit, minmax(min(153px, 100%), 1fr)); }
+  .persona-workshop-main .persona-library-detail-heading { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; }
+  .persona-workshop-main .persona-library-detail-heading .persona-avatar { width: 44px; height: 44px; }
+}

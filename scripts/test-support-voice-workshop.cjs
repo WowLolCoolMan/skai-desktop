@@ -191,7 +191,7 @@ async function runWorkshop() {
       if (url.origin !== origin) { external.push(url.origin); return route.abort(); }
       const asset = url.pathname.match(/\/assets\/([\w.-]+)$/)?.[1];
       if (asset) return route.fulfill({ path: path.join(renderer, "assets", asset) });
-      if (url.pathname.startsWith("/persona-workshop")) return route.fulfill({ path: path.join(renderer, "index.html") });
+      if (url.pathname === "/chat" || url.pathname.startsWith("/skai-support")) return route.fulfill({ path: path.join(renderer, "index.html") });
       return route.fulfill({ status: 404 });
     });
     const page = await context.newPage();
@@ -200,10 +200,13 @@ async function runWorkshop() {
     const ok = (method, result) => ({ v: 1, id: method, ok: true, result });
     await page.exposeFunction("requestSupportVoiceFixture", async (method, params) => {
       if (method === "runtime.health") return ok(method, { status: "ready" });
-      if (method === "settings.get") return ok(method, {});
+      const endpoint = origin + "/v1";
+      const model = "voice-workshop-fixture";
+      if (method === "settings.get") return ok(method, { endpoint, model, provider: "Local API" });
       if (method === "persona.list") return ok(method, { personas: [persona] });
       if (method === "support.persona.status") return ok(method, { installed: true, localOnly: true });
-      if (method === "conversations.list" || method === "models.list") return ok(method, []);
+      if (method === "conversations.list") return ok(method, []);
+      if (method === "models.list") return ok(method, [{ model, endpoint, provider: "Local API", vision: "none", capabilities: [] }]);
       if (method === "voice.models") {
         await modelGate?.promise;
         return ok(method, { models: [{ id: "kokoro-82m-onnx", installed: true, adapterAvailable: true }] });
@@ -217,9 +220,15 @@ async function runWorkshop() {
       return { v: 1, id: method, ok: false, error: { code: "FIXTURE_UNSUPPORTED", message: "Unavailable in this isolated fixture." } };
     });
     await page.addInitScript(installAudioFixture);
-    await page.goto(`${origin}/persona-workshop/library`);
+    await page.goto(origin + "/chat");
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("button", { name: "Skai Support", exact: true }).click();
+    await page.getByRole("button", { name: "Enable Support" }).click();
+    await page.getByRole("button", { name: "New session" }).waitFor();
+    await page.getByRole("button", { name: "Support settings" }).click();
+    await page.getByRole("button", { name: "Check local voice setup" }).click();
     const panel = page.getByRole("region", { name: "Local Support voice call" });
-    const firstCall = panel.getByRole("button", { name: "Call support persona" });
+    const firstCall = panel.getByRole("button", { name: "Call Skai Support" });
     const cancel = panel.getByRole("button", { name: "Cancel", exact: true });
     const retry = panel.getByRole("button", { name: "Try again", exact: true });
     const end = panel.getByRole("button", { name: "End call", exact: true });

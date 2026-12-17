@@ -9,7 +9,7 @@ const adapter = fs.readFileSync(path.join(root, "apps/desktop/src/features/perso
 for (const marker of [
   "data-support-voice-prototype",
   'role="status" aria-live="polite"',
-  "Call support persona",
+  "Call Skai Support",
   "Cancel",
   "End call",
   "Mute call sounds",

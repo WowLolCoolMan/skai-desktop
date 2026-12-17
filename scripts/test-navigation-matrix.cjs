@@ -2,8 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=process.argv[2] || path.resolve(__dirname,'..');
 const strip=require('node:module').stripTypeScriptTypes;
 const s=fs.readFileSync(path.join(root,'apps/desktop/src/app/navigation.ts'),'utf8');
-const code=strip(s).replace(/^import.+$/gm,"").replace(/^export function (\w+)/gm,"function $1");
-const routes=['chat','projects','coding','settings','models','compare','images','video','marketplace','terminal','memory','usage','scheduled','onboarding','search','pet-workshop','voice-workbench','persona-workshop'];
+const code=strip(s).replace(/^import.+$/gm,"").replace(/^export (?=(?:function|const) )/gm,"");
+const routes=['chat','projects','coding','settings','models','compare','images','video','marketplace','terminal','memory','usage','scheduled','onboarding','search','pet-workshop','voice-workbench','persona-workshop','skai-support'];
 const counts={pass:0,fail:0};const failures=[];
 function check(label,f){try{f();counts.pass++}catch(e){counts.fail++;failures.push({label,error:e.message})}}
 function load(url,saved='') {

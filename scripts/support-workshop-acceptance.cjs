@@ -147,7 +147,7 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
       if (url.origin !== origin) { nonLoopback++; return route.abort(); }
       const assetPath = url.pathname.match(/\/assets\/([\w.-]+)$/)?.[1];
       if (assetPath) return route.fulfill({ path: path.join(renderer, "assets", assetPath) });
-      if (url.pathname.startsWith("/persona-workshop")) return route.fulfill({ path: path.join(renderer, "index.html") });
+      if (url.pathname.startsWith("/persona-workshop") || url.pathname.startsWith("/skai-support")) return route.fulfill({ path: path.join(renderer, "index.html") });
       return route.fulfill({ status: 404 });
     });
     const page = await context.newPage();
@@ -156,7 +156,9 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
     await page.exposeFunction("requestFromWorkshop", async (method, params) => {
       if (method.startsWith("support.notes.")) notesCalls.push(method);
       if (method === "support.notes.status" && options.notesStatus) return options.notesStatus();
-      if (method === "models.list") return { v: 1, id: "fixture", ok: true, result: [] };
+      if (method === "models.list") return { v: 1, id: "fixture", ok: true, result: options.noModel ? [] : [
+        { model, endpoint, provider: "Local API", vision: "none", capabilities: [] },
+      ] };
       if (!safe.has(method)) return { v: 1, id: "fixture", ok: false, error: { code: "OFFLINE_FIXTURE", message: "Unavailable in this offline fixture." } };
       if (method === "settings.get" && options.noModel) {
         const result = await request(method, params);
@@ -171,6 +173,7 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
       return request(method, params);
     });
     await page.addInitScript(({ endpoint, model }) => {
+      localStorage.setItem("skai.onboarding.completed.v1", "true");
       localStorage.setItem("skai.endpoint", endpoint);
       localStorage.setItem("skai.provider", "Local API");
       localStorage.setItem("skai.model", model);
@@ -181,13 +184,21 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
     return { context, page };
   };
 
+  const openSupport = async (page, enable = true) => {
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("button", { name: "Skai Support", exact: true }).click();
+    await page.getByRole("heading", { name: "Skai Support", exact: true }).waitFor();
+    if (enable) await page.getByRole("button", { name: "Enable Support", exact: true }).click();
+  };
+
   const untrustedMessage = "SYNTHETIC_STORAGE_STATUS_DETAIL";
   const checkUnverifiedStorage = async (reply) => {
     let releaseStatus;
     const pendingStatus = new Promise(resolve => { releaseStatus = resolve; });
     const { context, page } = await openProfile({ notesStatus: () => pendingStatus });
     try {
-      await page.getByRole("button", { name: "Start local support chat" }).click();
+      await openSupport(page);
+      await page.getByRole("button", { name: "New session", exact: true }).click();
       const reflection = page.getByRole("region", { name: "Support reflection timeline" });
       await reflection.getByRole("button", { name: "Reflection", exact: true }).press("Enter");
       const heading = reflection.getByRole("heading", { name: "Event timeline" });
@@ -211,8 +222,8 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
 
   try {
     const blank = await openProfile({ noModel: true });
-    await blank.page.getByRole("button", { name: "Start local support chat" }).click();
-    await blank.page.getByText(/needs a local .* model before it can start/).waitFor();
+    await openSupport(blank.page);
+    await blank.page.getByRole("button", { name: "Choose a local model", exact: true }).waitFor();
     assert.equal(chatAttempts.length, 0, "No-model onboarding must not call a provider.");
     await blank.context.close();
 
@@ -228,13 +239,12 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
     await groupPicker.getByText("Workshop Positive Control").waitFor();
     assert.equal(await groupPicker.getByText("Skai Support").count(), 0);
     await page.goto(library);
-    await page.getByText("Local only", { exact: true }).waitFor();
-    await page.getByText("Private local support companion", { exact: true }).waitFor();
-    await page.getByRole("button", { name: "Got it", exact: true }).click();
-    await page.getByRole("button", { name: "Start local support chat" }).click();
-    await page.getByRole("heading", { name: "Chat with Skai Support" }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Open Skai Support" }).count(), 0);
+    await openSupport(page);
+    await page.getByRole("button", { name: "New session", exact: true }).click();
+    await page.getByRole("heading", { name: "Reflection session", exact: true }).waitFor();
     const supportUrl = page.url();
-    const composer = page.getByPlaceholder("Message Skai Support…");
+    const composer = page.getByRole("textbox", { name: "Message Skai Support", exact: true });
     const send = async (prompt, reply) => {
       await composer.fill(prompt);
       await composer.press("Enter");
@@ -245,13 +255,21 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
     await send(figurative, figurativeReply);
     await send(urgent, urgentReply);
     await page.getByText("Reviewed sources (1)", { exact: true }).click();
-    const source = page.getByRole("link", { name: "Help Someone Else" });
-    assert.equal(await source.getAttribute("href"), "https://988lifeline.org/help-someone-else/");
+    const references = page.getByRole("list", { name: "Reviewed references" });
+    const source = references.getByText("Help Someone Else", { exact: true });
+    await source.waitFor();
+    assert.match(await references.innerText(), /988 Suicide & Crisis Lifeline/);
+    assert.equal(await references.locator("a, area, button, [href], [tabindex], [role=link]").count(), 0);
     assert.doesNotMatch(await page.locator("main").first().innerText(), /never-reviewed|<support-sources>/);
-    const declined = page.waitForEvent("dialog").then(dialog => dialog.dismiss());
-    await source.click();
-    await declined;
-    assert.equal(nonLoopback, 0, "Declining a source link must not open a destination.");
+    const sourceUrl = page.url();
+    await page.getByText("Reviewed sources (1)", { exact: true }).focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await references.evaluate(list => list.contains(document.activeElement)), false);
+    await source.click({ button: "middle" });
+    await source.click({ button: "right" });
+    assert.equal(page.url(), sourceUrl);
+    assert.equal(context.pages().length, 1, "No citation gesture may open another page.");
+    assert.equal(nonLoopback, 0, "Reviewed references must not open an external destination.");
 
     const beforeCommands = chatAttempts.length;
     await send("Let's make a timeline");
@@ -306,18 +324,18 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
 
     const failureStart = chatAttempts.length;
     await send(refused);
-    await page.getByRole("alert").getByText(/selected local model is unavailable/).waitFor();
+    await page.getByRole("alert").getByText(/No cloud model was used/).waitFor();
     assert.equal(await composer.inputValue(), refused, "A refused send must preserve the draft.");
     assert.equal(chatAttempts.length, failureStart + 1, "Support must never try another route automatically.");
-    await page.getByRole("button", { name: "New thread", exact: true }).click();
+    await page.getByRole("button", { name: "New session", exact: true }).click();
     await composer.waitFor();
     await timer.getByRole("button", { name: "Reflection", exact: true }).click();
     await timer.getByText(/No reflections yet/).waitFor();
-    await page.getByRole("button", { name: "All conversations", exact: true }).click();
-    await page.getByRole("heading", { name: "Conversations", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Support home", exact: true }).click();
+    await page.getByRole("heading", { name: "Open in this workspace", exact: true }).waitFor();
     await page.goto(supportUrl);
     // A full renderer reload has no way to rehydrate the in-memory thread.
-    await page.getByRole("heading", { name: "Conversation unavailable" }).waitFor();
+    await page.getByRole("status").getByText(/session is no longer here/).waitFor();
     assert.equal(await page.getByRole("region", { name: "Support reflection timeline" }).count(), 0);
     await page.goto(library);
     await page.getByRole("button", { name: /Workshop Positive Control/ }).first().click();
@@ -331,14 +349,16 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
     assertPrivate(await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } })), "browser Web Storage");
     const filesDuringSession = scanProfile();
     await page.goto(library);
-    await page.getByRole("button", { name: /Skai Support.*local-first/i }).click();
+    await openSupport(page, false);
+    await page.getByRole("button", { name: "Support settings", exact: true }).click();
     page.once("dialog", dialog => void dialog.accept());
-    await page.getByRole("button", { name: "Remove", exact: true }).click();
-    await page.getByRole("button", { name: "Install Skai Support", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Remove Skai Support", exact: true }).click();
+    await page.getByRole("button", { name: "Enable Support", exact: true }).waitFor();
     await context.close();
     await restartHost();
     const reopened = await openProfile();
-    await reopened.page.getByRole("button", { name: "Install Skai Support", exact: true }).waitFor();
+    await openSupport(reopened.page, false);
+    await reopened.page.getByRole("button", { name: "Enable Support", exact: true }).waitFor();
     await reopened.page.goto(ordinaryUrl);
     await reopened.page.getByText(ordinaryReply, { exact: true }).waitFor();
     const artifacts = await Promise.all([

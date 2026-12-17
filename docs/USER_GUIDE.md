@@ -77,6 +77,28 @@ The [Voice Architecture reference](engineering/ELECTRON_CSHARP_VOICE_ARCHITECTUR
 and [Capability Matrix](planning/CAPABILITY_MATRIX.md) distinguish working
 paths from features that still need live hardware or platform acceptance.
 
+## Skai Support
+
+Open **More > Wellbeing > Skai Support**, then choose **Enable Support**. It is
+separate from Persona Workshop. Start a private reflection session after selecting
+a discovered local model. A session uses its original local model and endpoint;
+Skai does not switch providers or fall back to the cloud.
+
+Support is an AI, not a therapist or clinician, and is not qualified to provide
+therapy. It shows a dismissible reminder every 30 minutes of active conversation.
+The timer pauses when you leave the conversation, open settings, or move away
+from the Skai window.
+
+Your open sessions, drafts, and optional reflection entries stay in memory
+while Skai is open. They are not written to regular chat history or exports,
+and cannot be restored after a restart. Reflection entries are included only
+when you choose to share them with the next reply. Reviewed sources show their
+titles and publishers as text; Skai Support does not open websites.
+**Support settings** has an
+optional Skai Tray shortcut and the control to remove Support and discard its
+sessions. Voice setup is an unverified local prototype, not a released call
+feature.
+
 ## Privacy and network use
 
 Chat inference in the checked-in release model is local. The app does use the
