@@ -31,6 +31,13 @@ See [Conversation Import](guides/CONVERSATION_IMPORT.md) for archive preview,
 merge, collision, and duplicate behavior. The supported file types and
 limitations are in the [Capability Matrix](planning/CAPABILITY_MATRIX.md).
 
+When you open a project from an existing Chat, use Back to return to the original
+Chat. The project uses its own Coding thread, and Coding tabs stay in Coding.
+In Chat, open **Chat options** to find **Response style** and **More chat
+actions**. **Show task tools** is under **More chat actions** and keeps you in Chat.
+The handoff fixture covers thread ownership. Native attachment recovery and
+restart are not yet verified.
+
 In Chat, type `/plan` or open Add and choose “Choose a project to plan”. Choose a project first to open its planner. In a project thread, Plan opens the review form without submitting a task.
 
 ## Work in a project
@@ -92,6 +99,16 @@ Skai Companion.
 This name stays in this device profile. It does not rename your own profile,
 Skai Support, or your desktop pets, and it does not enable live calls or send
 notifications outside Skai.
+
+### Companion Workspace notebook
+
+Open **Companion > Workspace** to review the session notebook. Diary notes,
+reviewed lessons, proposed plans and activity are kept in this renderer session.
+They are not a durable diary and do not survive a restart. Choose a currently
+granted project and thread when sharing a lesson, review the exact excerpts, and
+record approval or decline explicitly. Recording a decision does not run a task
+or grant access. Revoking a project removes its scoped notebook entries.
+Companion naming remains a separate device preference.
 
 ## Skai Support
 

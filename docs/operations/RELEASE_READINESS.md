@@ -61,6 +61,31 @@ Use the exact candidate on each supported platform to meet these gates:
    behavior independently. See [in-app update compatibility](ROLLING_UPDATES.md).
    No release date is committed until the exact candidate passes acceptance.
 
+## Source and review boundaries
+
+The current source includes the optional Support route, its active-conversation
+30-minute reminder, and a session-only Companion Workspace notebook. Support is
+not clinical care. Its reflection entries stay in memory and are not part of
+regular chat exports. The Companion display name is a separate local preference.
+The notebook does not provide restart persistence or execute approved proposals.
+
+**FIXTURE:** the Chat-to-project handoff and navigation ownership checks cover
+the original Chat and project thread identities. Support reminder and route
+checks and Companion identity/notebook checks are documented in
+[Development & QA](../DEVELOPMENT_AND_QA.md). These checks do not establish
+native launch, durable storage, live voice or installed-app acceptance.
+
+**NOT RUN for promotion:** real local provider inference and device interruption
+on the exact candidate, durable Companion storage, native SkaiFall window sharing,
+signed installer and signed in-app upgrade/recovery. SkaiFall's in-app guidance
+is a preview. Optional Colibri and other provider availability must be verified
+against the selected local runtime; a catalog entry alone does not establish
+an installed or working provider. Public v0.1.6 remains an unsigned test build.
+
+**PACKAGED CI:** Chat/Coding mode separation and menu keyboard recovery passed
+at 1024x768 and 1440x900 in the Linux UI matrix for PR #62. Windows packaged
+smoke also passed. This is not signed installer or owner-PC acceptance.
+
 ## Candidate promotion
 
 Dispatch the release candidate workflow on main. It does not run on tag pushes
