@@ -7,10 +7,13 @@ export type OverflowMenuItem = {
   onSelect: () => void;
   disabled?: boolean;
   checked?: boolean;
+  submenu?: OverflowMenuItem[];
 };
 
 export function OverflowMenu({ items, label = "More", icon, triggerContent, menuClassName = "", align = "end", className = "", portalMenu = false }: { items: OverflowMenuItem[]; label?: string; icon?: ReactNode; triggerContent?: ReactNode; menuClassName?: string; align?: "start" | "end"; className?: string; portalMenu?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [submenu, setSubmenu] = useState<OverflowMenuItem[] | null>(null);
+  const visibleItems = submenu ? [{ label: "Back", onSelect: () => setSubmenu(null) }, ...submenu] : items;
   const [portalPosition, setPortalPosition] = useState<CSSProperties | undefined>();
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -32,6 +35,7 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
   const close = (restoreFocus = true) => {
     restoreFocusOnCloseRef.current = restoreFocus;
     setOpen(false);
+    setSubmenu(null);
   };
 
   useLayoutEffect(() => {
@@ -77,7 +81,7 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
     document.addEventListener("keydown", closeOnEscape);
     document.addEventListener("pointerdown", closeOnOutsidePointer);
     return () => { window.clearTimeout(focusTimer); document.removeEventListener("keydown", closeOnEscape); document.removeEventListener("pointerdown", closeOnOutsidePointer); };
-  }, [open]);
+  }, [open, submenu]);
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const actions = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not([disabled])"));
@@ -85,6 +89,7 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
     const index = current ? actions.indexOf(current) : -1;
     if (event.key === "Escape") { event.preventDefault(); close(); return; }
     if (event.key === "Tab") { event.preventDefault(); close(); return; }
+    if (event.key === "ArrowLeft" && submenu) { event.preventDefault(); setSubmenu(null); return; }
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       (document.activeElement as HTMLButtonElement | null)?.click();
@@ -100,7 +105,7 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
     actions[nextIndex]?.focus();
   };
 
-  const menu = open && <div ref={menuRef} id={menuId} className={`overflow-menu-panel${portalMenu ? " is-portaled" : ""} ${menuClassName}`} role="menu" aria-label={label} style={portalMenu ? portalPosition : undefined} onKeyDown={onMenuKeyDown}>{items.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} disabled={item.disabled} onClick={() => { if (item.disabled) return; close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>;
+  const menu = open && <div ref={menuRef} id={menuId} className={`overflow-menu-panel${portalMenu ? " is-portaled" : ""} ${menuClassName}`} role="menu" aria-label={label} style={portalMenu ? portalPosition : undefined} onKeyDown={onMenuKeyDown}>{visibleItems.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} aria-haspopup={item.submenu ? "menu" : undefined} disabled={item.disabled} onClick={() => { if (item.disabled) return; if (item.submenu) { setSubmenu(item.submenu); return; } if (submenu && item.label === "Back") { setSubmenu(null); return; } close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>;
 
   return <div className={`overflow-menu ${className}`.trim()} ref={rootRef}>
     <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); toggleMenu(); }} onClick={toggleMenu}>{triggerContent ?? icon ?? label}</button>

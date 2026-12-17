@@ -2357,6 +2357,7 @@ async function main() {
             const chatOptionsEntry = await cdp.evaluate(`(() => ({ title: document.title, className: document.querySelector('.chat-page')?.className ?? '', page: document.querySelector('.feature-page')?.className ?? null, main: document.querySelector('#main-content')?.innerText?.slice(0, 500) ?? null, heading: document.querySelector('.chat-header-actions')?.innerText ?? null, buttons: [...document.querySelectorAll('.chat-header-actions button')].map((button) => ({ label: button.getAttribute('aria-label'), title: button.title, text: button.innerText.trim() })) }))()`);
             if (!chatOptionsEntry.buttons.some((button) => button.label === "Chat options")) throw new Error(`Regular Chat did not render its Chat options menu: ${JSON.stringify(chatOptionsEntry)}`);
             await clickInRenderer(cdp, ".chat-header-actions .overflow-menu-trigger[aria-label='Chat options']");
+            await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item[aria-haspopup=menu]')].find((item) => item.textContent?.trim() === 'Response style…')?.click(), 1)`);
             const responseModeItems = await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].map((item) => ({ label: item.textContent?.trim(), checked: item.getAttribute('aria-checked') })))`);
             if (!responseModeItems.some((item) => item.label === "Chat · balanced" && item.checked === "true") || !responseModeItems.some((item) => item.label === "Coding · implementation" && item.checked === "false") || !responseModeItems.some((item) => item.label === "Security · review" && item.checked === "false")) throw new Error(`Chat options did not expose the selected response mode semantically: ${JSON.stringify(responseModeItems)}`);
             await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
@@ -2381,6 +2382,7 @@ async function main() {
             await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: modeCheckChat.x, y: modeCheckChat.y, button: "left", clickCount: 1 });
             await sleep(120);
             await clickInRenderer(cdp, ".chat-header-actions .overflow-menu-trigger[aria-label='Chat options']");
+            await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item[aria-haspopup=menu]')].find((item) => item.textContent?.trim() === 'Response style…')?.click(), 1)`);
             await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].find((item) => item.textContent?.trim() === 'Coding · implementation')?.click(), 1)`);
             await sleep(80);
             const codingComposer = await cdp.evaluate(`(() => ({ codingSession: document.querySelector('.chat-page.is-coding-agent') !== null, mode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '', focusRestored: document.activeElement?.matches('.overflow-menu-trigger[aria-label="Chat options"]') ?? false }))()`);
@@ -2397,6 +2399,7 @@ async function main() {
             const planFirstVisible = await cdp.evaluate(`(() => { const input = document.querySelector('.composer-card textarea'); if (!input) return false; const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(input, 'Refactor the parser'); input.dispatchEvent(new Event('input', { bubbles: true })); return Boolean(document.querySelector('.composer-plan-first')); })()`);
             if (!planFirstVisible) throw new Error("Coding mode did not expose the approval-gated Plan before changing action.");
             await clickInRenderer(cdp, ".overflow-menu-trigger[aria-label='Chat options']");
+            await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item[aria-haspopup=menu]')].find((item) => item.textContent?.trim() === 'Response style…')?.click(), 1)`);
             const pinnedCodingMode = await cdp.evaluate(`(() => ({ codingSession: document.querySelector('.chat-page.is-coding-agent') !== null, mode: document.querySelector('.composer-mode-chip')?.textContent?.trim() ?? '', modeActions: [...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].map((item) => item.textContent?.trim()), chatModeAvailable: [...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].some((item) => item.textContent?.trim() === 'Chat · balanced') }))()`);
             if (!pinnedCodingMode.codingSession || pinnedCodingMode.mode !== "Coding" || !pinnedCodingMode.chatModeAvailable) throw new Error(`Coding Agent mode did not expose a reversible Chat option: ${JSON.stringify(pinnedCodingMode)}`);
             await cdp.evaluate(`document.querySelector('.overflow-menu-trigger[aria-label="Chat options"]')?.click(); 1`);
@@ -2567,14 +2570,17 @@ async function main() {
           }
           await cdp.evaluate(`(() => { const input = document.querySelector('.sidebar-search'); const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); return 1; })()`);
           await clickInRenderer(cdp, ".overflow-menu-trigger[aria-label='Chat options']");
+          await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item[aria-haspopup=menu]')].find((item) => item.textContent?.trim() === 'More chat actions…')?.click(), 1)`);
           await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent?.includes('Show task tools'))?.click(), 1)`);
           const toolsVisible = await cdp.evaluate(`document.querySelector('.chat-layout')?.classList.contains('has-chat-tools')`);
           if (!toolsVisible) throw new Error("Chat options did not open its task planning tools.");
           await clickInRenderer(cdp, ".overflow-menu-trigger[aria-label='Chat options']");
+          await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item[aria-haspopup=menu]')].find((item) => item.textContent?.trim() === 'More chat actions…')?.click(), 1)`);
           await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent?.includes('Hide task tools'))?.click(), 1)`);
           const toolsHidden = await cdp.evaluate(`!document.querySelector('.chat-layout')?.classList.contains('has-chat-tools')`);
           if (!toolsHidden) throw new Error("Chat task planning tools did not close from Chat options.");
           await clickInRenderer(cdp, ".chat-header-actions button[aria-label='Chat options']");
+          await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item[aria-haspopup=menu]')].find((item) => item.textContent?.trim() === 'More chat actions…')?.click(), 1)`);
           const importAvailable = await cdp.evaluate(`Boolean([...document.querySelectorAll('.overflow-menu-item')].find((item) => item.textContent?.includes('Import JSON chat archive')))`).catch(() => false);
           if (!importAvailable) throw new Error("Chat options did not expose conversation import.");
           await clickInRenderer(cdp, ".overflow-menu-trigger[aria-label='Chat options']");
@@ -2694,6 +2700,7 @@ async function main() {
             await cdp.evaluate(`(async () => { for (let index = 0; index < 80; index++) { if (document.querySelector('.chat-page:not(.is-coding-agent) .message-list')) return true; await new Promise((resolve) => setTimeout(resolve, 25)); } return false; })()`);
             const activeChatLayout = await checkComposer("active");
             await clickInRenderer(cdp, ".chat-header-actions .overflow-menu-trigger[aria-label='Chat options']");
+            await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-item[aria-haspopup=menu]')].find((item) => item.textContent?.trim() === 'Response style…')?.click(), 1)`);
             const modeMenu = await cdp.evaluate(`([...document.querySelectorAll('.overflow-menu-panel [role="menuitemradio"]')].map((item) => item.textContent?.trim()))`);
             if (!modeMenu.includes("Chat · balanced") || !modeMenu.includes("Coding · implementation") || !modeMenu.includes("Security · review")) throw new Error(`The hidden mode indicator's actions were not reachable from Chat options: ${JSON.stringify(modeMenu)}`);
             await cdp.evaluate(`new Promise((resolve) => setTimeout(resolve, 40))`);
