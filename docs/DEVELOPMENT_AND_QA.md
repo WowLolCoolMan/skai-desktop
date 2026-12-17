@@ -115,6 +115,11 @@ profile and exact staged artifacts.
   renderer-only smoke. Use [Release Readiness](operations/RELEASE_READINESS.md)
   and the actual release workflow for release claims.
 
+Settings -> Advanced -> Local health snapshot -> **View build evidence** shows the
+renderer-declared desktop package version. It does not read the installed package,
+prove an exact source commit or artifact digest, or convert a Host health response
+into installed-build evidence. Compare exact build and signed release receipts
+outside this screen before attributing an installed build to a tested artifact.
 ## Evidence sources
 
 - [Capability Matrix](planning/CAPABILITY_MATRIX.md) — status and linked

@@ -74,6 +74,8 @@ native Windows, or maintainer walkthrough acceptance is implied.
 
 ## 3. App-wide UI polish and workflow completeness
 
+- [ ] **Exact installed build identity:** Advanced diagnostics surfaces the renderer-declared version separately from unknown commit/package and unverified installation. Connect a trusted artifact receipt and verify it against the executable the user opened before using this screen to certify Run Skai or a release.
+
 Audit both narrow and wide windows and keyboard-only paths. Every page needs a readable default, purposeful loading/empty/error/blocked/completed states, focus restoration, accessible controls, consistent spacing and GitHub Dark after restart. The maintainer reviews the same app build hands-on; hidden captures are supporting evidence, not sign-off.
 
 - [ ] **Global shell:** navigation and back/forward restore the right workspace; settings gear left of avatar/name/status and a single Call/Hang up action on the right; call availability must be truthful; check sidebar compact mode, titlebar drag regions, screen scaling, startup readiness and skeletons instead of fake empty history.

@@ -13,3 +13,20 @@
 .diagnostics-card strong { font-size: var(--skai-text-sm); }
 .diagnostics-card small { color: var(--skai-color-text-muted); line-height: 1.35; }
 @media (max-width: 760px) { .diagnostics-panel-heading { display: grid; } .diagnostics-card-grid { grid-template-columns: 1fr; } .diagnostics-card-actions { align-items: flex-end; flex-direction: column; } }
+
+.diagnostics-build-evidence {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--skai-color-border);
+  border-radius: var(--skai-radius-md);
+}
+.diagnostics-build-evidence summary { font-weight: 600; cursor: pointer; }
+.diagnostics-build-evidence p { margin: 8px 0; color: var(--skai-color-text-muted); }
+.diagnostics-build-evidence dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+.diagnostics-build-evidence dt { color: var(--skai-color-text-muted); font-size: var(--skai-text-sm); }
+.diagnostics-build-evidence dd { margin: 2px 0 0; overflow-wrap: anywhere; }

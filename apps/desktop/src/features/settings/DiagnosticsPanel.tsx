@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { version as rendererPackageVersion } from "../../../package.json";
 import type { AgentResponse } from "../../../shared/contracts";
 import type { Route } from "../../app/types";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
@@ -129,6 +130,16 @@ export function DiagnosticsPanel({ onNavigate }: DiagnosticsPanelProps) {
       <div><p className="section-kicker">DEVELOPER DIAGNOSTICS</p><h3 id="diagnostics-panel-title">Local health snapshot</h3><p>Run a read-only check across the bridge, model, voice, image, and capacity runtimes. Nothing is uploaded.</p></div>
       <StatusBadge tone={snapshot ? (snapshot.cards.some((card) => card.state === "error") ? "warning" : "success") : "neutral"}>{summary}</StatusBadge>
     </div>
+    <details className="diagnostics-build-evidence">
+      <summary>View build evidence</summary>
+      <p>This renderer declares a version. Different builds can declare the same version, and local health checks cannot tell them apart.</p>
+      <dl>
+        <div><dt>Renderer version</dt><dd><code>{rendererPackageVersion}</code></dd></div>
+        <div><dt>Source commit</dt><dd>Unknown</dd></div>
+        <div><dt>Package identity</dt><dd>Unknown</dd></div>
+        <div><dt>Installed build</dt><dd>Not verified</dd></div>
+      </dl>
+    </details>
     <div className="diagnostics-panel-actions"><Button variant="secondary" type="button" disabled={busy} onClick={() => void refresh()}>{busy ? "Checking locally…" : "Refresh checks"}</Button><Button variant="ghost" type="button" disabled={!snapshot} onClick={() => void copySummary()}>Copy summary</Button><Button variant="ghost" type="button" disabled={!snapshot} onClick={downloadReport}>Download report</Button>{snapshot && <span className="settings-help" data-diagnostics-report-id={snapshot.reportId}>Captured {new Date(snapshot.capturedAt).toLocaleTimeString()} · Report {snapshot.reportId.slice(0, 8)}</span>}</div>
     {snapshot && <div className="diagnostics-card-grid" aria-label="Local diagnostic checks">{snapshot.cards.map((card) => {
       const fix = card.state !== "ready" ? fixDestinations[card.id] : undefined;
