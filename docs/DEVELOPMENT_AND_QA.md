@@ -146,3 +146,10 @@ Run `node --test scripts/test-marketplace-curated-preview.cjs` and
 The fixtures cover stale search ownership, clear, re-entry, cancellation and
 reviewed-package disclosure. Download consent is explicit. These checks do not
 download models or verify installed digests or live Ollama compatibility.
+
+### SkaiFall geometry fixture
+
+The isolated SkaiFall coordinate helper maps validated inert window snapshots
+to logical drawing coordinates. Run `node --test scripts/test-skaifall-geometry.mjs`.
+The helper does not capture a window or enable sharing. Native consent, target
+ownership and display changes require separate acceptance.
