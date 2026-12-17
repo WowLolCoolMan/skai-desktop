@@ -68,10 +68,14 @@ already moved to another control, the check leaves focus there.
   before using them. See [Pets and Companions](guides/PETS_AND_COMPANIONS.md)
   for local asset and behavior setup.
 
-Desktop pets are separate from the unreleased Skai Companion prototype. Live
-voice calls and game interaction have not been verified, so neither is a
-shipped capability. See [Roadmap & Status](ROADMAP_AND_STATUS.md) for the
-current status.
+### Skai Companion and SkaiFall
+
+Desktop pets are separate from Skai Companion. A Companion preview or Voice
+Setup screen is not a verified call. In current source, the SkaiFall sample
+offers in-app guidance only. It does not share a window or control another app. Do not rely on real incoming
+calls, continuous background assistance, or SkaiFall window sharing in the
+public test build. See the [current promotion gate](operations/RELEASE_READINESS.md#current-promotion-gate)
+for planned behavior and what still needs to pass.
 
 The [Voice Architecture reference](engineering/ELECTRON_CSHARP_VOICE_ARCHITECTURE.md)
 and [Capability Matrix](planning/CAPABILITY_MATRIX.md) distinguish working
@@ -79,7 +83,9 @@ paths from features that still need live hardware or platform acceptance.
 
 ## Skai Support
 
-Open **More > Wellbeing > Skai Support**, then choose **Enable Support**. It is
+The standalone Skai Support route is in the source under review with fixture
+coverage only. It is not available in the public v0.1.6 build. In a source
+preview, open **More > Wellbeing > Skai Support**, then choose **Enable Support**. It is
 separate from Persona Workshop. Start a private reflection session after selecting
 a discovered local model. A session uses its original local model and endpoint;
 Skai does not switch providers or fall back to the cloud.
@@ -89,9 +95,11 @@ therapy. It shows a dismissible reminder every 30 minutes of active conversation
 The timer pauses when you leave the conversation, open settings, or move away
 from the Skai window.
 
-Your open sessions, drafts, and optional reflection entries stay in memory
+Support's open sessions, drafts, and optional reflection entries stay in RAM
 while Skai is open. They are not written to regular chat history or exports,
-and cannot be restored after a restart. Reflection entries are included only
+and cannot be restored after a restart. This is separate from the durable
+Companion diary required by the [promotion gate](operations/RELEASE_READINESS.md#current-promotion-gate).
+Reflection entries are included only
 when you choose to share them with the next reply. Reviewed sources show their
 titles and publishers as text; Skai Support does not open websites.
 **Support settings** has an

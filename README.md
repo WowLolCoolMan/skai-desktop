@@ -18,9 +18,9 @@
 | Media | Explore local image and speech workflows with supported runtimes. |
 | Marketplace | Browse supported catalogs and review installations. |
 
-See the [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md) for tested paths and limits. Companion calls remain a prototype. Check the current backlog for routes and runtimes that still need live verification.
+See the [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md) for tested paths and limits. The Companion workspace, native calls, and SkaiFall app-window sharing are not release-qualified. Their acceptance criteria live in [release readiness](docs/operations/RELEASE_READINESS.md#current-promotion-gate).
 
-> **Release status:** [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) is the latest public **unsigned test build**, not a production release. A newer Windows review snapshot has been built and hash-checked but has not passed native launch, the Chat/Coding walkthrough, or installer and update acceptance. Direct runtime tests do not certify Skai's integration. See [release readiness](docs/operations/RELEASE_READINESS.md).
+> **Release status:** [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) is the latest public **unsigned test build**, not a production release. Passing source checks or inspecting a review artifact does not certify native behavior, installation, or in-app updates.
 
 ## Get started
 

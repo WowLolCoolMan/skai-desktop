@@ -1,20 +1,65 @@
-# Skai Desktop 0.1.6 release readiness
+# Skai Desktop release readiness
 
-> **Current publication status (checked 2026-12-11):** GitHub published
-> [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6)
-> on 2026-12-06 and lists Windows and Ubuntu packages plus install-lifecycle,
-> checksum, and signature metadata files. This report was last audited on
-> 2026-12-03, before publication. Its candidate/unpublished statements and
-> evidence gaps describe that audit date; it does not inspect the later
-> attached assets. Publication and the attached files do not by themselves
-> prove every acceptance gate. References here to the companion window describe
-> optional desktop pets, not the unreleased Skai Companion AI prototype. See
-> [Roadmap & Status](../ROADMAP_AND_STATUS.md) for current product and
-> publication status.
+[GitHub Releases](https://github.com/WowLolCoolMan/skai-desktop/releases) lists
+[v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6)
+as the latest public build. It is an **unsigned test release**, not a
+production release. Package and checksum attachments are not evidence of a
+trusted Windows signer or a working recovery path.
 
-Last audited: 2026-12-03
+## Current promotion gate
 
-**v0.1.6 is published as an unsigned testing build.**
+**Not ready to publish.** Merged source checks and renderer fixtures verify
+specific paths, not a shipped product. Pending changes under review are not
+part of main or a release. Build and static identity checks on a held Windows
+artifact establish neither native launch nor installer, device, or update
+acceptance. Direct Ollama and llama.cpp tests do not certify Skai's integration.
+Use the exact candidate on each supported platform to meet these gates:
+
+1. **Chat and Coding.** On a clean profile and a returning profile, select a
+   working local model, start and stream Chat, stop and retry, attach an
+   allowed file, and switch threads without losing draft, scroll, or history.
+   Verify model identity and network locality. In Coding, connect a project,
+   inspect changes, keep pending work tied to the right thread, and verify
+   approval boundaries and failure recovery. Check the native keyboard and
+   narrow-window flows. Ring, review, and resume must not interrupt or cross
+   wires with the user's own workloads.
+2. **Skai Companion workspace.** Provide a real dedicated workspace, distinct
+   from pets and ordinary Chat. Verify durable local diary and activity across
+   restart, with clear provenance, scope, and controls to review, revoke, and
+   delete. Approval proposals must show the exact work and require an explicit
+   decision; a readback, note, hangup, or suggestion is not approval. Saving a
+   lesson from a thread must be explicit and reviewable, not a silent import of
+   history or a grant to execute a workflow. Verify revoked scope stays revoked
+   and previously opened content is cleared where applicable.
+3. **Always Active and personalization.** Always Active is opt-in: work must be
+   useful and bounded, with an explicit Idle or Paused state and no continuous
+   thinking. Demonstrate that measured capacity and per-job/daily budgets
+   protect foreground work; unknown or pressured capacity should pause, with
+   no silent cloud fallback. Show why work ran or stayed idle and how long
+   prompt-free telemetry is retained. Keep the Companion's name separate from
+   the human profile. Reviewed habits may suggest style or workflow changes;
+   adopting an optional tone changes phrasing only, never facts, model quality,
+   tool access, approvals, or other safety rules.
+4. **Native calls and SkaiFall.** Verify a real local two-way voice call,
+   including owned work-blocker prompts, a native Discord-style incoming
+   call surface, accept/decline, Do Not Disturb, interruption, device loss,
+   and hangup cleanup. A text notice or setup fixture is not call evidence.
+   On each call, window sharing starts off; the user selects one app window
+   and explicitly starts sharing. Provide a visible Stop that ends sharing
+   without ending the call; hangup, revoked permissions, or lost capture also
+   stop sharing. Do not share system audio or the whole desktop, resume in
+   the background, or expose a window/marker before consent. The current
+   SkaiFall in-app guide is not system sharing or cross-app control.
+5. **Signed Windows path and release acceptance.** Prove exact candidate
+   first-run and native smoke in a disposable environment before any claim
+   about the installed app. Separately verify Authenticode and publisher
+   identity, clean install, uninstall and profile preservation. Do not assume
+   public unsigned v0.1.6 can authenticate a replacement. Prove a manually
+   verified signed bootstrap, then an in-app upgrade to a second exact signed
+   artifact, including metadata/payload verification, failure recovery and
+   rollback with profile data intact. Exercise Linux packaging and platform
+   behavior independently. See [in-app update compatibility](ROLLING_UPDATES.md).
+   No release date is committed until the exact candidate passes acceptance.
 
 ## Candidate promotion
 
@@ -46,14 +91,6 @@ each draft asset byte-for-byte against the approved inventory before publishing;
 after publication check the public installer SHA-256 and feed metadata again.
 Keep the storefront on hold until then. The candidate receipt need not be
 attached to the public release.
-
-## Current Windows review candidate (2026-12-16)
-
-**Not ready to publish.** Source tree `434ab64cb41ade9870fe4c73f367693c0434ac87` produced one Windows x64 portable review artifact. Independent verification matched all 1,568 file entries, including 288 renderer assets and a self-contained Windows x64 Agent Host with embedded .NET 10.0.12. This clears compilation and static artifact identity only. It is still version 0.1.6, unlaunched, and not a signed installer or upgrade target. The published v0.1.6 artifacts remain unchanged.
-
-- **Local inference:** Bounded text and image fixtures have passed directly in local Ollama and llama.cpp with selected models. That does not establish completion, Stop/Retry, attachment transport, coding permissions, model installation, or performance through Skai. The guarded Qwen4 attempt stopped for insufficient free system memory before inference. Even a successful direct test does not certify Skai’s adapter.
-- **Companion and SkaiFall:** In-app guidance and local sample controls have renderer-fixture evidence only. SkaiFall is not operating-system screen sharing or cross-app control. Real Companion microphone, playback, two-way turn-taking and interruption remain unverified. Voice acceptance remains held.
-- **Release gates:** Confirm clean and returning profiles, one native Chat/Coding workflow, a benchmark that preserves settings through success and cancellation, and a maintainer walkthrough on the exact candidate. Verify current checks and separately test signed platform packages, updater integrity, user-data preservation and recovery. The public unsigned v0.1.6 cannot be assumed to authenticate its replacement. See [in-app update compatibility](ROLLING_UPDATES.md).
 
 ## Historical acceptance (December 2026 and earlier)
 
