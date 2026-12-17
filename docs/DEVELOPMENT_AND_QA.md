@@ -139,6 +139,18 @@ has at least 130 CSS pixels of height and the composer stays on screen without h
 overflow. Scroll Thread work independently, focus Stop without activating it, then close Editor
 and verify the same draft. With an already-loaded disposable file and a dirty synthetic Monaco buffer, close the last Editor both with X and via Editor options → Close editor, then reopen. Verify the file draft, separate chat draft, focused Add to split control, and logical message position. This fixture tests layout and in-memory editor state, not native typing, real file writes or task execution.
 
+### Companion capture-loss fixture (SKAI-201)
+
+With Node 24 run
+`node --experimental-loader ./scripts/companion-call-ts-loader.mjs --test scripts/test-companion-capture-loss.ts`.
+The shared native adapter and Companion call session run against invented
+tracks, recognition callbacks and model leases. An ended or removed track or
+terminal recognizer loss must fail the current call and stop capture. A brief
+mute must not end the call. A stale callback cannot affect redial, and an
+unconfirmed lease release must block it. This does not enable Companion calls
+or verify a live engine. Test physical unplug, recovery and device teardown
+only on the approved disposable build.
+
 ### Marketplace search recovery checks
 
 Run `node --test scripts/test-marketplace-curated-preview.cjs` and
