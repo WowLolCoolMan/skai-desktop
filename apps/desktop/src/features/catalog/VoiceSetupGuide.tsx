@@ -13,7 +13,7 @@ const keyOf = (model: Model) => [model.provider ?? model.runtime ?? "", model.en
 function readCompanionPrefs(): Record<string, unknown> {
   try { const data = JSON.parse(localStorage.getItem(preferenceKey) ?? "{}"); return data && typeof data === "object" && !Array.isArray(data) ? data : {}; } catch { return {}; }
 }
-export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNavigate: (route: Route) => void }) {
+export function VoiceSetupGuide({ models, onNavigate, companionName = "Skai Companion" }: { models: Model[]; companionName?: string; onNavigate: (route: Route) => void }) {
   const [modelKey, setModelKey] = useState(() => readCompanionPrefs().model);
   const [checkingRuntime, setCheckingRuntime] = useState(true);
   const [stt, setStt] = useState(uncheckedInstall);
@@ -132,7 +132,7 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
     if (messages.length) setAnnouncement(messages.join(" "));
   }, [stepText, complete, micEvent, notice]);
   return <Card className="voice-preflight-card">
-    <div className="voice-preflight-heading"><div><p className="section-kicker">VOICE SETUP</p><h3 ref={setupHeading} tabIndex={-1}>Set up local voice</h3><p>This guide checks setup prerequisites without starting a call. Companion calls need a streaming adapter that this build does not include. Installing models here will not enable calls.</p></div><Button type="button" onClick={() => void refresh()}>Check prerequisites</Button></div>
+    <div className="voice-preflight-heading"><div><p className="section-kicker">VOICE SETUP</p><h3 ref={setupHeading} tabIndex={-1}>Set up local voice</h3><p>Check setup prerequisites for <bdi>{companionName}</bdi> without starting a call. Live calls need a streaming adapter that this build does not include. Installing models here will not enable calls.</p></div><Button type="button" onClick={() => void refresh()}>Check prerequisites</Button></div>
     <section ref={nextSection} aria-label="Next voice setup step"><p>{stepText}</p>{next && <Button type="button" disabled={checkingRuntime} aria-disabled={checkingRuntime || (next.step === 5 && checkingMic)} onClick={next.action}>{next.label}</Button>}</section>
     <ol>
       <li><strong>Local speech runtime</strong><p>{checkingRuntime ? "Checking status…" : stt.state === "not-verified" || tts.state === "not-verified" ? "Exact runtime status unavailable." : "Local speech installer status received. Runtime execution not tested."}</p></li>

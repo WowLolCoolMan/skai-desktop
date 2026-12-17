@@ -88,6 +88,12 @@
   border-bottom: 1px solid var(--skai-color-border);
 }
 .companion-workspace .companion-brand { min-width: 0; align-items: center; }
+.companion-workspace .companion-brand > :last-child { min-width: 0; }
+.companion-name-editor { display: grid; gap: 7px; min-width: 0; }
+.companion-name-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.companion-name-editor .form-error { margin: 0; overflow-wrap: anywhere; }
+.companion-incoming-copy .companion-eyebrow bdi { text-transform: none; overflow-wrap: anywhere; }
+.companion-page-heading bdi, .companion-chat-welcome bdi, .companion-message bdi, .voice-preview-companion-label { overflow-wrap: anywhere; }
 .companion-workspace .companion-brand h1 { margin-block: 3px; font-size: clamp(1.25rem, 2vw, 1.7rem); overflow-wrap: anywhere; }
 .companion-workspace .companion-header-actions { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .companion-workspace .companion-tabs {

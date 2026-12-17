@@ -120,6 +120,42 @@ renderer-declared desktop package version. It does not read the installed packag
 prove an exact source commit or artifact digest, or convert a Host health response
 into installed-build evidence. Compare exact build and signed release receipts
 outside this screen before attributing an installed build to a tested artifact.
+### Blocked-thread incoming call boundary (SKAI-201)
+
+Run `node --no-warnings --experimental-loader ./scripts/companion-call-ts-loader.mjs --test scripts/test-companion-blocker-calls.ts`.
+The injected coordinator only offers a genuine unresolved direction question
+on the latest, recently progressing run of a granted thread. It requires a
+fresh Host readback, explicit opt-in, verified local voice availability and
+positive away-from-thread availability before offering, and respects DND and
+quiet hours before and after Answer. Debounce, one expiring offer, cooldown and
+duplicate-question suppression prevent ringing on routine events. The preview
+has no names; only the accepted private session can use the display name
+resolved from Companion settings. One accepted session may expose the exact question, takes at most
+one repeat, and ends on same-question resolution, explicit Done, interruption,
+context loss, silence or a hard deadline. Only explicit user choices produce
+drafts and a reviewed, exact-scope answer-note descriptor. The coordinator does
+not attach text, approve work, launch tasks or start any call.
+
+The existing in-app card remains a private **text-only** notice. Its **Open
+question** button opens Companion Chat after a local freshness check. The revealed question stays tied to the exact granted project, run and journal event. Revoking or switching the tracked grant hides it at render and discards the scoped activity; late reads cannot bring it back, and Companion history keeps only still-granted project summaries. It is not
+the planned cross-app Discord-style call window. Never route its raw journal
+event into a native popup or treat a well-shaped event as authentic.
+
+The native next slice belongs in Electron main: a dedicated sandboxed, focusable
+popup with non-activating initial show, one per active offer, and a narrow
+sender-checked Answer/Decline channel. The pet window demonstrates a floating,
+non-activating show path but cannot serve as the call UI. Do not leak project,
+thread, task or question in the cross-app title, notification or preview. Do not
+ring until the exact local path is genuinely available; Answer and pickup must
+use the reviewed local session, not generic task execution. Validate Escape to
+decline, visible keyboard focus, screen-reader names, no forced foreground
+focus, placement, mute/DND and teardown across apps on isolation-approved
+Windows and Linux. Dependencies: authenticated Host question+thread readback,
+local leased two-way voice and a separate atomic reviewed-answer operation. The session-stopped event
+is scoped to its ID for overlay/audio cleanup; it is not proof of a native
+share session or hardware shutdown.
+No native popup, ring, playback or permission was tested here.
+
 ## Evidence sources
 
 - [Capability Matrix](planning/CAPABILITY_MATRIX.md) — status and linked
