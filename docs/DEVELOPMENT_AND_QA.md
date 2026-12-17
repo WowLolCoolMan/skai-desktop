@@ -175,6 +175,27 @@ has at least 130 CSS pixels of height and the composer stays on screen without h
 overflow. Scroll Thread work independently, focus Stop without activating it, then close Editor
 and verify the same draft. With an already-loaded disposable file and a dirty synthetic Monaco buffer, close the last Editor both with X and via Editor options → Close editor, then reopen. Verify the file draft, separate chat draft, focused Add to split control, and logical message position. This fixture tests layout and in-memory editor state, not native typing, real file writes or task execution.
 
+### Companion synchronous termination fixture (SKAI-201)
+
+Run `node --experimental-loader ./scripts/companion-call-ts-loader.mjs --test scripts/test-companion-sync-termination.ts`
+with Node 24. End and Cancel from the initial voice event or the state
+subscriber stop the attached call before ringing, warmup, or capture and
+release its exact lease. In the shared Support engine, stop from ring
+notifications without reviving pickup, emit one speech cancellation when
+notifications re-enter termination, and allow retry only after teardown.
+These fixtures use fake audio and leases. They do not enable live calls.
+
+### Companion disposal fault fixture (SKAI-201)
+
+With Node 24 run
+`node --experimental-loader ./scripts/companion-call-ts-loader.mjs --test scripts/test-companion-dispose-fault.ts`.
+When local audio disposal throws, still reconcile the exact model lease.
+Keep redial blocked while release is unconfirmed and keep the same session
+blocked if audio cleanup is also unconfirmed, even after a successful lease
+retry. Check stale playback and recognizer events, hangup during an event
+notification, and diagnostics that omit raw adapter/host errors. This is an
+injected fixture, not evidence that live audio resources stopped.
+
 ### Companion capture-loss fixture (SKAI-201)
 
 With Node 24 run
@@ -186,6 +207,16 @@ mute must not end the call. A stale callback cannot affect redial, and an
 unconfirmed lease release must block it. This does not enable Companion calls
 or verify a live engine. Test physical unplug, recovery and device teardown
 only on the approved disposable build.
+
+### Companion greeting completion fixture (SKAI-201)
+
+Run `node --experimental-loader ./scripts/companion-call-ts-loader.mjs --test scripts/test-support-voice-call-session.ts scripts/test-companion-call-session.ts`
+with Node 24. Playback gets a separate deadline once it actually starts
+(45 seconds by default). If it never finishes, cancel playback and fail
+before starting the microphone. The exact Companion lease must be released
+or redial stays blocked. A late output event or deadline cannot affect another
+attempt, and normal completion clears the deadline before capture.
+These fixtures do not enable or verify live Companion audio.
 
 ### Chat-to-project handoff regression (SKAI-101)
 

@@ -66,6 +66,7 @@ export function createSupportVoiceCallSession(options: {
   clock?: SupportVoiceCallClock;
   greeting?: string;
   timeoutMs?: number;
+  greetingTimeoutMs?: number;
   captureTimeoutMs?: number;
   callSoundsEnabled?: boolean;
   onEvent?: (event: SupportVoiceCallEvent) => void;
@@ -78,10 +79,14 @@ export function createSupportVoiceCallSession(options: {
   let disposed = false;
 
   const isCurrent = (token: number) => !disposed && token === session.controller.token && !abortController.signal.aborted;
+  const stopRing = (resource: SupportVoiceRing | null) => {
+    if (!resource) return;
+    try { resource.stop(); } finally { resource.dispose(); }
+  };
   const disposePlayback = () => {
-    ring?.stop();
-    ring?.dispose();
+    const activeRing = ring;
     ring = null;
+    stopRing(activeRing);
     const playback = greeting;
     greeting = null;
     playback?.cancel();
@@ -106,17 +111,21 @@ export function createSupportVoiceCallSession(options: {
       return;
     }
     if (event.type === "ring.start") {
+      const mayRing = () => isCurrent(event.token) && controller.state === "connecting" && controller.callSoundsEnabled;
+      if (!mayRing()) return;
       try {
-        ring = options.adapter.startRing(event.token, abortController.signal);
+        const resource = options.adapter.startRing(event.token, abortController.signal);
+        if (mayRing()) ring = resource;
+        else stopRing(resource);
       } catch (error) {
         failAdapter(event.token, error);
       }
       return;
     }
     if (event.type === "ring.stop") {
-      ring?.stop();
-      ring?.dispose();
+      const activeRing = ring;
       ring = null;
+      stopRing(activeRing);
       return;
     }
     if (event.type === "pickup.cue") {
@@ -184,6 +193,7 @@ export function createSupportVoiceCallSession(options: {
   const controller = createSupportVoiceCallController({
     clock: options.clock,
     timeoutMs: options.timeoutMs,
+    greetingTimeoutMs: options.greetingTimeoutMs,
     captureTimeoutMs: options.captureTimeoutMs,
     callSoundsEnabled: options.callSoundsEnabled,
     onEvent: event => {
@@ -195,7 +205,7 @@ export function createSupportVoiceCallSession(options: {
   const start = () => {
     const active = controller.state === "connecting" || controller.state === "picked-up"
       || controller.state === "greeting" || controller.state === "starting-capture" || controller.state === "listening";
-    if (disposed || active) return controller.token;
+    if (disposed || active || controller.terminating) return controller.token;
     abortController = new AbortController();
     const signal = abortController.signal;
     pickup = Promise.resolve();

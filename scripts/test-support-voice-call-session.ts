@@ -266,11 +266,76 @@ async function oldTokenCompletionCannotOpenMic() {
   assert.ok(first < second);
 }
 
+async function startedGreetingMustCompleteBeforeItsOwnDeadline() {
+  const clock = new FakeClock();
+  const synthetic = syntheticAdapter();
+  const pendingGreetingTimers: Array<() => void> = [];
+  const events: SupportVoiceCallEvent[] = [];
+  const greetingTimeoutMs = 100;
+  const session = createSupportVoiceCallSession({
+    adapter: synthetic.adapter,
+    clock: {
+      setTimeout: (callback, ms) => {
+        if (ms === greetingTimeoutMs) pendingGreetingTimers.push(callback);
+        return clock.setTimeout(callback, ms);
+      },
+      clearTimeout: clock.clearTimeout,
+    },
+    timeoutMs: 1_000,
+    greetingTimeoutMs,
+    onEvent: event => events.push(event),
+  });
+  const warmAndStart = async () => {
+    const token = session.start();
+    clock.tick(500);
+    synthetic.prepares.at(-1)!.resolve(ready);
+    await flush();
+    clock.tick(0);
+    await flush();
+    assert.equal(session.controller.state, "greeting");
+    return token;
+  };
+
+  const first = await warmAndStart();
+  const oldGreeting = synthetic.greetings[0];
+  clock.tick(greetingTimeoutMs - 1);
+  assert.equal(session.controller.state, "greeting", "playback gets its own budget after the speaker starts");
+  clock.tick(1);
+  await flush();
+  assert.equal(session.controller.state, "failed", "a started greeting without completion must time out");
+  assert.deepEqual(events.filter(event => event.type === "error"), [
+    { type: "error", token: first, message: "Local greeting playback did not finish in time." },
+  ]);
+  assert.equal(oldGreeting.cancelled, 1);
+  assert.equal(oldGreeting.disposed, 1);
+  assert.equal(synthetic.micStarts, 0);
+
+  const second = await warmAndStart();
+  assert.ok(second > first);
+  // Simulate a dequeued callback that outlives clearTimeout and the old playback.
+  pendingGreetingTimers[0]();
+  oldGreeting.completed.resolve();
+  await flush();
+  assert.equal(session.controller.state, "greeting", "old deadline and completion cannot change the new call");
+  assert.equal(synthetic.greetings[1].disposed, 0);
+  assert.equal(synthetic.micStarts, 0);
+  clock.tick(greetingTimeoutMs - 1);
+  synthetic.greetings[1].completed.resolve();
+  await flush();
+  assert.equal(session.controller.state, "listening");
+  assert.equal(synthetic.micStarts, 1);
+  clock.tick(greetingTimeoutMs);
+  assert.equal(session.controller.state, "listening", "successful playback clears its deadline before capture");
+  assert.equal(events.filter(event => event.type === "error").length, 1);
+  session.end();
+  session.dispose();
+}
+
 async function cancelDuringGreetingStopsStreamingBeforeMic() {
   const clock = new FakeClock();
   const synthetic = syntheticAdapter();
   const events: SupportVoiceCallEvent[] = [];
-  const session = createSupportVoiceCallSession({ adapter: synthetic.adapter, clock, onEvent: event => events.push(event) });
+  const session = createSupportVoiceCallSession({ adapter: synthetic.adapter, clock, greetingTimeoutMs: 25, onEvent: event => events.push(event) });
   session.start();
   synthetic.prepares[0].resolve(["mic", "moonshine", "model", "speaker"]);
   await flush();
@@ -286,6 +351,9 @@ async function cancelDuringGreetingStopsStreamingBeforeMic() {
   assert.equal(session.controller.state, "cancelled");
   assert.equal(synthetic.micStarts, 0, "a cancelled greeting must never open the microphone");
   assert.ok(events.some(event => event.type === "speech.cancel"), "cancellation must emit a speech cancel event");
+  clock.tick(25);
+  assert.equal(session.controller.state, "cancelled");
+  assert.equal(events.filter(event => event.type === "error").length, 0, "cancel clears the greeting deadline rather than reporting a timeout");
 }
 
 function absentLocalDependencyFailsVisibly() {
@@ -295,12 +363,13 @@ function absentLocalDependencyFailsVisibly() {
 await coldWarmPlaybackGate();
 await cancelTimeoutMuteAndStaleCompletion();
 await oldTokenCompletionCannotOpenMic();
+await startedGreetingMustCompleteBeforeItsOwnDeadline();
 await cancelDuringGreetingStopsStreamingBeforeMic();
 await keepsRingingWhileGreetingStalls();
 await stalledBufferTimeoutAndLateReadiness();
 await cancelledPickupCannotStartGreetingOnRetry();
 absentLocalDependencyFailsVisibly();
-console.log("support voice session passed: playable buffer gate, single pickup and greeting, timeout and decode failure, cancellation, stale callback isolation, and microphone gating");
+console.log("support voice session passed: playable buffer gate, single pickup, greeting completion deadline, timeout and decode failure, cancellation, stale callback isolation, and microphone gating");
 
 async function captureAcknowledgementBoundary() {
   const clock = new FakeClock();
