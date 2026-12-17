@@ -30,5 +30,5 @@ admit multiple model runs safely.
 ## Deferred
 
 Capacity-derived parallel slots, loaded-model weight accounting, context-cache
-costs, user RAM/VRAM budgets, AirLLM compatibility routing, and automatic model
+costs, user RAM/VRAM budgets and automatic model
 fallback remain later slices.

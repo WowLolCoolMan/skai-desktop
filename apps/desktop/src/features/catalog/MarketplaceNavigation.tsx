@@ -2,7 +2,7 @@ import { NavIcon, type NavIconName } from "../../components/ui/NavIcon";
 import type { MarketplaceSection } from "./MarketplacePage";
 
 // The unified Marketplace owns optional local runtime installers too. Keep Tools
-// in the embedded hub so AirLLM and REA are discoverable beside model search,
+// in the embedded hub so REA is discoverable beside model search,
 // without promoting either runtime into the default provider surface.
 const embeddedSections: MarketplaceSection[] = ["Models", "Voices", "Image workflows", "Tools", "Installed"];
 const sectionIcons: Record<MarketplaceSection, NavIconName> = {

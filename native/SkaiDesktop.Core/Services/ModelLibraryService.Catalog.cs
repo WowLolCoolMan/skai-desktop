@@ -81,56 +81,6 @@ public sealed partial class ModelLibraryService
         return licenseTag is null ? null : licenseTag["license:".Length..];
     }
 
-    /// <summary>Finds text-generation repositories with full Transformers weights for the optional AirLLM route.</summary>
-    public async Task<IReadOnlyList<HubModel>> SearchHuggingFaceAirLlmAsync(string query, bool uncensored, CancellationToken cancellationToken = default)
-    {
-        var queryText = ValidateCatalogQuery(query);
-        var searchTerms = uncensored ? new[] { "uncensored", "abliterated", "abliteration" } : new[] { queryText };
-        var models = new List<HubModel>();
-        foreach (var term in searchTerms)
-        {
-            var searchText = string.Join(' ', new[] { queryText, term }.Where(value => value.Length > 0));
-            var uri = new Uri("https://huggingface.co/api/models?pipeline_tag=text-generation&search=" + Uri.EscapeDataString(searchText) + "&sort=downloads&direction=-1&limit=30&full=true");
-            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.UserAgent.ParseAdd(ProductIdentity.UserAgent("local AirLLM model catalog"));
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            using var response = await _http.SendAsync(request, timeout.Token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            using var json = await BoundedHttpContent.ReadJsonAsync(response.Content, timeout.Token, "AirLLM model catalog response").ConfigureAwait(false);
-            foreach (var item in json.RootElement.EnumerateArray())
-            {
-                if (!item.TryGetProperty("id", out var modelIdElement)) continue;
-                var id = modelIdElement.GetString();
-                if (!IsSafeCatalogIdentifier(id) || id!.Count(character => character == '/') != 1) continue;
-                var tags = item.TryGetProperty("tags", out var tagElement) && tagElement.ValueKind == JsonValueKind.Array
-                    ? tagElement.EnumerateArray().Where(tag => tag.ValueKind == JsonValueKind.String).Select(tag => tag.GetString() ?? "").ToArray()
-                    : [];
-                var isUncensored = IsExplicitUncensoredLabel(id!, tags);
-                if (uncensored != isUncensored) continue;
-                if (!item.TryGetProperty("siblings", out var siblings) || siblings.ValueKind != JsonValueKind.Array) continue;
-                var weightFiles = siblings.EnumerateArray()
-                    .Where(file => file.TryGetProperty("rfilename", out var name) && name.GetString() is { } filename
-                        && (filename.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase)
-                            || filename.EndsWith(".bin", StringComparison.OrdinalIgnoreCase)
-                            || filename.EndsWith(".pt", StringComparison.OrdinalIgnoreCase))
-                        && !filename.Contains("adapter_model", StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
-                if (weightFiles.Length == 0) continue;
-                var weightSizes = weightFiles.Select(file => file.TryGetProperty("size", out var size) && size.TryGetInt64(out var bytes) ? bytes : 0).Where(bytes => bytes > 0).ToArray();
-                long? sizeBytes = weightSizes.Length > 0 ? weightSizes.Sum() : null;
-                if (sizeBytes is null && item.TryGetProperty("usedStorage", out var usedStorage) && usedStorage.TryGetInt64(out var repositorySize) && repositorySize > 0)
-                    sizeBytes = repositorySize;
-                var downloads = item.TryGetProperty("downloads", out var downloadsElement) && downloadsElement.TryGetInt64(out var count) ? count : 0;
-                var likes = item.TryGetProperty("likes", out var likesElement) && likesElement.TryGetInt32(out var likeCount) ? likeCount : 0;
-                var contextLength = ReadContextLength(item);
-                var license = ReadLicense(item, tags);
-                models.Add(new HubModel(id!, downloads, likes, isUncensored, tags, sizeBytes, contextLength, license));
-            }
-        }
-        return models.DistinctBy(model => model.Id, StringComparer.OrdinalIgnoreCase).OrderByDescending(model => model.Downloads).ToArray();
-    }
-
     private static bool IsExplicitUncensoredLabel(string id, IEnumerable<string> tags) =>
         new[] { id }.Concat(tags).Any(value => value.Contains("uncensored", StringComparison.OrdinalIgnoreCase) ||
             value.Contains("abliterat", StringComparison.OrdinalIgnoreCase));

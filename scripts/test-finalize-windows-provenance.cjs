@@ -7,17 +7,18 @@ const os = require("node:os");
 const crypto = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 const script = path.join(__dirname, "finalize-windows-provenance.cjs");
+const historicalAirLlmCommit = "cae18c0bbed0b618412034721ecebd4ad7a945b9";
 const sha = value => crypto.createHash("sha256").update(value).digest("hex");
-function fixture(commit = "a".repeat(40), version = "0.1.6") {
+function fixture(commit = "a".repeat(40), version = "0.1.6", historical = false) {
   const root = fs.mkdtempSync(path.join(process.env.SKAI_TEST_SCRATCH || os.tmpdir(), "win-x64-"));
   const put = (name, data) => { const f = path.join(root, name); fs.mkdirSync(path.dirname(f), {recursive:true}); fs.writeFileSync(f, data); };
   const read = name => fs.readFileSync(path.join(root, name));
   const json = (name, value) => put(name, JSON.stringify(value, null, 2) + "\n");
   const workers = {
-    airLlmWorker: "resources/agent-host/airllm/skai_airllm.py",
     diffusersWorker: "resources/agent-host/diffusers/skai_diffusers.py",
     petBackgroundWorker: "resources/agent-host/diffusers/skai_pet_background.py",
   };
+  if (historical) workers.airLlmWorker = "resources/agent-host/airllm/skai_airllm.py";
   put("Skai Desktop.exe", "original exe");
   put("resources/agent-host/SkaiDesktop.AgentHost.exe", "original host");
   for (const [key, name] of Object.entries(workers)) put(name, "dummy " + key);
@@ -53,6 +54,35 @@ test("finalization updates the binary hashes and only the receipt manifest hash"
   f.put("Skai Desktop.exe","changed after finalization");
   fails(f.run("--verify"),/binary hash mismatch/);
 });
+test("current package rejects both legacy and unlisted retired payloads", () => {
+  const legacy = fixture(undefined, undefined, true);
+  fails(legacy.run("--verify"), /Removed AirLLM payload/);
+  const stealth = fixture();
+  stealth.put("resources/agent-host/airllm/skai_airllm.py", "unlisted fixture");
+  fails(stealth.run("--verify"), /Removed AirLLM payload/);
+  fails(stealth.run("--verify", "--historical-package"), /Removed AirLLM payload/);
+  fails(legacy.run("--verify", "--historical-package"), /Removed AirLLM payload/);
+});
+
+test("historical lifecycle finalization still verifies the old worker hash", () => {
+  const f = fixture(historicalAirLlmCommit, "0.1.6", true); signed(f);
+  const final = f.run("--historical-package"); assert.equal(final.status, 0, final.stderr);
+  const verified = f.run("--verify", "--historical-package"); assert.equal(verified.status, 0, verified.stderr);
+  f.put("resources/agent-host/airllm/skai_airllm.py", "tampered");
+  fails(f.run("--verify", "--historical-package"), /Worker hash mismatch: airLlmWorker/);
+  const recent = fixture(undefined, "0.1.7");
+  assert.equal(recent.run("--verify", "--historical-package").status, 0);
+  const stripped = fixture(historicalAirLlmCommit, "0.1.6");
+  fails(stripped.run("--verify", "--historical-package"), /must retain its declared AirLLM worker/);
+});
+
+test("current artifact still rejects tampering with either local image worker", () => {
+  const diffusers = fixture(); diffusers.put("resources/agent-host/diffusers/skai_diffusers.py", "tampered");
+  fails(diffusers.run("--verify"), /Worker hash mismatch: diffusersWorker/);
+  const pet = fixture(); pet.put("resources/agent-host/diffusers/skai_pet_background.py", "tampered");
+  fails(pet.run("--verify"), /Worker hash mismatch: petBackgroundWorker/);
+});
+
 test("stale manifest receipt fails before any rewrite", () => {
   const f=fixture(); signed(f);
   f.json("artifact-manifest.json",{...f.manifest,version:"0.1.7"});
@@ -101,12 +131,13 @@ test("both Windows workflow paths finalize and verify before installer packaging
   assert.match(current,/git -C \$env:GITHUB_WORKSPACE rev-parse --verify/);
   assert.match(sign,/git -C \$env:GITHUB_WORKSPACE rev-parse --verify/);
   assert.match(sign,/--expected-commit \$checkoutCommit/);
-  const finalize=previous.indexOf("'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit");
-  const verify=previous.indexOf("'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit --verify");
+  const finalize=previous.indexOf("'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit --historical-package");
+  const verify=previous.indexOf("'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit --verify --historical-package");
   assert.match(previous,/git -C \$previous rev-parse --verify/);
   const installer=previous.indexOf("package-windows-installer.cjs') $previousPackage");
   assert.ok(finalize>=0&&verify>finalize&&installer>verify);
   assert.match(previous,/Get-AuthenticodeSignature/);
+  assert.doesNotMatch(current + sign,/--historical-package/);
 });
 
 test("finalized receipt passes the existing release readiness entry point", () => {

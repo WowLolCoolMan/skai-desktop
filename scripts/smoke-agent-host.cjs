@@ -93,7 +93,7 @@ function request(method, params, onProgress) {
   const id = `smoke-${nextId++}`;
   child.stdin.write(`${JSON.stringify({ v: 1, id, method, params })}\n`);
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timed out waiting for ${method}.`)); }, method === "airllm.status" ? 30_000 : 10_000);
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timed out waiting for ${method}.`)); }, 10_000);
     pending.set(id, { onProgress, resolve: response => { clearTimeout(timer); resolve(response); } });
   });
 }
@@ -150,8 +150,13 @@ async function run() {
   if (chatDeltas.join("") !== "mode smoke reply") throw new Error(`chat.complete did not stream model deltas in order: ${JSON.stringify(chatDeltas)}`);
   if (!visibleDeltaBeforeModelEnd) throw new Error("chat.complete withheld visible text until after model generation ended.");
   const health = await request("runtime.health");
-  if (!health.ok || !health.result?.capabilities?.includes("airllm.status") || !health.result?.capabilities?.includes("airllm.remove") || !health.result?.capabilities?.includes("github.status") || !health.result?.capabilities?.includes("github.repositories.list") || !health.result?.capabilities?.includes("github.auth.begin") || !health.result?.capabilities?.includes("github.auth.poll") || !health.result?.capabilities?.includes("github.auth.cancel") || !health.result?.capabilities?.includes("github.repositories.clone.start") || !health.result?.capabilities?.includes("github.repositories.clone.status") || !health.result?.capabilities?.includes("github.repositories.clone.cancel") || !health.result?.capabilities?.includes("conversation.save") || !health.result?.capabilities?.includes("settings.save") || !health.result?.capabilities?.includes("voice.speak") || !health.result?.capabilities?.includes("tasks.execute") || !health.result?.capabilities?.includes("corpus.search") || !health.result?.capabilities?.includes("models.pull.start") || !health.result?.capabilities?.includes("models.pull.status") || !health.result?.capabilities?.includes("models.pull.cancel") || !health.result?.capabilities?.includes("skills.list") || !health.result?.capabilities?.includes("skills.read") || !health.result?.capabilities?.includes("mcp.connections.list") || !health.result?.capabilities?.includes("mcp.connection.connect") || !health.result?.capabilities?.includes("mcp.connection.revoke") || !health.result?.capabilities?.includes("mcp.tool.call") || !health.result?.capabilities?.includes("persona.discover"))
+  if (!health.ok || !health.result?.capabilities?.includes("github.status") || !health.result?.capabilities?.includes("github.repositories.list") || !health.result?.capabilities?.includes("github.auth.begin") || !health.result?.capabilities?.includes("github.auth.poll") || !health.result?.capabilities?.includes("github.auth.cancel") || !health.result?.capabilities?.includes("github.repositories.clone.start") || !health.result?.capabilities?.includes("github.repositories.clone.status") || !health.result?.capabilities?.includes("github.repositories.clone.cancel") || !health.result?.capabilities?.includes("conversation.save") || !health.result?.capabilities?.includes("settings.save") || !health.result?.capabilities?.includes("voice.speak") || !health.result?.capabilities?.includes("tasks.execute") || !health.result?.capabilities?.includes("corpus.search") || !health.result?.capabilities?.includes("models.pull.start") || !health.result?.capabilities?.includes("models.pull.status") || !health.result?.capabilities?.includes("models.pull.cancel") || !health.result?.capabilities?.includes("skills.list") || !health.result?.capabilities?.includes("skills.read") || !health.result?.capabilities?.includes("mcp.connections.list") || !health.result?.capabilities?.includes("mcp.connection.connect") || !health.result?.capabilities?.includes("mcp.connection.revoke") || !health.result?.capabilities?.includes("mcp.tool.call") || !health.result?.capabilities?.includes("persona.discover"))
     throw new Error("runtime.health did not advertise the replacement persistence capabilities.");
+  if (health.result.capabilities.some(method => /^airllm\./i.test(method)))
+    throw new Error("The retired runtime must not be advertised by the Host.");
+  const obsoleteMethod = await request("airllm.install.status", { id: "retired-fixture" });
+  if (obsoleteMethod.ok || obsoleteMethod.error?.code !== "METHOD_NOT_FOUND")
+    throw new Error("A retired installer method still has a Host handler.");
   const githubStatus = await request("github.status");
   if (!githubStatus.ok || typeof githubStatus.result?.storageAvailable !== "boolean" || typeof githubStatus.result?.credentialConfigured !== "boolean" || githubStatus.result?.connected !== githubStatus.result?.credentialConfigured)
     throw new Error(`github.status did not return a bounded connection snapshot: ${JSON.stringify(githubStatus)}`);
@@ -206,27 +211,23 @@ async function run() {
   const airLlmCatalogTools = marketplaceCatalog.result?.tools?.filter(tool => /airllm/i.test(`${tool.id} ${tool.name} ${tool.description}`)) ?? [];
   if (!marketplaceCatalog.ok || airLlmCatalogTools.length > 0 || marketplaceCatalog.result?.tools?.some(tool => tool.builtIn && /airllm/i.test(`${tool.id} ${tool.name}`)))
     throw new Error(`AirLLM must stay out of the built-in host tool catalog: ${JSON.stringify({ ok: marketplaceCatalog.ok, airLlmCatalogTools })}`);
-  console.log("Optional AirLLM host catalog gate passed: no built-in or pushed AirLLM tool entry.");
+  console.log("Retired runtime is absent from the Host tool catalog.");
   const skill = await request("skills.read", { id: "product-audit" });
   if (!skill.ok || !String(skill.result?.content ?? "").includes("Audit the selected product experience"))
     throw new Error(`skills.read did not lazily load the selected skill: ${JSON.stringify(skill)}`);
-  const airLlm = await request("airllm.status");
-  if (!airLlm.ok || airLlm.result?.workerAvailable !== true || typeof airLlm.result?.message !== "string")
-    throw new Error(`airllm.status did not report the packaged worker: ${JSON.stringify(airLlm)}`);
-  // Exercise the same case-insensitive provider boundary used by persisted
-  // client state. Lowercase AirLLM must remain a valid filter but expose no
-  // catalog before the optional runtime is installed.
-  const unavailableAirLlmModels = await request("marketplace.models.search", { query: "qwen", provider: "airllm" });
-  if (!unavailableAirLlmModels.ok || (unavailableAirLlmModels.result?.models?.length ?? 0) !== 0 || unavailableAirLlmModels.result?.models?.some(model => model.requiresAirLlm))
-    throw new Error(`Marketplace exposed AirLLM models before the optional runtime was installed: ${JSON.stringify(unavailableAirLlmModels)}`);
-  console.log(`Optional AirLLM model catalog gate passed: ${JSON.stringify({ dependenciesAvailable: airLlm.result?.dependenciesAvailable, models: unavailableAirLlmModels.result?.models?.length ?? 0 })}`);
   const defaultModelInventory = await request("models.list", { provider: "Ollama", endpoint: "http://127.0.0.1:1/v1" });
-  if (!defaultModelInventory.ok || defaultModelInventory.result?.some(model => model.provider === "AirLLM"))
-    throw new Error(`Default model inventory exposed a cached AirLLM snapshot before installation: ${JSON.stringify(defaultModelInventory)}`);
-  const unavailableAirLlmInventory = await request("models.list", { provider: "airllm", endpoint: "http://127.0.0.1:1/v1" });
-  if (!unavailableAirLlmInventory.ok || (unavailableAirLlmInventory.result?.length ?? 0) !== 0)
-    throw new Error(`Unavailable AirLLM inventory fell back to ordinary local models: ${JSON.stringify(unavailableAirLlmInventory)}`);
-  console.log(`Optional AirLLM inventory gate passed: ${JSON.stringify({ defaultModels: defaultModelInventory.result?.length ?? 0, unavailableAirLlmModels: unavailableAirLlmInventory.result?.length ?? 0 })}`);
+  if (!defaultModelInventory.ok || defaultModelInventory.result?.some(model => /airllm/i.test(model.provider)))
+    throw new Error("The default local inventory exposed a retired runtime.");
+  for (const [method, params] of [
+    ["marketplace.models.search", { query: "qwen", provider: "airllm" }],
+    ["models.list", { provider: "airllm", endpoint: "http://127.0.0.1:1/v1" }],
+    ["models.runtime.status", { provider: "retired-local-selection", endpoint: "http://127.0.0.1:1/v1" }],
+  ]) {
+    const rejected = await request(method, params);
+    if (rejected.ok || !/no longer supported/i.test(rejected.error?.message ?? ""))
+      throw new Error(method + " did not reject the retired selection before probing another runtime.");
+  }
+  console.log("Retired runtime rejected for discovery, status, and marketplace search.");
   const pullStart = await request("models.pull.start", { endpoint: "http://127.0.0.1:1/v1", model: "smoke-model" });
   if (!pullStart.ok || typeof pullStart.result?.id !== "string") throw new Error("models.pull.start did not create a disposable local operation.");
   let pullStatus;

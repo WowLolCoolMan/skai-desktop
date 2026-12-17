@@ -58,14 +58,6 @@ internal static class ModelLibraryTests
         }
         var ignoredCatalogModels = await boundedCatalog.SearchHuggingFaceAsync("small", uncensored: false);
         Check(ignoredCatalogModels.Count == 0, "model catalog ignores oversized remote model IDs");
-        var airLlmCatalog = new ModelLibraryService(new HttpClient(new StubHandler((_, _) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent("[{\"id\":\"org/full-weights\",\"downloads\":42,\"tags\":[\"text-generation\",\"license:mit\"],\"cardData\":{\"license\":\"apache-2.0\"},\"config\":{\"max_position_embeddings\":1048576},\"siblings\":[{\"rfilename\":\"model.safetensors\",\"size\":4096}]}]")
-            }))));
-        var airLlmModels = await airLlmCatalog.SearchHuggingFaceAirLlmAsync("full weights", uncensored: false);
-        Check(airLlmModels.Count == 1 && airLlmModels[0].License == "apache-2.0" && airLlmModels[0].ContextLength == 1048576,
-            "full-weight model catalog results include published license and context metadata");
         var localInventory = new ModelLibraryService(new HttpClient(new StubHandler((request, _) =>
         {
             var models = (request.RequestUri?.Port, request.RequestUri?.AbsolutePath) switch
@@ -77,7 +69,7 @@ internal static class ModelLibraryTests
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(models) });
         })));
-        var discoveredLocalModels = await localInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1", includeHuggingFaceCache: false);
+        var discoveredLocalModels = await localInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1");
         Check(discoveredLocalModels.Count == 3, "model library finds installed models across multiple local runtimes");
         Check(discoveredLocalModels.Count(model => model.Model == "qwen3:8b") == 2 && discoveredLocalModels.Select(model => model.Endpoint).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 2, "same model ID remains distinguishable when installed in separate runtimes");
         Check(discoveredLocalModels.Any(model => model.Provider == "LM Studio" && model.IsLoaded == false && model.DisplayName == "Qwen 3 8B") && discoveredLocalModels.Any(model => model.Provider == "Ollama" && model.SizeBytes == 123456789 && model.DisplayName == "Llama3.2"), "runtime-native inventories include installed state and readable model labels");
@@ -95,10 +87,9 @@ internal static class ModelLibraryTests
             await File.WriteAllTextAsync(Path.Combine(imageSnapshot, "config.json"), "{\"architectures\":[\"StableDiffusionPipeline\"]}");
             await File.WriteAllTextAsync(Path.Combine(imageSnapshot, "model.safetensors"), "weights");
             Environment.SetEnvironmentVariable("HF_HOME", cacheRoot);
-            var cachedModels = await localInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1", includeHuggingFaceCache: true);
-            var cachedModel = cachedModels.Single(model => model.Provider == "AirLLM" && model.Model == "Qwen/Qwen3-32B");
-            Check(cachedModel.DisplayName == "Qwen3 32B", "Hugging Face cache inventory uses the model identity as its display name");
-            Check(cachedModels.All(model => !model.Model.Equals("stabilityai/stable-diffusion-xl", StringComparison.OrdinalIgnoreCase)), "non-text Hugging Face cache assets stay out of the AirLLM model inventory");
+            var cachedModels = await localInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1");
+            Check(cachedModels.Count == discoveredLocalModels.Count && cachedModels.All(model => !string.IsNullOrWhiteSpace(model.Endpoint)),
+                "Hugging Face cache snapshots are not an installed-runtime inventory source");
         }
         finally
         {
@@ -121,9 +112,6 @@ internal static class ModelLibraryTests
         var imageRoute = ModelRuntimeRouter.Route("ComfyUI", "flux1-dev", files: ["diffusion_model.safetensors"]);
         Check(imageRoute.Format == ModelFormat.SafeTensors && imageRoute.Runtime == "ComfyUI" && imageRoute.Task == ModelTask.TextToImage,
             "runtime router maps diffusion weights to the ComfyUI adapter");
-        var airLlmRoute = ModelRuntimeRouter.Route("AirLLM", "Qwen/Qwen3-32B", files: ["model.safetensors"], capabilities: ["text-generation"]);
-        Check(airLlmRoute.Format == ModelFormat.SafeTensors && airLlmRoute.Runtime == "AirLLM runtime" && airLlmRoute.Task == ModelTask.TextGeneration,
-            "runtime router keeps optional AirLLM models labeled as AirLLM instead of exposing the PyTorch implementation detail");
         var pytorchRoute = ModelRuntimeRouter.Route("Local model", "custom-model", files: ["model.pt"]);
         Check(pytorchRoute.Runtime == "PyTorch sidecar", "generic PyTorch artifacts retain their implementation-specific runtime label");
         var resilientInventory = new ModelLibraryService(new HttpClient(new StubHandler((request, _) =>
@@ -139,7 +127,7 @@ internal static class ModelLibraryTests
             oversized.Headers.ContentLength = BoundedHttpContent.MaxJsonBytes + 1L;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = oversized });
         })));
-        var resilientModels = await resilientInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1", includeHuggingFaceCache: false);
+        var resilientModels = await resilientInventory.DiscoverLocalModelsAsync("http://localhost:1234/v1");
         Check(resilientModels.Count == 1 && resilientModels[0].Model == "healthy-local-model" && resilientModels[0].Provider == "LM Studio",
             "one malformed local runtime response does not block Model Library inventory from healthy runtimes");
 

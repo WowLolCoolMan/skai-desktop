@@ -31,7 +31,6 @@ public sealed class AgentTaskArtifact
     public string? ModelProvider { get; set; }
     public long? ModelSizeBytes { get; set; }
     public int? ModelContextLength { get; set; }
-    public bool AirLlmCompatible { get; set; }
     public string Role { get; set; } = "specialist";
     public string Status { get; set; } = AgentTaskStatuses.Proposed;
     public string? CapacityWaitReason { get; set; }

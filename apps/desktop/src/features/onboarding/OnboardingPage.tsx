@@ -4,7 +4,7 @@ import { useLocalRouteReadFence } from "../../services/useLocalRouteReadFence";
 import type { Model, Route } from "../../app/types";
 import type { RuntimeHealth } from "../../../shared/contracts";
 import { Button, Card, PageHeader, StatusBadge } from "../../components/ui/Primitives";
-import { isAirLlmProvider, isLocalEndpoint, isLocalProvider } from "../../services/localOnly";
+import { isLocalEndpoint, isLocalProvider } from "../../services/localOnly";
 import { request } from "../catalog/marketplaceRequest";
 import "./LocalChatSetup.css";
 
@@ -43,7 +43,7 @@ export function OnboardingPage({ connection, health, selectedModel, provider, en
   const [demoWorkflow, setDemoWorkflow] = useState<DemoWorkflow>("task");
   const [showNavigationGuide, setShowNavigationGuide] = useState(() => localStorage.getItem("skai.onboarding.navigation-guide-dismissed.v1") !== "true");
   const runtimeReady = connection === "ready";
-  const localRoute = isLocalEndpoint(endpoint) && isLocalProvider(provider) && !isAirLlmProvider(provider);
+  const localRoute = isLocalEndpoint(endpoint) && isLocalProvider(provider);
   const canCheckModels = runtimeReady && localRoute;
   const routeKey = JSON.stringify([inventoryRouteKey(provider, endpoint), canCheckModels]);
   const beginInventoryRead = useLocalRouteReadFence(routeKey);

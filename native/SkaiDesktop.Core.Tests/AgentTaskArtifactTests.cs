@@ -17,10 +17,10 @@ internal static class AgentTaskArtifactTests
             var multilineTask = store.Create("Multiline task brief", multilineInstruction);
             Check(multilineTask.Instruction == multilineInstruction && new AgentTaskArtifactStore(Path.Combine(root, "agent-tasks.json")).Get(multilineTask.Id).Instruction == multilineInstruction,
                 "agent task briefs preserve ordinary line breaks and tabs across persistence");
-            var first = store.Create("Inspect provider routing", "Review capability preflight evidence.", "researcher", "run-1", responseMode: ChatResponseModes.Security, model: "org/model-8b", modelProvider: "AirLLM", modelSizeBytes: 8L << 30, modelContextLength: 131072, airLlmCompatible: true, gitHubIssueUrl: "https://github.com/skai/example/issues/42/", acceptanceCriteria: "The issue context survives reload.");
+            var first = store.Create("Inspect provider routing", "Review capability preflight evidence.", "researcher", "run-1", responseMode: ChatResponseModes.Security, model: "org/model-8b", modelProvider: "LM Studio", modelSizeBytes: 8L << 30, modelContextLength: 131072, gitHubIssueUrl: "https://github.com/skai/example/issues/42/", acceptanceCriteria: "The issue context survives reload.");
             var second = store.Create("Verify the routing change", "Check the result against the first task.", "verifier", dependsOn: [first.Id]);
             var isolated = store.Create("Isolated task", "Keep the main checkout unchanged.", environment: "worktree");
-            Check(first.Status == AgentTaskStatuses.Proposed && first.ResponseMode == ChatResponseModes.Security && store.Get(first.Id).ResponseMode == ChatResponseModes.Security && store.Get(first.Id).Model == "org/model-8b" && store.Get(first.Id).AirLlmCompatible && first.GitHubIssueUrl == "https://github.com/skai/example/issues/42" && first.AcceptanceCriteria == "The issue context survives reload." && second.DependsOn.SequenceEqual([first.Id]), "agent task artifacts persist response mode, model capacity, GitHub issue context, and acceptance criteria");
+            Check(first.Status == AgentTaskStatuses.Proposed && first.ResponseMode == ChatResponseModes.Security && store.Get(first.Id).ResponseMode == ChatResponseModes.Security && store.Get(first.Id).Model == "org/model-8b" && first.GitHubIssueUrl == "https://github.com/skai/example/issues/42" && first.AcceptanceCriteria == "The issue context survives reload." && second.DependsOn.SequenceEqual([first.Id]), "agent task artifacts persist response mode, model capacity, GitHub issue context, and acceptance criteria");
             try
             {
                 store.Create("Invalid issue context", "Reject non-GitHub issue links.", gitHubIssueUrl: "https://example.com/skai/example/issues/42");
@@ -70,8 +70,8 @@ internal static class AgentTaskArtifactTests
                 "execution start timestamp survives task-store reload without changing the running state");
             Check(store.Get(first.Id).ExecutionStartedAtUtc == executionStartedAtUtc,
                 "reading an already-running task does not reset its original execution start timestamp");
-            var assignedModel = store.RecordEffectiveModel(first.Id, "org/model-8b", "AirLLM", 8L << 30, 131072, airLlmCompatible: true);
-            Check(assignedModel.Model == "org/model-8b" && assignedModel.ModelProvider == "AirLLM" && assignedModel.ModelContextLength == 131072 && assignedModel.ModelSizeBytes == 8L << 30, "running task records its resolved model assignment and capacity metadata");
+            var assignedModel = store.RecordEffectiveModel(first.Id, "org/model-8b", "LM Studio", 8L << 30, 131072);
+            Check(assignedModel.Model == "org/model-8b" && assignedModel.ModelProvider == "LM Studio" && assignedModel.ModelContextLength == 131072 && assignedModel.ModelSizeBytes == 8L << 30, "running task records its resolved model assignment and capacity metadata");
             store.RecordChangedFile(first.Id, "src/layout.ts");
             var runningWithChanges = store.RecordChangedFile(first.Id, "src/layout.ts");
             Check(runningWithChanges.Status == AgentTaskStatuses.Running && runningWithChanges.ChangedFiles.SequenceEqual(["src/layout.ts"]), "successful edits are persisted immediately on a running task and duplicate paths are ignored");

@@ -19,7 +19,6 @@ type MarketplacePageProps = {
   runtimeProvider: string;
   runtimeEndpoint: string;
   onInventoryRefresh?: () => void;
-  onSelectAirLlmModel?: (model: Model) => void;
   onNavigate?: (route: Route) => void;
   onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "threeDWorkflow" | "provider", value: string) => void;
   onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
@@ -36,8 +35,6 @@ type MarketplacePageProps = {
 };
 type Filter = "All" | "Local models" | "Voices" | "Image workflows" | "Skills" | "Tools";
 type CatalogItem = { id: string; title: string; filter: Filter; description: string; detail: string; icon: NavIconName; status: string; tone: "neutral" | "success" | "warning"; publisher: string; version: string; compatibility: string; nextStep: string; installable: boolean; voiceId?: string; voiceInstalled?: boolean; voiceAdapterAvailable?: boolean; voiceAvailabilityNote?: string; voiceInputOnly?: boolean };
-type AirLlmRuntimeStatus = { workerAvailable: boolean; dependenciesAvailable: boolean; pythonCommand: string; status: string; message: string };
-type AirLlmInstallSession = { id: string; status: string; progress: string[]; error?: string | null };
 type InstalledModelRow = { model: string; vision: string; capabilities: string[]; provider?: string; endpoint?: string | null };
 type InstalledModelEvidence = { route: string; state: "checking" | "checked" | "error"; rows: InstalledModelRow[]; error?: string };
 type InstalledRecord = { id: string; category: string; name: string; detail: string; state: string; icon: NavIconName; source: string; version: string; lastUpdated: string; diskUse: string; compatibility: string; dependents: string[]; removalImpact: string; integrity?: string; removeBlockedReason?: string; nextStep: string; update?: () => void; remove?: () => void; health?: () => void };
@@ -45,7 +42,6 @@ type MarketplaceCatalog = { catalogEntries?: Array<{ id: string; name: string; d
 
 const items: CatalogItem[] = [
   { id: "local-models", title: "Local models", filter: "Local models", description: "Search Hugging Face and ModelScope for local GGUF models.", detail: "Remote catalog discovery is separated from inference. Every result shows its provider, provenance, safety label, size when available, and the verified local install route.", icon: "model", status: "ready", tone: "success", publisher: "Hugging Face · ModelScope", version: "Catalog search", compatibility: "Local runtime required", nextStep: "Search, filter, inspect the source, then start a verified local download.", installable: false },
-  { id: "runtime:airllm", title: "AirLLM runtime", filter: "Tools", description: "Optional disk-streamed runtime for compatible Hugging Face models.", detail: "AirLLM is not a built-in chat provider. Install its isolated user-local runtime only when a model you choose needs it; model weights remain a separate Marketplace decision.", icon: "model", status: "optional", tone: "neutral", publisher: "AirLLM · optional local runtime", version: "Install on demand", compatibility: "Python 3 · additional disk space", nextStep: "Review the setup scope, then install the optional runtime locally.", installable: true },
   { id: "mcp:rea", title: "REA · Reverse Engineering Agent", filter: "Tools", description: "A local MCP server for reverse engineering software and application behavior.", detail: "REA is published by morluto as the rea-agents npm package. Skai can download the pinned package or launch its MCP server locally over stdio. Tool actions remain subject to Skai's per-tool approval gate.", icon: "terminal", status: "ready", tone: "success", publisher: "morluto · github.com/morluto/rea", version: "rea-agents 6.7.0", compatibility: "Node.js 22.19.0+, 24.11.0+, or 26.0.0+", nextStep: "Download the verified package or start REA in Skai after reviewing the local runtime requirement.", installable: true },
 ];
 
@@ -95,7 +91,7 @@ function readSavedImageWorkflows(): SavedImageWorkflow[] {
   } catch { return []; }
 }
 
-export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryRefresh, onSelectAirLlmModel, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, query: controlledQuery, onQueryChange, onInstallVoice, voiceBusy = false, voiceInstallNotice, benchmarkByKey }: MarketplacePageProps) {
+export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryRefresh, onNavigate, onImageChange, onImportWorkflow, initialSection = "Discover", onBack, onSectionChange, initialQuery, query: controlledQuery, onQueryChange, onInstallVoice, voiceBusy = false, voiceInstallNotice, benchmarkByKey }: MarketplacePageProps) {
   const [section, setSection] = useState<Section>(initialSection);
   const [localQuery, setLocalQuery] = useState(() => normalizeModelSearchQuery(initialQuery ?? marketplacePreference(`query.${initialSection.toLowerCase()}`, "")));
   const query = controlledQuery !== undefined ? controlledQuery : localQuery;
@@ -108,9 +104,6 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
   const [voiceSettings, setVoiceSettings] = useState(selectedVoiceSettings);
   const [catalog, setCatalog] = useState<MarketplaceCatalog | null>(null);
   const [whisperInstalled, setWhisperInstalled] = useState(false);
-  const [airLlmStatus, setAirLlmStatus] = useState<AirLlmRuntimeStatus | null>(null);
-  const [airLlmInstall, setAirLlmInstall] = useState<AirLlmInstallSession | null>(null);
-  const [airLlmInstallBusy, setAirLlmInstallBusy] = useState(false);
   const catalogLoadStartedRef = useRef(false);
   const [installedConnections, setInstalledConnections] = useState<Array<{ connectionId: string; serverId: string; transport: string; state: string }>>([]);
   const [selectedInstalledId, setSelectedInstalledId] = useState<string | null>(null);
@@ -145,15 +138,8 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
 
   useEffect(() => { localStorage.setItem(`skai.marketplace.query.${section.toLowerCase()}`, JSON.stringify(query)); }, [query, section]);
   useEffect(() => { localStorage.setItem("skai.marketplace.installed.pinned", JSON.stringify(pinnedItems)); }, [pinnedItems]);
-  const modelSearch = useMarketplaceModelSearch({ section, query, installedModels, runtimeProvider, runtimeEndpoint, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference });
-  const { modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, reviewModel, setReviewModel, airLlmReady, activeRuntimeAvailable, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall } = modelSearch;
-  useEffect(() => {
-    let active = true;
-    void request("airllm.status").then((response) => {
-      if (active && response.ok) setAirLlmStatus(response.result as AirLlmRuntimeStatus);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
+  const modelSearch = useMarketplaceModelSearch({ section, query, installedModels, runtimeProvider, runtimeEndpoint, setSection, setQuery, onSectionChange, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference });
+  const { modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, reviewModel, setReviewModel, activeRuntimeAvailable, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, searchModels, cancelModelSearch, installModel, cancelModelInstall } = modelSearch;
 
   useEffect(() => {
     const needsCatalog = section !== "Models" && section !== "Image models" && section !== "Image workflows";
@@ -232,14 +218,8 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
       detail: `${voice.detail}. This voice runtime is already available on this computer.`, icon: "activity", status: "installed", tone: "success",
       publisher: "Skai local voice runtime", version: voice.size, compatibility: "Local speech", nextStep: "Select this runtime in Settings or preview it here.", installable: false, voiceId: voice.id, voiceInstalled: true, voiceAdapterAvailable: true,
     }));
-    const optionalRuntime: CatalogItem = {
-      ...items.find((item) => item.id === "runtime:airllm")!,
-      status: airLlmStatus?.dependenciesAvailable ? "installed" : airLlmStatus?.workerAvailable ? "ready to install" : "optional",
-      tone: airLlmStatus?.dependenciesAvailable ? "success" : "neutral",
-      nextStep: airLlmStatus?.dependenciesAvailable ? "AirLLM is installed locally. Choose an AirLLM-compatible model from Models when you need it." : "Review the setup scope, then install the optional runtime locally.",
-    };
-    return [...items.filter((item) => item.status !== "unavailable" && item.id !== "runtime:airllm"), optionalRuntime, ...voiceItems, ...localVoiceItems, ...skillItems, ...toolItems];
-  }, [airLlmStatus, catalog, whisperInstalled]);
+    return [...items.filter((item) => item.status !== "unavailable"), ...voiceItems, ...localVoiceItems, ...skillItems, ...toolItems];
+  }, [catalog, whisperInstalled]);
 
   const loadInstalledModels = useCallback(async () => {
     const ticket = beginInstalledRead();
@@ -408,31 +388,9 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
     } catch (error) { setInstalledActionStatus(error instanceof Error ? error.message : `${label} could not be removed.`); }
     finally { setInstalledActionBusy(false); }
   };
-  const removeAirLlmRuntime = async () => {
-    if (installedActionBusy) return;
-    if (!window.confirm("Remove Skai's isolated AirLLM Python runtime? Hugging Face model weights, cache files, and saved settings will be retained.")) return;
-    setInstalledActionBusy(true); setInstalledActionStatus("Removing the optional AirLLM runtime…");
-    try {
-      const response = await request("airllm.remove");
-      const result = response.result as { removed?: boolean; status?: string; error?: string } | undefined;
-      if (!response.ok || !result?.removed) throw new Error(result?.error ?? response.error?.message ?? "AirLLM runtime could not be removed.");
-      const refreshed = await request("airllm.status");
-      if (refreshed.ok) setAirLlmStatus(refreshed.result as AirLlmRuntimeStatus);
-      window.dispatchEvent(new CustomEvent("skai:airllm-status-updated"));
-      setSelectedInstalledId(null);
-      setInstalledActionStatus("AirLLM's optional runtime was removed. Model weights, cache files, and settings were retained.");
-    } catch (error) {
-      setInstalledActionStatus(error instanceof Error ? error.message : "AirLLM runtime could not be removed.");
-    } finally { setInstalledActionBusy(false); }
-  };
   const activeChatModel = localStorage.getItem("skai.model") ?? "";
   const activeSubagentModel = localStorage.getItem("skai.subagentModel") ?? "";
   const installedRecords: InstalledRecord[] = [
-    ...(airLlmStatus?.dependenciesAvailable ? [{ id: "runtime:airllm", category: "Tools", name: "AirLLM runtime", detail: "Optional disk-streamed local runtime", state: "installed", icon: "model" as NavIconName,
-      source: "AirLLM · optional local runtime", version: "Installed locally", lastUpdated: "Install date not recorded", diskUse: "Managed by the isolated Python environment",
-      compatibility: airLlmStatus.status === "ready" ? "Runtime ready · model weights remain separate" : airLlmStatus.status,
-      dependents: ["Optional AirLLM provider"], removalImpact: "Removes only Skai's isolated AirLLM Python environment. Hugging Face model weights, cache files, and settings remain separate.",
-      nextStep: "Reinstall from Marketplace → Tools when you need AirLLM again.", remove: () => void removeAirLlmRuntime(), health: () => void checkAirLlmRuntime() }] : []),
     ...installedModels.map((item) => {
       const dependents = [
         ...(activeChatModel === item.model ? ["Current chat model selection"] : []),
@@ -563,49 +521,6 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
     finally { setMcpMarketplaceBusy(false); }
   }
 
-  async function installAirLlmRuntime() {
-    if (airLlmInstallBusy || airLlmStatus?.dependenciesAvailable) return;
-    setAirLlmInstallBusy(true);
-    setAirLlmInstall(null);
-    try {
-      const started = await request("airllm.install.start");
-      if (!started.ok) throw new Error(started.error?.message ?? "AirLLM setup could not start.");
-      let session = started.result as AirLlmInstallSession;
-      setAirLlmInstall(session);
-      while (session.status === "running") {
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
-        const status = await request("airllm.install.status", { id: session.id });
-        if (!status.ok) throw new Error(status.error?.message ?? "AirLLM setup status could not be read.");
-        session = status.result as AirLlmInstallSession;
-        setAirLlmInstall(session);
-      }
-      const refreshed = await request("airllm.status");
-      if (refreshed.ok) {
-        setAirLlmStatus(refreshed.result as AirLlmRuntimeStatus);
-        // Other open surfaces (Settings, Model Library, and the model search
-        // pane) may already be mounted. Tell them to re-read the same
-        // readiness contract instead of requiring a route reload.
-        window.dispatchEvent(new CustomEvent("skai:airllm-status-updated"));
-      }
-    } catch (error) {
-      setAirLlmInstall({ id: "", status: "failed", progress: [], error: error instanceof Error ? error.message : "AirLLM setup failed." });
-    } finally { setAirLlmInstallBusy(false); }
-  }
-
-  const checkAirLlmRuntime = async () => {
-    setInstalledActionStatus("Checking AirLLM runtime readiness…");
-    try {
-      const response = await request("airllm.status");
-      if (!response.ok) throw new Error(response.error?.message ?? "AirLLM runtime status could not be read.");
-      const status = response.result as AirLlmRuntimeStatus;
-      setAirLlmStatus(status);
-      setInstalledActionStatus(status.dependenciesAvailable
-        ? "AirLLM runtime is ready. It remains opt-in and hidden from the default model provider list."
-        : "AirLLM runtime is not ready. Open Tools → AirLLM runtime to review optional setup.");
-    } catch (error) {
-      setInstalledActionStatus(error instanceof Error ? error.message : "AirLLM runtime status could not be read.");
-    }
-  };
 
   const updateVoice = (key: "profileId" | "primaryModelId" | "lowResourceModelId" | "lowResourceMode" | "voiceOutputEnabled", value: string | boolean) => { saveVoiceSetting(key, value); setVoiceSettings(selectedVoiceSettings()); };
   const sectionDescription: Record<Section, string> = {
@@ -684,7 +599,7 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
         ) : section === "Installed" || section === "Updates" ? (
           <div className="marketplace-installed-layout">
           <div className="marketplace-installed-pane">
-            <div className="panel-heading"><div><p className="section-kicker">LOCAL INVENTORY</p><h3>Installed marketplace items</h3><p className="panel-subtitle">Review marketplace downloads, update compatible items, or remove local installs. To update Skai Desktop, open Settings → Updates.</p></div><div className="marketplace-model-actions"><StatusBadge tone={installedError || installedInventoryError ? "warning" : installedLoading ? "neutral" : "success"}>{installedLoading ? "Refreshing" : installedError ? "Model inventory unknown" : `${installedModels.length + (airLlmStatus?.dependenciesAvailable ? 1 : 0) + (catalog?.skills.filter((item) => item.installed).length ?? 0) + (catalog?.voices.filter((item) => item.installed).length ?? 0) + (catalog?.tools.filter((item) => item.builtIn).length ?? 0) + installedImageAssets.length + installedConnections.length + installedPersonas.length} items`}</StatusBadge><Button variant="secondary" disabled={installedLoading} onClick={() => { onInventoryRefresh?.(); void loadInstalledModels(); }}>{installedLoading ? "Refreshing…" : installedError ? "Retry inventory" : "Refresh inventory"}</Button>{onNavigate && <Button variant="ghost" onClick={() => onNavigate("settings")}>Skai app updates · Settings</Button>}</div></div>
+            <div className="panel-heading"><div><p className="section-kicker">LOCAL INVENTORY</p><h3>Installed marketplace items</h3><p className="panel-subtitle">Review marketplace downloads, update compatible items, or remove local installs. To update Skai Desktop, open Settings → Updates.</p></div><div className="marketplace-model-actions"><StatusBadge tone={installedError || installedInventoryError ? "warning" : installedLoading ? "neutral" : "success"}>{installedLoading ? "Refreshing" : installedError ? "Model inventory unknown" : `${installedModels.length + (catalog?.skills.filter((item) => item.installed).length ?? 0) + (catalog?.voices.filter((item) => item.installed).length ?? 0) + (catalog?.tools.filter((item) => item.builtIn).length ?? 0) + installedImageAssets.length + installedConnections.length + installedPersonas.length} items`}</StatusBadge><Button variant="secondary" disabled={installedLoading} onClick={() => { onInventoryRefresh?.(); void loadInstalledModels(); }}>{installedLoading ? "Refreshing…" : installedError ? "Retry inventory" : "Refresh inventory"}</Button>{onNavigate && <Button variant="ghost" onClick={() => onNavigate("settings")}>Skai app updates · Settings</Button>}</div></div>
             <div className="marketplace-installed-filters"><label><span className="sr-only">Filter installed items by category</span><select value={installedCategory} onChange={(event) => setInstalledCategory(event.target.value)} aria-label="Filter installed items by category">{["All", "Models", "Tools", "Voice profiles", "Skills", "MCP servers", "Skai built-ins", "Personas", "Image assets"].map((category) => <option key={category} value={category}>{category === "All" ? "All installed items" : category}</option>)}</select></label><label className="marketplace-installed-search"><span className="sr-only">Search installed items</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search installed items…" aria-label="Search installed items" /></label></div>
             {(installedError || installedInventoryError) && <div className="marketplace-honesty" role="status">{[installedError, installedInventoryError].filter(Boolean).join(" ")}</div>}
             {installedLoading ? <EmptyState title="Checking installed items" description="Reading models and local marketplace inventory from this computer…" /> : (() => {
@@ -717,7 +632,7 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
         ) : (
           <>
             <div className="marketplace-toolbar"><div className="marketplace-search-row"><label className="sr-only" htmlFor="marketplace-search">Search {section.toLowerCase()}</label><input id="marketplace-search" value={query} maxLength={showModels ? 160 : undefined} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && showModels && !modelLoading) void searchModels(); }} placeholder={showModels ? "Search models by name or provider…" : "Search " + section.toLowerCase() + "…"} />{showModels && query.trim() && <Button variant="ghost" type="button" aria-label="Clear model search" title="Clear search" onClick={() => { setQuery(""); void searchModels("", uncensored, provider); }}><NavIcon name="close" /></Button>}{showModels && <Button variant="secondary" type="button" onClick={() => modelLoading ? cancelModelSearch() : void searchModels()}>{modelLoading ? "Cancel search" : "Search models"}</Button>}<span>{showModels ? modelLoading ? "Searching catalogs…" : `${filteredModels.length} results` : visible.length + " results"}</span></div></div>
-            {showModels ? <div className="marketplace-models-pane"><MarketplaceModelResults search={modelSearch} query={query} setQuery={setQuery} setSection={setSection} onSectionChange={onSectionChange} onSelectAirLlmModel={onSelectAirLlmModel} benchmarkByKey={benchmarkByKey} /></div> : (
+            {showModels ? <div className="marketplace-models-pane"><MarketplaceModelResults search={modelSearch} query={query} setQuery={setQuery} setSection={setSection} onSectionChange={onSectionChange} benchmarkByKey={benchmarkByKey} /></div> : (
               <div className="marketplace-layout">
                 <div className="marketplace-results" aria-label={section + " results"}>
                   {visible.length === 0 ? <EmptyState title={query ? "No matching results" : "Nothing to show yet"} description={query ? "Try another search term." : "This category has no entries in the local catalog yet."} action={query ? <Button variant="ghost" onClick={() => setQuery("")}>Clear search</Button> : undefined} /> : visible.map((item) => (
@@ -745,7 +660,7 @@ export function MarketplacePage({ runtimeProvider, runtimeEndpoint, onInventoryR
                       <div className="marketplace-voice-actions"><Button variant="secondary" onClick={() => void speakNativeResponse("Skai voice preview. This uses the operating system voice service.", true)}>Preview voice</Button><Button variant="ghost" onClick={stopNativeSpeech}>Stop</Button></div>
                     </div> : <p className="marketplace-honesty" role="status">Install this local voice runtime to make it selectable in voice settings and preview controls.</p>}
                   </>}
-                  {selected.filter === "Voices" ? null : selected.filter === "Local models" ? <p className="marketplace-honesty" role="status">{installStatus ?? "Review the provider, size, and source before confirming a local model download."}</p> : selected.id === "runtime:airllm" ? <div className="marketplace-install-review"><p className="section-kicker">OPTIONAL LOCAL RUNTIME</p><strong>{airLlmStatus?.dependenciesAvailable ? "Installed locally" : "Install only when needed"}</strong><span>{airLlmStatus?.message ?? "AirLLM is hidden from the default provider list until you install it. Setup creates an isolated user-local Python environment; model weights are a separate Marketplace decision."}</span>{airLlmInstall && <div className="airllm-install-log" role="status" aria-live="polite">{airLlmInstall.error && <strong>{airLlmInstall.error}</strong>}{airLlmInstall.progress.slice(-4).map((entry, index) => <span key={`${index}-${entry}`}>{entry}</span>)}</div>}<div className="marketplace-model-actions"><Button variant="primary" disabled={airLlmInstallBusy || Boolean(airLlmStatus?.dependenciesAvailable)} onClick={() => void installAirLlmRuntime()}>{airLlmInstallBusy ? "Installing…" : airLlmStatus?.dependenciesAvailable ? "Installed" : "Install optional runtime"}</Button></div></div> : selected.id === "mcp:rea" ? <div className="marketplace-install-review"><p className="section-kicker">MCP PACKAGE</p><strong>Pinned package · verified before save</strong><dl className="marketplace-review-facts" aria-label="Package review"><div><dt>Package contents</dt><dd>Pinned REA npm package, lock metadata, and its local stdio launcher.</dd></div><div><dt>Requested access</dt><dd>Start one local stdio process; each exposed tool still requires its configured approval.</dd></div><div><dt>Integrity</dt><dd>npm SHA-512 is verified during download; the saved package reports a SHA-256 digest.</dd></div><div><dt>Network boundary</dt><dd>Download is explicit; connection stays local and does not grant arbitrary shell access.</dd></div></dl><span>{mcpMarketplaceStatus ?? "Downloading saves the package only. Connect starts the reviewed local REA stdio server; no arbitrary commands are accepted."}</span><div className="marketplace-model-actions"><Button variant="primary" disabled={mcpMarketplaceBusy} onClick={() => void downloadReaPackage()}>{mcpMarketplaceBusy ? "Working…" : "Download package"}</Button><Button variant="secondary" disabled={mcpMarketplaceBusy} onClick={() => void connectRea()}>{mcpMarketplaceBusy ? "Working…" : "Connect in Skai"}</Button><Button variant="ghost" onClick={() => void window.skaiAgent?.updates?.open("https://github.com/morluto/rea")}>View source</Button></div></div> : <div className="marketplace-install-review"><p className="section-kicker">INSTALL STATUS</p><strong>{selected.installable ? "Review required" : "No installer connected"}</strong><span>Install actions appear only when a verified local installer is available. Nothing is downloaded from this item.</span></div>}
+                  {selected.filter === "Voices" ? null : selected.filter === "Local models" ? <p className="marketplace-honesty" role="status">{installStatus ?? "Review the provider, size, and source before confirming a local model download."}</p> : selected.id === "mcp:rea" ? <div className="marketplace-install-review"><p className="section-kicker">MCP PACKAGE</p><strong>Pinned package · verified before save</strong><dl className="marketplace-review-facts" aria-label="Package review"><div><dt>Package contents</dt><dd>Pinned REA npm package, lock metadata, and its local stdio launcher.</dd></div><div><dt>Requested access</dt><dd>Start one local stdio process; each exposed tool still requires its configured approval.</dd></div><div><dt>Integrity</dt><dd>npm SHA-512 is verified during download; the saved package reports a SHA-256 digest.</dd></div><div><dt>Network boundary</dt><dd>Download is explicit; connection stays local and does not grant arbitrary shell access.</dd></div></dl><span>{mcpMarketplaceStatus ?? "Downloading saves the package only. Connect starts the reviewed local REA stdio server; no arbitrary commands are accepted."}</span><div className="marketplace-model-actions"><Button variant="primary" disabled={mcpMarketplaceBusy} onClick={() => void downloadReaPackage()}>{mcpMarketplaceBusy ? "Working…" : "Download package"}</Button><Button variant="secondary" disabled={mcpMarketplaceBusy} onClick={() => void connectRea()}>{mcpMarketplaceBusy ? "Working…" : "Connect in Skai"}</Button><Button variant="ghost" onClick={() => void window.skaiAgent?.updates?.open("https://github.com/morluto/rea")}>View source</Button></div></div> : <div className="marketplace-install-review"><p className="section-kicker">INSTALL STATUS</p><strong>{selected.installable ? "Review required" : "No installer connected"}</strong><span>Install actions appear only when a verified local installer is available. Nothing is downloaded from this item.</span></div>}
                 </aside>}
               </div>
             )}

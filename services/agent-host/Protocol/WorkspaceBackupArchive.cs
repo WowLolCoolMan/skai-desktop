@@ -135,8 +135,6 @@ internal static class WorkspaceBackupArchive
         settings.Endpoint = "http://localhost:11434/v1";
         settings.ComfyEndpoint = "http://127.0.0.1:8188";
         settings.GitHubAppClientId = string.Empty;
-        settings.AirLlmPythonPath = "python";
-        settings.AirLlmCachePath = null;
         settings.LocalRamBudgetBytes = 0;
         settings.LocalGpuBudgetBytes = 0;
         settings.PinnedModelConnections = [];
@@ -160,8 +158,6 @@ internal static class WorkspaceBackupArchive
         var restored = MakePortableSettings(incoming, includePersonas: true, options);
         restored.Endpoint = current.Endpoint;
         restored.ComfyEndpoint = current.ComfyEndpoint;
-        restored.AirLlmPythonPath = current.AirLlmPythonPath;
-        restored.AirLlmCachePath = current.AirLlmCachePath;
         restored.LocalRamBudgetBytes = current.LocalRamBudgetBytes;
         restored.LocalGpuBudgetBytes = current.LocalGpuBudgetBytes;
         restored.PinnedModelConnections = current.PinnedModelConnections;

@@ -265,9 +265,9 @@ jobs:
           $releaseScripts = Join-Path $env:GITHUB_WORKSPACE 'scripts'
           $previousCommit = (git -C $previous rev-parse --verify 'HEAD^{commit}').Trim()
           if ($LASTEXITCODE -ne 0) { throw 'Previous checkout commit resolution failed.' }
-          node (Join-Path $releaseScripts 'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit
+          node (Join-Path $releaseScripts 'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit --historical-package
           if ($LASTEXITCODE -ne 0) { throw 'Previous Windows provenance finalization failed. Legacy tags without provenance require a reviewed compatibility policy.' }
-          node (Join-Path $releaseScripts 'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit --verify
+          node (Join-Path $releaseScripts 'finalize-windows-provenance.cjs') $previousPackage --expected-commit $previousCommit --verify --historical-package
           if ($LASTEXITCODE -ne 0) { throw 'Previous Windows provenance verification failed.' }
           $previousInstallerDir = Join-Path $env:RUNNER_TEMP 'previous-installer'
           $env:SKAI_ALLOW_UNSIGNED_INSTALLER = if ($env:RELEASE_UNSIGNED_TEST -eq 'true') { 'true' } else { 'false' }

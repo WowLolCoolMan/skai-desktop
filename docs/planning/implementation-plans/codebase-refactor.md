@@ -130,7 +130,7 @@ checked per slice.
 - Moved user profile and app settings protocol handlers into
   `AgentHostLoop.Settings.cs`; response fields, validation, persistence, and the
   local endpoint restriction are unchanged.
-- Moved mutable model-pull, AirLLM-install, image-runtime, image-generation,
+- Moved mutable model-pull, image-runtime, image-generation,
   and Marketplace-download operation state containers into
   `AgentHostLoop.Operations.cs`; their locks, progress caps, cancellation,
   terminal states, and response serialization are unchanged.
@@ -141,7 +141,7 @@ checked per slice.
 - Moved voice catalog serialization and native/cloud speech dispatch into
   `AgentHostLoop.Voice.cs`; method names, validation, and provider selection are
   unchanged.
-- Moved local model inventory, capacity reporting, AirLLM setup, and model pull
+- Moved local model inventory, capacity reporting, and model pull
   status/cancellation handlers into `AgentHostLoop.Models.cs`; runtime methods
   and response shapes are unchanged.
 - Moved memory and document-corpus protocol handlers into

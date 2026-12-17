@@ -9,7 +9,7 @@ import { AttachmentList } from "./AttachmentList";
 import { findComposerCommands, typedCommandQuery, type ComposerCommand } from "./composerCommands";
 import { ComposerVerifyContext } from "./composerVerifyContext";
 import { saveVoiceSetting, stopNativeSpeech } from "../../services/nativeTts";
-import { isAirLlmModelId, isAirLlmProvider, isLocalEndpoint } from "../../services/localOnly";
+import { isLocalEndpoint, isRetiredLocalSelection, localModelRouteError, readPreferredLocalModel, resolvePreferredLocalRoute, RETIRED_LOCAL_SELECTION_ERROR, withoutRetiredLocalModels } from "../../services/localOnly";
 import { useChatComposerVoice } from "./useChatComposerVoice";
 import { commandPreferencesEvent, readCommandPreferences, type CommandPreferences } from "../commands/preferences";
 import "./VoiceTranscriptControls.css";
@@ -61,7 +61,7 @@ type ChatComposerProps = {
   endpoint: string;
   model: string;
   models: Model[];
-  airLlmReady?: boolean | null;
+  retiredSelection?: boolean;
   placeholder?: string;
   modelControl?: ReactNode;
   onOpenTaskPlanner?: () => void;
@@ -114,7 +114,7 @@ function parsePlannedComputerAction(value: Record<string, unknown>): PlannedComp
 
 
 
-export function ChatComposer({ reading = false, draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, stopFocusScope = null, stopFocusEpoch = 0, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, airLlmReady = null, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, onOpenCatchup, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
+export function ChatComposer({ reading = false, draft, busy, rewriteBusy = false, documentsOnly, attachments, queuedMessages, onDraftChange, onSubmit, onStop, stopFocusScope = null, stopFocusEpoch = 0, onQueueRemove, onUpdateQueued, onMoveQueued, onAttach, onFilesDropped, onRemoveAttachment, onNavigate, onToggleDocumentsOnly, onVoiceTranscript, onAudioTranscript, onSetAttachments, provider, endpoint, model, models, retiredSelection = false, placeholder = "Message your model…", modelControl, onOpenTaskPlanner, onOpenCatchup, accessLabel = "Local access", projects = [], projectId = null, onOpenProject, modeLabel = "Chat", modeDescription = "Local response", target = "answer", contextItems = [], contextMessages = [], taskMode = false, taskStatus = "" }: ChatComposerProps) {
   const [commandIndex, setCommandIndex] = useState(0);
   const [dismissedToken, setDismissedToken] = useState<string | null>(null);
   const [browseCommands, setBrowseCommands] = useState(false);
@@ -270,41 +270,21 @@ export function ChatComposer({ reading = false, draft, busy, rewriteBusy = false
     const query = contextQuery.toLowerCase();
     return candidates.filter((candidate) => `${candidate.label} ${candidate.detail} ${candidate.shortcut}`.toLowerCase().includes(query)).slice(0, 12);
   }, [attachments, contextItems, contextQuery, projects]);
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider)), [airLlmReady, models]);
-  const selectedModelEntry = models.find((item) => item.model === model);
-  const optionalModelUnavailable = ((isAirLlmProvider(provider) || isAirLlmProvider(selectedModelEntry?.provider)) && airLlmReady !== true)
-    || (provider === "Ollama" && airLlmReady !== true && isAirLlmModelId(model));
+  const visibleModels = useMemo(() => withoutRetiredLocalModels(models), [models]);
   const activeCommandId = commandMatches[activeCommandIndex] ? `composer-command-${commandMatches[activeCommandIndex].id}` : undefined;
   const activeContextId = contextMatches[commandIndex] ? `composer-command-${contextMatches[commandIndex].id}` : undefined;
-  const computerVisionModel = useMemo(() => {
-    const fallback: Model = optionalModelUnavailable
-      ? visibleModels[0] ?? { model: "", provider: "", endpoint, vision: "unknown", capabilities: [] }
-      : { model, provider, endpoint, vision: "unknown", capabilities: [] };
-    let preferred: { model?: unknown; provider?: unknown; endpoint?: unknown } = {};
+  const preferredVision = readPreferredLocalModel("vision");
+  const retiredVision = retiredSelection || isRetiredLocalSelection(provider, model) || Boolean(preferredVision && isRetiredLocalSelection(preferredVision.provider, preferredVision.model));
+  const computerVisionModel: Model = (() => {
+    const current = { model, provider, endpoint };
+    const blank = { model: "", provider, endpoint, vision: "unknown" as const, capabilities: [] };
+    if (localModelRouteError(current, retiredSelection)) return blank;
     try {
-      const stored = JSON.parse(localStorage.getItem("skai.preferredModels.v1") ?? "{}");
-      if (stored && typeof stored === "object" && stored.vision && typeof stored.vision === "object") preferred = stored.vision;
-    } catch { /* A missing or malformed preference falls back to discovered models. */ }
-    const preferredInventory = typeof preferred.model === "string"
-      ? visibleModels.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
-      : undefined;
-    const preferredEntry = typeof preferred.model === "string"
-      ? models.find((item) => item.model === preferred.model && (!preferred.provider || item.provider === preferred.provider))
-      : undefined;
-    const preferredModelUnavailable = (isAirLlmProvider(typeof preferred.provider === "string" ? preferred.provider : preferredEntry?.provider) || isAirLlmProvider(preferredEntry?.provider)) && airLlmReady !== true;
-    const supported = visibleModels.filter((item) => item.vision.toLowerCase() === "supported");
-    const sameProviderVision = supported.find((item) => (item.provider ?? provider) === provider);
-    if (preferredInventory?.vision.toLowerCase() === "supported") return preferredInventory;
-    if (sameProviderVision) return sameProviderVision;
-    if (supported[0]) return supported[0];
-    if (typeof preferred.model === "string" && !preferredModelUnavailable) return {
-      ...fallback,
-      model: preferred.model,
-      provider: typeof preferred.provider === "string" ? preferred.provider : provider,
-      endpoint: typeof preferred.endpoint === "string" && preferred.endpoint ? preferred.endpoint : endpoint,
-    };
-    return preferredInventory ?? fallback;
-  }, [airLlmReady, endpoint, model, models, optionalModelUnavailable, provider, visibleModels]);
+      const route = resolvePreferredLocalRoute(preferredVision, current);
+      return visibleModels.find((item) => item.model === route.model && (item.provider ?? route.provider) === route.provider && item.endpoint === route.endpoint)
+        ?? { ...blank, ...route };
+    } catch { return blank; }
+  })();
   const visionCapabilityConfirmed = computerVisionModel.vision.toLowerCase() === "supported";
   const visionModelLabel = computerVisionModel.displayName || computerVisionModel.model;
   const imageCapabilityHint = visionCapabilityConfirmed
@@ -511,6 +491,8 @@ export function ChatComposer({ reading = false, draft, busy, rewriteBusy = false
   const skipComputerAction = () => { computerStopRef.current = true; const resolve = computerApprovalResolver.current; computerApprovalResolver.current = null; setPendingComputerAction(null); resolve?.(false); setComputerStatus("Session stopped before the proposed action was sent."); };
   const startComputerTask = async () => {
     if (!computerTask.trim() || !selectedComputerScreen || computerBusy) return;
+    const currentVisionPreference = readPreferredLocalModel("vision");
+    if (retiredVision || (currentVisionPreference && isRetiredLocalSelection(currentVisionPreference.provider, currentVisionPreference.model))) { setComputerStatus(RETIRED_LOCAL_SELECTION_ERROR); return; }
     const visionEndpoint = computerVisionModel.endpoint ?? endpoint;
     if (!isLocalEndpoint(visionEndpoint)) { setComputerStatus("Computer-use requests must use a local model endpoint so screen contents stay on this device. Choose a local vision model in Models."); return; }
     if (computerVisionModel.vision.toLowerCase() !== "supported") {
@@ -530,7 +512,7 @@ export function ChatComposer({ reading = false, draft, busy, rewriteBusy = false
       for (let step = 0; step < 12; step += 1) {
         if (computerStopRef.current) break;
         setComputerStatus(`Model planning action ${step + 1} of 12…`);
-        const response = await window.skaiAgent.request("chat.complete", { provider: computerVisionModel.provider ?? provider, endpoint: visionEndpoint, model: computerVisionModel.model, modelContextLength: computerVisionModel.contextLength ?? null, messages, responseMode: "think", maxTokens: 350, timeoutSeconds: 60 });
+        const response = await window.skaiAgent.request("chat.complete", { provider: computerVisionModel.provider ?? provider, endpoint: visionEndpoint, model: computerVisionModel.model, requireExactRoute: true, modelContextLength: computerVisionModel.contextLength ?? null, messages, responseMode: "think", maxTokens: 350, timeoutSeconds: 60 });
         if (!response.ok) {
           const providerMessage = response.error?.message ?? "The local model could not plan a computer action.";
           if (/multimodal|image input|vision input|does not support.*image/i.test(providerMessage)) throw new Error("This model rejected the screenshot because it does not accept image input. Choose a different model marked Vision capable in Models.");

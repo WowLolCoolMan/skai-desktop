@@ -16,7 +16,7 @@ Give users an honest, local-only estimate of whether the selected model can star
 4. Add focused unit-level coverage for known, tight, and unknown measurements; update the future-feature backlog with the exact boundary and remaining scheduler work.
 
 ## Deferred
-Capacity budgets, per-run resource accounting, multiple active run scheduling, auto-queue dispatch, loaded model memory aggregation, runtime-specific context/KV-cache formulas, AirLLM compatibility/setup decisions, and tray-resident execution require additional provider/runtime contracts and will be separate slices. In particular, AirLLM's current worker serializes requests and does not report live allocation, so the UI must not advertise concurrent AirLLM capacity.
+Capacity budgets, per-run resource accounting, multiple active run scheduling, auto-queue dispatch, loaded model memory aggregation, runtime-specific context/KV-cache formulas and tray-resident execution require additional provider/runtime contracts and will be separate slices.
 
 ## Acceptance
 - Typecheck and production build pass.

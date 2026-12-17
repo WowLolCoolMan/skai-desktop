@@ -1,6 +1,12 @@
 // Core test runner. Each area lives in its own *Tests.cs file; they run in this order
 // and the run stops at the first failed Check (see TestSupport.cs).
 
+if (args.Length == 1 && args[0].Equals("--retired-model-selection", StringComparison.OrdinalIgnoreCase))
+{
+    await RetiredModelSelectionTests.RunAsync();
+    Console.WriteLine("Selected retired model checks passed.");
+    return;
+}
 if (args.Length == 1 && args[0].Equals("--model-library", StringComparison.OrdinalIgnoreCase))
 {
     await ModelLibraryTests.RunAsync();
@@ -62,7 +68,7 @@ ModelContextCompatibilityTests.Run();
 await LocalRuntimeCapacityTests.RunAsync();
 await ChatProviderTests.RunAsync();
 DocumentsOnlyPromptTests.Run();
-AirLlmProviderTests.Run();
+await RetiredModelSelectionTests.RunAsync();
 await ImageGenerationTests.RunAsync();
 await AttachmentTests.RunAsync();
 await BoundedReadTests.RunAsync();

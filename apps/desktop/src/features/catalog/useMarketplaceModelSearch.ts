@@ -3,7 +3,7 @@ import { inventoryRouteKey } from "../../services/localRouteEvidence";
 import { isLocalEndpoint } from "../../services/localOnly";
 import type { AgentResponse } from "../../../shared/contracts";
 import type { Model } from "../../app/types";
-import { canonicalMarketplaceProvider, countActiveMarketplaceModelFilters, filterMarketplaceModels, isMarketplaceModelInstallRouteAvailable, marketplaceModelFilterOptions, type MarketplaceModel } from "./marketplaceModelFilters";
+import { canonicalMarketplaceProvider, countActiveMarketplaceModelFilters, filterMarketplaceModels, isMarketplaceModelInstallRouteAvailable, isRetiredMarketplaceModel, marketplaceModelFilterOptions, type MarketplaceModel } from "./marketplaceModelFilters";
 
 type LocalCapacity = { ramTotalBytes?: number | null; ramAvailableBytes?: number | null; gpu?: { name?: string; totalBytes?: number | null; availableBytes?: number | null; budgetBytes?: number | null; processUsageBytes?: number | null; measurementSource?: string | null; availabilityScope?: string | null } | null; measurementNote?: string | null };
 type MarketplaceSection = "Discover" | "Models" | "Image models" | "Voices" | "Image workflows" | "Skills" | "Tools" | "Installed" | "Updates";
@@ -19,7 +19,6 @@ type UseMarketplaceModelSearchOptions = {
   setSection: (section: MarketplaceSection) => void;
   setQuery: (query: string) => void;
   onSectionChange?: (section: MarketplaceSection) => void;
-  onSelectAirLlmModel?: (model: Model) => void;
   request: MarketplaceRequest;
   formatSize: (bytes?: number | null) => string;
   normalizeSource: (value: string) => string;
@@ -47,7 +46,7 @@ function scopedInstallReceipt(value: unknown, scope: InstallReceiptScope): Insta
   };
 }
 
-export function useMarketplaceModelSearch({ section, query, installedModels, runtimeProvider, runtimeEndpoint, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference }: UseMarketplaceModelSearchOptions) {
+export function useMarketplaceModelSearch({ section, query, installedModels, runtimeProvider, runtimeEndpoint, setSection, setQuery, onSectionChange, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference }: UseMarketplaceModelSearchOptions) {
   const [models, setModels] = useState<MarketplaceModel[]>([]);
   const [modelLoading, setModelLoading] = useState(false);
   const searchRef = useRef<{ provider: string; runtime: string; abort: () => void } | null>(null);
@@ -64,7 +63,7 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
   const [libraryFilter, setLibraryFilter] = useState(() => marketplacePreference("models.library", "All libraries"));
   const [appFilter, setAppFilter] = useState(() => {
     const saved = marketplacePreference<string>("models.app", "All install paths");
-    return ["All install paths", "Ollama", "LM Studio", "AirLLM"].includes(saved) ? saved : "All install paths";
+    return ["All install paths", "Ollama", "LM Studio"].includes(saved) ? saved : "All install paths";
   });
   const [contextFilter, setContextFilter] = useState(() => marketplacePreference("models.context", "Any context"));
   const [installing, setInstalling] = useState<string | null>(null);
@@ -73,7 +72,6 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
   const installInFlight = useRef(false);
   const [installOperationId, setInstallOperationId] = useState<string | null>(null);
   const [reviewModel, setReviewModel] = useState<MarketplaceModel | null>(null);
-  const [airLlmReady, setAirLlmReady] = useState<boolean | null>(null);
   const runtimeRouteKey = inventoryRouteKey(runtimeProvider, runtimeEndpoint);
   const [activeRuntime, setActiveRuntime] = useState<{ route: string; available: boolean } | null>(null);
   const activeRuntimeAvailable = activeRuntime?.route === runtimeRouteKey ? activeRuntime.available : null;
@@ -147,30 +145,10 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
     }
   }, [section, provider, runtimeRouteKey]);
 
-  useEffect(() => {
-    if (section !== "Models") return;
-    let active = true;
-    const refreshAirLlmStatus = () => void request("airllm.status").then((response) => {
-      if (!active) return;
-      setAirLlmReady(Boolean(response.ok && (response.result as { dependenciesAvailable?: boolean })?.dependenciesAvailable));
-    }).catch(() => { if (active) setAirLlmReady(false); });
-    refreshAirLlmStatus();
-    window.addEventListener("skai:airllm-status-updated", refreshAirLlmStatus);
-    return () => { active = false; window.removeEventListener("skai:airllm-status-updated", refreshAirLlmStatus); };
-  }, [request, section]);
 
-  const useAirLlmModel = (model: MarketplaceModel) => {
-    if (!model.requiresAirLlm || !onSelectAirLlmModel) return;
-    onSelectAirLlmModel({ model: model.repository, displayName: model.repository, vision: "unsupported", capabilities: ["Text generation"], provider: "AirLLM", endpoint: null, sizeBytes: model.sizeBytes });
-  };
-
-  const { tasks: taskOptions, libraries: libraryOptions } = useMemo(() => marketplaceModelFilterOptions(false), []);
-  const appOptions = useMemo(() => marketplaceModelFilterOptions(airLlmReady === true).apps, [airLlmReady]);
-  // AirLLM is an optional Marketplace runtime, not a built-in model route.
-  // Keep the renderer fail-closed as well as the host: a stale or future
-  // catalog payload must not make optional models look available before the
-  // runtime readiness probe completes.
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !model.requiresAirLlm), [airLlmReady, models]);
+  const { tasks: taskOptions, libraries: libraryOptions } = useMemo(() => marketplaceModelFilterOptions(), []);
+  const appOptions = useMemo(() => marketplaceModelFilterOptions().apps, []);
+  const visibleModels = useMemo(() => models.filter((model) => !isRetiredMarketplaceModel(model)), [models]);
   const filteredModels = useMemo(() => filterMarketplaceModels(visibleModels, {
     provider, size, task: taskFilter, library: libraryFilter, app: appFilter, context: contextFilter, uncensored,
     availableRamBytes: localCapacity?.ramAvailableBytes,
@@ -178,16 +156,13 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
   }), [appFilter, contextFilter, libraryFilter, localCapacity?.gpu?.availableBytes, localCapacity?.ramAvailableBytes, provider, size, taskFilter, uncensored, visibleModels]);
   const activeModelFilterCount = countActiveMarketplaceModelFilters({ provider, size, task: taskFilter, library: libraryFilter, app: appFilter, context: contextFilter, uncensored });
   const activeLocalRuntime = runtimeProvider;
-  const providerOptions = useMemo(() => ["All providers", "Hugging Face", "ModelScope", ...(activeRuntimeAvailable && activeLocalRuntime === "Ollama" ? ["Ollama"] : []), ...(airLlmReady ? ["AirLLM"] : [])], [activeLocalRuntime, activeRuntimeAvailable, airLlmReady]);
+  const providerOptions = useMemo(() => ["All providers", "Hugging Face", "ModelScope", ...(activeRuntimeAvailable && activeLocalRuntime === "Ollama" ? ["Ollama"] : [])], [activeLocalRuntime, activeRuntimeAvailable]);
   useEffect(() => {
-    if (activeRuntimeAvailable === null || airLlmReady === null) return;
+    if (activeRuntimeAvailable === null) return;
     if (provider !== "All providers" && !providerOptions.includes(provider)) setProvider("All providers");
-    if (airLlmReady !== true && appFilter === "AirLLM") setAppFilter("All install paths");
-  }, [activeRuntimeAvailable, airLlmReady, appFilter, provider, providerOptions]);
+  }, [activeRuntimeAvailable, provider, providerOptions]);
 
-  const installRouteAvailable = (model: MarketplaceModel) => model.requiresAirLlm
-    ? airLlmReady === true
-    : activeRuntimeAvailable === true && isMarketplaceModelInstallRouteAvailable(model, activeLocalRuntime);
+  const installRouteAvailable = (model: MarketplaceModel) => !model.requiresAirLlm && activeRuntimeAvailable === true && isMarketplaceModelInstallRouteAvailable(model, activeLocalRuntime);
   const modelFitSummary = (model: MarketplaceModel) => {
     if (!model.sizeBytes) return "No package size is published, so device fit cannot be estimated.";
     const freeRam = localCapacity?.ramAvailableBytes;
@@ -228,7 +203,7 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
         if (!ownsSearch() || previewEpoch.current !== previewOwner || !response.ok) return;
         const rows = (response.result as { models?: MarketplaceModel[] } | null)?.models;
         if (!Array.isArray(rows)) return;
-        const names = rows.flatMap((row) => row?.source === "Ollama" && typeof row.repository === "string" &&
+        const names = rows.flatMap((row) => row?.source === "Ollama" && !isRetiredMarketplaceModel(row) && typeof row.repository === "string" &&
           row.repository.trim() && row.repository.length <= 160 ? [row.repository] : []);
         setCuratedPreview([...new Set(names)].slice(0, 6));
       }).catch(() => undefined);
@@ -247,7 +222,7 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
         return;
       }
       const result = response.result as { models?: MarketplaceModel[]; providers?: Record<string, string> };
-      setModels(result.models ?? []);
+      setModels((result.models ?? []).filter((model) => !isRetiredMarketplaceModel(model)));
       if (Object.values(result.providers ?? {}).some((status) => status !== "ready")) {
         setModelError("Some model sources did not respond in time. Showing results from the sources that are available.");
       }
@@ -341,7 +316,7 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
     if (!response.ok) setInstallStatus(response.error?.message ?? "The download could not be stopped.");
   }
 
-  return { models, curatedPreview, modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, installNeedsInventoryReview, reviewInstalledModels, reviewModel, setReviewModel, installedModels, airLlmReady, activeRuntimeAvailable, localCapacity, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall };
+  return { models, curatedPreview, modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, installNeedsInventoryReview, reviewInstalledModels, reviewModel, setReviewModel, installedModels, activeRuntimeAvailable, localCapacity, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, searchModels, cancelModelSearch, installModel, cancelModelInstall };
 }
 
 export type MarketplaceModelSearchState = ReturnType<typeof useMarketplaceModelSearch>;

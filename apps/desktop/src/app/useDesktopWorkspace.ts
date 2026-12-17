@@ -8,9 +8,9 @@ import type { WorkspaceSearchResult } from "../features/search/WorkspaceSearchPa
 import { initializeNavigation, navigate, navigatePersonaWorkshop, readNavigationState, rememberWorkspaceRoute, routeFromLocation, settingsOrigin, SKAI_SUPPORT_ID, type NavigationState } from "./navigation";
 import type { ConnectionState, CorpusDocument, MemoryEntry, Model, Route, ThemeMode } from "./types";
 import type { DesktopWorkspace } from "./desktopWorkspaceTypes";
-import { defaultEndpoint, defaultModel, defaultProvider, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, readAgentMode, readPetInteractionDemoPreference, readSidebarWidth, readStoredBoolean, readThemeMode, SIDEBAR_WIDTH_KEY } from "./workspacePreferences";
+import { defaultEndpoint, defaultModel, defaultProvider, defaultSelectionRetired, MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH, readAgentMode, readPetInteractionDemoPreference, readSidebarWidth, readStoredBoolean, readThemeMode, SIDEBAR_WIDTH_KEY } from "./workspacePreferences";
 import { createAgentClient } from "../services/agentClient";
-import { isAirLlmProvider, isLocalProvider, isLocalEndpoint, LOCAL_ENDPOINT_ERROR, localEndpointOrFallback, localProviderOrFallback } from "../services/localOnly";
+import { exactLocalProvider, isRetiredLocalProvider, isRetiredLocalSelection, isLocalEndpoint, LOCAL_ENDPOINT_ERROR, RETIRED_LOCAL_SELECTION_ERROR, localEndpointOrFallback, localModelRouteError, localProviderOrFallback, readPreferredLocalModel, resolvePreferredLocalRoute, withoutRetiredLocalModels } from "../services/localOnly";
 import { useChatWorkspace } from "../features/chat/useChatWorkspace";
 import { chatRunActivityScopeKey } from "../features/chat/chatRunActivity";
 import { useCodingWorkspace } from "../features/coding/useCodingWorkspace";
@@ -108,20 +108,44 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const providerRef = useRef(provider);
   endpointRef.current = endpoint;
   providerRef.current = provider;
-  const [requestedProvider, setRequestedProvider] = useState<string | undefined>(undefined);
-  const [requestedModel, setRequestedModel] = useState<string | null>(null);
-  const requestedProviderRef = useRef<string | undefined>(undefined);
-  requestedProviderRef.current = requestedProvider;
-  const applyProvider = useCallback((nextProvider: string) => {
-    const normalizedProvider = localProviderOrFallback(nextProvider);
-    setRequestedProvider(normalizedProvider);
-    setProvider(normalizedProvider === "AirLLM" ? "Ollama" : normalizedProvider);
+  const [retiredSelection, setRetiredSelection] = useState(defaultSelectionRetired);
+  const [routeSettingsReady, setRouteSettingsReady] = useState(false);
+  const [hasExplicitModel, setHasExplicitModel] = useState(false);
+  const modelRoutePending = !routeSettingsReady && !hasExplicitModel;
+  const retiredSelectionRef = useRef(defaultSelectionRetired);
+  const modelRouteRevision = useRef(0);
+  const markRetiredSelection = useCallback(() => {
+    modelRouteRevision.current += 1;
+    retiredSelectionRef.current = true;
+    setRetiredSelection(true);
+    setHasExplicitModel(false);
+    setModel("");
+    setError(RETIRED_LOCAL_SELECTION_ERROR);
   }, []);
+  const applyModel = useCallback((nextModel: string) => {
+    modelRouteRevision.current += 1;
+    setModel(nextModel);
+    if (nextModel.trim()) {
+      retiredSelectionRef.current = false;
+      setRetiredSelection(false);
+      setHasExplicitModel(true);
+    }
+  }, []);
+  const applyProvider = useCallback((nextProvider: string) => {
+    if (isRetiredLocalProvider(nextProvider)) { markRetiredSelection(); return; }
+    modelRouteRevision.current += 1;
+    setProvider(localProviderOrFallback(nextProvider, "Local API"));
+  }, [markRetiredSelection]);
+  const applyEndpoint = useCallback((nextEndpoint: string) => {
+    modelRouteRevision.current += 1;
+    setEndpoint(nextEndpoint);
+  }, []);
+  const [hostCodingPreference, setHostCodingPreference] = useState<{ model: string; provider?: string | null } | null>(null);
+  const [retiredSubagentSelection, setRetiredSubagentSelection] = useState(false);
   const [subagentModel, setSubagentModel] = useState("");
   const [subagentModelProvider, setSubagentModelProvider] = useState("");
   const [subagentModelSizeBytes, setSubagentModelSizeBytes] = useState<number | null>(null);
   const [subagentModelContextLength, setSubagentModelContextLength] = useState<number | null>(null);
-  const [airLlmAutoFallbackEnabled, setAirLlmAutoFallbackEnabled] = useState(false);
   const [ollamaContextWindowTokens, setOllamaContextWindowTokens] = useState(0);
   const [localRamBudgetBytes, setLocalRamBudgetBytes] = useState(0);
   const [localGpuBudgetBytes, setLocalGpuBudgetBytes] = useState(0);
@@ -228,8 +252,20 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   const goBack = useCallback(() => { if (navigation.index > 0) window.history.back(); }, [navigation.index]);
   const goForward = useCallback(() => { if (navigation.index < navigation.length - 1) window.history.forward(); }, [navigation.index, navigation.length]);
   const coding = useCodingWorkspace({ request, connection, onError: setError, onNavigate, route: workspaceRoute });
-  const chat = useChatWorkspace({ request, connection, provider, endpoint, model, imageProvider, imageEndpoint, imageWorkflow, modelMetadata: models.find((entry) => entry.model === model && (!entry.provider || localProviderOrFallback(entry.provider) === provider) && (!entry.endpoint || entry.endpoint === endpoint)) ?? models.find((entry) => entry.model === model), mode: agentMode, project: workspaceRoute === "coding" ? coding.selectedProject : null, onConversationModelRestore: (savedModel, savedProvider) => { if ((savedProvider && isAirLlmProvider(savedProvider)) || requestedProviderRef.current === "AirLLM") { setRequestedProvider("AirLLM"); setRequestedModel(savedModel || null); setModel(""); } else { setRequestedModel(null); if (savedModel) setModel(savedModel); if (savedProvider) applyProvider(savedProvider); } }, onError: setError });
-  const workspaceSession = useWorkspaceSessionTabs({ chat, coding, route, connection, onNavigate, agentMode, setAgentModeState, setModel, setProvider: applyProvider, setEndpoint, setError });
+  const modelMetadata = models.find((entry) => entry.model === model
+    && (!entry.provider || localProviderOrFallback(entry.provider, "Local API") === provider)
+    && (!entry.endpoint || entry.endpoint === endpoint));
+  const chat = useChatWorkspace({
+    request, connection, provider, endpoint, model, modelMetadata, retiredSelection, modelRoutePending, hostCodingPreference, imageProvider, imageEndpoint, imageWorkflow,
+    mode: agentMode, project: workspaceRoute === "coding" ? coding.selectedProject : null,
+    onConversationModelRestore: (savedModel, savedProvider) => {
+      if (isRetiredLocalSelection(savedProvider, savedModel)) { markRetiredSelection(); return; }
+      if (savedModel?.trim()) applyModel(savedModel);
+      if (savedProvider) applyProvider(savedProvider);
+    },
+    onError: setError,
+  });
+  const workspaceSession = useWorkspaceSessionTabs({ chat, coding, route, connection, onNavigate, agentMode, setAgentModeState, setModel: applyModel, setProvider: applyProvider, setEndpoint: applyEndpoint, onRetiredModelSelection: markRetiredSelection, setError });
   const { workspaceTabs, activeWorkspaceTabId, canRestoreWorkspaceTab, openNewWorkspaceTab, openNewProjectThread, openSideChat, sideChatRequest, startNewChat, selectConversation, selectWorkspaceTab, closeWorkspaceTab, closeWorkspaceTabs, reorderWorkspaceTab, restoreWorkspaceTab, openProjectTab } = workspaceSession;
   const openCommandPalette = useCallback(() => setCommandOpen(true), []);
   const closeCommandPalette = useCallback(() => setCommandOpen(false), []);
@@ -326,6 +362,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     void request("settings.get").then((settingsResponse: AgentResponse) => {
       if (!settingsResponse.ok) return null;
       const settings = settingsResponse.result as { endpoint?: string; provider?: string };
+      if (isRetiredLocalProvider(settings.provider)) return null;
       const selectedEndpoint = settings.endpoint && isLocalEndpoint(settings.endpoint) ? settings.endpoint : endpoint;
       const selectedProvider = localProviderOrFallback(settings.provider ?? provider);
       if (!isLocalEndpoint(selectedEndpoint)) return null;
@@ -334,11 +371,11 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       return request("models.list", { provider: selectedProvider, endpoint: selectedEndpoint });
     }).then((response: AgentResponse | null) => {
       if (!response?.ok || modelDiscoveryRequestRef.current !== inventoryRequestId || providerRef.current !== inventoryProvider || endpointRef.current !== inventoryEndpoint) return;
-      setModels((response.result as Model[]) ?? []);
+      setModels(withoutRetiredLocalModels((response.result as Model[]) ?? []));
     }).catch(() => { /* Model discovery remains available from Settings if the runtime is offline. */ });
   }, [connection, endpoint, provider, request]);
   useEffect(() => {
-    if (connection !== "ready" || !model || models.length === 0 || !isLocalEndpoint(endpoint)) return;
+    if (connection !== "ready" || retiredSelection || !model || models.length === 0 || !isLocalEndpoint(endpoint)) return;
     const discovered = findDiscoveredRuntimeForModel(models, model, endpoint);
     if (!discovered?.endpoint) return;
     const nextEndpoint = discovered.endpoint;
@@ -351,19 +388,51 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     // makes the fix survive a restart and avoids another refused request.
     void request("settings.save", { endpoint: nextEndpoint, provider: nextProvider, model }).catch(() => undefined);
     setError(null);
-  }, [connection, endpoint, model, models, request]);
-  useEffect(() => { if (connection !== "ready") return; void request("settings.get").then((settingsResponse) => { if (settingsResponse.ok) { const settings = settingsResponse.result as { endpoint?: string; model?: string; provider?: string; comfyEndpoint?: string; imageWorkflow?: string; threeDWorkflow?: string; subagentModel?: string; subagentModelProvider?: string; subagentModelSizeBytes?: number | null; subagentModelContextLength?: number | null; airLlmAutoFallbackEnabled?: boolean; ollamaContextWindowTokens?: number; localRamBudgetBytes?: number; localGpuBudgetBytes?: number; taskQueuePolicy?: string; themeMode?: string; accentColor?: string; interfaceDensity?: string; backdropPreset?: string; reduceMotion?: boolean; developerMode?: boolean; memoryInjectionEnabled?: boolean; smartPromptRewritingEnabled?: boolean }; if (settings.endpoint && isLocalEndpoint(settings.endpoint)) setEndpoint(settings.endpoint); else if (settings.endpoint) setError(LOCAL_ENDPOINT_ERROR); if (settings.provider) { const persistedProvider = localProviderOrFallback(settings.provider); setRequestedProvider(persistedProvider); if (settings.model && persistedProvider === "AirLLM") { setRequestedModel(settings.model); setModel(""); } else { setRequestedModel(null); if (settings.model) setModel(settings.model); } setProvider(persistedProvider === "AirLLM" ? "Ollama" : persistedProvider); } else if (settings.model) { setRequestedModel(null); setModel(settings.model); } if (typeof settings.airLlmAutoFallbackEnabled === "boolean") setAirLlmAutoFallbackEnabled(settings.airLlmAutoFallbackEnabled); if (settings.comfyEndpoint && isLocalEndpoint(settings.comfyEndpoint)) { setImageEndpoint(settings.comfyEndpoint); localStorage.setItem("skai.imageEndpoint", settings.comfyEndpoint); } else if (settings.comfyEndpoint) setError(LOCAL_ENDPOINT_ERROR); if (typeof settings.imageWorkflow === "string" && (settings.imageWorkflow.length > 0 || !localStorage.getItem("skai.imageWorkflow"))) { setImageWorkflow(settings.imageWorkflow); localStorage.setItem("skai.imageWorkflow", settings.imageWorkflow); } if (typeof settings.threeDWorkflow === "string" && (settings.threeDWorkflow.length > 0 || !localStorage.getItem("skai.threeDWorkflow"))) { setThreeDWorkflow(settings.threeDWorkflow); localStorage.setItem("skai.threeDWorkflow", settings.threeDWorkflow); } setSubagentModel(settings.subagentModel ?? ""); setSubagentModelProvider(settings.subagentModelProvider ?? ""); setSubagentModelSizeBytes(settings.subagentModelSizeBytes ?? null); setSubagentModelContextLength(settings.subagentModelContextLength ?? null); if ([0, 32768, 131072, 1048576].includes(settings.ollamaContextWindowTokens ?? 0)) setOllamaContextWindowTokens(settings.ollamaContextWindowTokens ?? 0); if (Number.isFinite(settings.localRamBudgetBytes) && (settings.localRamBudgetBytes ?? 0) >= 0) setLocalRamBudgetBytes(settings.localRamBudgetBytes ?? 0); if (Number.isFinite(settings.localGpuBudgetBytes) && (settings.localGpuBudgetBytes ?? 0) >= 0) setLocalGpuBudgetBytes(settings.localGpuBudgetBytes ?? 0); if (settings.taskQueuePolicy === "fifo" || settings.taskQueuePolicy === "oldest-project-first") setTaskQueuePolicy(settings.taskQueuePolicy); if (settings.themeMode === "light" || settings.themeMode === "dark" || settings.themeMode === "system") setThemeMode(settings.themeMode); if (settings.accentColor) setAccentColor(settings.accentColor); if (settings.interfaceDensity) setDensity(settings.interfaceDensity); if (settings.backdropPreset) setBackdrop(settings.backdropPreset); if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion); if (typeof settings.developerMode === "boolean") setDeveloperMode(settings.developerMode); if (typeof settings.memoryInjectionEnabled === "boolean") setMemoryInjectionEnabled(settings.memoryInjectionEnabled); if (typeof settings.smartPromptRewritingEnabled === "boolean") { setSmartPromptRewritingEnabled(settings.smartPromptRewritingEnabled); localStorage.setItem("skai.smartPromptRewriting", String(settings.smartPromptRewritingEnabled)); } } else setError(settingsResponse.error?.message ?? "Workspace settings could not be loaded."); }).catch(() => setError("Workspace settings could not be loaded.")); }, [connection, request]);
+  }, [connection, endpoint, model, models, request, retiredSelection]);
   useEffect(() => {
-    if (connection !== "ready" || requestedProvider !== "AirLLM") return;
+    if (connection !== "ready") return;
     let active = true;
-    void request("airllm.status").then((response) => {
-      if (!active || !response.ok) return;
-      const ready = Boolean((response.result as { dependenciesAvailable?: boolean }).dependenciesAvailable);
-      if (ready) { setProvider("AirLLM"); if (requestedModel) setModel(requestedModel); }
-      else { setProvider("Ollama"); setModel(""); }
-    }).catch(() => undefined);
+    const routeRevision = modelRouteRevision.current;
+    void request("settings.get").then((settingsResponse) => {
+      if (!active) return;
+      if (!settingsResponse.ok) { setError(settingsResponse.error?.message ?? "Workspace settings could not be loaded."); return; }
+      setRouteSettingsReady(true);
+      const settings = settingsResponse.result as { endpoint?: string; model?: string; codingModel?: string; codingModelProvider?: string; provider?: string; comfyEndpoint?: string; imageWorkflow?: string; threeDWorkflow?: string; subagentModel?: string; subagentModelProvider?: string; subagentModelSizeBytes?: number | null; subagentModelContextLength?: number | null; ollamaContextWindowTokens?: number; localRamBudgetBytes?: number; localGpuBudgetBytes?: number; taskQueuePolicy?: string; themeMode?: string; accentColor?: string; interfaceDensity?: string; backdropPreset?: string; reduceMotion?: boolean; developerMode?: boolean; memoryInjectionEnabled?: boolean; smartPromptRewritingEnabled?: boolean };
+      if (modelRouteRevision.current === routeRevision) {
+        if (isRetiredLocalSelection(settings.provider, settings.model)) markRetiredSelection();
+        else if (!retiredSelectionRef.current) {
+          if (settings.endpoint && isLocalEndpoint(settings.endpoint)) setEndpoint(settings.endpoint);
+          else if (settings.endpoint) setError(LOCAL_ENDPOINT_ERROR);
+          if (settings.provider) setProvider(localProviderOrFallback(settings.provider));
+          if (typeof settings.model === "string") setModel(settings.model);
+        }
+      }
+      setHostCodingPreference(isRetiredLocalSelection(settings.codingModelProvider, settings.codingModel) ? { model: settings.codingModel ?? "", provider: settings.codingModelProvider } : null);
+      const retiredSubagent = isRetiredLocalSelection(settings.subagentModelProvider, settings.subagentModel);
+      setRetiredSubagentSelection(retiredSubagent);
+      setSubagentModel(retiredSubagent ? "" : settings.subagentModel ?? "");
+      setSubagentModelProvider(retiredSubagent ? "" : settings.subagentModelProvider ?? "");
+      setSubagentModelSizeBytes(retiredSubagent ? null : settings.subagentModelSizeBytes ?? null);
+      setSubagentModelContextLength(retiredSubagent ? null : settings.subagentModelContextLength ?? null);
+      if (settings.comfyEndpoint && isLocalEndpoint(settings.comfyEndpoint)) { setImageEndpoint(settings.comfyEndpoint); localStorage.setItem("skai.imageEndpoint", settings.comfyEndpoint); } else if (settings.comfyEndpoint) setError(LOCAL_ENDPOINT_ERROR); if (typeof settings.imageWorkflow === "string" && (settings.imageWorkflow.length > 0 || !localStorage.getItem("skai.imageWorkflow"))) { setImageWorkflow(settings.imageWorkflow); localStorage.setItem("skai.imageWorkflow", settings.imageWorkflow); } if (typeof settings.threeDWorkflow === "string" && (settings.threeDWorkflow.length > 0 || !localStorage.getItem("skai.threeDWorkflow"))) { setThreeDWorkflow(settings.threeDWorkflow); localStorage.setItem("skai.threeDWorkflow", settings.threeDWorkflow); }  if ([0, 32768, 131072, 1048576].includes(settings.ollamaContextWindowTokens ?? 0)) setOllamaContextWindowTokens(settings.ollamaContextWindowTokens ?? 0); if (Number.isFinite(settings.localRamBudgetBytes) && (settings.localRamBudgetBytes ?? 0) >= 0) setLocalRamBudgetBytes(settings.localRamBudgetBytes ?? 0); if (Number.isFinite(settings.localGpuBudgetBytes) && (settings.localGpuBudgetBytes ?? 0) >= 0) setLocalGpuBudgetBytes(settings.localGpuBudgetBytes ?? 0); if (settings.taskQueuePolicy === "fifo" || settings.taskQueuePolicy === "oldest-project-first") setTaskQueuePolicy(settings.taskQueuePolicy); if (settings.themeMode === "light" || settings.themeMode === "dark" || settings.themeMode === "system") setThemeMode(settings.themeMode); if (settings.accentColor) setAccentColor(settings.accentColor); if (settings.interfaceDensity) setDensity(settings.interfaceDensity); if (settings.backdropPreset) setBackdrop(settings.backdropPreset); if (typeof settings.reduceMotion === "boolean") setReduceMotion(settings.reduceMotion); if (typeof settings.developerMode === "boolean") setDeveloperMode(settings.developerMode); if (typeof settings.memoryInjectionEnabled === "boolean") setMemoryInjectionEnabled(settings.memoryInjectionEnabled); if (typeof settings.smartPromptRewritingEnabled === "boolean") { setSmartPromptRewritingEnabled(settings.smartPromptRewritingEnabled); localStorage.setItem("skai.smartPromptRewriting", String(settings.smartPromptRewritingEnabled)); }
+    }).catch(() => { if (active) setError("Workspace settings could not be loaded."); });
     return () => { active = false; };
-  }, [connection, requestedModel, requestedProvider, request]);
+  }, [connection, markRetiredSelection, request]);
+  useEffect(() => {
+    if (connection !== "ready") return;
+    let current = true;
+    let revision = 0;
+    const refresh = () => {
+      const issued = ++revision;
+      void request("settings.get").then((response) => {
+        if (!current || revision !== issued || !response.ok) return;
+        const { codingModel, codingModelProvider } = response.result as { codingModel?: string; codingModelProvider?: string };
+        setHostCodingPreference(isRetiredLocalSelection(codingModelProvider, codingModel) ? { model: codingModel ?? "", provider: codingModelProvider } : null);
+      }).catch(() => undefined);
+    };
+    window.addEventListener("skai:coding-model-preference-saved", refresh);
+    return () => { current = false; window.removeEventListener("skai:coding-model-preference-saved", refresh); };
+  }, [connection, request]);
   useEffect(() => {
     if (connection !== "ready") return;
     let active = true;
@@ -372,12 +441,6 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     }).catch(() => undefined);
     return () => { active = false; };
   }, [connection, request]);
-  useEffect(() => {
-    if (connection !== "ready" || requestedProvider !== "AirLLM" || !model || models.length === 0) return;
-    const normalizedModel = model.trim().toLocaleLowerCase();
-    const stillDiscovered = models.some((entry) => entry.model.trim().toLocaleLowerCase() === normalizedModel && (!entry.endpoint || entry.endpoint === endpoint));
-    if (!stillDiscovered) setModel("");
-  }, [connection, endpoint, model, models, requestedProvider]);
   const loadTaskState = useCallback(async (showLoading = true) => { if (showLoading) setTasksLoading(true); setTasksError(null); try { const [taskResponse, scheduleResponse] = await Promise.all([request("tasks.list"), request("scheduled.list")]); if (!taskResponse.ok) throw new Error(taskResponse.error?.message ?? "Agent tasks could not be loaded."); if (!scheduleResponse.ok) throw new Error(scheduleResponse.error?.message ?? "Scheduled runs could not be loaded."); setTasks((taskResponse.result as DesktopTask[]) ?? []); setScheduledTasks((scheduleResponse.result as DesktopScheduledTask[]) ?? []); } catch (loadError) { setTasksError(loadError instanceof Error ? loadError.message : "Task state could not be loaded."); } finally { if (showLoading) setTasksLoading(false); } }, [request]);
   // Compatibility alias for the existing route action; the user-facing destination is gone.
   const loadWorkbench = loadTaskState;
@@ -391,10 +454,15 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   }, [connection, request]);
   useEffect(() => { if (connection !== "ready" || route !== "memory") return; setMemoryLoading(true); setCorpusLoading(true); setMemoryError(null); setCorpusError(null); void Promise.all([request("memory.list"), request("corpus.list")]).then(([memoryResponse, corpusResponse]) => { if (!memoryResponse.ok) setMemoryError(memoryResponse.error?.message ?? "Memory could not be loaded."); else setMemoryEntries((memoryResponse.result as MemoryEntry[]) ?? []); if (!corpusResponse.ok) setCorpusError(corpusResponse.error?.message ?? "Document corpus could not be loaded."); else setCorpusDocuments((corpusResponse.result as CorpusDocument[]) ?? []); }).catch(() => { setMemoryError("Memory could not be loaded."); setCorpusError("Document corpus could not be loaded."); }).finally(() => { setMemoryLoading(false); setCorpusLoading(false); }); }, [connection, route, request]);
 
-  const transitionTask = async (id: string, operation: "queue" | "approve" | "deny" | "cancel" | "retry" | "release") => { setTaskBusy(id); const method = operation === "release" ? "tasks.worktree.release" : `tasks.${operation}`; const response = await request(method, { id }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Task could not be updated."); return; } await loadTaskState(); };
+  const taskUsesRetiredRuntime = (id: string) => {
+    const task = tasks.find((item) => item.id === id);
+    return Boolean(task && isRetiredLocalSelection(task.modelProvider, task.model));
+  };
+  const transitionTask = async (id: string, operation: "queue" | "approve" | "deny" | "cancel" | "retry" | "release") => { if ((operation === "queue" || operation === "approve" || operation === "retry") && taskUsesRetiredRuntime(id)) { setError(RETIRED_LOCAL_SELECTION_ERROR); return; } setTaskBusy(id); const method = operation === "release" ? "tasks.worktree.release" : `tasks.${operation}`; const response = await request(method, { id }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Task could not be updated."); return; } await loadTaskState(); };
   const steerTask = async (id: string, instruction: string): Promise<boolean> => { const text = instruction.trim(); if (!text || text.length > 4_000) return false; setTaskBusy(id); const response = await request("tasks.steer", { id, instruction: text }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "The follow-up could not be added to this running task."); return false; } setError(null); await loadTaskState(); return true; };
   const delegateTask = async (parentId: string, workers: DesktopTaskWorkerDraft[]): Promise<boolean> => {
-    const normalized = workers.map((worker) => ({ title: worker.title.trim(), instruction: worker.instruction.trim(), role: worker.role.trim() || "subagent", ...(worker.model ? { model: worker.model, modelProvider: worker.modelProvider, modelSizeBytes: worker.modelSizeBytes, modelContextLength: worker.modelContextLength, airLlmCompatible: worker.airLlmCompatible } : {}) }));
+    if (taskUsesRetiredRuntime(parentId) || workers.some((worker) => isRetiredLocalSelection(worker.modelProvider, worker.model) || (retiredSubagentSelection && !worker.model?.trim()))) { setError(RETIRED_LOCAL_SELECTION_ERROR); return false; }
+    const normalized = workers.map((worker) => ({ title: worker.title.trim(), instruction: worker.instruction.trim(), role: worker.role.trim() || "subagent", ...(worker.model ? { model: worker.model, modelProvider: worker.modelProvider, modelSizeBytes: worker.modelSizeBytes, modelContextLength: worker.modelContextLength } : {}) }));
     if (!parentId || normalized.length < 1 || normalized.length > 6 || normalized.some((worker) => !worker.title || worker.title.length > 180 || !worker.instruction || worker.instruction.length > 6_000 || worker.role.length > 80)) return false;
     setTaskBusy(parentId);
     const response = await request("tasks.delegate", { parentId, workers: normalized });
@@ -406,6 +474,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   };
   const runProjectPreflight = async (projectId: string): Promise<DesktopProjectPreflight | null> => { const response = await request("project.preflight", { id: projectId }); if (!response.ok) { setError(response.error?.message ?? "Project preflight could not run."); return null; } setError(null); return response.result as DesktopProjectPreflight; };
   const executeTask = async (id: string) => {
+    if (taskUsesRetiredRuntime(id)) { setError(RETIRED_LOCAL_SELECTION_ERROR); return; }
     const existingRequest = taskExecutionRequestsRef.current.get(id);
     if (existingRequest) return existingRequest;
 
@@ -443,11 +512,12 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     if (!project || !instruction.trim()) return null;
     setTaskBusy("planning");
     try {
-      let preferredCoding: { model?: string; provider?: string } | undefined;
-      try { preferredCoding = JSON.parse(localStorage.getItem("skai.preferredModels.v1") ?? "{}").coding; } catch { preferredCoding = undefined; }
-      const selectedModel = preferredCoding?.model
-        ? models.find((entry) => entry.model === preferredCoding?.model && entry.provider === preferredCoding?.provider)
-        : models.find((entry) => entry.model === model);
+      const currentRoute = { provider, endpoint, model };
+      const routeError = localModelRouteError(currentRoute, retiredSelection, modelRoutePending);
+      if (routeError) throw new Error(routeError);
+      const selectedRoute = resolvePreferredLocalRoute(readPreferredLocalModel("coding") ?? hostCodingPreference, currentRoute);
+      const selectedModel = models.find((entry) => entry.model === selectedRoute.model
+        && entry.provider === selectedRoute.provider && entry.endpoint === selectedRoute.endpoint);
       const planned = await request("tasks.plan", {
         title: `Side chat · ${instruction.trim().slice(0, 160)}`,
         instruction: project.instructions ? `${instruction.trim()}\n\nProject instructions:\n${project.instructions}` : instruction.trim(),
@@ -455,11 +525,10 @@ export function useDesktopWorkspace(): DesktopWorkspace {
         projectId,
         conversationId,
         responseMode: "coding",
-        model: selectedModel?.model ?? model,
-        modelProvider: selectedModel?.provider ?? provider,
+        model: selectedRoute.model,
+        modelProvider: selectedRoute.provider,
         ...(typeof selectedModel?.sizeBytes === "number" ? { modelSizeBytes: selectedModel.sizeBytes } : {}),
         ...(typeof selectedModel?.contextLength === "number" ? { modelContextLength: selectedModel.contextLength } : {}),
-        airLlmCompatible: (selectedModel?.provider ?? provider).toLowerCase() === "airllm" || (selectedModel?.model ?? model).includes("/"),
         requiresApproval: false,
       });
       if (!planned.ok) throw new Error(planned.error?.message ?? "The side chat task could not be planned.");
@@ -479,10 +548,11 @@ export function useDesktopWorkspace(): DesktopWorkspace {
       setTaskBusy(null);
     }
   };
-  const scheduleTask = async (draft: ScheduledTaskDraft) => { setTaskBusy("schedule"); const response = await request("scheduled.create", draft as unknown as Record<string, unknown>); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Scheduled task could not be created."); return false; } await loadTaskState(); setError(null); return true; };
+  const scheduleTask = async (draft: ScheduledTaskDraft) => { if (retiredSelection) { setError(RETIRED_LOCAL_SELECTION_ERROR); return false; } setTaskBusy("schedule"); const response = await request("scheduled.create", draft as unknown as Record<string, unknown>); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Scheduled task could not be created."); return false; } await loadTaskState(); setError(null); return true; };
   const previewScheduledTask = async (prompt: string, workspaceMode: "ChatBot" | "Coding Agent" = "ChatBot") => {
     if (!prompt.trim() || prompt.length > 6_000) { setError("Enter a prompt under 6,000 characters to preview it."); return null; }
-    if (!isLocalEndpoint(endpoint)) { setError(LOCAL_ENDPOINT_ERROR); return null; }
+    const modelError = localModelRouteError({ provider, endpoint, model }, retiredSelection, modelRoutePending);
+    if (modelError) { setError(modelError); return null; }
     setTaskBusy("schedule-preview");
     try {
       const response = await request("chat.complete", { provider, endpoint, model, messages: [{ role: "system", content: "Preview this scheduled request once. Do not use tools, edit files, or save a conversation." }, { role: "user", content: prompt.trim() }], responseMode: workspaceMode === "Coding Agent" ? "coding" : "think", maxTokens: 1200 });
@@ -497,7 +567,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     } finally { setTaskBusy(null); }
   };
   const transitionScheduledTask = async (id: string, operation: "pause" | "resume" | "cancel" | "runNow" | "resolveMissed", choice?: "run_once" | "skip") => { setTaskBusy(id); const response = await request(`scheduled.${operation}`, { id, ...(choice ? { choice } : {}) }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Scheduled task could not be updated."); return false; } await loadTaskState(); return true; };
-  const planTask = async (title: string, instruction: string, environment: TaskEnvironment, conversationId?: string | null, requiresApproval = true, projectId?: string | null, gitHubIssueUrl?: string | null, acceptanceCriteria?: string | null) => { setTaskBusy("planning"); const response = await request("tasks.plan", { title, instruction, environment, conversationId: conversationId ?? null, projectId: projectId ?? null, requiresApproval, gitHubIssueUrl: gitHubIssueUrl ?? null, acceptanceCriteria: acceptanceCriteria ?? null }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Task could not be planned."); return false; } setError(null); await loadTaskState(false); return true; };
+  const planTask = async (title: string, instruction: string, environment: TaskEnvironment, conversationId?: string | null, requiresApproval = true, projectId?: string | null, gitHubIssueUrl?: string | null, acceptanceCriteria?: string | null) => { if (retiredSelection || isRetiredLocalProvider(hostCodingPreference?.provider)) { setError(RETIRED_LOCAL_SELECTION_ERROR); return false; } setTaskBusy("planning"); const response = await request("tasks.plan", { title, instruction, environment, conversationId: conversationId ?? null, projectId: projectId ?? null, requiresApproval, gitHubIssueUrl: gitHubIssueUrl ?? null, acceptanceCriteria: acceptanceCriteria ?? null }); setTaskBusy(null); if (!response.ok) { setError(response.error?.message ?? "Task could not be planned."); return false; } setError(null); await loadTaskState(false); return true; };
   const loadMemory = async (query?: string) => {
     const requestId = ++memoryRequestRef.current;
     const isCurrentRequest = () => memoryRequestRef.current === requestId;
@@ -615,7 +685,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     return runModelDiscoveryRequest({
       request: () => request("models.list", { provider: requestedProvider, endpoint: requestedEndpoint }),
       isCurrent: isCurrentRequest,
-      onModels: (inventory) => { setModels(inventory); setError(null); },
+      onModels: (inventory) => { setModels(withoutRetiredLocalModels(inventory)); setError(null); },
       onError: setError,
     });
   };
@@ -671,18 +741,13 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     return true;
   };
   const compareModel = async (selectedModel: Model, prompt: string): Promise<string> => {
-    const airLlm = isAirLlmProvider(selectedModel.provider);
-    const selectedProvider = airLlm ? "AirLLM" : selectedModel.provider?.trim() ?? "";
+    if (isRetiredLocalSelection(selectedModel.provider, selectedModel.model)) throw new Error(RETIRED_LOCAL_SELECTION_ERROR);
+    const selectedProvider = exactLocalProvider(selectedModel.provider);
     const selectedModelId = selectedModel.model.trim();
-    // Preserve the provider identity from local inventory, including optional
-    // OpenAI-compatible runtimes. No relabeling or implicit endpoint for HTTP.
-    const otherLocalRuntimes = ["GPT4All", "Jan", "LocalAI / llama.cpp", "vLLM", "KoboldCpp", "Text Generation WebUI"];
-    if ((!isLocalProvider(selectedProvider) && !otherLocalRuntimes.includes(selectedProvider)) || !selectedModelId) {
+    if (!selectedProvider || !selectedModelId) {
       throw new Error("Choose a known local model from Models to compare.");
     }
-    // AirLLM is an explicitly selected local process, not an HTTP runtime.
-    // The request envelope still requires a local address; its receipt has none.
-    const selectedEndpoint = selectedModel.endpoint?.trim() || (airLlm ? endpoint.trim() : "");
+    const selectedEndpoint = selectedModel.endpoint?.trim() || "";
     if (!selectedEndpoint || !isLocalEndpoint(selectedEndpoint)) throw new Error(LOCAL_ENDPOINT_ERROR);
     const response = await request("chat.complete", {
       provider: selectedProvider, endpoint: selectedEndpoint, model: selectedModelId,
@@ -692,13 +757,13 @@ export function useDesktopWorkspace(): DesktopWorkspace {
     if (!response.ok) throw new Error(response.error?.message ?? "The selected model could not complete the comparison.");
     const receipt = response.result as { content?: unknown; provider?: unknown; model?: unknown; endpoint?: unknown; fallback?: unknown } | undefined;
     if (receipt?.provider !== selectedProvider || receipt.model !== selectedModelId
-      || receipt.endpoint !== (airLlm ? null : selectedEndpoint) || receipt.fallback !== false) {
+      || receipt.endpoint !== selectedEndpoint || receipt.fallback !== false) {
       throw new Error("The reply did not match the selected model and runtime. It was left out of this comparison.");
     }
     if (typeof receipt.content !== "string" || !receipt.content.trim()) throw new Error("The selected model returned no usable response.");
     return receipt.content;
   };
-  const saveSettings = async () => { const selectedProvider = localProviderOrFallback(provider); if (!isLocalEndpoint(endpoint) || !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("settings.save", { provider: selectedProvider, endpoint, model, comfyEndpoint: imageEndpoint, imageWorkflow, threeDWorkflow, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, airLlmAutoFallbackEnabled, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, taskQueuePolicy, themeMode, accentColor, interfaceDensity: density, backdropPreset: backdrop, reduceMotion, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled }); if (!response.ok) { setError(response.error?.message ?? "Workspace settings could not be saved."); return false; } setRequestedModel(selectedProvider === "AirLLM" ? model : null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); localStorage.setItem("skai.endpoint", endpoint); localStorage.setItem("skai.model", model); localStorage.setItem("skai.themeMode", themeMode); localStorage.setItem("skai.accentColor", accentColor); localStorage.setItem("skai.density", density); localStorage.setItem("skai.backdrop", backdrop); localStorage.setItem("skai.reduceMotion", String(reduceMotion)); localStorage.setItem("skai.smartPromptRewriting", String(smartPromptRewritingEnabled)); localStorage.setItem("skai.imageEndpoint", imageEndpoint); localStorage.setItem("skai.imageWorkflow", imageWorkflow); localStorage.setItem("skai.threeDWorkflow", threeDWorkflow); localStorage.setItem("skai.imageProvider", imageProvider); setError(null); return true; };
+  const saveSettings = async () => { const selectedProvider = localProviderOrFallback(provider); if (!isLocalEndpoint(endpoint) || !isLocalEndpoint(imageEndpoint)) { setError(LOCAL_ENDPOINT_ERROR); return false; } const response = await request("settings.save", { ...(retiredSelection ? {} : { provider: selectedProvider, model }), endpoint, comfyEndpoint: imageEndpoint, imageWorkflow, threeDWorkflow, ...(retiredSubagentSelection ? {} : { subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength }), ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, taskQueuePolicy, themeMode, accentColor, interfaceDensity: density, backdropPreset: backdrop, reduceMotion, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled }); if (!response.ok) { setError(response.error?.message ?? "Workspace settings could not be saved."); return false; } if (!retiredSelection) { localStorage.setItem("skai.provider", selectedProvider); localStorage.setItem("skai.model", model); } localStorage.setItem("skai.endpoint", endpoint); localStorage.setItem("skai.themeMode", themeMode); localStorage.setItem("skai.accentColor", accentColor); localStorage.setItem("skai.density", density); localStorage.setItem("skai.backdrop", backdrop); localStorage.setItem("skai.reduceMotion", String(reduceMotion)); localStorage.setItem("skai.smartPromptRewriting", String(smartPromptRewritingEnabled)); localStorage.setItem("skai.imageEndpoint", imageEndpoint); localStorage.setItem("skai.imageWorkflow", imageWorkflow); localStorage.setItem("skai.threeDWorkflow", threeDWorkflow); localStorage.setItem("skai.imageProvider", imageProvider); setError(null); return true; };
   const activeVisualRun = useRef<VisualRun | null>(null);
   const beginVisualRun = (context: VisualRoute): VisualRun | null => {
     if (activeVisualRun.current) return null;
@@ -931,7 +996,7 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   };
   const pickImageSource = async () => { const response = await request("workspace.pickFiles"); if (!response.ok) throw new Error(response.error?.message ?? "Image selection failed."); const attachments = (response.result as { attachments?: import("../../shared/contracts").ChatAttachment[] }).attachments ?? []; const source = attachments.find((item) => item.mediaType === "image/png" || item.mediaType === "image/jpeg"); if (!source) return null; return source; };
   const importImageWorkflow = async () => { const response = await request("workspace.pickFiles"); if (!response.ok) throw new Error(response.error?.message ?? "A local workflow file could not be selected."); const attachments = (response.result as { attachments?: Array<{ fileName: string; content: string }> }).attachments ?? []; const workflowFile = attachments.find((attachment) => /\.(json|json5)$/i.test(attachment.fileName)); if (!workflowFile) throw new Error("Choose a ComfyUI API workflow file (.json or .json5)."); let parsed: unknown; try { parsed = JSON.parse(workflowFile.content); } catch { throw new Error("The selected workflow is not valid JSON."); } if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("The selected workflow must be a JSON object."); return { name: workflowFile.fileName.replace(/\.(json|json5)$/i, ""), workflow: JSON.stringify(parsed, null, 2) }; };
-  const routeState: AppRouteState = { route: workspaceRoute, workspaceTabId: activeWorkspaceTabId, sideChatRequest, conversations: chat.conversations, provider, requestedProvider, model, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, responseMode: chat.responseMode, capacity, models, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, taskQueuePolicy, endpoint, messages: chat.messages, busy: chat.busy, runActivities: chat.runActivitiesByThread[chatRunActivityScopeKey(activeWorkspaceTabId, chat.conversationId)] ?? [], attachments: chat.attachments, queuedMessages: chat.queuedMessages, conversationId: chat.conversationId, conversationTitle: chat.activeConversation?.title ?? "New chat", pinned: chat.activeConversation?.pinned ?? false, archived: chat.activeConversation?.archived ?? false, projects: coding.projects, selectedProject: coding.selectedProject, projectFiles: coding.projectFiles, selectedFile: coding.selectedFile, filePreview: coding.filePreview, filePreviewError: coding.filePreviewError, fileDraft: coding.fileDraft, fileOriginal: coding.fileOriginal, fileSummary: coding.fileSummary, fileBusy: coding.fileBusy, fileUndoAvailable: coding.fileUndoAvailable, terminalBusy: coding.terminalBusy, terminalOutput: coding.terminalOutput, terminalExitCode: coding.terminalExitCode, gitStatus: coding.gitStatus, gitBusy: coding.gitBusy, gitDiff: coding.gitDiff, gitDiffBusy: coding.gitDiffBusy, gitCommitBusy: coding.gitCommitBusy, gitPullRequestBusy: coding.gitPullRequestBusy, projectChecks: coding.projectChecks, projectChecksBusy: coding.projectChecksBusy, projectCheckBusy: coding.projectCheckBusy, projectActivity: coding.projectActivity, projectActivityBusy: coding.projectActivityBusy, themeMode, accentColor, density, backdrop, reduceMotion, petVisible, petWander, petInteractionDemo, petCharacter, petSpriteDataUrl, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled, airLlmAutoFallbackEnabled, imageProvider, imageEndpoint, imagePrompt, imageWorkflow, imageBusy, imageCancelRequested, imageProgress, generatedImages, imageHistorySaveErrors, tasks, harnessAdapters: coding.harnessAdapters, scheduledTasks, taskBusy, tasksLoading, tasksError, memoryEntries, memoryBusy, memoryLoading, memoryError, corpusDocuments, corpusLoading, corpusError };
+  const routeState: AppRouteState = { route: workspaceRoute, workspaceTabId: activeWorkspaceTabId, sideChatRequest, conversations: chat.conversations, provider, model, retiredSelection, subagentModel, subagentModelProvider, subagentModelSizeBytes, subagentModelContextLength, responseMode: chat.responseMode, capacity, models, ollamaContextWindowTokens, localRamBudgetBytes, localGpuBudgetBytes, taskQueuePolicy, endpoint, messages: chat.messages, busy: chat.busy, runActivities: chat.runActivitiesByThread[chatRunActivityScopeKey(activeWorkspaceTabId, chat.conversationId)] ?? [], attachments: chat.attachments, queuedMessages: chat.queuedMessages, conversationId: chat.conversationId, conversationTitle: chat.activeConversation?.title ?? "New chat", pinned: chat.activeConversation?.pinned ?? false, archived: chat.activeConversation?.archived ?? false, projects: coding.projects, selectedProject: coding.selectedProject, projectFiles: coding.projectFiles, selectedFile: coding.selectedFile, filePreview: coding.filePreview, filePreviewError: coding.filePreviewError, fileDraft: coding.fileDraft, fileOriginal: coding.fileOriginal, fileSummary: coding.fileSummary, fileBusy: coding.fileBusy, fileUndoAvailable: coding.fileUndoAvailable, terminalBusy: coding.terminalBusy, terminalOutput: coding.terminalOutput, terminalExitCode: coding.terminalExitCode, gitStatus: coding.gitStatus, gitBusy: coding.gitBusy, gitDiff: coding.gitDiff, gitDiffBusy: coding.gitDiffBusy, gitCommitBusy: coding.gitCommitBusy, gitPullRequestBusy: coding.gitPullRequestBusy, projectChecks: coding.projectChecks, projectChecksBusy: coding.projectChecksBusy, projectCheckBusy: coding.projectCheckBusy, projectActivity: coding.projectActivity, projectActivityBusy: coding.projectActivityBusy, themeMode, accentColor, density, backdrop, reduceMotion, petVisible, petWander, petInteractionDemo, petCharacter, petSpriteDataUrl, developerMode, memoryInjectionEnabled, smartPromptRewritingEnabled, imageProvider, imageEndpoint, imagePrompt, imageWorkflow, imageBusy, imageCancelRequested, imageProgress, generatedImages, imageHistorySaveErrors, tasks, harnessAdapters: coding.harnessAdapters, scheduledTasks, taskBusy, tasksLoading, tasksError, memoryEntries, memoryBusy, memoryLoading, memoryError, corpusDocuments, corpusLoading, corpusError };
   routeState.threeDWorkflow = threeDWorkflow;
   const searchWorkspaceExtras = useCallback(async (query: string): Promise<WorkspaceSearchResult[]> => {
     const [conversationResponse, skillResponse, corpusResponse] = await Promise.all([
@@ -972,18 +1037,20 @@ export function useDesktopWorkspace(): DesktopWorkspace {
   }, [coding.openProjectFile, coding.selectProject, onNavigate]);
 
   const selectModel = (nextModel: Model) => {
-    const selectedProvider = isAirLlmProvider(nextModel.provider) ? "AirLLM" : nextModel.provider === "LM Studio" ? "LM Studio" : nextModel.provider === "Ollama" ? "Ollama" : "Local API";
-    setModel(nextModel.model);
-    setRequestedModel(null);
-    setRequestedProvider(selectedProvider);
-    setProvider(selectedProvider);
+    if (isRetiredLocalSelection(nextModel.provider, nextModel.model)) { setError(RETIRED_LOCAL_SELECTION_ERROR); return false; }
+    if (!nextModel.model.trim()) return false;
+    const selectedProvider = localProviderOrFallback(nextModel.provider, "Local API");
+    applyModel(nextModel.model);
+    applyProvider(selectedProvider);
     localStorage.setItem("skai.model", nextModel.model);
     localStorage.setItem("skai.provider", selectedProvider);
-    if (selectedProvider !== "AirLLM" && nextModel.endpoint && isLocalEndpoint(nextModel.endpoint)) {
-      setEndpoint(nextModel.endpoint);
+    if (nextModel.endpoint && isLocalEndpoint(nextModel.endpoint)) {
+      applyEndpoint(nextModel.endpoint);
       localStorage.setItem("skai.endpoint", nextModel.endpoint);
     }
-  };  const routeActions: AppRouteActions = { onNavigate, onSearchWorkspace: searchWorkspaceExtras, onOpenSearchFile: (project, path) => { void openSearchFile(project, path); }, onSelectProject: (project) => void coding.selectProject(project, false), onSelectConversation: selectConversation, onNewWorkspaceTab: openNewWorkspaceTab, onNewProjectThread: openNewProjectThread, onStartSubagent: startSubagentTask, onDelegateTask: delegateTask, onOpenTaskWorktree: openTaskWorktree, onSend: chat.sendMessage, onStop: chat.cancelMessage, onRewritePrompt: chat.rewritePrompt, onStartTemporaryChat: () => chat.startNewChat(activeWorkspaceTabId), onQueue: chat.queueMessage, onRemoveQueued: chat.removeQueuedMessage, onUpdateQueued: chat.updateQueuedMessage, onMoveQueued: chat.moveQueuedMessage, onAttach: chat.pickAttachments, onFilesDropped: chat.importDroppedFiles, onRemoveAttachment: (index) => chat.setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index)), onSetAttachments: (attachments) => chat.setAttachments(attachments), onModelChange: selectModel, onCompareModel: compareModel, onImageIntent: (prompt) => { setImagePrompt(prompt); onNavigate("images"); }, onResponseModeChange: chat.setResponseMode, onProviderChange: (nextProvider) => { const selectedProvider = localProviderOrFallback(nextProvider); setRequestedModel(null); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); if (!isLocalEndpoint(endpoint)) setEndpoint(defaultEndpoint); }, onExportConversations: chat.exportConversations, onPreviewConversationImport: chat.previewConversationImport, onApplyConversationImport: chat.applyConversationImport, onFork: () => void chat.forkConversation(), onForkFromMessage: (index) => void chat.forkConversation(index), onRetryMessage: (index, retryModel) => void chat.retryMessage(index, retryModel), onRetryLocalArtifact: (index) => void chat.retryLocalArtifactRun(index), onRestoreConversationMessages: (messages) => chat.restoreConversationMessages(messages), onEditMessage: chat.editMessage, onTogglePinned: () => void chat.updateConversationMetadata({ pinned: !(chat.activeConversation?.pinned ?? false) }), onArchive: () => void chat.updateConversationMetadata({ archived: !(chat.activeConversation?.archived ?? false) }), onRenameConversation: (title) => chat.updateConversationMetadata({ title }), onPickFolder: coding.pickProjectFolder, onSaveProject: coding.saveProject, onOpenProject: openProjectTab, onOpenFile: (path) => void coding.openProjectFile(path), onCloseFile: () => void coding.closeProjectFile(), onDraftChange: coding.setFileDraft, onSaveFile: coding.saveProjectFile, onUndoFile: () => void coding.undoProjectFile(), onRunTerminal: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRefreshGitStatus: () => void coding.refreshGitStatus(), onLoadGitDiff: (paths) => void coding.loadGitDiff(paths), onCommitGitChanges: coding.commitGitChanges, onPlanTask: planTask, onTaskAction: (id, operation) => void transitionTask(id, operation), onSettingsChange: (key, value) => { if (key === "themeMode") setThemeMode(value as ThemeMode); if (key === "accentColor") setAccentColor(String(value)); if (key === "density") setDensity(String(value)); if (key === "backdrop") setBackdrop(String(value)); if (key === "reduceMotion") setReduceMotion(Boolean(value)); if (key === "petVisible") applyPetVisibilityPreference(Boolean(value), localStorage, setPetVisible, window.skaiAgent?.pet); if (key === "petCharacter") setPetCharacter(String(value)); if (key === "petWander") setPetWander(Boolean(value)); if (key === "petInteractionDemo") setPetInteractionDemo(Boolean(value)); if (key === "petSpriteDataUrl") { setPetSpriteDataUrl(String(value)); localStorage.setItem("skai.pet.sprite", String(value)); } if (key === "developerMode") setDeveloperMode(Boolean(value)); if (key === "memoryInjectionEnabled") setMemoryInjectionEnabled(Boolean(value)); if (key === "smartPromptRewritingEnabled") setSmartPromptRewritingEnabled(Boolean(value)); if (key === "airLlmAutoFallbackEnabled") setAirLlmAutoFallbackEnabled(Boolean(value)); if (key === "provider") { const nextProvider = localProviderOrFallback(String(value)); if (nextProvider !== requestedProvider && nextProvider !== provider) { modelDiscoveryRequestRef.current += 1; setModels([]); } setRequestedModel(nextProvider === "AirLLM" ? requestedModel : null); applyProvider(nextProvider); } if (key === "model") { const nextModel = String(value); setRequestedModel(requestedProvider === "AirLLM" ? nextModel : null); setModel(nextModel); } if (key === "endpoint") { const nextEndpoint = String(value); if (nextEndpoint !== endpoint) { modelDiscoveryRequestRef.current += 1; setModels([]); } setEndpoint(nextEndpoint); localStorage.setItem("skai.endpoint", nextEndpoint); } if (key === "ollamaContextWindowTokens") { const parsed = Number(value); if ([0, 32768, 131072, 1048576].includes(parsed)) setOllamaContextWindowTokens(parsed); } if (key === "localRamBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalRamBudgetBytes(parsed); } if (key === "localGpuBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalGpuBudgetBytes(parsed); } }, onSaveSettings: saveSettings, onDiscoverModels: discoverModels, onPullModel: pullModel, onSelectModel: (nextModel) => { selectModel(nextModel); onNavigate("chat"); }, onImageChange: (key, value) => { if (key === "provider") { const next = value === "diffusers" ? "diffusers" : "comfyui"; setImageProvider(next); localStorage.setItem("skai.imageProvider", next); } if (key === "endpoint") setImageEndpoint(value); if (key === "prompt") setImagePrompt(value); if (key === "workflow") setImageWorkflow(value); }, onRefreshHarnessAdapters: coding.refreshHarnessAdapters, onGenerateImage: (source, options) => generateImage(source, options), onGenerate3D: generate3DAsset, onRetryGeneratedMediaSave: retryGeneratedMediaSave, onRetryWorkbench: () => void loadWorkbench(), onTransitionTask: (id, operation) => void transitionTask(id, operation), onSteerTask: steerTask, onExecuteTask: (id) => void executeTask(id), onScheduleTask: scheduleTask, onPreviewScheduledTask: previewScheduledTask, onTransitionScheduledTask: transitionScheduledTask, onRetryMemory: () => void loadMemory(), onSearchMemory: (query) => void loadMemory(query), onSaveMemory: saveMemory, onToggleMemory: (entry) => void toggleMemory(entry), onRemoveMemory: removeMemory, onExportMemory: () => void exportMemory(), onRunProjectCommand: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRunProjectPreflight: runProjectPreflight };
+    setError(null);
+    return true;
+  };  const routeActions: AppRouteActions = { onNavigate, onSearchWorkspace: searchWorkspaceExtras, onOpenSearchFile: (project, path) => { void openSearchFile(project, path); }, onSelectProject: (project) => void coding.selectProject(project, false), onSelectConversation: selectConversation, onNewWorkspaceTab: openNewWorkspaceTab, onNewProjectThread: openNewProjectThread, onStartSubagent: startSubagentTask, onDelegateTask: delegateTask, onOpenTaskWorktree: openTaskWorktree, onSend: chat.sendMessage, onStop: chat.cancelMessage, onRewritePrompt: chat.rewritePrompt, onStartTemporaryChat: () => chat.startNewChat(activeWorkspaceTabId), onQueue: chat.queueMessage, onRemoveQueued: chat.removeQueuedMessage, onUpdateQueued: chat.updateQueuedMessage, onMoveQueued: chat.moveQueuedMessage, onAttach: chat.pickAttachments, onFilesDropped: chat.importDroppedFiles, onRemoveAttachment: (index) => chat.setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index)), onSetAttachments: (attachments) => chat.setAttachments(attachments), onModelChange: selectModel, onCompareModel: compareModel, onImageIntent: (prompt) => { setImagePrompt(prompt); onNavigate("images"); }, onResponseModeChange: chat.setResponseMode, onProviderChange: (nextProvider) => { if (isRetiredLocalProvider(nextProvider)) { markRetiredSelection(); return; } const selectedProvider = localProviderOrFallback(nextProvider); applyProvider(selectedProvider); localStorage.setItem("skai.provider", selectedProvider); if (!isLocalEndpoint(endpoint)) applyEndpoint(defaultEndpoint); }, onExportConversations: chat.exportConversations, onPreviewConversationImport: chat.previewConversationImport, onApplyConversationImport: chat.applyConversationImport, onFork: () => void chat.forkConversation(), onForkFromMessage: (index) => void chat.forkConversation(index), onRetryMessage: (index, retryModel) => void chat.retryMessage(index, retryModel), onRetryLocalArtifact: (index) => void chat.retryLocalArtifactRun(index), onRestoreConversationMessages: (messages) => chat.restoreConversationMessages(messages), onEditMessage: chat.editMessage, onTogglePinned: () => void chat.updateConversationMetadata({ pinned: !(chat.activeConversation?.pinned ?? false) }), onArchive: () => void chat.updateConversationMetadata({ archived: !(chat.activeConversation?.archived ?? false) }), onRenameConversation: (title) => chat.updateConversationMetadata({ title }), onPickFolder: coding.pickProjectFolder, onSaveProject: coding.saveProject, onOpenProject: openProjectTab, onOpenFile: (path) => void coding.openProjectFile(path), onCloseFile: () => void coding.closeProjectFile(), onDraftChange: coding.setFileDraft, onSaveFile: coding.saveProjectFile, onUndoFile: () => void coding.undoProjectFile(), onRunTerminal: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRefreshGitStatus: () => void coding.refreshGitStatus(), onLoadGitDiff: (paths) => void coding.loadGitDiff(paths), onCommitGitChanges: coding.commitGitChanges, onPlanTask: planTask, onTaskAction: (id, operation) => void transitionTask(id, operation), onSettingsChange: (key, value) => { if (key === "themeMode") setThemeMode(value as ThemeMode); if (key === "accentColor") setAccentColor(String(value)); if (key === "density") setDensity(String(value)); if (key === "backdrop") setBackdrop(String(value)); if (key === "reduceMotion") setReduceMotion(Boolean(value)); if (key === "petVisible") applyPetVisibilityPreference(Boolean(value), localStorage, setPetVisible, window.skaiAgent?.pet); if (key === "petCharacter") setPetCharacter(String(value)); if (key === "petWander") setPetWander(Boolean(value)); if (key === "petInteractionDemo") setPetInteractionDemo(Boolean(value)); if (key === "petSpriteDataUrl") { setPetSpriteDataUrl(String(value)); localStorage.setItem("skai.pet.sprite", String(value)); } if (key === "developerMode") setDeveloperMode(Boolean(value)); if (key === "memoryInjectionEnabled") setMemoryInjectionEnabled(Boolean(value)); if (key === "smartPromptRewritingEnabled") setSmartPromptRewritingEnabled(Boolean(value)); if (key === "provider") { const rawProvider = String(value); if (isRetiredLocalProvider(rawProvider)) { markRetiredSelection(); return; } const nextProvider = localProviderOrFallback(rawProvider, "Local API"); if (nextProvider !== provider) { modelDiscoveryRequestRef.current += 1; setModels([]); } applyProvider(nextProvider); } if (key === "model") { applyModel(String(value)); } if (key === "endpoint") { const nextEndpoint = String(value); if (nextEndpoint !== endpoint) { modelDiscoveryRequestRef.current += 1; setModels([]); } applyEndpoint(nextEndpoint); localStorage.setItem("skai.endpoint", nextEndpoint); } if (key === "ollamaContextWindowTokens") { const parsed = Number(value); if ([0, 32768, 131072, 1048576].includes(parsed)) setOllamaContextWindowTokens(parsed); } if (key === "localRamBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalRamBudgetBytes(parsed); } if (key === "localGpuBudgetBytes") { const parsed = Number(value); if (Number.isFinite(parsed) && parsed >= 0) setLocalGpuBudgetBytes(parsed); } }, onSaveSettings: saveSettings, onDiscoverModels: discoverModels, onPullModel: pullModel, onSelectModel: (nextModel) => { if (selectModel(nextModel)) onNavigate("chat"); }, onImageChange: (key, value) => { if (key === "provider") { const next = value === "diffusers" ? "diffusers" : "comfyui"; setImageProvider(next); localStorage.setItem("skai.imageProvider", next); } if (key === "endpoint") setImageEndpoint(value); if (key === "prompt") setImagePrompt(value); if (key === "workflow") setImageWorkflow(value); }, onRefreshHarnessAdapters: coding.refreshHarnessAdapters, onGenerateImage: (source, options) => generateImage(source, options), onGenerate3D: generate3DAsset, onRetryGeneratedMediaSave: retryGeneratedMediaSave, onRetryWorkbench: () => void loadWorkbench(), onTransitionTask: (id, operation) => void transitionTask(id, operation), onSteerTask: steerTask, onExecuteTask: (id) => void executeTask(id), onScheduleTask: scheduleTask, onPreviewScheduledTask: previewScheduledTask, onTransitionScheduledTask: transitionScheduledTask, onRetryMemory: () => void loadMemory(), onSearchMemory: (query) => void loadMemory(query), onSaveMemory: saveMemory, onToggleMemory: (entry) => void toggleMemory(entry), onRemoveMemory: removeMemory, onExportMemory: () => void exportMemory(), onRunProjectCommand: (projectId, command, cwd) => void coding.runTerminal(projectId, command, cwd), onRunProjectPreflight: runProjectPreflight };
 
   const onImageChange = routeActions.onImageChange;
   routeState.benchmarkByKey = benchmarkByKey;

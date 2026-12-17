@@ -107,7 +107,6 @@ function fixture({ start = ok({ ...good, status: "running" }), statuses, invento
       case "system.capacity": return ok({});
       case "models.runtime.status": return runtimeStatus ? runtimeStatus(params) : ok({ available: true, provider: params.provider, status: "ready" });
       case "marketplace.models.search": return ok({ models: [model] });
-      case "airllm.status": return ok({ dependenciesAvailable: false });
     }
     installCalls.push({ method, params });
     if (method.endsWith(".start")) { if (delayStart) await delayStart; return start; }

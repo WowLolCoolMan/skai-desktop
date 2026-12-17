@@ -30,8 +30,6 @@ public static partial class AgentHostLoop
     private static readonly Dictionary<string, (string ProjectId, CancellationTokenSource Cancellation, Task Operation)> ProjectAccessOperations = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, ModelPullOperation> ModelPulls = new(StringComparer.Ordinal);
     private static readonly object ModelPullsGate = new();
-    private static readonly Dictionary<string, AirLlmInstallOperation> AirLlmInstalls = new(StringComparer.Ordinal);
-    private static readonly object AirLlmInstallsGate = new();
     private static readonly Dictionary<string, ImageRuntimeInstallOperation> ImageRuntimeInstalls = new(StringComparer.Ordinal);
     private static readonly object ImageRuntimeInstallsGate = new();
     private static readonly Dictionary<string, ImageGenerationOperation> ImageGenerations = new(StringComparer.Ordinal);

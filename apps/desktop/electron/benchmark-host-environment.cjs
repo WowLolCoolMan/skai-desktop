@@ -56,14 +56,12 @@ function createBenchmarkHostEnvironment({ policy, previewUrl, app, fsApi = requi
     model: policy.model,
     modelProvider: "Ollama",
     memoryInjectionEnabled: false,
-    airLlmAutoFallbackEnabled: false,
   };
   if (fsApi.existsSync(settingsPath)) {
     const settings = JSON.parse(fsApi.readFileSync(settingsPath, "utf8"));
     if (settings.modelProvider !== "Ollama" || settings.endpoint !== expectedSettings.endpoint
-      || settings.model !== expectedSettings.model || settings.memoryInjectionEnabled === true
-      || settings.airLlmAutoFallbackEnabled === true)
-      throw new Error("Benchmark settings must remain pinned to the local model, with memory and fallback disabled.");
+      || settings.model !== expectedSettings.model || settings.memoryInjectionEnabled === true)
+      throw new Error("Benchmark settings must remain pinned to the local model, with memory disabled.");
   } else {
     fsApi.writeFileSync(settingsPath, JSON.stringify(expectedSettings, null, 2), { flag: "wx" });
   }

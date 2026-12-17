@@ -76,21 +76,6 @@ updates:
           - minor
           - patch
 
-  # Optional AirLLM runtime.
-  - package-ecosystem: pip
-    directory: "/services/airllm"
-    schedule:
-      interval: weekly
-      day: tuesday
-      time: "09:00"
-      timezone: America/New_York
-    open-pull-requests-limit: 3
-    groups:
-      airllm-pip-minor-and-patch:
-        update-types:
-          - minor
-          - patch
-
   # Keep actions in CI and release workflows up to date.
   - package-ecosystem: github-actions
     directory: "/"

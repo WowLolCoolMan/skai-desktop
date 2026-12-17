@@ -83,7 +83,7 @@ async function checkWorkshop({ root, profile, endpoint, request, restartHost, fi
   assert.ok(fs.existsSync(path.join(renderer, "index.html")), "Build the desktop renderer before running this check.");
   const seeded = await request("support.persona.status", {});
   assert.equal(seeded.result?.installed, true, seeded.error?.message);
-  const saved = await request("settings.save", { model, provider: "Local API", endpoint, airLlmAutoFallbackEnabled: false });
+  const saved = await request("settings.save", { model, provider: "Local API", endpoint });
   assert.equal(saved.ok, true);
   const created = await request("persona.save", { persona: {
     id: "workshop-positive-control", name: "Workshop Positive Control", sourceMode: "own-material",

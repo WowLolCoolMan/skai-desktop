@@ -97,7 +97,6 @@ function fixture(savedProvider) {
         return new Promise((resolve, reject)=>searches.push({ params, resolve, reject }));
       case "models.runtime.status": return {ok:true,result:{available:true,provider:params.provider,status:"ready"}};
       case "system.capacity": return {ok:true,result:{}};
-      case "airllm.status": return {ok:true,result:{dependenciesAvailable:false}};
       default: throw new Error("Unexpected fixture method: "+method);
     }
   };
@@ -286,6 +285,6 @@ test("selected Ollama entry and reentry must use normal primary semantics", asyn
 test("reviewed Ollama packages require explicit download confirmation and disclose unpinned tags", ()=>{
   const ui=fs.readFileSync(path.join(feature,"MarketplaceModelResults.tsx"),"utf8");
   const host=fs.readFileSync(path.join(__dirname,"../services/agent-host/Protocol/AgentHostLoop.ReviewedGemma.cs"),"utf8");
-  for(const text of ['setReviewModel(model)', 'Confirm Ollama download', 'does not pin the tag or verify it still matches the reviewed digest', 'else void installModel(model)']) assert.ok(ui.includes(text));
+  for(const text of ['setReviewModel(model)', 'Confirm Ollama download', 'does not pin the tag or verify it still matches the reviewed digest', 'disabled={!reviewModel.installable || installing !== null || !installRouteAvailable(reviewModel)}', 'setReviewModel(null); void installModel(model)']) assert.ok(ui.includes(text));
   for(const sha of ["6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b","ecc91950beaff35d7b3057dfe2b5e5d6a5e0f66bf69228b179b08bd3054619f7"]) assert.ok(host.includes(sha));
 });

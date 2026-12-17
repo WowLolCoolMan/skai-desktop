@@ -26,7 +26,7 @@ Reviewed 2026-12-17 against GitHub main and the release evidence below. This is 
 | Capability | Status | Available evidence and limits |
 | --- | --- | --- |
 | Local models and Marketplace | On main | Local discovery, model selection, catalog, install review, model fit and benchmarking. Available capabilities depend on the engine and model. Request-size fixture coverage is not hardware throughput or proof of a million-token run. [Model library](../guides/MODEL_LIBRARY.md) |
-| AirLLM | Limited | Optional local runtime with guarded install/removal and readiness checks. Unavailable AirLLM requests must not silently fall back. Large-model performance and broader live acceptance depend on hardware. |
+| AirLLM | Not available | Retired from the app. Existing local model files and caches are retained; pick a supported runtime and model to rerun an old request. |
 | Colibri and new optional runtimes | Not available | Benchmarks and exploration are not release features or substitutes for the default local runtime. |
 | Cloud, hybrid and account-based model routing | Not available | Local model execution is the supported path. Provider configuration, account discovery, usage snapshots and consent fixtures do not establish hosted inference. No silent cloud fallback. GitHub and public catalogs are separate integrations. |
 | Skills, personas, MCP and memory | Limited | Local catalogs, installation review, connection health, persona continuity, local memory and retrieval provenance. A stored tool binding is not authorization to run it. [Memory smoke](../../scripts/smoke-memory.cjs) |

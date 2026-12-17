@@ -7,7 +7,7 @@ import { MessageContent } from "./MessageContent";
 import { AnswerSources } from "./AnswerSources";
 import { mapAnswerSources } from "./answerSourcesData";
 import { speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
-import { isAirLlmModelId, isAirLlmProvider } from "../../services/localOnly";
+import { withoutRetiredLocalModels } from "../../services/localOnly";
 import { validateLocalGlb } from "./localPawnArtifact";
 
 type ChatMessageProps = {
@@ -20,14 +20,13 @@ type ChatMessageProps = {
   copied: boolean;
   onCopy: (content: string, index: number) => void;
   models: Model[];
-  airLlmReady?: boolean | null;
   onRetry: (index: number, model?: Model) => void;
   onArtifactRetry: (index: number) => void;
   onFork: (index: number) => void;
   onEdit: (index: number, content: string, attachments: ChatAttachment[]) => Promise<boolean>;
 };
 
-export function ChatMessage({ reading, message, index, models, airLlmReady = null, busy, conversationId, projectId = null, copied, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageProps) {
+export function ChatMessage({ reading, message, index, models, busy, conversationId, projectId = null, copied, onCopy, onRetry, onArtifactRetry, onFork, onEdit }: ChatMessageProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content);
   const [editAttachments, setEditAttachments] = useState<ChatAttachment[]>(message.attachments ?? []);
@@ -43,7 +42,7 @@ export function ChatMessage({ reading, message, index, models, airLlmReady = nul
   const routeChanged = message.role === "assistant" && (message.modelFallback === true
     || Boolean(message.modelProvider && message.requestedModelProvider && message.modelProvider.toLowerCase() !== message.requestedModelProvider.toLowerCase())
     || Boolean(message.model && message.requestedModel && message.model !== message.requestedModel));
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((item) => !isAirLlmProvider(item.provider) && !isAirLlmModelId(item.model)), [airLlmReady, models]);
+  const visibleModels = useMemo(() => withoutRetiredLocalModels(models), [models]);
 
   const downloadArtifact = async (artifact: ChatArtifact) => {
     try {
@@ -86,7 +85,7 @@ export function ChatMessage({ reading, message, index, models, airLlmReady = nul
       {message.role === "assistant" && <><Button title="Read aloud" variant="ghost" type="button" onClick={() => void speakNativeResponse(message.content, true)} aria-label="Read this reply aloud">{reading ? <ReadingIcon type="speak" label="Read aloud" /> : "Read aloud"}</Button><Button title="Stop audio" variant="ghost" type="button" onClick={stopNativeSpeech} aria-label="Stop reading this reply">{reading ? <ReadingIcon type="stop" label="Stop audio" /> : "Stop audio"}</Button></>}
       {message.role === "assistant" && <Button title="Retry" variant="ghost" disabled={busy} onClick={() => onRetry(index)}>{reading ? <ReadingIcon type="retry" label="Retry" /> : "Retry"}</Button>}
       {message.role === "user" && message.artifactRunId && ["failed", "cancelled", "interrupted"].includes(message.artifactRunStatus ?? "") && <Button variant="ghost" type="button" disabled={busy} onClick={() => onArtifactRetry(index)}>Retry local file</Button>}
-      {message.role === "assistant" && visibleModels.some((item) => !reading || !message.model || item.model !== message.model) && <select className="message-retry-model" aria-label="Retry this reply with another model" defaultValue="" disabled={busy} onChange={(event) => { const selected = visibleModels.find((item) => JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]) === event.target.value); event.currentTarget.value = ""; if (selected) onRetry(index, selected); }}><option value="">Retry with model…</option>{visibleModels.filter((item) => !message.model || item.model !== message.model).slice(0, 24).map((item) => { const key = JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]); return <option value={key} key={key}>{item.displayName || item.model}</option>; })}</select>}
+      {message.role === "assistant" && visibleModels.some((item) => !reading || !message.model || item.model !== message.model) && <select className="message-retry-model" aria-label="Retry this reply with another model" defaultValue="" disabled={busy} onChange={(event) => { const selected = visibleModels.find((item) => JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]) === event.target.value); event.currentTarget.value = ""; if (selected) onRetry(index, selected); }}><option value="">Retry with model…</option>{visibleModels.filter((item) => item.model !== message.model || (item.provider ?? "") !== (message.modelProvider ?? "")).slice(0, 24).map((item) => { const key = JSON.stringify([item.provider ?? "", item.endpoint ?? "", item.model]); return <option value={key} key={key}>{item.displayName || item.model}</option>; })}</select>}
       <Button title="Fork from here" variant="ghost" onClick={() => onFork(index)} disabled={!conversationId}>{reading ? <ReadingIcon type="fork" label="Fork from here" /> : "Fork from here"}</Button>
     </div>;
 

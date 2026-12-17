@@ -136,14 +136,9 @@ fs.mkdirSync(appRoot, { recursive: true });
 fs.mkdirSync(hostRoot, { recursive: true });
 
 run("dotnet", ["publish", path.join("services", "agent-host", "SkaiDesktop.AgentHost.csproj"), "-c", "Release", "-r", runtime, "--self-contained", "true", "-p:PublishSingleFile=true", "-p:PublishTrimmed=false", "-o", hostRoot]);
-const airLlmWorkerSource = path.join(root, "services", "airllm");
-const airLlmWorkerTarget = path.join(hostRoot, "airllm");
-if (!fs.existsSync(path.join(airLlmWorkerSource, "skai_airllm.py"))) throw new Error("The AirLLM worker is missing from services/airllm.");
-fs.mkdirSync(airLlmWorkerTarget, { recursive: true });
-for (const file of ["requirements.txt", "skai_airllm.py"]) {
-  const source = path.join(airLlmWorkerSource, file);
-  if (!fs.existsSync(source)) throw new Error(`The AirLLM Marketplace seam file is missing: ${source}`);
-  fs.copyFileSync(source, path.join(airLlmWorkerTarget, file));
+// Fail closed if stale publish inputs try to restore the retired package payload.
+if (fs.readdirSync(hostRoot).some((name) => name.toLowerCase() === "airllm")) {
+  throw new Error("The Agent Host publish contains the removed AirLLM package payload. Use a clean source build.");
 }
 const diffusersWorkerSource = path.join(root, "services", "diffusers");
 const diffusersWorkerTarget = path.join(hostRoot, "diffusers");
@@ -180,7 +175,6 @@ fs.renameSync(path.join(outputRoot, electronBinary), path.join(outputRoot, packa
 
 const publishedHost = path.join(hostRoot, hostBinary);
 if (!fs.existsSync(publishedHost)) throw new Error(`The self-contained Agent Host was not published at ${publishedHost}.`);
-if (!fs.existsSync(path.join(airLlmWorkerTarget, "skai_airllm.py"))) throw new Error(`The packaged AirLLM worker was not staged at ${path.join(airLlmWorkerTarget, "skai_airllm.py")}.`);
 if (!fs.existsSync(path.join(diffusersWorkerTarget, "skai_diffusers.py")) || !fs.existsSync(path.join(diffusersWorkerTarget, "skai_pet_background.py"))) throw new Error(`The packaged Diffusers workers were not staged at ${diffusersWorkerTarget}.`);
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const gitRevision = (() => {
@@ -199,7 +193,6 @@ fs.writeFileSync(path.join(outputRoot, "artifact-manifest.json"), JSON.stringify
   files: {
     executable: sha256(path.join(outputRoot, packagedBinary)),
     agentHost: sha256(publishedHost),
-    airLlmWorker: sha256(path.join(airLlmWorkerTarget, "skai_airllm.py")),
     diffusersWorker: sha256(path.join(diffusersWorkerTarget, "skai_diffusers.py")),
     petBackgroundWorker: sha256(path.join(diffusersWorkerTarget, "skai_pet_background.py")),
   },
@@ -235,7 +228,7 @@ if (process.platform === "linux") {
 fs.writeFileSync(path.join(outputRoot, "README-release.txt"), [
   "Skai Desktop portable Electron artifact",
   "",
-  `Run ${packagedBinary} from this folder. The bundled Agent Host is in resources/agent-host, including optional local model and pet image workers.`,
+  `Run ${packagedBinary} from this folder. The bundled Agent Host is in resources/agent-host, including the optional local image and pet workers.`,
   ...(process.platform === "linux" ? [
     "",
     "Linux: run ./install.sh to install for your user (no root needed). It adds Skai Desktop to your app",

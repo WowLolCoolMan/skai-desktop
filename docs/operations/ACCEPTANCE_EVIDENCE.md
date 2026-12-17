@@ -1,5 +1,7 @@
 # Acceptance evidence contract
 
+> Historical receipts describe the source and artifacts tested at the time. AirLLM entries are retired; do not run their setup or runtime checks. Current work is tracked in [todo.md](../../todo.md).
+
 Feature completion is based on observable behavior. A build or route screenshot
 alone does not prove a user workflow works. Each roadmap slice and release
 claim must be reviewable from its implementation, a focused success and failure

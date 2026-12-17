@@ -91,10 +91,9 @@ const exerciseProjectCreate = process.env.UI_MATRIX_EXERCISE_PROJECT_CREATE === 
 const exerciseFocusLayout = process.env.UI_MATRIX_EXERCISE_FOCUS_LAYOUT === "1";
 const exerciseCodingPanels = process.env.UI_MATRIX_EXERCISE_CODING_PANELS === "1" || exerciseFocusLayout;
 const exerciseSideChat = process.env.UI_MATRIX_EXERCISE_SIDE_CHAT === "1";
-const exerciseAirLlmBoundary = process.env.UI_MATRIX_EXERCISE_AIRLLM_BOUNDARY === "1";
+const exerciseRetiredRuntimeBoundary = process.env.UI_MATRIX_EXERCISE_RETIRED_RUNTIME_BOUNDARY === "1";
 const exerciseProjectTerminal = process.env.UI_MATRIX_EXERCISE_PROJECT_TERMINAL === "1";
 const exerciseMcpReview = process.env.UI_MATRIX_EXERCISE_MCP_REVIEW === "1";
-const exerciseAirLlm = process.env.UI_MATRIX_EXERCISE_AIRLLM === "1";
 const exerciseVoiceMarketplace = process.env.UI_MATRIX_EXERCISE_VOICE_MARKETPLACE === "1";
 const exerciseOnboarding = process.env.UI_MATRIX_EXERCISE_ONBOARDING === "1";
 const exerciseWorkspaceSearch = process.env.UI_MATRIX_EXERCISE_WORKSPACE_SEARCH === "1";
@@ -105,7 +104,6 @@ const exerciseAccessibility = process.env.UI_MATRIX_EXERCISE_ACCESSIBILITY === "
 const exerciseCapacity = process.env.UI_MATRIX_EXERCISE_CAPACITY === "1";
 const exercisePersona = process.env.UI_MATRIX_EXERCISE_PERSONA === "1";
 const exerciseContextBudget = process.env.UI_MATRIX_EXERCISE_CONTEXT_BUDGET === "1";
-const forceAirLlmUnavailable = process.env.SKAI_ARTIFACT_AIRLLM_UNAVAILABLE === "1";
 let taskProgressRequests = 0;
 let taskProgressServerProblem = "";
 let sideChatRequests = 0;
@@ -154,7 +152,7 @@ const taskProgressServerReady = taskProgressServer ? new Promise((resolve, rejec
     resolve();
   });
 }) : Promise.resolve();
-const sideChatServer = (exerciseSideChat || exerciseAirLlmBoundary) ? http.createServer((request, response) => {
+const sideChatServer = (exerciseSideChat || exerciseRetiredRuntimeBoundary) ? http.createServer((request, response) => {
   let body = "";
   request.setEncoding("utf8");
   request.on("data", (chunk) => { body += chunk; });
@@ -163,7 +161,7 @@ const sideChatServer = (exerciseSideChat || exerciseAirLlmBoundary) ? http.creat
       response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: [
         { id: "revision4-sidechat-fixture", object: "model" },
         // A legacy Hugging Face ID without provider metadata must stay hidden
-        // until the optional AirLLM runtime is explicitly installed.
+        // because the retired runtime must never be reactivated.
         { id: "legacy/airllm-fixture", object: "model" },
       ] }));
       return;
@@ -241,7 +239,7 @@ Object.assign(env, {
 });
 fs.writeFileSync(env.SRAI_SETTINGS_PATH, JSON.stringify({
   themeMode: "dark",
-  ...(forceAirLlmUnavailable ? { provider: "airllm", airLlmPythonPath: "skai-airllm-python-does-not-exist" } : {}),
+  ...(exerciseRetiredRuntimeBoundary ? { provider: "airllm", model: "legacy/airllm-fixture" } : {}),
 }));
 const displayBackendArgs = ((decision) => decision.switchValue ? [`--ozone-platform=${decision.switchValue}`] : [])(resolveDisplayBackend({ argv: [] }));
 const voiceFixtureArgs = process.env.UI_MATRIX_EXERCISE_VOICE === "1" ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] : [];
@@ -764,7 +762,7 @@ async function main() {
         await cdp.evaluate(`window.history.pushState({ ...(window.history.state ?? {}), skaiNavigation: { route: '${renderedRoute}', index: 0, length: 1 } }, '', '#/${route}'); window.dispatchEvent(new PopStateEvent('popstate')); 1`);
         const routeReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 40; i++) { if (document.title.endsWith(' · ${renderedRoute}')) { await new Promise((resolve) => setTimeout(resolve, 120)); const main = document.getElementById('main-content'); if (main) main.scrollTop = 0; if (main?.parentElement) main.parentElement.scrollTop = 0; return main?.scrollTop === 0 && main?.parentElement?.scrollTop === 0; } await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
         if (!routeReady) throw new Error(`UI matrix did not render #/${route}; expected document title suffix "· ${renderedRoute}" and saw "${await cdp.evaluate("document.title")}".`);
-        if (route === "compare" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+        if (route === "compare" && exerciseRetiredRuntimeBoundary && theme === "dark" && collapsed === "false") {
           const compareAirLlmState = await cdp.evaluate(`(() => {
             const selectors = [...document.querySelectorAll('.compare-model-selectors select')];
             return {
@@ -775,7 +773,7 @@ async function main() {
           if (compareAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into A/B Compare selectors: ${JSON.stringify(compareAirLlmState)}`);
           console.log(`[compare-airllm-boundary] ${JSON.stringify(compareAirLlmState)}`);
         }
-        if (route === "chat" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+        if (route === "chat" && exerciseRetiredRuntimeBoundary && theme === "dark" && collapsed === "false") {
           const retryAirLlmState = await cdp.evaluate(`(() => ({
             controls: document.querySelectorAll('.message-retry-model').length,
             airLlmOptions: [...document.querySelectorAll('.message-retry-model option')].map((option) => option.textContent ?? '').filter((text) => /airllm/i.test(text)),
@@ -785,7 +783,7 @@ async function main() {
           if (retryAirLlmState.airLlmOptions.length > 0 || /airllm/i.test(`${retryAirLlmState.triggerText} ${retryAirLlmState.visionText}`)) throw new Error(`Unavailable AirLLM leaked into Chat model or vision controls: ${JSON.stringify(retryAirLlmState)}`);
           console.log(`[chat-retry-airllm-boundary] ${JSON.stringify(retryAirLlmState)}`);
         }
-        if (route === "search" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+        if (route === "search" && exerciseRetiredRuntimeBoundary && theme === "dark" && collapsed === "false") {
           const searchAirLlmState = await cdp.evaluate(`(() => ({
             modelOptions: [...document.querySelectorAll('.workspace-search-filters select')].find((select) => select.parentElement?.textContent?.includes('Model'))?.options.length ?? 0,
             airLlmOptions: [...document.querySelectorAll('.workspace-search-filters select option')].map((option) => option.textContent ?? '').filter((text) => /airllm/i.test(text)),
@@ -793,7 +791,7 @@ async function main() {
           if (searchAirLlmState.airLlmOptions.length > 0) throw new Error(`Unavailable AirLLM leaked into workspace search model filters: ${JSON.stringify(searchAirLlmState)}`);
           console.log(`[workspace-search-airllm-boundary] ${JSON.stringify(searchAirLlmState)}`);
         }
-        if (route === "onboarding" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+        if (route === "onboarding" && exerciseRetiredRuntimeBoundary && theme === "dark" && collapsed === "false") {
           const onboardingAirLlmState = await cdp.evaluate(`(() => {
             const text = document.querySelector('.onboarding-page')?.innerText ?? '';
             return { visibleAirLlmText: text.match(/airllm/ig) ?? [], unavailableLabel: text.includes('optional runtime unavailable') };
@@ -801,7 +799,7 @@ async function main() {
           if (onboardingAirLlmState.visibleAirLlmText.length > 0) throw new Error(`Unavailable AirLLM leaked into onboarding labels: ${JSON.stringify(onboardingAirLlmState)}`);
           console.log(`[onboarding-airllm-boundary] ${JSON.stringify(onboardingAirLlmState)}`);
         }
-        if (route === "coding" && forceAirLlmUnavailable && theme === "dark" && collapsed === "false") {
+        if (route === "coding" && exerciseRetiredRuntimeBoundary && theme === "dark" && collapsed === "false") {
           const codingAirLlmState = await cdp.evaluate(`(() => {
             const text = [...document.querySelectorAll('.coding-project-details, .coding-context-strip, .coding-project-agent-roster, .coding-task-model-context, .coding-task-child-model')].map((element) => element.textContent ?? '').join(' ');
             return { visibleAirLlmText: text.match(/airllm/ig) ?? [], unavailableLabel: text.includes('Optional runtime unavailable') };
@@ -1070,11 +1068,11 @@ async function main() {
           }
           console.log(`[marketplace-discovery] ${JSON.stringify({ query: "Qwen3.6-27B", selected: true, details: "availability and license visible" })}`);
         }
-        if (route === "marketplace" && exerciseAirLlm && width === 1440 && height === 900) {
+        if (route === "marketplace" && exerciseRetiredRuntimeBoundary && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
           const modelsNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if ([...document.querySelectorAll('.plugins-customize-nav > button')].some((item) => item.querySelector('span')?.textContent?.trim() === 'Models')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
-          if (!modelsNavReady) throw new Error("Marketplace did not mount its category navigation for the AirLLM optional-runtime check.");
+          if (!modelsNavReady) throw new Error("Marketplace did not mount its category navigation for the retired-runtime exclusion check.");
           const openedModels = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.plugins-customize-nav > button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Models'); if (!button) return false; button.click(); return true; })()`);
-          if (!openedModels) throw new Error("Marketplace did not expose its Models hub for the AirLLM optional-runtime check.");
+          if (!openedModels) throw new Error("Marketplace did not expose its Models hub for the retired-runtime exclusion check.");
           const embeddedNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { if (document.querySelector('.marketplace-nav-panel')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
           if (!embeddedNavReady) throw new Error("Marketplace Models hub did not mount its embedded navigation.");
           if (process.env.UI_MATRIX_EXERCISE_MARKETPLACE === "1") {
@@ -1083,31 +1081,25 @@ async function main() {
             const licenseSignal = await cdp.evaluate(`(() => [...document.querySelectorAll('.marketplace-model-card-meta')].some((item) => /License review|Apache|MIT|GPL|CC-BY|Llama/i.test(item.innerText)))()`);
             if (!licenseSignal) throw new Error("Marketplace model cards did not expose a compact license status signal before details expansion.");
           }
-          const cleanAirLlmFilterState = await cdp.evaluate(`(async () => { const status = await window.skaiAgent.request('airllm.status'); const ready = Boolean(status.ok && status.result?.dependenciesAvailable); const options = [...document.querySelectorAll('select option')].map((option) => option.textContent?.trim()).filter(Boolean); return { ready, installPathOption: options.includes('AirLLM') }; })()`);
-          if (!cleanAirLlmFilterState.ready && cleanAirLlmFilterState.installPathOption) throw new Error(`Marketplace Models advertised the AirLLM install-path filter before the optional runtime was installed: ${JSON.stringify(cleanAirLlmFilterState)}`);
-          const airLlmCardVisible = await cdp.evaluate(`(async () => { let visible = false; for (let i = 0; i < 12; i += 1) { visible = [...document.querySelectorAll('.marketplace-model-card')].some((card) => /Requires AirLLM|Optional AirLLM needed/i.test(card.innerText ?? '')); if (!visible) return false; await new Promise((resolve) => setTimeout(resolve, 100)); } return visible; })()`);
-          if (!cleanAirLlmFilterState.ready && airLlmCardVisible) {
-            const airLlmCardText = await cdp.evaluate(`(() => [...document.querySelectorAll('.marketplace-model-card')].map((card) => card.innerText ?? '').filter((text) => /Requires AirLLM|Optional AirLLM needed/i.test(text)))()`);
-            throw new Error(`Marketplace Models exposed an AirLLM card before the optional runtime was installed: ${JSON.stringify({ cleanAirLlmFilterState, airLlmCardText })}`);
-          }
+          const retiredModelControls = await cdp.evaluate(String.raw`(() => {
+            const labels = [...document.querySelectorAll('.marketplace-models-pane select option, .marketplace-model-card')].map((node) => node.textContent ?? '');
+            return labels.filter((text) => /airllm/i.test(text));
+          })()`);
+          if (retiredModelControls.length) throw new Error('Marketplace exposed retired runtime model controls: ' + JSON.stringify(retiredModelControls));
            const modelCountState = await cdp.evaluate(`(() => { const parse = (value) => Number((value ?? '').match(/^[0-9]+/)?.[0] ?? -1); const top = document.querySelector('.marketplace-search-row > span')?.textContent ?? ''; const list = document.querySelector('.marketplace-model-list-toolbar > span')?.textContent ?? ''; return { top, list, topCount: parse(top), listCount: parse(list) }; })()`);
            if (modelCountState.topCount < 0 || modelCountState.listCount < 0 || modelCountState.topCount !== modelCountState.listCount) throw new Error(`Marketplace model counts disagree between the search toolbar and visible results: ${JSON.stringify(modelCountState)}`);
           const openedTools = await cdp.evaluate(`(() => { const button = [...document.querySelectorAll('.marketplace-nav-panel button')].find((item) => item.querySelector('span')?.textContent?.trim() === 'Tools'); if (!button) return false; button.click(); return true; })()`);
           if (!openedTools) throw new Error("Marketplace Models hub did not expose its embedded Tools section.");
-          const airLlmRowReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 100; i++) { if ([...document.querySelectorAll('button.marketplace-row')].some((row) => row.innerText.includes('AirLLM runtime'))) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
-          if (!airLlmRowReady) throw new Error("Marketplace Tools did not expose the optional AirLLM runtime row.");
-          const selected = await cdp.evaluate(`(() => { const row = [...document.querySelectorAll('button.marketplace-row')].find((item) => item.innerText.includes('AirLLM runtime')); row?.click(); return Boolean(row); })()`);
-          if (!selected) throw new Error("The AirLLM Marketplace row could not be selected.");
-          const detailReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const detail = document.querySelector('.marketplace-install-review'); if (detail?.innerText.includes('OPTIONAL LOCAL RUNTIME')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
-          if (!detailReady) throw new Error("The AirLLM Marketplace detail panel omitted its optional-runtime disclosure.");
-          const airLlmState = await cdp.evaluate(`(async () => { let label = ''; for (let i = 0; i < 100; i++) { label = [...document.querySelectorAll('.marketplace-install-review button')].find((item) => item.textContent?.trim() === 'Installed' || item.textContent?.trim() === 'Install optional runtime')?.textContent?.trim() ?? ''; if (label) break; await new Promise((r) => setTimeout(r, 75)); } const body = document.querySelector('.marketplace-install-review')?.innerText ?? ''; return { label, stateMatched: label === 'Installed' || label === 'Install optional runtime', disclosure: body.includes('OPTIONAL LOCAL RUNTIME') && (body.includes('hidden from the default provider list') || body.includes('Installed locally') || body.includes('Install only when needed')) }; })()`);
-          if (!airLlmState.stateMatched || !airLlmState.disclosure) throw new Error(`AirLLM Marketplace row did not expose a stateful install control and disclosure: ${JSON.stringify(airLlmState)}`);
-          if (process.env.UI_MATRIX_CAPTURE === "1") {
-            fs.mkdirSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4"), { recursive: true });
-            const screenshot = await cdp.send("Page.captureScreenshot", { format: "png" });
-            fs.writeFileSync(path.join(__dirname, "..", "docs", "design-review", "workflow-collection", "revision-4", "evidence-marketplace-airllm-1440.png"), Buffer.from(screenshot.data, "base64"));
-          }
-           console.log(`[marketplace-airllm] ${JSON.stringify({ embeddedModelsFilter: cleanAirLlmFilterState, airLlmCardVisible, modelCountState, embeddedTools: true, row: true, ...airLlmState })}`);
+          const toolControls = await cdp.evaluate(String.raw`(async () => {
+            for (let i = 0; i < 80; i++) {
+              const rows = [...document.querySelectorAll('button.marketplace-row')];
+              if (rows.length) return { ready: true, retired: rows.filter((row) => /airllm/i.test(row.innerText)).map((row) => row.innerText) };
+              await new Promise((resolve) => setTimeout(resolve, 75));
+            }
+            return { ready: false, retired: [] };
+          })()`);
+          if (!toolControls.ready || toolControls.retired.length) throw new Error('Marketplace did not mount supported Tools without the retired runtime: ' + JSON.stringify(toolControls));
+          console.log('[marketplace-retired-runtime] Models filters, result count and Tools exclusion verified');
         }
         if (route === "marketplace" && exerciseVoiceMarketplace && width === 1440 && height === 900) {
           const voiceNavReady = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if ([...document.querySelectorAll('.plugins-customize-nav > button')].some((item) => item.textContent?.trim() === 'Voices')) return true; await new Promise((r) => setTimeout(r, 75)); } return false; })()`);
@@ -1383,18 +1375,18 @@ async function main() {
           const seededProjectName = await cdp.evaluate(`document.querySelector('.coding-project-heading strong')?.textContent?.trim() ?? ''`);
           const seededCodingThreadActive = await cdp.evaluate(`(async () => { for (let i = 0; i < 80; i++) { const panel = document.querySelector('.project-thread-panel .chat-page.is-coding-agent'); const title = panel?.querySelector('.chat-heading-copy > strong')?.textContent?.trim(); if (panel && getComputedStyle(panel.closest('.project-thread-panel')).display !== 'none' && title === 'Review the starter project') return true; await new Promise((r) => setTimeout(r, 50)); } return false; })()`);
           if (!seededCodingThreadActive) throw new Error(`Coding workspace did not restore the seeded project conversation in its main thread panel: ${JSON.stringify(await cdp.evaluate(`(() => ({ project: document.querySelector('.coding-project-heading strong')?.textContent?.trim(), panel: document.querySelector('.project-thread-panel')?.innerText?.slice(0, 260), title: document.querySelector('.project-thread-panel .chat-heading-copy > strong')?.textContent?.trim() ?? '', isCodingAgent: Boolean(document.querySelector('.project-thread-panel .chat-page.is-coding-agent')) }))()`))}`);
-          if (exerciseAirLlmBoundary && !airLlmBoundaryVerified && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
+          if (exerciseRetiredRuntimeBoundary && !airLlmBoundaryVerified && width === 1440 && height === 900 && theme === "dark" && collapsed === "false") {
             await sideChatServerReady;
             const configured = await cdp.evaluateWith(async function (endpoint) {
               const settings = await window.skaiAgent.request("settings.save", { provider: "Local API", endpoint, model: "revision4-sidechat-fixture" });
-              return settings.ok ? { ok: true } : { ok: false, error: settings.error?.message ?? "Could not configure the optional-runtime boundary fixture." };
+              return settings.ok ? { ok: true } : { ok: false, error: settings.error?.message ?? "Could not configure the retired-runtime boundary fixture." };
             }, sideChatEndpoint);
-            if (!configured.ok) throw new Error(`Could not configure the optional-runtime boundary fixture: ${configured.error}`);
+            if (!configured.ok) throw new Error(`Could not configure the retired-runtime boundary fixture: ${configured.error}`);
             await cdp.send("Page.reload", { ignoreCache: true });
             const reloaded = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if (window.skaiAgent && document.querySelector('.project-thread-panel .chat-page.is-coding-agent')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()`);
-            if (!reloaded) throw new Error("Coding did not restore the main thread after loading the optional-runtime boundary fixture.");
+            if (!reloaded) throw new Error("Coding did not restore the main thread after loading the retired-runtime boundary fixture.");
             const staleModelBoundary = await cdp.evaluate(`(async () => { const trigger = document.querySelector('.project-thread-panel .model-picker-trigger'); trigger?.click(); for (let i = 0; i < 40; i++) { if (document.querySelector('.project-thread-panel .model-picker-popover')) break; await new Promise((resolve) => setTimeout(resolve, 25)); } const options = [...document.querySelectorAll('.project-thread-panel .model-picker-option')].map((item) => item.textContent?.trim() ?? ''); const unavailable = document.querySelector('.project-thread-panel .model-picker-trigger strong')?.textContent?.trim() ?? ''; return { options, legacyVisible: options.some((item) => item.includes('legacy/airllm-fixture')), unavailable }; })()`);
-            if (staleModelBoundary.legacyVisible || staleModelBoundary.unavailable.includes("legacy/airllm-fixture")) throw new Error(`A provider-less legacy Hugging Face model bypassed the optional-runtime boundary: ${JSON.stringify(staleModelBoundary)}`);
+            if (staleModelBoundary.legacyVisible || staleModelBoundary.unavailable.includes("legacy/airllm-fixture")) throw new Error(`A provider-less legacy Hugging Face model bypassed the retired-runtime boundary: ${JSON.stringify(staleModelBoundary)}`);
             airLlmBoundaryVerified = true;
             console.log(`[coding-airllm-legacy-id-boundary] ${JSON.stringify(staleModelBoundary)}`);
           }
@@ -1719,7 +1711,7 @@ async function main() {
               const codingReadyAfterReload = await cdp.evaluate(`(async () => { for (let i = 0; i < 120; i++) { if (window.skaiAgent && document.querySelector('.coding-side-chat textarea') && document.querySelector('.project-thread-panel .chat-page.is-coding-agent')) return true; await new Promise((resolve) => setTimeout(resolve, 100)); } return false; })()`);
               if (!codingReadyAfterReload) throw new Error(`Coding workspace did not restore the Side chat and main thread after loading the isolated fixture model settings: ${JSON.stringify(await cdp.evaluate(`(() => ({ title: document.title, hash: location.hash, heading: document.querySelector('.coding-project-heading')?.innerText ?? null, noProject: document.querySelector('.coding-no-project')?.innerText ?? null, sideChat: document.querySelector('.coding-side-chat')?.innerText?.slice(0, 240) ?? null, mainThread: Boolean(document.querySelector('.project-thread-panel .chat-page.is-coding-agent')), projectId: document.querySelector('.coding-session-grid')?.getAttribute('data-project-id') ?? null, selectedProject: localStorage.getItem('skai.selectedProject'), panes: [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].map((item) => item.textContent?.trim()) }))()`))}`);
               const staleModelBoundary = await cdp.evaluate(`(async () => { const trigger = document.querySelector('.project-thread-panel .model-picker-trigger'); trigger?.click(); for (let i = 0; i < 40; i++) { if (document.querySelector('.project-thread-panel .model-picker-popover')) break; await new Promise((resolve) => setTimeout(resolve, 25)); } const options = [...document.querySelectorAll('.project-thread-panel .model-picker-option')].map((item) => item.textContent?.trim() ?? ''); const unavailable = document.querySelector('.project-thread-panel .model-picker-trigger strong')?.textContent?.trim() ?? ''; return { options, legacyVisible: options.some((item) => item.includes('legacy/airllm-fixture')), unavailable }; })()`);
-              if (staleModelBoundary.legacyVisible || staleModelBoundary.unavailable.includes('legacy/airllm-fixture')) throw new Error(`A provider-less legacy Hugging Face model bypassed the optional-runtime boundary: ${JSON.stringify(staleModelBoundary)}`);
+              if (staleModelBoundary.legacyVisible || staleModelBoundary.unavailable.includes('legacy/airllm-fixture')) throw new Error(`A provider-less legacy Hugging Face model bypassed the retired-runtime boundary: ${JSON.stringify(staleModelBoundary)}`);
               console.log(`[coding-airllm-legacy-id-boundary] ${JSON.stringify(staleModelBoundary)}`);
               await cdp.evaluate(`(() => { const sideChatTab = [...document.querySelectorAll('.coding-secondary-tab-group .workspace-tab-select')].find((button) => button.textContent?.trim().startsWith('Side chat')); sideChatTab?.click(); const field = document.querySelector('.coding-side-chat textarea'); const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; setter.call(field, 'Inspect README.md and report what the starter project is for.'); field.dispatchEvent(new Event('input', { bubbles: true })); field.dispatchEvent(new Event('change', { bubbles: true })); return Boolean(field); })()`);
               const actualSideChatDraft = await cdp.evaluate(`document.querySelector('.coding-side-chat textarea')?.value === 'Inspect README.md and report what the starter project is for.' && !document.querySelector('.coding-side-chat button[type="submit"]')?.disabled`);

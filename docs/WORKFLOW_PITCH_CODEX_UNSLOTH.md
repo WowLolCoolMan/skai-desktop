@@ -32,7 +32,7 @@ and reusable.
 ### Skai today
 
 Skai already has the foundations: project-linked conversations, local model
-providers, AirLLM as an optional local route, Marketplace model discovery,
+providers, Marketplace model discovery,
 persona state, local image and voice work, task timelines, and a future-feature
 backlog. The main gap is not another isolated page; it is connecting these
 capabilities into one visible lifecycle with durable state and acceptance

@@ -6,7 +6,7 @@ import { reorderItem } from "./reorderItem";
 import { createWorkspaceTabId, hasStoredWorkspaceTabs as readHasStoredWorkspaceTabs, readActiveWorkspaceTabId, readClosedWorkspaceTabs, readWorkspaceTabs, saveClosedWorkspaceTabs, saveWorkspaceTabs, type WorkspaceSessionTab } from "./workspaceTabStore";
 import type { ConnectionState, Route } from "./types";
 import { routeFromLocation } from "./navigation";
-import { isLocalEndpoint, localProviderOrFallback } from "../services/localOnly";
+import { isLocalEndpoint, isRetiredLocalSelection, localProviderOrFallback, readPreferredLocalModel, RETIRED_LOCAL_SELECTION_ERROR } from "../services/localOnly";
 
 function readLastHomeTabs(): Partial<Record<"chat" | "coding", string>> {
   try { const value = JSON.parse(localStorage.getItem("skai.home.lastTabs.v1") ?? "{}"); return { chat: typeof value?.chat === "string" ? value.chat : undefined, coding: typeof value?.coding === "string" ? value.coding : undefined }; } catch { return {}; }
@@ -26,9 +26,10 @@ type WorkspaceSessionTabOptions = {
   setProvider: (provider: ReturnType<typeof localProviderOrFallback>) => void;
   setEndpoint: (endpoint: string) => void;
   setError: (error: string | null) => void;
+  onRetiredModelSelection?: () => void;
 };
 
-export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNavigate, agentMode, setAgentModeState, setModel, setProvider, setEndpoint, setError }: WorkspaceSessionTabOptions) {
+export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNavigate, agentMode, setAgentModeState, setModel, setProvider, setEndpoint, setError, onRetiredModelSelection }: WorkspaceSessionTabOptions) {
   const [workspaceTabs, setWorkspaceTabs] = useState<WorkspaceSessionTab[]>(readWorkspaceTabs);
   const [sideChatRequest, setSideChatRequest] = useState(0);
   const [hasStoredWorkspaceTabs] = useState(readHasStoredWorkspaceTabs);
@@ -83,16 +84,20 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     chat.setResponseMode(codingRoute ? "coding" : "think", "");
     onNavigate(codingRoute ? "coding" : "chat");
   }, [agentMode, chat, onNavigate]);
+  const applyPreferredCodingModel = useCallback(() => {
+    const choice = readPreferredLocalModel("coding");
+    if (!choice) return;
+    if (isRetiredLocalSelection(choice.provider, choice.model)) {
+      if (onRetiredModelSelection) onRetiredModelSelection();
+      else { setModel(""); setError(RETIRED_LOCAL_SELECTION_ERROR); }
+      return;
+    }
+    setModel(choice.model);
+    if (choice.provider) setProvider(localProviderOrFallback(choice.provider, "Local API"));
+    if (choice.endpoint && isLocalEndpoint(choice.endpoint)) setEndpoint(choice.endpoint);
+  }, [onRetiredModelSelection, setEndpoint, setError, setModel, setProvider]);
   const openNewProjectThread = useCallback((project: import("../../shared/contracts").DesktopProject) => {
-    try {
-      const preferred = JSON.parse(localStorage.getItem("skai.preferredModels.v1") ?? "{}");
-      const choice = preferred?.coding as { model?: string; provider?: string; endpoint?: string | null } | undefined;
-      if (choice?.model) {
-        setModel(choice.model);
-        if (choice.provider) setProvider(localProviderOrFallback(choice.provider));
-        if (choice.endpoint && isLocalEndpoint(choice.endpoint)) setEndpoint(choice.endpoint);
-      }
-    } catch { /* keep the current model when task preferences are unavailable */ }
+    applyPreferredCodingModel();
     setAgentModeState("Coding Agent");
     localStorage.setItem("skai.agentMode", "Coding Agent");
     chat.setResponseMode("coding", "");
@@ -107,7 +112,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     ensureProjectThread(project, tabId);
     void coding.selectProject(project);
     onNavigate("coding");
-  }, [chat, coding, ensureProjectThread, onNavigate, setAgentModeState, setEndpoint, setModel, setProvider, workspaceTabs]);
+  }, [applyPreferredCodingModel, chat, coding, ensureProjectThread, onNavigate, setAgentModeState, setEndpoint, setModel, setProvider, workspaceTabs]);
   const openSideChat = useCallback(() => {
     if (route === "coding" && !coding.selectedProject) {
       onNavigate("projects");
@@ -282,15 +287,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
       selectWorkspaceTab(normalizedTab);
       return;
     }
-    try {
-      const preferred = JSON.parse(localStorage.getItem("skai.preferredModels.v1") ?? "{}");
-      const choice = preferred?.coding as { model?: string; provider?: string; endpoint?: string | null } | undefined;
-      if (choice?.model) {
-        setModel(choice.model);
-        if (choice.provider) setProvider(localProviderOrFallback(choice.provider));
-        if (choice.endpoint && isLocalEndpoint(choice.endpoint)) setEndpoint(choice.endpoint);
-      }
-    } catch { /* keep the current model when task preferences are unavailable */ }
+    applyPreferredCodingModel();
     setAgentModeState("Coding Agent");
     localStorage.setItem("skai.agentMode", "Coding Agent");
     const projectThread = chat.conversations.find((conversation) => conversation.projectId === project.id && (conversation.mode ?? "ChatBot") === "Coding Agent");
@@ -307,7 +304,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     if (!projectThread) ensureProjectThread(project, tab.id);
     void coding.selectProject(project);
     onNavigate("coding");
-  }, [activeWorkspaceTabId, chat, coding, ensureProjectThread, onNavigate, recordHomeTab, route, selectWorkspaceTab, setAgentModeState, setEndpoint, setModel, setProvider, workspaceTabs]);
+  }, [applyPreferredCodingModel, activeWorkspaceTabId, chat, coding, ensureProjectThread, onNavigate, recordHomeTab, route, selectWorkspaceTab, setAgentModeState, setEndpoint, setModel, setProvider, workspaceTabs]);
   useEffect(() => {
     if (workspaceSessionRestored || workspaceSessionRestoreStartedRef.current || connection !== "ready" || !chat.conversationsLoaded || !coding.projectsLoaded) return;
     const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTabId) ?? workspaceTabs[0];
