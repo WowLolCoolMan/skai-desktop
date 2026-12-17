@@ -112,13 +112,16 @@ jobs:
       - name: Build persistent agent host
         run: npm run agent-host:build
 
+      - name: Verify disposable Secret Service display contract
+        run: node --test scripts/test-secret-service-display.cjs
+
       - name: Core tests
         shell: bash
-        run: bash scripts/ci-with-disposable-secret-service.sh npm test
+        run: xvfb-run -a bash scripts/ci-with-disposable-secret-service.sh npm test
 
       - name: Smoke replacement protocol
         shell: bash
-        run: bash scripts/ci-with-disposable-secret-service.sh npm run smoke:agent-host
+        run: xvfb-run -a bash scripts/ci-with-disposable-secret-service.sh npm run smoke:agent-host
 
       - name: Smoke bounded project browser
         run: npm run smoke:project-browser
