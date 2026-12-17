@@ -173,6 +173,11 @@ public static partial class AgentHostLoop
             AddOllamaModel("qwen3-coder:30b-a3b-q4_K_M", 11_100_000, 19, 256_000, ["text-generation", "code", "tools", "qwen3", "ollama"]);
         if (includeOllama && (string.IsNullOrWhiteSpace(query) || query.Contains("omni", StringComparison.OrdinalIgnoreCase)))
             AddOllamaModel("lfm3-omni:2b-q4_K_M", 73_000, 2, 125_000, ["text-generation", "vision", "audio", "video", "omni", "ollama"]);
+        if (includeOllama && ReviewedGemmaOllamaRows(query) is { Length: > 0 } reviewedGemma)
+        {
+            models.InsertRange(0, reviewedGemma);
+            ollamaCandidatesAdded = true;
+        }
         if (ollamaCandidatesAdded) providers["Ollama"] = "ready";
 
         return new(ProtocolVersion, request.Id, true, new

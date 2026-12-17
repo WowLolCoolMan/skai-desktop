@@ -183,3 +183,8 @@ FIXTURE: `node scripts/test-voice-mic-race.cjs` passed 6/6; baseline with
 docs check and diff check passed. No real microphone or app was used.
 
 See [Windows candidate acceptance](docs/WINDOWS_CANDIDATE_ACCEPTANCE.md). Keep SKAI-101 open until real local acceptance. Mounted fixtures and unrelated CI are not live acceptance. Native Windows contrast and toolbar synchronization must pass on the exact artifact. The personal launcher and live provider remain unverified.
+
+**SKAI-301 · Marketplace search recovery · FIXTURE:** Isolated candidate covers
+stale search ownership, clear/re-entry, cancellation and reviewed Gemma download
+disclosure. TypeScript and cached Windows Agent Host build pass. Live catalog,
+download, installed digest and native acceptance remain unverified.
