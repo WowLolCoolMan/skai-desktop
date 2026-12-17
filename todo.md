@@ -63,6 +63,15 @@ native Windows, or maintainer walkthrough acceptance is implied.
 
 ## 2. Voice, Companion and blocked-work calls
 
+**SKAI-201 / capture-loss teardown (2026-12-16, Companion voice QA).**
+Baseline `9afd38a7`; scope: shared Support native capture and session, Companion
+call adapter, voice fixtures and QA guide. **FIXTURE:** with the new regression
+on the unchanged baseline, 7/8 cases failed (exit 1); the patched session
+passed 8/8 (exit 0) using `node --experimental-loader ./scripts/companion-call-ts-loader.mjs --test scripts/test-companion-capture-loss.ts`.
+Terminal loss stops the owned input and recognizer and reconciles the
+injected lease. No live model, headset or Windows acceptance; the Companion
+call entry and real streaming recognition remain unconnected.
+
 | Surface | Evidence today | Finish line |
 |---|---|---|
 | Marketplace speech prerequisites | **LIVE install evidence:** Whisper large-v3 and Kokoro were installed with receipts; Gemma 4 12B was installed as an Ollama model through Marketplace. This does not prove live recognition, synthesis or natural turn-taking. | Confirm each exact engine ID against native capabilities and run a short invented WAV in a verified local environment, then a user-started live call. Record latency and model identity. |

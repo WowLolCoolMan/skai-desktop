@@ -14,7 +14,8 @@ type Readiness = { modelId: string; message: string };
 export type MoonshineStreamingStatus = { available: boolean; streaming: boolean; localOnly: boolean; reason: string };
 export type MoonshineStreamingAdapter = {
   status(signal?: AbortSignal): Promise<MoonshineStreamingStatus>;
-  start(token: number, stream: MediaStream, signal: AbortSignal): Promise<void>;
+  /** Report terminal worker loss, not partial results or brief silence. */
+  start(token: number, stream: MediaStream, signal: AbortSignal, onLoss: () => void): Promise<void>;
   stop(token: number): void;
   dispose(): void;
 };
@@ -73,9 +74,8 @@ export function createSupportVoiceNativeAdapter(options: {
   const moonshine = options.moonshine ?? createUnavailableMoonshineStreamingAdapter();
   const activeRings = new Set<SupportVoiceRing>();
   const activePlaybacks = new Set<SupportVoicePlayback>();
-  const streams = new Set<MediaStream>();
   let audioContext: AudioContext | null = null;
-  let activeMoonshineToken: number | null = null;
+  let stopCapture: (() => void) | null = null;
 
   const context = () => {
     const Constructor = getAudioContextConstructor();
@@ -184,32 +184,55 @@ export function createSupportVoiceNativeAdapter(options: {
     startRing,
     playPickupCue: (_token, signal) => createTone(720, 120, signal),
     prepareGreeting,
-    async startMicrophone(token, signal) {
+    async startMicrophone(token, signal, onLoss) {
       if (signal.aborted) return;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      if (signal.aborted) { stream.getTracks().forEach(track => track.stop()); return; }
-      // Own the track before STT startup so cancellation can stop it immediately.
-      streams.add(stream);
-      activeMoonshineToken = token;
-      try { await moonshine.start(token, stream, signal); }
-      catch (error) {
-        if (streams.delete(stream)) stream.getTracks().forEach(track => track.stop());
+      const tracks = stream.getTracks();
+      const track = tracks[0];
+      if (signal.aborted || stopCapture || tracks.length !== 1 || track.kind !== "audio" || track.readyState !== "live" || !stream.active) {
+        tracks.forEach(item => item.stop());
+        if (signal.aborted) return;
+        throw new Error("A live local microphone is unavailable. Check your microphone and try again.");
+      }
+
+      // Own the exact track, even if it is removed from its stream during STT
+      // startup. Temporary mute is recoverable and is not a terminal loss.
+      const lost = (source: "microphone" | "recognition") => {
+        if (stopCapture !== stop || signal.aborted) return;
+        try { onLoss(source); } finally { stop(); }
+      };
+      const disconnected = () => lost("microphone");
+      const stop = () => {
+        if (stopCapture !== stop) return;
+        stopCapture = null;
+        track.removeEventListener("ended", disconnected);
+        stream.removeEventListener("removetrack", disconnected);
+        stream.removeEventListener("inactive", disconnected);
+        signal.removeEventListener("abort", stop);
+        track.stop();
+        moonshine.stop(token);
+      };
+      stopCapture = stop;
+      track.addEventListener("ended", disconnected);
+      stream.addEventListener("removetrack", disconnected);
+      stream.addEventListener("inactive", disconnected);
+      signal.addEventListener("abort", stop, { once: true });
+      try {
+        await moonshine.start(token, stream, signal, () => lost("recognition"));
+        // A track stopped programmatically need not emit an ended event.
+        if (!stream.active || track.readyState !== "live" || !stream.getTracks().includes(track)) disconnected();
+      } catch (error) {
+        stop();
         throw error;
       }
     },
     cancel: () => {
-      streams.forEach(stream => stream.getTracks().forEach(track => track.stop()));
-      streams.clear();
-      if (activeMoonshineToken !== null) moonshine.stop(activeMoonshineToken);
-      activeMoonshineToken = null;
+      stopCapture?.();
       activePlaybacks.forEach(playback => { playback.cancel(); playback.dispose(); });
       activeRings.forEach(ring => { ring.stop(); ring.dispose(); });
     },
     dispose: () => {
-      streams.forEach(stream => stream.getTracks().forEach(track => track.stop()));
-      streams.clear();
-      if (activeMoonshineToken !== null) moonshine.stop(activeMoonshineToken);
-      activeMoonshineToken = null;
+      stopCapture?.();
       moonshine.dispose();
       activePlaybacks.forEach(playback => { playback.cancel(); playback.dispose(); });
       activeRings.forEach(ring => { ring.stop(); ring.dispose(); });
