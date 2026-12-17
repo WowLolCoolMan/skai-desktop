@@ -6,26 +6,22 @@ const chat = fs.readFileSync('apps/desktop/src/features/chat/ChatPage.tsx', 'utf
 const actions = fs.readFileSync('apps/desktop/src/app/useDesktopWorkspace.ts', 'utf8');
 const images = fs.readFileSync('apps/desktop/src/features/catalog/ImagesPage.tsx', 'utf8');
 
-function predict(text, visualWorkspace = false) {
-  const value = text.trim().toLowerCase();
-  const visualVerb = /\b(make|create|generate|draw|paint|render|design|illustrate|depict|show)\b/.test(value);
-  const visualNoun = /\b(image|picture|illustration|portrait|art|artwork|poster|logo|wallpaper|dragon|landscape|character|scene)\b/.test(value);
-  const coding = /\b(code|coding|build|implement|fix|refactor|assembly|game|app|script|minesweeper|chess)\b/.test(value);
-  const explicitText = /\b(describe|explain|what is|real[- ]life|care guide|facts about)\b/.test(value);
-  if (visualVerb && visualNoun && !coding && !explicitText) return { route: 'images', confidence: 'high' };
-  if (visualVerb && visualWorkspace && !coding && !explicitText) return { route: 'images', confidence: 'medium' };
-  return { route: coding ? 'coding-or-chat' : 'chat', confidence: 'none' };
-}
+const { inferImageIntent } = require("../apps/desktop/src/features/chat/imageIntent.ts");
 
 const cases = [
-  ['make a bearded dragon', 'images', 'high'],
-  ['create a cinematic landscape image', 'images', 'high'],
-  ['what is a bearded dragon?', 'chat', 'none'],
-  ['make a simple chess game in Assembly', 'coding-or-chat', 'none'],
-  ['make it beautiful', 'chat', 'none'],
-  ['make it beautiful', 'images', 'medium', true],
+  ['make a bearded dragon', 'image', 'high', undefined, 'visual creation verb and subject'],
+  ['create a cinematic landscape image', 'image', 'high', undefined, 'visual creation verb and subject'],
+  ['what is a bearded dragon?', 'answer', 'none'],
+  ['make a simple chess game in Assembly', 'coding-or-answer', 'none'],
+  ['make a simple chess game in Assembly and Windows Minesweeper style', 'coding-or-answer', 'none', undefined, 'coding signal wins'],
+  ['make it beautiful', 'answer', 'none'],
+  ['make it beautiful', 'image', 'medium', true, 'creation request in visual workspace'],
 ];
-for (const [text, route, confidence, visualWorkspace] of cases) assert.deepEqual(predict(text, visualWorkspace), { route, confidence }, text);
+for (const [text, intent, confidence, visualWorkspace, reason] of cases) {
+  const actual = inferImageIntent(text, { visualWorkspace });
+  assert.deepEqual({ intent: actual.intent, confidence: actual.confidence }, { intent, confidence }, text);
+  if (reason !== undefined) assert.equal(actual.reason, reason, text);
+}
 
 assert.match(classifier, /export function inferImageIntent/);
 assert.match(chat, /onImageIntent\(text\)/);
