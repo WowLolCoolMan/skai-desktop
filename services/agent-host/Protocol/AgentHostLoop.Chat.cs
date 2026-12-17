@@ -28,9 +28,9 @@ public static partial class AgentHostLoop
         if (timeoutSeconds is < 5 or > 120) throw new InvalidOperationException("timeoutSeconds must be between 5 and 120.");
         var store = CreateSettingsStore();
         var settings = store.Load();
+        settings.ModelProvider = RetiredModelSelection.ResolveRequestProvider(settings, OptionalString(request, "provider"), model);
         settings.Endpoint = endpoint;
         settings.Model = model;
-        var provider = settings.ModelProvider;
         var messages = new List<ChatMessage>
         {
             new("system", "You are a local benchmark probe. Return only the requested short answer. Do not use tools, markdown, or external services."),
@@ -48,16 +48,7 @@ public static partial class AgentHostLoop
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
         try
         {
-            if (AirLlmProvider.IsAirLlmProvider(provider))
-            {
-                var airLlm = new AirLlmProvider();
-                airLlm.EnsureRuntimeAvailable(settings);
-                await airLlm.StreamChatAsync(settings, messages, Append, timeout.Token, 64, OptionalString(request, "apiKey")).ConfigureAwait(false);
-            }
-            else
-            {
-                await new OpenAiCompatibleProvider().StreamChatAsync(settings, messages, Append, timeout.Token, 64, OptionalString(request, "apiKey")).ConfigureAwait(false);
-            }
+            await new OpenAiCompatibleProvider().StreamChatAsync(settings, messages, Append, timeout.Token, 64, OptionalString(request, "apiKey")).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
@@ -197,6 +188,8 @@ public static partial class AgentHostLoop
             return await CompleteSetupSampleAsync(request, cancellationToken).ConfigureAwait(false);
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
         var model = RequiredString(request, "model");
+        var storedSettings = CreateSettingsStore().Load();
+        var selectedProvider = RetiredModelSelection.ResolveRequestProvider(storedSettings, OptionalString(request, "provider"), model);
         var timeoutSeconds = OptionalInt(request, "timeoutSeconds") ?? 285;
         if (timeoutSeconds is < 5 or > 285) throw new InvalidOperationException("timeoutSeconds must be between 5 and 285.");
         var messages = request.Params?.GetProperty("messages").Deserialize<List<ChatMessage>>(JsonOptions)
@@ -261,7 +254,6 @@ public static partial class AgentHostLoop
             if (!string.IsNullOrWhiteSpace(context)) messages.Insert(0, new ChatMessage("system", context));
         }
 
-        var storedSettings = CreateSettingsStore().Load();
         var personaTestSandbox = OptionalBoolean(request, "personaTestSandbox");
         SavedPersona? activePersona = null;
         string? personaQuery = null;
@@ -319,10 +311,9 @@ public static partial class AgentHostLoop
             if (!string.IsNullOrWhiteSpace(groupTurnInstruction))
                 messages.Insert(0, new ChatMessage("system", groupTurnInstruction));
         }
-        var requestedProvider = OptionalString(request, "provider")?.Trim();
         if (isLocalSupportPersona)
         {
-            var provider = (requestedProvider ?? storedSettings.ModelProvider).Trim().ToLowerInvariant();
+            var provider = selectedProvider.Trim().ToLowerInvariant();
             var localProvider = provider is "ollama" or "lm studio" or "local api" or "local" or "llama.cpp";
             if (!LocalEndpoint.IsLocal(endpoint) || !localProvider)
                 throw new InvalidOperationException("Skai Support only runs against an explicitly local model provider and loopback endpoint.");
@@ -331,20 +322,11 @@ public static partial class AgentHostLoop
         {
             Endpoint = endpoint,
             Model = model,
-            ModelProvider = string.IsNullOrWhiteSpace(requestedProvider) ? storedSettings.ModelProvider : requestedProvider,
+            ModelProvider = selectedProvider,
             OllamaContextWindowTokens = storedSettings.OllamaContextWindowTokens,
             Temperature = OptionalDouble(request, "temperature") ?? 0.7,
             ResponseJsonSchema = OptionalResponseSchema(request),
-            AirLlmAutoFallbackEnabled = !requireExactRoute && !BenchmarkExecutionPolicy.Enabled && storedSettings.AirLlmAutoFallbackEnabled,
-            AirLlmAllowRemoteCode = storedSettings.AirLlmAllowRemoteCode,
-            AirLlmPythonPath = storedSettings.AirLlmPythonPath,
-            AirLlmCachePath = storedSettings.AirLlmCachePath,
-            AirLlmCompression = storedSettings.AirLlmCompression,
-            AirLlmDevice = storedSettings.AirLlmDevice,
-            AirLlmDeleteOriginal = storedSettings.AirLlmDeleteOriginal,
         };
-        if (isLocalSupportPersona)
-            settings.AirLlmAutoFallbackEnabled = false;
         var contextMismatch = ModelContextCompatibilityPolicy.Explain(
             settings.ModelProvider,
             settings.OllamaContextWindowTokens,
@@ -384,72 +366,32 @@ public static partial class AgentHostLoop
         void ReportPublicSummary(string summary) => ChatProgress.Value?.Invoke(new ChatProgressUpdate(ActivityType: "summary", Text: summary));
         var evidenceSummary = activePersona is { SourceMode: "public-research" } ? TryBuildPersonaEvidenceSummary(activePersona, personaQuery) : null;
         if (evidenceSummary is not null) text.Append(evidenceSummary);
-        var airLlm = new AirLlmProvider();
-        var explicitAirLlm = AirLlmProvider.IsAirLlmProvider(settings.ModelProvider);
         // Provider error bodies can echo prompts. Support and exact comparisons also
         // forbid HTTP redirects so a local URL cannot turn into a different runtime.
         var openAiProvider = new OpenAiCompatibleProvider(isLocalSupportPersona || requireExactRoute ? SupportLoopbackHttp : null,
             includeChatErrorDetails: !isLocalSupportPersona && !requireExactRoute);
-        var usedFallback = false;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
         try
         {
-            if (evidenceSummary is not null) { /* Return the evidence-bounded response without asking the model to improvise. */ }
-            else
+            if (evidenceSummary is null)
             {
-            if (explicitAirLlm)
-                airLlm.EnsureRuntimeAvailable(settings);
-            if (!documentsOnly && SemanticConversationCompactor.ShouldCompact(messages))
-            {
-                var summaryContextTokens = settings.ModelProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase)
-                    ? settings.OllamaContextWindowTokens
-                    : 0;
-                messages = (await SemanticConversationCompactor.CompactAsync(messages, summaryContextTokens, async (summaryMessages, token) =>
+                if (!documentsOnly && SemanticConversationCompactor.ShouldCompact(messages))
                 {
-                    var summaryText = new System.Text.StringBuilder();
-                    if (explicitAirLlm)
-                        await airLlm.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"));
-                    else
-                        await openAiProvider.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512, OptionalString(request, "apiKey"), requireReportedModel: requireExactRoute);
-                    return summaryText.ToString();
-                }, deadline.Token)).ToList();
-            }
+                    var summaryContextTokens = settings.ModelProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase)
+                        ? settings.OllamaContextWindowTokens
+                        : 0;
+                    messages = (await SemanticConversationCompactor.CompactAsync(messages, summaryContextTokens, async (summaryMessages, token) =>
+                    {
+                        var summaryText = new StringBuilder();
+                        await openAiProvider.StreamChatAsync(settings, summaryMessages, chunk => summaryText.Append(chunk), token, 512,
+                            OptionalString(request, "apiKey"), requireReportedModel: requireExactRoute);
+                        return summaryText.ToString();
+                    }, deadline.Token)).ToList();
+                }
 
-            if (explicitAirLlm)
-            {
-                await airLlm.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
-                    completionMaxTokens, OptionalString(request, "apiKey"));
-            }
-            else
-            {
-                try
-                {
-                    await openAiProvider.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
+                await openAiProvider.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
                     completionMaxTokens, OptionalString(request, "apiKey"), ReportPublicSummary, ReportProviderStatus, requireReportedModel: requireExactRoute);
-                }
-                catch (Exception error) when (!requireExactRoute && !isLocalSupportPersona && AirLlmProvider.ShouldAutoFallback(settings, endpoint, error, airLlm.IsRuntimeAvailable(settings)))
-                {
-                    usedFallback = true;
-                    ChatProgress.Value?.Invoke(new ChatProgressUpdate(Reset: true, ActivityType: "status", Text: "Switching to the configured local fallback"));
-                    text.Clear();
-                    progressFilter = new ChatProgressFilter();
-                    settings.ModelProvider = "AirLLM";
-                    try
-                    {
-                        await airLlm.StreamChatAsync(settings, messages, AppendModelChunk, deadline.Token,
-                            completionMaxTokens, OptionalString(request, "apiKey"));
-                    }
-                    catch (OperationCanceledException) when (deadline.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception fallbackError)
-                    {
-                        throw new InvalidOperationException($"The local provider exceeded capacity and the AirLLM fallback failed: {fallbackError.Message}", fallbackError);
-                    }
-                }
-            }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -491,11 +433,9 @@ public static partial class AgentHostLoop
         return new(ProtocolVersion, request.Id, true, new
         {
             model,
-            provider = explicitAirLlm || usedFallback ? "AirLLM" : settings.ModelProvider,
-            fallback = usedFallback,
-            // Exact Compare receipts bind the configured local route. AirLLM
-            // is a dedicated subprocess and has no HTTP endpoint to attest.
-            endpoint = requireExactRoute && !explicitAirLlm && !usedFallback ? settings.Endpoint : null,
+            provider = settings.ModelProvider,
+            fallback = false,
+            endpoint = requireExactRoute ? settings.Endpoint : null,
             content = responseText,
         });
     }

@@ -35,8 +35,7 @@ public sealed partial class ModelLibraryService(HttpClient? httpClient = null, s
 
     public async Task<IReadOnlyList<InstalledLocalModel>> DiscoverLocalModelsAsync(
         string configuredEndpoint,
-        CancellationToken cancellationToken = default,
-        bool includeHuggingFaceCache = true)
+        CancellationToken cancellationToken = default)
     {
         var targets = LocalHosts.ToList();
         if (IsLoopbackEndpoint(configuredEndpoint) && !targets.Any(target => SameHost(target.Endpoint, configuredEndpoint)))
@@ -70,106 +69,13 @@ public sealed partial class ModelLibraryService(HttpClient? httpClient = null, s
             // runtime must not hide models served by every other local runtime.
             catch (InvalidDataException) { return Array.Empty<InstalledLocalModel>(); }
         }));
-        var cacheModels = includeHuggingFaceCache ? DiscoverHuggingFaceCacheModels() : Array.Empty<InstalledLocalModel>();
-        return results.SelectMany(models => models).Concat(cacheModels)
+        return results.SelectMany(models => models)
+            .Where(model => !RetiredModelSelection.IsRetired(model.Provider, model.Model))
             .DistinctBy(model => (model.Model, model.Endpoint), StringTupleComparer.Instance)
             .OrderBy(model => model.Provider, StringComparer.OrdinalIgnoreCase)
             .ThenBy(model => model.Model, StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
-
-    private static IReadOnlyList<InstalledLocalModel> DiscoverHuggingFaceCacheModels()
-    {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var cacheHome = Environment.GetEnvironmentVariable("HF_HOME");
-        var xdgCache = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
-        var transformersCache = Environment.GetEnvironmentVariable("TRANSFORMERS_CACHE");
-        var configuredRoots = new[]
-        {
-            Environment.GetEnvironmentVariable("HUGGINGFACE_HUB_CACHE"),
-            Environment.GetEnvironmentVariable("HF_HUB_CACHE"),
-            transformersCache,
-            string.IsNullOrWhiteSpace(cacheHome) ? null : Path.Combine(cacheHome, "hub"),
-            string.IsNullOrWhiteSpace(xdgCache) ? null : Path.Combine(xdgCache, "huggingface", "hub"),
-            Path.Combine(profile, ".cache", "huggingface", "hub"),
-            Path.Combine(localAppData, "huggingface", "hub"),
-        }.Where(path => !string.IsNullOrWhiteSpace(path));
-        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in configuredRoots)
-        {
-            try { roots.Add(Path.GetFullPath(path!)); }
-            catch (ArgumentException) { }
-            catch (PathTooLongException) { }
-            catch (NotSupportedException) { }
-        }
-        var found = new List<InstalledLocalModel>();
-        foreach (var root in roots)
-        {
-            try
-            {
-                if (!Directory.Exists(root) || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) continue;
-                foreach (var repositoryPath in Directory.EnumerateDirectories(root, "models--*", SearchOption.TopDirectoryOnly))
-                {
-                    try
-                    {
-                        if ((File.GetAttributes(repositoryPath) & FileAttributes.ReparsePoint) != 0) continue;
-                        var repositoryFolder = Path.GetFileName(repositoryPath);
-                        var modelId = repositoryFolder["models--".Length..].Replace("--", "/", StringComparison.Ordinal);
-                        if (!IsSafeCatalogIdentifier(modelId) || !modelId.Contains('/')) continue;
-                        var snapshotsRoot = Path.GetFullPath(Path.Combine(repositoryPath, "snapshots"));
-                        var snapshotPrefix = snapshotsRoot + Path.DirectorySeparatorChar;
-                        if (!Directory.Exists(snapshotsRoot) || (File.GetAttributes(snapshotsRoot) & FileAttributes.ReparsePoint) != 0) continue;
-                        var usableSnapshot = Directory.EnumerateDirectories(snapshotsRoot, "*", SearchOption.TopDirectoryOnly)
-                            .Select(Path.GetFullPath)
-                            .FirstOrDefault(snapshotPath => snapshotPath.StartsWith(snapshotPrefix, StringComparison.OrdinalIgnoreCase)
-                                && (File.GetAttributes(snapshotPath) & FileAttributes.ReparsePoint) == 0
-                                && File.Exists(Path.Combine(snapshotPath, "config.json"))
-                                && (Directory.EnumerateFiles(snapshotPath, "*.safetensors", SearchOption.TopDirectoryOnly).Any()
-                                    || Directory.EnumerateFiles(snapshotPath, "*.bin", SearchOption.TopDirectoryOnly).Any()
-                                    || Directory.EnumerateFiles(snapshotPath, "*.pt", SearchOption.TopDirectoryOnly).Any()));
-                        if (usableSnapshot is null || !IsLikelyTextGenerationSnapshot(modelId, usableSnapshot)) continue;
-                        // The cache is an installation source, not the model's
-                        // identity. Showing "Hugging Face cache" as the
-                        // display name makes an arbitrary snapshot look like
-                        // a selectable model and hides what the user would
-                        // actually route through AirLLM.
-                        found.Add(new InstalledLocalModel("AirLLM", modelId, string.Empty, ModelDisplayNameFormatter.Format(modelId), null, true));
-                    }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-        return found;
-    }
-
-    private static bool IsLikelyTextGenerationSnapshot(string modelId, string snapshotPath)
-    {
-        var normalizedId = modelId.Replace('-', ' ').Replace('_', ' ').ToLowerInvariant();
-        // Keep non-chat Hugging Face assets out of the AirLLM model picker.
-        // They can share the same cache layout and weight extensions, but are
-        // owned by image/audio runtimes and cannot service a chat request.
-        if (ContainsAny(normalizedId, "stable diffusion", "diffusion", "sdxl", "sd turbo", "flux", "controlnet", "lora", "whisper", "tts", "piper", "kokoro", "musicgen", "audio", "image"))
-            return false;
-        if (ContainsAny(normalizedId, "qwen", "llama", "mistral", "gemma", "phi", "falcon", "gpt", "deepseek", "mixtral", "coder", "instruct", "chat", "causal"))
-            return true;
-
-        var configPath = Path.Combine(snapshotPath, "config.json");
-        try
-        {
-            var info = new FileInfo(configPath);
-            if (info.Length > 64 * 1024) return false;
-            var config = File.ReadAllText(configPath);
-            return ContainsAny(config, "ForCausalLM", "ForConditionalGeneration", "AutoModelForCausalLM", "text-generation", "causal_lm");
-        }
-        catch (IOException) { return false; }
-        catch (UnauthorizedAccessException) { return false; }
-    }
-
-    private static bool ContainsAny(string value, params string[] terms) => terms.Any(value.Contains);
 
     public async Task<IReadOnlyDictionary<string, int?>> DiscoverOllamaContextLengthsAsync(string endpoint, IEnumerable<string> modelNames, CancellationToken cancellationToken = default)
     {

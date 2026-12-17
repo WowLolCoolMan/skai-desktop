@@ -72,7 +72,6 @@
     "test:voice:activity": "node scripts/test-voice-activity.cjs",
     "smoke:chatterbox-adapter": "node scripts/smoke-chatterbox-adapter.cjs",
     "smoke:voice:chatterbox-remove": "node scripts/smoke-chatterbox-remove.cjs",
-    "smoke:airllm": "node scripts/smoke-airllm.cjs",
     "smoke:electron:accessibility": "node scripts/smoke-electron-accessibility.cjs",
     "smoke:electron:themes": "node scripts/smoke-electron-themes.cjs",
     "smoke:electron:overflow": "node scripts/smoke-electron-overflow.cjs",

@@ -15,27 +15,15 @@ public static partial class AgentHostLoop
         var query = OptionalString(request, "query") ?? string.Empty;
         var uncensored = request.Params?.TryGetProperty("uncensored", out var uncensoredValue) == true && uncensoredValue.ValueKind == JsonValueKind.True;
         var providerFilter = (OptionalString(request, "provider") ?? "All providers").Trim();
-        // Provider filters come from persisted UI state and external clients, so
-        // treat their spelling as case-insensitive while keeping one canonical
-        // value for the routing checks below. This is especially important for
-        // the optional AirLLM entry, which must remain hidden when unavailable
-        // regardless of how a stale client spells the provider id.
+        RetiredModelSelection.RequireSupported(providerFilter, null);
         if (string.Equals(providerFilter, "All providers", StringComparison.OrdinalIgnoreCase)) providerFilter = "All providers";
         else if (string.Equals(providerFilter, "Hugging Face", StringComparison.OrdinalIgnoreCase)) providerFilter = "Hugging Face";
         else if (string.Equals(providerFilter, "ModelScope", StringComparison.OrdinalIgnoreCase)) providerFilter = "ModelScope";
-        else if (string.Equals(providerFilter, "AirLLM", StringComparison.OrdinalIgnoreCase)) providerFilter = "AirLLM";
         else if (string.Equals(providerFilter, "Ollama", StringComparison.OrdinalIgnoreCase)) providerFilter = "Ollama";
         var curatedOnly = OptionalBoolean(request, "curatedOnly");
-        if (providerFilter is not ("All providers" or "Hugging Face" or "ModelScope" or "AirLLM" or "Ollama"))
+        if (providerFilter is not ("All providers" or "Hugging Face" or "ModelScope" or "Ollama"))
             throw new InvalidOperationException("Choose a supported model source.");
         var includeHuggingFace = !curatedOnly && (providerFilter is "All providers" or "Hugging Face");
-        // AirLLM is an optional Marketplace runtime, not a default model source.
-        // Do not query or surface its full-weight catalog until the user has
-        // installed the isolated runtime (or explicitly requests the provider
-        // after installation). This keeps the default catalog focused on the
-        // runtimes that are available out of the box.
-        var airLlmReady = new AirLlmProvider().GetRuntimeStatus(CreateSettingsStore().Load()).DependenciesAvailable;
-        var includeAirLlm = !curatedOnly && airLlmReady && (providerFilter is "All providers" or "AirLLM");
         var includeModelScope = !curatedOnly && (providerFilter is "All providers" or "ModelScope");
         var includeOllama = providerFilter is "All providers" or "Ollama";
         var library = new ModelLibraryService();
@@ -44,7 +32,6 @@ public static partial class AgentHostLoop
         // across the parallel catalog requests and return any results that did arrive.
         using var searchTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var huggingFaceTask = includeHuggingFace ? library.SearchHuggingFaceAsync(query, uncensored, searchTimeout.Token) : null;
-        var airLlmTask = includeAirLlm ? library.SearchHuggingFaceAirLlmAsync(query, uncensored, searchTimeout.Token) : null;
         var modelScopeTask = includeModelScope ? library.SearchModelScopeGgufAsync(query, uncensored, searchTimeout.Token) : null;
         var providers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var models = new List<object>();
@@ -73,33 +60,6 @@ public static partial class AgentHostLoop
         catch (Exception error) when (error is HttpRequestException or InvalidDataException or OperationCanceledException)
         {
             providers["Hugging Face"] = error.Message;
-        }
-
-        if (airLlmTask is not null) try
-        {
-            var airLlmModels = await airLlmTask.ConfigureAwait(false);
-            models.AddRange(airLlmModels.Select(model => new
-            {
-                id = $"huggingface-airllm:{model.Id}",
-                repository = model.Id,
-                source = "Hugging Face",
-                kind = "llm",
-                downloads = model.Downloads,
-                likes = model.Likes,
-                uncensored = model.IsUncensored,
-                tags = model.Tags ?? [],
-                sizeBytes = model.SizeBytes,
-                contextLength = model.ContextLength,
-                license = model.License,
-                installRoute = "airllm",
-                requiresAirLlm = true,
-                installable = false,
-            }));
-            providers["Hugging Face · AirLLM"] = "ready";
-        }
-        catch (Exception error) when (error is HttpRequestException or InvalidDataException or OperationCanceledException)
-        {
-            providers["Hugging Face · AirLLM"] = error.Message;
         }
 
         if (modelScopeTask is not null) try
@@ -162,7 +122,6 @@ public static partial class AgentHostLoop
                 contextLength = 131072,
                 installRoute = "lm-studio",
                 installable = true,
-                requiresAirLlm = false,
             });
         }
         if (includeOllama && (string.IsNullOrWhiteSpace(query) || query.Contains("qwen", StringComparison.OrdinalIgnoreCase)))
@@ -194,6 +153,7 @@ public static partial class AgentHostLoop
     {
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
         var model = RequiredBoundedString(request, "model", 512);
+        RetiredModelSelection.RequireSupported(OptionalString(request, "provider") ?? "Ollama", model);
         new ModelLibraryService().DeleteOllamaAsync(endpoint, model).GetAwaiter().GetResult();
         return new(ProtocolVersion, request.Id, true, new { removed = true, model, provider = "Ollama" });
     }
@@ -203,6 +163,10 @@ public static partial class AgentHostLoop
         var source = RequiredBoundedString(request, "source", 32).Trim().ToLowerInvariant();
         var endpoint = RequiredLocalEndpoint(request, "endpoint", 2_000);
         var repository = RequiredBoundedString(request, "repository", 512);
+        RetiredModelSelection.RequireSupported(source, repository);
+        RetiredModelSelection.RequireSupported(OptionalString(request, "installRoute"), null);
+        if (source is not ("huggingface" or "modelscope" or "ollama"))
+            throw new InvalidOperationException("This marketplace provider does not have a verified local installer.");
         var quantization = OptionalString(request, "quantization");
         var operation = new MarketplaceDownloadOperation(Guid.NewGuid().ToString("N"), source, repository, new CancellationTokenSource());
         lock (MarketplaceDownloadsGate)

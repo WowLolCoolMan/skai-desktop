@@ -2,8 +2,11 @@
 
 Updated: 2026-11-23
 
-This is the living acceptance matrix for the feature backtest goal. “Pass” means
-the current repository check or packaged smoke test produced evidence for the
+This dated matrix records earlier acceptance runs. Retired runtime results do
+not authorize setup or execution. Current gates are tracked in [todo.md](../../../todo.md).
+
+“Pass” meant
+the repository check or packaged smoke test at the recorded time produced evidence for the
 listed workflow. “Conditional” means the workflow is implemented but needs a
 machine, credential, model, or release runner that is not available in this
 worktree.
@@ -13,7 +16,7 @@ worktree.
 | Area | Evidence |
 | --- | --- |
 | Native core, persistence, capacity policy, memory, queues, task artifacts, persona knowledge | `npm test` |
-| Agent Host protocol, voice protocol, persona/group lifecycle, task scheduler, AirLLM status | `npm run smoke:agent-host` |
+| Agent Host protocol, voice protocol, persona/group lifecycle, task scheduler | `npm run smoke:agent-host` |
 | Capacity-aware concurrency and cancellation | Agent Host smoke with measured slot limit and oversized cancellation fixture |
 | Marketplace catalog and model results | `npm run smoke:marketplace-host` |
 | Project browser, terminal, editor, reviewed undo | `smoke-project-browser`, `smoke-project-terminal`, `smoke-project-editor` |
@@ -25,7 +28,6 @@ worktree.
 | Packaged video and audio formats | `smoke:electron:artifact` records and decodes a VP8 WebM through the scoped local media file bridge and verifies four extracted frame attachments. H.264 MP4 verifies four timestamped JPEGs. A synthetic silent WAV reaches local Whisper; this checks the processing path, not speech intelligibility. |
 | Local model fit against real runtimes | On Windows with 32 GiB RAM, Ollama generated responses from `lfm3-omni:2b-q4_K_M` (2.05 GB) and `qwen3:14b` (14.8B Q4_K_M, 9.28 GB). Qwen loaded allocation was 9.66 GB; free RAM moved from 21.8 GiB before load to 13.2 GiB while loaded. Both models were unloaded afterward. GPU fit and other hardware remain unverified. |
 | Local voice engines | Kokoro and Piper generated valid WAV audio through Skai's Agent Host; Whisper large-v3 transcribed a Piper-generated local audio fixture. |
-| Installed AirLLM sidecar preflight | `npm run smoke:airllm` |
 | Packaged Electron routes, Marketplace, Percy, video sampling, local audio transcription, one-shot microphone capture/stop/Whisper completion, and unavailable-language browser speech pack behavior | `smoke:electron:artifact` |
 | Accessibility | 14 routes, 0 WCAG violations in `smoke:electron:accessibility`; 29 checks require manual review |
 | Responsive overflow | 11 routes × 5 viewport widths; fixed the Settings footer overflowing its panel |
@@ -45,7 +47,6 @@ worktree.
 
 | Area | Current evidence and next validation |
 | --- | --- |
-| AirLLM inference | AirLLM and Torch import successfully from `%LOCALAPPDATA%\\Skai\\AirLLM\\venv`; the worker’s CUDA preflight and malformed-input paths return structured errors. A real model run still requires an NVIDIA GPU and CUDA-capable PyTorch, plus a compatible Hugging Face model and enough disk/RAM/VRAM. |
 | Microphone dictation and hands-free voice mode | Packaged Electron reports the `en-US` on-device browser speech pack unavailable and refuses remote recognition. The separate one-shot local Whisper route captured/stopped a microphone clip and completed a reviewable transcript. Intelligible spoken-word quality, permission denial/recovery, and live hands-free turns still need acceptance. |
 | Packaged Marketplace workflow | `smoke:electron:artifact` passes Models search/review and explicitly verifies Tools → Installed inventory in the packaged app. |
 | Persona model quality | Qwen3 14B completed David Lynch identity, death-date, research, attributed-turn, nine-field draft, initial chat, and posthumous follow-up without a stream disconnect. The follow-up explicitly declined knowledge beyond its future boundary. A 2010-era run returned a generic opening persona reply and missed the quality bar. These checks do not establish semantic fidelity or cutoff truthfulness across multiple turns and subjects. |
@@ -61,7 +62,7 @@ The scheduler smoke originally assumed one slot and serial execution. Capacity
 is now measured dynamically, and the cancellation fixture uses an oversized
 model estimate to deterministically exercise the single-slot path. Tasks also
 inherit the saved provider when no task-specific provider is supplied, keeping
-AirLLM-aware admission consistent with `system.capacity`.
+admission consistent with `system.capacity`.
 
 The update-metadata verifier resolves `js-yaml` from the desktop dependency
 tree, matching the repository's install layout and allowing the local Windows

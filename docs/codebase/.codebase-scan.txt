@@ -1,3 +1,6 @@
+HISTORICAL GENERATED SNAPSHOT — not current instructions or release evidence.
+Use todo.md and docs/README.md for current guidance.
+
 
 === DIRECTORY TREE (max depth 3, source files only) ===
 .github

@@ -19,20 +19,6 @@ public static partial class AgentHostLoop
         public void Fail(string message) { lock (gate) { State = "failed"; Error = string.IsNullOrWhiteSpace(message) ? "Local model download failed." : message[..Math.Min(message.Length, 400)]; } }
     }
 
-    private sealed class AirLlmInstallOperation(string id, CancellationTokenSource cancellation)
-    {
-        private readonly object gate = new();
-        public string Id { get; } = id;
-        public CancellationTokenSource Cancellation { get; } = cancellation;
-        public string State { get; private set; } = "running";
-        public string? Error { get; private set; }
-        public List<string> Progress { get; } = [];
-        public void AddProgress(string? message) { if (!string.IsNullOrWhiteSpace(message)) lock (gate) { if (Progress.Count < 96) Progress.Add(message[..Math.Min(message.Length, 240)]); } }
-        public void Complete() { lock (gate) State = "completed"; }
-        public void Cancelled() { lock (gate) State = "cancelled"; }
-        public void Fail(string message) { lock (gate) { State = "failed"; Error = string.IsNullOrWhiteSpace(message) ? "AirLLM setup failed." : message[..Math.Min(message.Length, 400)]; } }
-    }
-
     private sealed class ImageRuntimeInstallOperation(string id, CancellationTokenSource cancellation)
     {
         private readonly object gate = new();

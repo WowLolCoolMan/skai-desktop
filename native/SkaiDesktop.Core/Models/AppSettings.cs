@@ -1,11 +1,13 @@
 // Every non-secret user preference, saved as settings.json.
-// Depends on: nothing (plain data).
+// Uses JSON lifecycle hooks only to preserve retired local selections during migration.
 // Used by: JsonSettingsStore (load/save), OpenAiCompatibleProvider (endpoint, model, temperature),
 // and the Agent Host settings protocol. Secrets (API keys, tokens) never go here.
 
+using System.Text.Json.Serialization;
+
 namespace SkaiDesktop.Core.Models;
 
-public sealed class AppSettings
+public sealed class AppSettings : IJsonOnDeserializing, IJsonOnDeserialized
 {
     /// <summary>Explicit local task queue ordering. FIFO remains the default.</summary>
     public string TaskQueuePolicy { get; set; } = "fifo";
@@ -22,19 +24,15 @@ public sealed class AppSettings
     public string CodingModelProvider { get; set; } = "";
     public long? CodingModelSizeBytes { get; set; }
     public int? CodingModelContextLength { get; set; }
-    /// <summary>Explicitly opt into retrying a local model through AirLLM after a capacity/compatibility failure.</summary>
-    public bool AirLlmAutoFallbackEnabled { get; set; }
-    /// <summary>Allows model repositories that require custom Python code. Off by default.</summary>
-    public bool AirLlmAllowRemoteCode { get; set; }
-    /// <summary>Python executable used by the optional AirLLM sidecar.</summary>
-    public string AirLlmPythonPath { get; set; } = "python";
-    /// <summary>Optional local directory for Hugging Face downloads and AirLLM layer shards.</summary>
-    public string? AirLlmCachePath { get; set; }
-    /// <summary>AirLLM weight compression: none, 4bit, or 8bit.</summary>
-    public string AirLlmCompression { get; set; } = "none";
-    /// <summary>AirLLM device selector: auto, cpu, cuda, or mps.</summary>
-    public string AirLlmDevice { get; set; } = "auto";
-    public bool AirLlmDeleteOriginal { get; set; }
+    void IJsonOnDeserializing.OnDeserializing() => ModelProvider = string.Empty;
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        ModelProvider = RetiredModelSelection.NormalizeStoredProvider(ModelProvider, Model) ?? "Ollama";
+        CodingModelProvider = RetiredModelSelection.NormalizeStoredProvider(CodingModelProvider, CodingModel) ?? string.Empty;
+        SubagentModelProvider = RetiredModelSelection.NormalizeStoredProvider(SubagentModelProvider, SubagentModel) ?? string.Empty;
+    }
+
     public List<string> PinnedModels { get; set; } = [];
     public List<PinnedModelConnection> PinnedModelConnections { get; set; } = [];
     public Dictionary<string, LocalModelPerformance> LocalModelPerformance { get; set; } = new(StringComparer.OrdinalIgnoreCase);

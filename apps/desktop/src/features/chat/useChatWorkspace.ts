@@ -5,7 +5,7 @@ import { classifyLocalArtifactIntent, createLocalPawnArtifact } from "./localPaw
 import type { ChatArtifact, Message, Model } from "../../app/types";
 import { chatRunActivityScopeKey, reduceChatRunActivities, type ChatRunActivity, type ChatRunActivityAction } from "./chatRunActivity";
 import { currentSpeechGeneration, selectedVoiceSettings, speakNativeResponse, stopNativeSpeech } from "../../services/nativeTts";
-import { isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../../services/localOnly";
+import { isLocalEndpoint, isRetiredLocalSelection, LOCAL_ENDPOINT_ERROR, localModelRouteError, readPreferredLocalModel, resolvePreferredLocalRoute, RETIRED_LOCAL_SELECTION_ERROR, type LocalModelSelection } from "../../services/localOnly";
 import { extractVideoFrameAttachments, isVideoAttachment, videoMediaType } from "./videoFrameExtractor";
 import { classifyLocalImageIntent, inspectLocalTextToImageWorkflow } from "./localImageIntent";
 import { saveImageHistory } from "../catalog/imageHistory";
@@ -49,6 +49,9 @@ type ChatWorkspaceOptions = {
   modelMetadata?: Model;
   mode: "ChatBot" | "Coding Agent";
   project?: { id: string; name: string; instructions?: string } | null;
+  retiredSelection?: boolean;
+  modelRoutePending?: boolean;
+  hostCodingPreference?: LocalModelSelection | null;
   onConversationModelRestore?: (model: string | null | undefined, provider: string | null | undefined) => void;
   onError: (message: string | null) => void;
 };
@@ -101,13 +104,6 @@ type ConversationSaveOverrides = {
 const CHAT_RESPONSE_MODES: ChatResponseMode[] = ["think", "coding", "security"];
 function normalizeResponseMode(value: unknown): ChatResponseMode {
   return CHAT_RESPONSE_MODES.includes(value as ChatResponseMode) ? value as ChatResponseMode : "think";
-}
-
-function readPreferredModel(slot: "coding" | "rewrite" | "vision", fallback: string) {
-  try {
-    const stored = JSON.parse(localStorage.getItem("skai.preferredModels.v1") ?? "{}");
-    return typeof stored?.[slot]?.model === "string" ? stored[slot].model : fallback;
-  } catch { return fallback; }
 }
 
 const REWRITE_STOP_WORDS = new Set([
@@ -214,7 +210,7 @@ function takeSpeakableText(buffer: string, flush = false) {
   return { chunks, remaining };
 }
 
-export function useChatWorkspace({ request, connection, provider, endpoint, imageProvider, imageEndpoint, imageWorkflow, model, modelMetadata, mode, project, onConversationModelRestore, onError }: ChatWorkspaceOptions) {
+export function useChatWorkspace({ request, connection, provider, endpoint, imageProvider, imageEndpoint, imageWorkflow, model, modelMetadata, mode, project, retiredSelection = false, modelRoutePending = false, hostCodingPreference = null, onConversationModelRestore, onError }: ChatWorkspaceOptions) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const [messages, setMessages] = useState<Message[]>([]);
@@ -276,14 +272,16 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   }, [connection, onError, request]);
 
   const saveConversation = async (nextMessages: Message[], id = conversationId, modelOverride?: string, overrides: ConversationSaveOverrides = {}, shouldActivate: () => boolean = () => true, beforeActivate?: (id: string) => void) => {
-    const conversationModel = modelOverride?.trim() || model;
+    const existingConversation = id ? conversations.find((conversation) => conversation.id === id) : undefined;
+    const preserveRetiredHistory = !modelOverride && !overrides.modelProvider && !model.trim()
+      && isRetiredLocalSelection(existingConversation?.modelProvider, existingConversation?.model);
+    const conversationModel = modelOverride?.trim() || (preserveRetiredHistory ? existingConversation?.model ?? "" : model);
     const conversationMode = overrides.mode ?? mode;
     const conversationProject = overrides.project === undefined ? project : overrides.project;
     const conversationResponseMode = overrides.responseMode ?? responseMode;
-    const conversationProvider = overrides.modelProvider ?? modelMetadata?.provider ?? provider;
-    const conversationSizeBytes = overrides.modelSizeBytes ?? modelMetadata?.sizeBytes ?? null;
-    const conversationContextLength = overrides.modelContextLength ?? modelMetadata?.contextLength ?? null;
-    const existingConversation = id ? conversations.find((conversation) => conversation.id === id) : undefined;
+    const conversationProvider = overrides.modelProvider ?? (preserveRetiredHistory ? existingConversation?.modelProvider ?? "" : modelMetadata?.provider ?? provider);
+    const conversationSizeBytes = overrides.modelSizeBytes ?? (preserveRetiredHistory ? existingConversation?.modelSizeBytes ?? null : modelMetadata?.sizeBytes ?? null);
+    const conversationContextLength = overrides.modelContextLength ?? (preserveRetiredHistory ? existingConversation?.modelContextLength ?? null : modelMetadata?.contextLength ?? null);
     const existingTitle = existingConversation?.title;
     const generatedTitle = conversationMode === "Coding Agent" ? "New coding thread" : "New chat";
     // Eagerly created empty tabs use a placeholder. Promote it on the first
@@ -386,12 +384,29 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   };
 
   const sendMessage = async (text: string, messageAttachments: ChatAttachment[], documentsOnly = false, speakReply = false, temporary = false, selectedToolIds: string[] = [], retryLastUserMessage = false, workspaceTabId = "workspace", onSavedConversation?: (id: string) => void) => {
+    const localImageIntent = messageAttachments.length === 0 && !documentsOnly && !speakReply ? classifyLocalImageIntent(text) : null;
+    const localArtifactIntent = messageAttachments.length === 0 && !documentsOnly && !speakReply ? classifyLocalArtifactIntent(text) : null;
+    const hasImageAttachment = messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/"));
+    const currentRoute = { provider, endpoint, model };
+    let selectedRoute = currentRoute;
+    if (!localArtifactIntent && !localImageIntent) {
+      const error = localModelRouteError(currentRoute, retiredSelection, modelRoutePending);
+      if (error) { onError(error); return false; }
+      const slot = mode === "Coding Agent" ? "coding" : hasImageAttachment ? "vision" : null;
+      if (slot) {
+        try {
+          const preference = readPreferredLocalModel(slot) ?? (slot === "coding" ? hostCodingPreference : null);
+          selectedRoute = resolvePreferredLocalRoute(preference, currentRoute);
+        } catch (error) {
+          onError(error instanceof Error ? error.message : RETIRED_LOCAL_SELECTION_ERROR);
+          return false;
+        }
+      }
+    }
+    const selectedMetadata = selectedRoute.model === model && selectedRoute.provider === provider && selectedRoute.endpoint === endpoint ? modelMetadata : undefined;
     const operationGeneration = ++chatGenerationRef.current;
     const operationConversationId = conversationId;
     const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
-    const localImageIntent = messageAttachments.length === 0 && !documentsOnly && !speakReply ? classifyLocalImageIntent(text) : null;
-    const localArtifactIntent = messageAttachments.length === 0 && !documentsOnly && !speakReply ? classifyLocalArtifactIntent(text) : null;
-    if (!localArtifactIntent && !isLocalEndpoint(endpoint)) { onError(LOCAL_ENDPOINT_ERROR); return false; }
     stopNativeSpeech();
     const lastMessage = messages.at(-1);
     const existingAttachments = lastMessage?.attachments ?? [];
@@ -569,7 +584,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       }
     }
     if (mode === "Coding Agent") {
-      const taskModel = readPreferredModel("coding", modelMetadata?.model ?? model);
+      const taskModel = selectedRoute.model;
       let taskId: string | null = null;
       let planWasNotDispatched = false;
       let cancellationConfirmed = false;
@@ -609,10 +624,9 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
           conversationId: savedId,
           responseMode,
           model: taskModel,
-          modelProvider: modelMetadata?.provider ?? provider,
-          modelSizeBytes: modelMetadata?.sizeBytes ?? null,
-          modelContextLength: modelMetadata?.contextLength ?? null,
-          airLlmCompatible: (modelMetadata?.provider ?? provider).toLowerCase() === "airllm" || taskModel.includes("/"),
+          modelProvider: selectedRoute.provider,
+          modelSizeBytes: selectedMetadata?.sizeBytes ?? null,
+          modelContextLength: selectedMetadata?.contextLength ?? null,
         });
         // Only these bridge responses are emitted before writing the request.
         // A lost reply or a Host error can follow a successful durable Plan write.
@@ -633,7 +647,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
         return true;
       } catch (error) {
         if (handoff.stopped || (!handoff.cancelExecuting && !ownsHandoff())) return await stopHandoff();
-        if (ownsHandoff()) onError(formatModelConnectionError(error, "The coding task could not start.", { provider: modelMetadata?.provider ?? provider, model: taskModel }));
+        if (ownsHandoff()) onError(formatModelConnectionError(error, "The coding task could not start.", { provider: selectedRoute.provider, model: taskModel }));
         return false;
       } finally {
         if (pendingCodingHandoffRef.current === handoff) pendingCodingHandoffRef.current = null;
@@ -641,14 +655,14 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
         settleStop(cancellationConfirmed);
       }
     }
-    const hasImageAttachment = messageAttachments.some((attachment) => attachment.mediaType?.startsWith("image/"));
-    const responseModel = hasImageAttachment ? readPreferredModel("vision", model) : model;
-    const responseAttribution = { model: responseModel, modelDisplayName: responseModel === model ? modelMetadata?.displayName || responseModel : responseModel, modelProvider: provider };
+    const responseModel = selectedRoute.model;
+    const responseProvider = selectedRoute.provider;
+    const responseAttribution = { model: responseModel, modelDisplayName: selectedMetadata?.displayName || responseModel, modelProvider: responseProvider };
     const progressChannel = crypto.randomUUID();
     const operationId = crypto.randomUUID();
     const assistantCreatedAtUtc = new Date().toISOString();
     const activityScope = chatRunActivityScopeKey(workspaceTabId, savedId);
-    updateRunActivity(activityScope, { type: "start", activity: { operationId, userMessageIndex: next.length - 1, provider, model: responseModel, startedAt: assistantCreatedAtUtc, status: "waiting", events: [{ id: `status-${operationId}`, kind: "status", text: `Waiting for ${provider} to respond` }] } });
+    updateRunActivity(activityScope, { type: "start", activity: { operationId, userMessageIndex: next.length - 1, provider: responseProvider, model: responseModel, startedAt: assistantCreatedAtUtc, status: "waiting", events: [{ id: `status-${operationId}`, kind: "status", text: `Waiting for ${responseProvider} to respond` }] } });
     activeChatOperationId.current = { id: operationId, generation: operationGeneration, activityScope, activityId: operationId, kind: "chat" };
     const voiceExpressiveness = speakReply ? selectedVoiceSettings().expressiveness : undefined;
     let streamedText = "";
@@ -687,11 +701,11 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     });
     let response: Awaited<ReturnType<typeof request>>;
     try {
-      response = await request("chat.complete", { provider, endpoint, model: responseModel, ...(typeof modelMetadata?.contextLength === "number" ? { modelContextLength: modelMetadata.contextLength } : {}), messages: next.map((message) => { const modelMessage = { ...message }; delete modelMessage.artifacts; return modelMessage; }), responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
+      response = await request("chat.complete", { ...selectedRoute, requireExactRoute: true, ...(typeof selectedMetadata?.contextLength === "number" ? { modelContextLength: selectedMetadata.contextLength } : {}), messages: next.map((message) => { const modelMessage = { ...message }; delete modelMessage.artifacts; return modelMessage; }), responseMode, skills: [...new Set([...skillMentions(next), ...selectedToolIds])].slice(0, 12), streamResponse: true, progressChannel, operationId, ...(speakReply ? { voiceMode: true, voiceExpressiveness } : {}), ...(documentsOnly ? { documentsOnly: true } : {}) });
     } catch (error) {
       const explicitlyStopped = stoppedChatOperations.current.delete(operationId);
       if (explicitlyStopped) return true;
-      const message = formatModelConnectionError(error, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
+      const message = formatModelConnectionError(error, "The model request failed.", { provider: responseProvider, model: responseModel, hasImages: hasImageAttachment });
       updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: message });
       if (isCurrentOperation()) setBusy(false);
       if (isCurrentOperation()) onError(message);
@@ -706,12 +720,12 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     // response overwrite the stopped activity or append into a newer turn.
     if (!isCurrentOperation()) {
       const explicitlyStopped = stoppedChatOperations.current.delete(operationId);
-      if (!explicitlyStopped && !response.ok) updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment }) });
+      if (!explicitlyStopped && !response.ok) updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: formatModelConnectionError(response.error?.message, "The model request failed.", { provider: responseProvider, model: responseModel, hasImages: hasImageAttachment }) });
       if (speakReply) { stopNativeSpeech(); window.removeEventListener("skai:voice-playback-stopped", handleSpeechStopped); }
       return explicitlyStopped || response.ok;
     }
     if (!response.ok) {
-      const message = formatModelConnectionError(response.error?.message, "The model request failed.", { provider, model: responseModel, hasImages: hasImageAttachment });
+      const message = formatModelConnectionError(response.error?.message, "The model request failed.", { provider: responseProvider, model: responseModel, hasImages: hasImageAttachment });
       updateRunActivity(activityScope, { type: "finish", operationId, status: "failed", error: message });
       if (isCurrentOperation()) {
         setBusy(false);
@@ -731,7 +745,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       return false;
     }
     const responseResult = response.result as { content: string; model?: string; provider?: string; fallback?: boolean };
-    const completed = [...next, { role: "assistant" as const, content: responseResult.content, createdAtUtc: assistantCreatedAtUtc, ...responseRouteAttribution(responseResult, responseModel, provider, responseModel === model ? modelMetadata?.displayName : responseModel) }];
+    const completed = [...next, { role: "assistant" as const, content: responseResult.content, createdAtUtc: assistantCreatedAtUtc, ...responseRouteAttribution(responseResult, responseModel, responseProvider, selectedMetadata?.displayName) }];
     updateRunActivity(activityScope, { type: "finish", operationId, status: "completed" });
     if (isCurrentOperation()) setMessages(completed);
     else if (conversationIdRef.current === operationConversationId && messagesRef.current.length === next.length && messagesRef.current.every((message, index) => message === next[index])) setMessages(completed);
@@ -843,10 +857,9 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       onError(null);
       return original;
     }
-    if (!isLocalEndpoint(endpoint)) {
-      onError(LOCAL_ENDPOINT_ERROR);
-      return null;
-    }
+    const currentRoute = { provider, endpoint, model };
+    const routeError = localModelRouteError(currentRoute, retiredSelection, modelRoutePending);
+    if (routeError) { onError(routeError); return null; }
     const context = messages
       .filter((message) => message.role === "user")
       .slice(-6)
@@ -861,8 +874,9 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     ];
     onError(null);
     try {
-      const rewriteModel = readPreferredModel("rewrite", model);
-      const response = await request("chat.complete", { provider, endpoint, model: rewriteModel, modelContextLength: modelMetadata?.contextLength ?? null, messages: rewriteMessages });
+      const rewriteRoute = resolvePreferredLocalRoute(readPreferredLocalModel("rewrite"), currentRoute);
+      const exactCurrentRoute = rewriteRoute.model === model && rewriteRoute.provider === provider && rewriteRoute.endpoint === endpoint;
+      const response = await request("chat.complete", { ...rewriteRoute, requireExactRoute: true, modelContextLength: exactCurrentRoute ? modelMetadata?.contextLength ?? null : null, messages: rewriteMessages });
       if (!response.ok) throw new Error(response.error?.message ?? "The selected model could not rewrite this prompt.");
       const candidate = (response.result as { content?: unknown }).content;
       if (typeof candidate !== "string" || candidate.trim().length < 2 || candidate.trim().length > 24_000) {
@@ -885,12 +899,19 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
     const operationGeneration = ++chatGenerationRef.current;
     const operationConversationId = conversationId;
     const isCurrentOperation = () => chatGenerationRef.current === operationGeneration && conversationId === operationConversationId;
-    const retryModel = modelOverride?.model.trim() || model;
-    const retryProvider = modelOverride?.provider || modelMetadata?.provider || provider;
-    const retryEndpoint = modelOverride?.endpoint || endpoint;
-    if (!isLocalEndpoint(retryEndpoint)) { onError(LOCAL_ENDPOINT_ERROR); return; }
     const originalMessages = messages;
     const originalResponse = messages[messageIndex];
+    if (!modelOverride && (isRetiredLocalSelection(originalResponse?.requestedModelProvider, originalResponse?.requestedModel)
+      || isRetiredLocalSelection(originalResponse?.modelProvider, originalResponse?.model))) {
+      onError(RETIRED_LOCAL_SELECTION_ERROR);
+      return;
+    }
+    if (modelOverride && isRetiredLocalSelection(modelOverride.provider, modelOverride.model)) { onError(RETIRED_LOCAL_SELECTION_ERROR); return; }
+    const retryModel = modelOverride ? modelOverride.model.trim() : model;
+    const retryProvider = modelOverride?.provider ?? provider;
+    const retryEndpoint = modelOverride ? modelOverride.endpoint ?? (retryProvider === provider ? endpoint : "") : endpoint;
+    const routeError = localModelRouteError({ provider: retryProvider, endpoint: retryEndpoint, model: retryModel }, !modelOverride && retiredSelection, !modelOverride && modelRoutePending);
+    if (routeError) { onError(routeError); return; }
     const prefix = messages.slice(0, messageIndex);
     if (messages[messageIndex]?.role !== "assistant" || !prefix.some((message) => message.role === "user")) return;
     stopNativeSpeech();
@@ -909,7 +930,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
       : {};
     let response: Awaited<ReturnType<typeof request>>;
     try {
-      response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix), operationId });
+      response = await request("chat.complete", { provider: retryProvider, endpoint: retryEndpoint, model: retryModel, requireExactRoute: true, ...retryMetadata, messages: prefix, responseMode, skills: skillMentions(prefix), operationId });
     } catch (error) {
       if (isCurrentOperation()) {
         setMessages(originalMessages);
@@ -1062,6 +1083,7 @@ export function useChatWorkspace({ request, connection, provider, endpoint, imag
   };
 
   const queueMessage = async (text: string, messageAttachments: ChatAttachment[]) => {
+    if (retiredSelection || isRetiredLocalSelection(provider, model)) { onError(RETIRED_LOCAL_SELECTION_ERROR); return false; }
     const response = await request("chat.queue.enqueue", { text: text || "Attached files", attachments: messageAttachments });
     if (!response.ok) { onError(response.error?.message ?? "Message could not be queued."); return false; }
     setQueuedMessages((response.result as DesktopQueuedMessage[]) ?? []);

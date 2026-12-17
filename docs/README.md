@@ -56,8 +56,7 @@ Start any work with [AGENTS.md](../AGENTS.md) and the [active TODO and evidence]
   — local speech and Voice Mode boundaries.
 - [Integrations inventory](engineering/INTEGRATIONS.md) and
   [model/web capabilities](integrations/model-and-web-capabilities.md).
-- [Agent Host README](../services/agent-host/README.md) and
-  [optional AirLLM runtime](../services/airllm/README.md).
+- [Agent Host README](../services/agent-host/README.md).
 
 ## Proposals, design, and history
 

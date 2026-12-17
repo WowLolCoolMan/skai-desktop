@@ -2,7 +2,7 @@ import "./ModelFitEvidence.css";
 import { useEffect, useState } from "react";
 import { Button, StatusBadge } from "../../components/ui/Primitives";
 import type { Route } from "../../app/types";
-import { isAirLlmProvider, isLocalEndpoint, isLocalProvider } from "../../services/localOnly";
+import { isRetiredLocalProvider, isLocalEndpoint, isLocalProvider } from "../../services/localOnly";
 import type {
   ModelFitCapacitySnapshot,
   ModelFitPlan,
@@ -92,7 +92,7 @@ function currentFootprints(props: Props, codingSelection: CodingSelection): Mode
 
 function codingRouteIsLocal(selection: CodingSelection): boolean {
   if (!isLocalProvider(selection.provider)) return false;
-  if (!selection.endpoint) return isAirLlmProvider(selection.provider);
+  if (!selection.endpoint || isRetiredLocalProvider(selection.provider)) return false;
   return isLocalEndpoint(selection.endpoint);
 }
 

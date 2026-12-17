@@ -40,19 +40,18 @@ const normalizeTag = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/
 
 export function canonicalMarketplaceProvider(value: string) {
   const normalized = normalizeTag(value);
-  if (normalized === "all providers") return "All providers";
+  if (normalized === "all providers" || normalized === "airllm") return "All providers";
   if (normalized === "hugging face") return "Hugging Face";
   if (normalized === "modelscope") return "ModelScope";
-  if (normalized === "airllm") return "AirLLM";
   if (normalized === "ollama") return "Ollama";
   return value.trim();
 }
 
-export function marketplaceModelFilterOptions(includeAirLlm = true) {
+export function marketplaceModelFilterOptions() {
   return {
     tasks: ["All tasks", "Chat", "Code", "Embeddings", "Image", "Audio", "Video", "Vision", "Speech"],
     libraries: ["All libraries", "GGUF", "Transformers", "MLX", "PyTorch", "TensorFlow", "Safetensors"],
-    apps: ["All install paths", "Ollama", "LM Studio", ...(includeAirLlm ? ["AirLLM"] : [])],
+    apps: ["All install paths", "Ollama", "LM Studio"],
   };
 }
 
@@ -79,8 +78,9 @@ export function filterMarketplaceModels(models: MarketplaceModel[], filters: Mar
   const normalizedProvider = normalizeTag(canonicalMarketplaceProvider(filters.provider));
 
   return models.filter((model) => {
+    if (isRetiredMarketplaceModel(model)) return false;
     const matchesProvider = normalizedProvider === "all providers"
-      || (normalizedProvider === "airllm" ? model.requiresAirLlm === true : normalizeTag(model.source) === normalizedProvider && !model.requiresAirLlm);
+      || normalizeTag(model.source) === normalizedProvider;
     const matchesSize = sizeMatches(model);
     const tags = model.tags.map(normalizeTag);
     const taskAliases: Record<string, string[]> = {
@@ -95,7 +95,7 @@ export function filterMarketplaceModels(models: MarketplaceModel[], filters: Mar
     };
     const matchesTask = !normalizedTask || (taskAliases[normalizedTask] ?? [normalizedTask]).some((alias) => tags.some((tag) => tag.includes(normalizeTag(alias))));
     const matchesLibrary = !normalizedLibrary || tags.some((tag) => tag.includes(normalizedLibrary));
-    const route = model.requiresAirLlm ? "airllm" : model.installRoute.startsWith("ollama-") ? "ollama" : model.installRoute === "lm-studio" ? "lm studio" : "";
+    const route = model.installRoute.startsWith("ollama-") ? "ollama" : model.installRoute === "lm-studio" ? "lm studio" : "";
     const matchesApp = !normalizedApp || normalizeTag(route) === normalizedApp;
     const matchesContext = filters.context === "Any context"
       || (filters.context === "1M-class window" && (model.contextLength ?? 0) >= 900_000);
@@ -115,8 +115,12 @@ export function countActiveMarketplaceModelFilters(filters: MarketplaceModelFilt
   ].filter(Boolean).length;
 }
 
+export function isRetiredMarketplaceModel(model: MarketplaceModel) {
+  return model.requiresAirLlm === true || normalizeTag(model.source) === "airllm" || normalizeTag(model.installRoute).includes("airllm");
+}
+
 export function isMarketplaceModelInstallRouteAvailable(model: MarketplaceModel, activeRuntime: string) {
-  if (model.requiresAirLlm) return true;
+  if (isRetiredMarketplaceModel(model)) return false;
   if (model.installRoute === "ollama-pull" || model.installRoute === "ollama-gguf") {
     return activeRuntime.toLowerCase().includes("ollama");
   }

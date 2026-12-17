@@ -408,12 +408,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .settings-github-setup > div, .settings-github-auth > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .settings-github-setup > small, .settings-github-auth > span { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); }
 .settings-github-auth strong { color: var(--skai-color-text); font-size: var(--skai-text-sm); }
-.airllm-callout .settings-model-actions { flex-wrap: wrap; gap: 8px; padding: 4px 0; border-bottom: 0; }
-.airllm-install-log { display: grid; gap: 3px; max-height: 124px; overflow: auto; padding: 8px 10px; border-radius: var(--skai-radius-md); color: var(--skai-color-text-muted); background: color-mix(in srgb, var(--skai-color-surface) 80%, var(--skai-color-code-surface)); font-family: var(--skai-font-mono); font-size: var(--skai-text-2xs); line-height: 1.45; }
-.airllm-install-log strong { color: var(--skai-color-danger-text); font-family: inherit; font-size: var(--skai-text-xs); }
-.airllm-help { color: var(--skai-color-text-muted); font-size: var(--skai-text-xs); line-height: 1.5; }
-.airllm-help summary { width: fit-content; color: var(--skai-color-accent-text); cursor: pointer; }
-.airllm-help p { margin: 7px 0 0; }
 html[data-pet-window="true"], body[data-pet-window="true"], body[data-pet-window="true"] #root { min-width: 0; min-height: 100vh; overflow: hidden; background: transparent !important; }
 .pet-window-root { position: relative; display: grid; place-items: end center; width: 220px; height: 190px; padding: 8px 8px 4px; overflow: visible; background: transparent; user-select: none; -webkit-app-region: no-drag; cursor: grab; }
 .pet-window-root.is-fight-scene { width: 460px; }

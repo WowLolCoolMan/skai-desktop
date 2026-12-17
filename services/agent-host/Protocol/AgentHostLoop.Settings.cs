@@ -49,7 +49,6 @@ public static partial class AgentHostLoop
             codingModelProvider = settings.CodingModelProvider,
             codingModelSizeBytes = settings.CodingModelSizeBytes,
             codingModelContextLength = settings.CodingModelContextLength,
-            airLlmAutoFallbackEnabled = settings.AirLlmAutoFallbackEnabled,
             ollamaContextWindowTokens = settings.OllamaContextWindowTokens,
             localRamBudgetBytes = settings.LocalRamBudgetBytes,
             observedLocalConcurrency = settings.ObservedLocalConcurrency,
@@ -91,6 +90,10 @@ public static partial class AgentHostLoop
         var settings = store.Load();
         if (request.Params is { } parameters)
         {
+            var previousModel = (settings.ModelProvider, settings.Model);
+            var previousCoding = (settings.CodingModelProvider, settings.CodingModel);
+            var previousSubagent = (settings.SubagentModelProvider, settings.SubagentModel);
+            bool Provided(string key) => parameters.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String;
             // Settings pages may update a single preference. Leave unrelated
             // runtime choices untouched when the caller omits them.
             if (parameters.TryGetProperty("endpoint", out _))
@@ -174,8 +177,6 @@ public static partial class AgentHostLoop
                 else if (codingContext.TryGetInt32(out var tokens) && tokens is >= 0 and <= 16_777_216) settings.CodingModelContextLength = tokens;
                 else throw new InvalidOperationException("The coding model context length is invalid.");
             }
-            if (parameters.TryGetProperty("airLlmAutoFallbackEnabled", out var airLlmFallback) && airLlmFallback.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                settings.AirLlmAutoFallbackEnabled = airLlmFallback.GetBoolean();
             if (parameters.TryGetProperty("ollamaContextWindowTokens", out var contextWindow) && contextWindow.TryGetInt32(out var contextTokens))
             {
                 if (contextTokens is not (0 or 32_768 or 131_072 or 1_048_576))
@@ -227,9 +228,12 @@ public static partial class AgentHostLoop
                     throw new InvalidOperationException("The GitHub App client ID is invalid.");
                 settings.GitHubAppClientId = value;
             }
+            RetiredModelSelection.ValidatePreferenceChange(previousModel, (settings.ModelProvider, settings.Model), Provided("provider"), Provided("model"));
+            RetiredModelSelection.ValidatePreferenceChange(previousCoding, (settings.CodingModelProvider, settings.CodingModel), Provided("codingModelProvider"), Provided("codingModel"), optional: true);
+            RetiredModelSelection.ValidatePreferenceChange(previousSubagent, (settings.SubagentModelProvider, settings.SubagentModel), Provided("subagentModelProvider"), Provided("subagentModel"), optional: true);
         }
         store.Save(settings);
-        return new(ProtocolVersion, request.Id, true, new { endpoint = settings.Endpoint, model = settings.Model, provider = settings.ModelProvider, comfyEndpoint = settings.ComfyEndpoint, imageWorkflow = settings.ImageWorkflow, threeDWorkflow = settings.ThreeDWorkflow, subagentModel = settings.SubagentModel, subagentModelProvider = settings.SubagentModelProvider, subagentModelSizeBytes = settings.SubagentModelSizeBytes, subagentModelContextLength = settings.SubagentModelContextLength, codingModel = settings.CodingModel, codingModelProvider = settings.CodingModelProvider, codingModelSizeBytes = settings.CodingModelSizeBytes, codingModelContextLength = settings.CodingModelContextLength, airLlmAutoFallbackEnabled = settings.AirLlmAutoFallbackEnabled, ollamaContextWindowTokens = settings.OllamaContextWindowTokens, localRamBudgetBytes = settings.LocalRamBudgetBytes, localGpuBudgetBytes = settings.LocalGpuBudgetBytes,
+        return new(ProtocolVersion, request.Id, true, new { endpoint = settings.Endpoint, model = settings.Model, provider = settings.ModelProvider, comfyEndpoint = settings.ComfyEndpoint, imageWorkflow = settings.ImageWorkflow, threeDWorkflow = settings.ThreeDWorkflow, subagentModel = settings.SubagentModel, subagentModelProvider = settings.SubagentModelProvider, subagentModelSizeBytes = settings.SubagentModelSizeBytes, subagentModelContextLength = settings.SubagentModelContextLength, codingModel = settings.CodingModel, codingModelProvider = settings.CodingModelProvider, codingModelSizeBytes = settings.CodingModelSizeBytes, codingModelContextLength = settings.CodingModelContextLength, ollamaContextWindowTokens = settings.OllamaContextWindowTokens, localRamBudgetBytes = settings.LocalRamBudgetBytes, localGpuBudgetBytes = settings.LocalGpuBudgetBytes,
             observedLocalConcurrency = settings.ObservedLocalConcurrency, observedLocalConcurrencyAtUtc = settings.ObservedLocalConcurrencyAtUtc, taskQueuePolicy = settings.TaskQueuePolicy, themeMode = settings.ThemeMode, accentColor = settings.AccentColor, interfaceDensity = settings.InterfaceDensity, backdropPreset = settings.BackdropPreset, reduceMotion = settings.ReduceMotion, developerMode = settings.DeveloperMode, memoryInjectionEnabled = settings.MemoryInjectionEnabled, smartPromptRewritingEnabled = settings.SmartPromptRewritingEnabled, personaConversationRetentionMinutes = settings.PersonaConversationRetentionMinutes, chatRetentionDays = settings.ChatRetentionDays, taskRetentionDays = settings.TaskRetentionDays, githubAppClientId = settings.GitHubAppClientId, presets = settings.SavedPresets.Select(preset => new { id = preset.Id, name = preset.Name }).ToArray() });
     }
 

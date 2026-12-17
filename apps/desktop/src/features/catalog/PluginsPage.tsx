@@ -15,7 +15,7 @@ import {
 import { NavIcon } from "../../components/ui/NavIcon";
 import "./pluginsMcpHealth.css";
 import "./MarketplaceReference.css";
-import type { Model, Route } from "../../app/types";
+import type { Route } from "../../app/types";
 import type { LocalCapacitySnapshot } from "../../../shared/contracts";
 import { MarketplacePage } from "./MarketplacePage";
 import type { BenchmarkMeasurement } from "./benchmarkPresentation";
@@ -65,7 +65,6 @@ export function PluginsPage({
   runtimeProvider = "Ollama",
   runtimeEndpoint = "http://localhost:11434/v1",
   onNavigate,
-  onSelectAirLlmModel,
   onImageChange,
   onImportWorkflow,
   benchmarkByKey,
@@ -74,7 +73,6 @@ export function PluginsPage({
   runtimeProvider?: string;
   runtimeEndpoint?: string;
   onNavigate?: (route: Route) => void;
-  onSelectAirLlmModel?: (model: Model) => void;
   onImageChange?: (key: "endpoint" | "prompt" | "workflow" | "threeDWorkflow" | "provider", value: string) => void;
   onImportWorkflow?: () => Promise<{ name: string; workflow: string } | null>;
   benchmarkByKey?: Record<string, BenchmarkMeasurement>;
@@ -576,7 +574,6 @@ export function PluginsPage({
             onBack={() => changeCatalogSection("Discover")}
             onSectionChange={(section) => changeCatalogSection(section as MarketplaceCatalogSection)}
             onNavigate={onNavigate}
-            onSelectAirLlmModel={onSelectAirLlmModel}
             onImageChange={onImageChange}
             onImportWorkflow={onImportWorkflow}
             onInstallVoice={installVoiceById}

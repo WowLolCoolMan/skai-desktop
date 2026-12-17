@@ -20,7 +20,7 @@ Make queued coding tasks start automatically when the current local task finishe
 
 ## Deferred
 
-Capacity-derived multi-slot concurrency, per-model weight/context reservations, live VRAM accounting, AirLLM compatibility selection, pause/continue generation, and user-configurable RAM/VRAM budgets require provider-specific runtime telemetry and remain separate slices.
+Capacity-derived multi-slot concurrency, per-model weight/context reservations, live VRAM accounting, pause/continue generation, and user-configurable RAM/VRAM budgets require provider-specific runtime telemetry and remain separate slices.
 
 ## Acceptance
 

@@ -33,7 +33,6 @@ public static partial class AgentHostLoop
                 modelProvider = task.ModelProvider,
                 modelSizeBytes = task.ModelSizeBytes,
                 modelContextLength = task.ModelContextLength,
-                airLlmCompatible = task.AirLlmCompatible,
                 projectId = task.ProjectId,
                 conversationId = task.ConversationId,
                 parentRunId = task.ParentRunId,
@@ -74,6 +73,7 @@ public static partial class AgentHostLoop
         var acceptanceCriteria = OptionalString(request, "acceptanceCriteria");
         var model = OptionalString(request, "model");
         var modelProvider = OptionalString(request, "modelProvider");
+        RetiredModelSelection.RequireSupported(modelProvider, model);
         if (BenchmarkExecutionPolicy.Enabled)
         {
             // Keep the standard Coding composer path intact while ensuring the
@@ -102,7 +102,6 @@ public static partial class AgentHostLoop
             modelProvider: modelProvider,
             modelSizeBytes: OptionalLong(request, "modelSizeBytes"),
             modelContextLength: OptionalInt(request, "modelContextLength"),
-            airLlmCompatible: OptionalBoolean(request, "airLlmCompatible"),
             environment: environment,
             gitHubIssueUrl: gitHubIssueUrl,
             acceptanceCriteria: acceptanceCriteria);
@@ -173,12 +172,8 @@ public static partial class AgentHostLoop
             var modelProvider = ReadOptionalBoundedString(worker, "modelProvider", 128);
             var modelSizeBytes = ReadOptionalPositiveInt64(worker, "modelSizeBytes");
             var modelContextLength = ReadOptionalPositiveInt32(worker, "modelContextLength");
-            var airLlmCompatible = worker.TryGetProperty("airLlmCompatible", out var airLlmValue)
-                ? airLlmValue.ValueKind is JsonValueKind.True or JsonValueKind.False
-                    ? airLlmValue.GetBoolean()
-                    : throw new ArgumentException("The airLlmCompatible field must be a boolean.")
-                : parent.AirLlmCompatible;
-            return (title, instruction, role, model, modelProvider, modelSizeBytes, modelContextLength, airLlmCompatible);
+            RetiredModelSelection.RequireSupported(modelProvider, model);
+            return (title, instruction, role, model, modelProvider, modelSizeBytes, modelContextLength);
         }).ToArray();
 
         var store = CreateTaskStore();
@@ -189,19 +184,30 @@ public static partial class AgentHostLoop
         if (existingTasks.Count(task => task.ParentRunId == parent.Id) + specs.Length > 6)
             throw new InvalidOperationException("A parent task can have at most six delegated workers.");
 
-        return specs.Select(spec => store.Create(
-            spec.title,
-            spec.instruction,
-            role: spec.role,
+        var usesSubagentModel = !string.IsNullOrWhiteSpace(settings.SubagentModel);
+        var configuredModel = usesSubagentModel ? settings.SubagentModel : parent.Model;
+        var configuredProvider = !string.IsNullOrWhiteSpace(settings.SubagentModelProvider)
+            ? settings.SubagentModelProvider : parent.ModelProvider;
+        var selections = specs.Select(spec =>
+        {
+            if (spec.model is null) RetiredModelSelection.RequireSupported(configuredProvider, configuredModel);
+            var model = spec.model ?? configuredModel;
+            var provider = spec.modelProvider ?? configuredProvider;
+            RetiredModelSelection.RequireSupported(provider, model);
+            return (Spec: spec, Model: model, Provider: provider);
+        }).ToArray();
+        return selections.Select(selection => store.Create(
+            selection.Spec.title,
+            selection.Spec.instruction,
+            role: selection.Spec.role,
             parentRunId: parent.Id,
             projectId: parent.ProjectId,
             conversationId: parent.ConversationId,
             responseMode: parent.ResponseMode,
-            model: spec.model ?? (string.IsNullOrWhiteSpace(settings.SubagentModel) ? parent.Model : settings.SubagentModel),
-            modelProvider: spec.modelProvider ?? (string.IsNullOrWhiteSpace(settings.SubagentModelProvider) ? parent.ModelProvider : settings.SubagentModelProvider),
-            modelSizeBytes: spec.modelSizeBytes ?? (string.IsNullOrWhiteSpace(settings.SubagentModel) ? parent.ModelSizeBytes : settings.SubagentModelSizeBytes),
-            modelContextLength: spec.modelContextLength ?? (string.IsNullOrWhiteSpace(settings.SubagentModel) ? parent.ModelContextLength : settings.SubagentModelContextLength),
-            airLlmCompatible: spec.airLlmCompatible)).ToArray();
+            model: selection.Model,
+            modelProvider: selection.Provider,
+            modelSizeBytes: selection.Spec.modelSizeBytes ?? (usesSubagentModel ? settings.SubagentModelSizeBytes : parent.ModelSizeBytes),
+            modelContextLength: selection.Spec.modelContextLength ?? (usesSubagentModel ? settings.SubagentModelContextLength : parent.ModelContextLength))).ToArray();
     }
 
     private static string ReadBoundedString(JsonElement element, string property, int maxCharacters)
@@ -267,6 +273,7 @@ public static partial class AgentHostLoop
         if (task.Status != AgentTaskStatuses.Queued)
             throw new InvalidOperationException($"A task in {task.Status} state must be queued before execution.");
 
+        _ = ResolveTaskModel(task, CreateSettingsStore().Load());
         var taskProject = task.ProjectId is null ? null : CreateProjectStore().Load().SingleOrDefault(item => item.Id == task.ProjectId);
         var instructionReferences = new List<(string Source, string Text)>();
         if (!string.IsNullOrWhiteSpace(taskProject?.Instructions)) instructionReferences.Add(("Project instructions", taskProject.Instructions));
@@ -366,6 +373,16 @@ public static partial class AgentHostLoop
             }
             catch (Exception error) when (error is KeyNotFoundException or InvalidOperationException) { }
         }
+        catch (RetiredModelSelectionException)
+        {
+            var store = CreateTaskStore();
+            if (store.Get(taskId).Status == AgentTaskStatuses.Queued)
+            {
+                var blocked = store.BlockPlanned(taskId, RetiredModelSelection.Message);
+                SetTaskJournalStatus(blocked, blocked.Status);
+                AppendTaskJournalEvent(blocked, "task.model_selection_required");
+            }
+        }
         finally
         {
             if (acquired)
@@ -388,6 +405,22 @@ public static partial class AgentHostLoop
         }
     }
 
+    private static (string Model, string Provider, bool UsesCodingModel) ResolveTaskModel(AgentTaskArtifact task, AppSettings settings)
+    {
+        RetiredModelSelection.RequireSupported(task.ModelProvider, task.Model);
+        var hasTaskModel = !string.IsNullOrWhiteSpace(task.Model);
+        var usesCodingModel = !hasTaskModel && !string.IsNullOrWhiteSpace(settings.CodingModel);
+        var configuredModel = usesCodingModel ? settings.CodingModel : settings.Model;
+        var configuredProvider = usesCodingModel && !string.IsNullOrWhiteSpace(settings.CodingModelProvider)
+            ? settings.CodingModelProvider : settings.ModelProvider;
+        // A provider-only override cannot reinterpret a stale persisted model.
+        if (!hasTaskModel) RetiredModelSelection.RequireSupported(configuredProvider, configuredModel);
+        var model = hasTaskModel ? task.Model! : configuredModel;
+        var provider = !string.IsNullOrWhiteSpace(task.ModelProvider) ? task.ModelProvider : configuredProvider;
+        RetiredModelSelection.RequireSupported(provider, model);
+        return (model, provider, usesCodingModel);
+    }
+
     private static async Task WaitForLocalExecutionCapacityAsync(AgentTaskArtifact task, CancellationToken cancellationToken)
     {
         lock (LocalExecutionGate)
@@ -395,16 +428,12 @@ public static partial class AgentHostLoop
 
         while (true)
         {
-            var snapshot = await new LocalCapacityProbe().GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
             var settings = CreateSettingsStore().Load();
-            var usesCodingModel = string.IsNullOrWhiteSpace(task.Model) && !string.IsNullOrWhiteSpace(settings.CodingModel);
-            var effectiveProvider = !string.IsNullOrWhiteSpace(task.ModelProvider) ? task.ModelProvider
-                : usesCodingModel && !string.IsNullOrWhiteSpace(settings.CodingModelProvider) ? settings.CodingModelProvider : settings.ModelProvider;
-            var runtime = ReadRuntimeCapacity(settings, AirLlmProvider.IsAirLlmProvider(effectiveProvider), cancellationToken);
+            var selection = ResolveTaskModel(task, settings);
+            var snapshot = await new LocalCapacityProbe().GetSnapshotAsync(cancellationToken).ConfigureAwait(false);
             var decision = LocalExecutionCapacityPolicy.Decide(snapshot, settings.LocalRamBudgetBytes, settings.LocalGpuBudgetBytes,
-                task.ModelSizeBytes ?? (usesCodingModel ? settings.CodingModelSizeBytes : null),
-                settings.OllamaContextWindowTokens > 0 ? settings.OllamaContextWindowTokens : null,
-                task.AirLlmCompatible || usesCodingModel && effectiveProvider.Equals("AirLLM", StringComparison.OrdinalIgnoreCase), runtime.AirLlmReady == true);
+                task.ModelSizeBytes ?? (selection.UsesCodingModel ? settings.CodingModelSizeBytes : null),
+                settings.OllamaContextWindowTokens > 0 ? settings.OllamaContextWindowTokens : null);
             var acquired = false;
             int queuePosition;
             lock (LocalExecutionGate)
@@ -451,13 +480,13 @@ public static partial class AgentHostLoop
         _ => "Wait for local capacity telemetry or free system resources, then retry.",
     };
 
-    private static RuntimeCapacitySnapshot ReadRuntimeCapacity(AppSettings settings, bool checkAirLlm, CancellationToken cancellationToken = default)
+    private static RuntimeCapacitySnapshot ReadRuntimeCapacity(AppSettings settings, CancellationToken cancellationToken = default)
     {
         var now = DateTimeOffset.UtcNow;
         var cacheKey = $"{settings.ModelProvider}|{settings.Endpoint}";
         lock (RuntimeCapacityGate)
         {
-            if (CachedRuntimeCapacity is { } cached && cached.Key == cacheKey && now - cached.CapturedAtUtc < TimeSpan.FromSeconds(15) && (!checkAirLlm || cached.AirLlmReady.HasValue))
+            if (CachedRuntimeCapacity is { } cached && cached.Key == cacheKey && now - cached.CapturedAtUtc < TimeSpan.FromSeconds(15))
                 return cached;
         }
 
@@ -472,8 +501,7 @@ public static partial class AgentHostLoop
             models,
             loaded.Models.Sum(model => model.RamBytes.GetValueOrDefault()),
             loaded.Models.Sum(model => model.GpuBytes.GetValueOrDefault()),
-            loaded.Note,
-            checkAirLlm ? new AirLlmProvider().IsRuntimeAvailable(settings) : null);
+            loaded.Note);
         lock (RuntimeCapacityGate) CachedRuntimeCapacity = result;
         return result;
     }
@@ -493,22 +521,19 @@ public static partial class AgentHostLoop
             settings.Model = BenchmarkExecutionPolicy.Model;
             settings.CodingModel = string.Empty;
             settings.CodingModelProvider = string.Empty;
-            settings.AirLlmAutoFallbackEnabled = false;
             settings.MemoryInjectionEnabled = false;
         }
-        var usesCodingModel = string.IsNullOrWhiteSpace(journalTask.Model) && !string.IsNullOrWhiteSpace(settings.CodingModel);
-        if (!string.IsNullOrWhiteSpace(journalTask.Model)) settings.Model = journalTask.Model;
-        else if (!string.IsNullOrWhiteSpace(settings.CodingModel)) settings.Model = settings.CodingModel;
-        if (!string.IsNullOrWhiteSpace(journalTask.ModelProvider)) settings.ModelProvider = journalTask.ModelProvider;
-        else if (string.IsNullOrWhiteSpace(journalTask.Model) && !string.IsNullOrWhiteSpace(settings.CodingModelProvider)) settings.ModelProvider = settings.CodingModelProvider;
+        var selection = ResolveTaskModel(journalTask, settings);
+        var usesCodingModel = selection.UsesCodingModel;
+        settings.Model = selection.Model;
+        settings.ModelProvider = selection.Provider;
         SetTaskJournalStatus(journalTask, AgentTaskStatuses.Running);
         var finalTask = await executor.ExecuteAsync(taskId, async (task, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             task = CreateTaskStore().RecordEffectiveModel(taskId, settings.Model, settings.ModelProvider,
                 task.ModelSizeBytes ?? (usesCodingModel ? settings.CodingModelSizeBytes : null),
-                task.ModelContextLength ?? (usesCodingModel ? settings.CodingModelContextLength : null),
-                task.AirLlmCompatible || usesCodingModel && string.Equals(settings.ModelProvider, "AirLLM", StringComparison.OrdinalIgnoreCase));
+                task.ModelContextLength ?? (usesCodingModel ? settings.CodingModelContextLength : null));
             AppendTaskJournalEvent(task, "task.execution_started");
             var project = task.ProjectId is null ? null : CreateProjectStore().Load().SingleOrDefault(item => item.Id == task.ProjectId)
                 ?? throw new InvalidOperationException("The project linked to this thread is no longer available.");
@@ -1344,8 +1369,7 @@ public static partial class AgentHostLoop
         IReadOnlyList<RuntimeLoadedModel> LoadedModels,
         long LoadedRamBytes,
         long LoadedGpuBytes,
-        string? LoadedModelNote,
-        bool? AirLlmReady);
+        string? LoadedModelNote);
 
     private sealed class ActiveTaskExecution(CancellationTokenSource cancellation)
     {

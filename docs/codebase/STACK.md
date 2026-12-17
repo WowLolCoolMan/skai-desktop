@@ -50,7 +50,7 @@ npm run smoke:agent-host
 ## 5) Environment and Config
 
 - Config is held in local profile JSON stores and process environment overrides; no committed `.env.example` or `.env.template` exists (`docs/engineering/INTEGRATIONS.md`, `services/agent-host/README.md`).
-- Runtime targets include local Ollama/OpenAI-compatible loopback servers, local image/voice runtimes, and optional AirLLM; hosted chat inference is intentionally unavailable (`README.md`, `docs/engineering/INTEGRATIONS.md`).
+- Runtime targets include local Ollama/OpenAI-compatible loopback servers, local image/voice runtimes; hosted chat inference is intentionally unavailable (`README.md`, `docs/engineering/INTEGRATIONS.md`).
 - CI provisions Node 24 and .NET 10 on Ubuntu 24.04/Windows 2022 (`.github/workflows/electron-ci.yml`).
 - Deployment is Electron packaging plus a self-contained Agent Host; production signing remains deferred (`docs/operations/RELEASE_READINESS.md`).
 

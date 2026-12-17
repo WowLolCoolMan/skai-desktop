@@ -11,8 +11,7 @@ complete, enforceable operating mode.
 
 - Electron + React submits chat requests through the isolated preload bridge to
   the persistent .NET Agent Host.
-- The Core provider supports local OpenAI-compatible endpoints. AirLLM has a
-  separate local route and narrowly scoped local capacity fallback.
+- The Core provider supports local OpenAI-compatible endpoints.
 - `RequiredLocalEndpoint`, settings normalization, endpoint checks, and
   `scripts/audit-local-only.cjs` currently prohibit hosted model routing.
 - Chat provider connections do not yet have a durable secret store. Optional
@@ -94,7 +93,7 @@ complete, enforceable operating mode.
 
 ### Slice B — local adapters through the gateway
 
-- Route Ollama/OpenAI-compatible, LM Studio, and AirLLM through the new
+- Route Ollama/OpenAI-compatible and LM Studio through the new
   contract without changing defaults or existing settings.
 - Remove duplicate direct provider calls in compaction and helper completions.
 - Verify streaming, cancellation, model discovery, error reporting, and
@@ -140,7 +139,7 @@ complete, enforceable operating mode.
 | Privacy | User sees provider and destination before the first send; attachments and project context are included in the disclosure scope; local-only blocks remote routing |
 | Chat behavior | Streaming order, cancellation, timeout, retry, tool-call negotiation, context bounds, and provider error recovery |
 | Security | HTTPS enforcement, redirect handling, endpoint validation, key redaction, bounded payloads, no secret in logs or exports |
-| Compatibility | Existing local Ollama/LM Studio/compatible endpoint and AirLLM workflows remain unchanged |
+| Compatibility | Existing local Ollama/LM Studio/compatible endpoint workflows remain unchanged |
 | Live acceptance | At least one real connection per adapter family, tested with a disposable key and no private test content |
 
 ## Constraints

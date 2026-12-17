@@ -1,4 +1,6 @@
 > Evidence in this UI implementation log is tied to the dates and artifacts
+
+> Historical UI progress log. Runtime setup and routing entries are dated evidence only; use [the active backlog](../../todo.md) for current work.
 > named in each entry. Use [Roadmap & Status](../ROADMAP_AND_STATUS.md) and the
 > [Capability Matrix](CAPABILITY_MATRIX.md) for current product status.
 

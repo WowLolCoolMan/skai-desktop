@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import type { DesktopConversation, DesktopPersona, DesktopProject, DesktopScheduledTask, DesktopTask } from "../../../shared/contracts";
 import type { MemoryEntry, Model, Route } from "../../app/types";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "../../components/ui/Primitives";
-import { isAirLlmProvider } from "../../services/localOnly";
+import { withoutRetiredLocalModels } from "../../services/localOnly";
 import { navigatePersonaWorkshop } from "../../app/navigation";
 import { matchesCompanionSearch } from "../companion/companionIdentity";
 import { useCompanionDisplayName } from "../companion/useCompanionDisplayName";
@@ -55,7 +55,6 @@ type Props = {
   tasks: DesktopTask[];
   scheduledTasks: DesktopScheduledTask[];
   models: Model[];
-  airLlmReady?: boolean | null;
   personas: DesktopPersona[];
   memories: MemoryEntry[];
   references: Array<{ id: string; title: string; source: string; content: string; updatedAtUtc: string }>;
@@ -69,7 +68,7 @@ type Props = {
   onExecuteTask: (id: string) => void;
 };
 
-export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledTasks, models, airLlmReady = null, personas, memories, references, images, onSearchWorkspace, onNavigate, onOpenConversation, onOpenProject, onOpenFile, onTransitionTask, onExecuteTask }: Props) {
+export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledTasks, models, personas, memories, references, images, onSearchWorkspace, onNavigate, onOpenConversation, onOpenProject, onOpenFile, onTransitionTask, onExecuteTask }: Props) {
   const companionName = useCompanionDisplayName();
   const [query, setQueryValue] = useState(() => localStorage.getItem(QUERY_KEY) ?? "");
   const [filters, setFilters] = useState<SearchFilters>(readFilters);
@@ -91,7 +90,7 @@ export function WorkspaceSearchPage({ conversations, projects, tasks, scheduledT
   const [lastActivityVisit, setLastActivityVisit] = useState(() => Number(localStorage.getItem("skai.workspace-activity.last-visit.v1") ?? 0));
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
   const [busyTask, setBusyTask] = useState<string | null>(null);
-  const visibleModels = useMemo(() => airLlmReady === true ? models : models.filter((model) => !isAirLlmProvider(model.provider)), [airLlmReady, models]);
+  const visibleModels = useMemo(() => withoutRetiredLocalModels(models), [models]);
 
   useEffect(() => { localStorage.setItem(QUERY_KEY, query); }, [query]);
   useEffect(() => { localStorage.setItem(FILTERS_KEY, JSON.stringify(filters)); }, [filters]);

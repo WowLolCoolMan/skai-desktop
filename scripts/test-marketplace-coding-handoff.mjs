@@ -55,7 +55,7 @@ assert.deepEqual(JSON.parse(ready.profile.get("skai.project.model-profile.projec
 });
 
 for (const [label, input, expectedRecovery, expectedReason] of [
-  ["missing runtime", { model: airLlmModel, project, availableModels: [airLlmModel], routeExplicit: true, runtimeReady: false, inventoryFresh: true }, "marketplace", "runtime-unavailable"],
+  ["retired runtime even if marked ready", { model: airLlmModel, project, availableModels: [airLlmModel], routeExplicit: true, runtimeReady: true, inventoryFresh: true }, "marketplace", "runtime-unavailable"],
   ["missing model", { model: selectedModel, project, availableModels: [], routeExplicit: true, runtimeReady: true, inventoryFresh: true }, "discover", "model-unavailable"],
   ["unconfirmed inventory", { model: selectedModel, project, availableModels: [selectedModel], routeExplicit: true, runtimeReady: true, inventoryFresh: false }, "discover", "inventory-unconfirmed"],
   ["missing local endpoint", { model: { ...selectedModel, endpoint: null }, project, availableModels: [{ ...selectedModel, endpoint: null }], routeExplicit: false, runtimeReady: true, inventoryFresh: true }, "discover", "route-unconfirmed"],
@@ -80,8 +80,8 @@ assert.match(appRoute, /selectedProject=\{state\.selectedProject\}/);
 assert.match(appRoute, /onModelChange=\{actions\.onModelChange\}/);
 assert.match(modelsPage, /handoffLocalModelToCodingProject\(/);
 assert.match(modelsPage, /navigateToCoding: \(\) => onNavigate\("coding"\)/);
-assert.match(modelsPage, /runtimeReady: isAirLlmModel\(selected\) \? airLlmReady === true : true/);
-assert.match(modelsPage, /routeExplicit: isAirLlmModel\(selected\) \|\| Boolean\(selected\.endpoint && isLocalEndpoint\(selected\.endpoint\)\)/);
+assert.match(modelsPage, /runtimeReady: true/);
+assert.match(modelsPage, /routeExplicit: Boolean\(selected\.endpoint && isLocalEndpoint\(selected\.endpoint\)\)/);
 assert.match(modelsPage, /inventoryFresh: discoveryState === "success"/);
 assert.match(modelsPage, /saveProjectModel: \(project, model\) => localStorage\.setItem\(`skai\.project\.model-profile/);
 assert.match(modelsPage, /selectModel: \(\) => onModelChange\(selected\)/);

@@ -45,7 +45,7 @@ public sealed class JsonSettingsStore
         if (!LocalEndpoint.IsLocal(settings.Endpoint))
         {
             settings.Endpoint = defaults.Endpoint;
-            if (!settings.ModelProvider.Equals("AirLLM", StringComparison.OrdinalIgnoreCase))
+            if (!RetiredModelSelection.IsRetiredProvider(settings.ModelProvider))
                 settings.ModelProvider = defaults.ModelProvider;
         }
         settings.RequireLocalModelEndpoints = true;

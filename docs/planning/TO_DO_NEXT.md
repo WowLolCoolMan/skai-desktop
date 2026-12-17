@@ -1,7 +1,9 @@
 # To Do Next
 
-The active contributor queue: each entry records the next step and agreed
-constraints. Use the [capability matrix](CAPABILITY_MATRIX.md) for current
+> Historical queue snapshot. The active backlog and work gate are in [todo.md](../../todo.md). Old runtime setup and routing entries below are historical and must not be followed.
+
+Historical contributor queue: the current execution backlog is [todo.md](../../todo.md).
+Each entry records the next step and agreed constraints at the time. Use the [capability matrix](CAPABILITY_MATRIX.md) for current
 status, focused guides for workflows, and [implementation plans](implementation-plans/README.md)
 for technical detail. Keep this file short; link to canonical detail instead
 of repeating it.
@@ -1392,7 +1394,7 @@ Mark an item done only when the linked workflow has evidence.
 3. **Cross-profile Coding Agent sandbox — Done · Codex.** Windows PSEC and
    Ubuntu 24.04 WSL acceptance pass filesystem, network, process, memory,
    timeout, and cancellation checks. Unsupported macOS execution remains
-   fail-closed by design. See [architecture](../engineering/ARCHITECTURE.md).
+   fail-closed by design. See [architecture](../ARCHITECTURE.md).
  4. **Persona era acceptance — In progress · Codex.** Persona mode accepts any
    available chat model; there is no minimum-tier gate. The prompt now requires
    a concise evidence-backed identity opener for greetings, and the host
@@ -1975,4 +1977,4 @@ feature backtest. The detailed 2026-11-22 queue snapshot preserves prior notes.
 - **References:** Capability row, focused guide, or implementation plan.
 ```
 
-Detailed notes from before this cleanup are preserved in the [2026-11-22 snapshot](../archive/planning/TO_DO_NEXT-2026-11-22.md).
+Detailed notes from before this cleanup are preserved in the 2026-11-22 snapshot (not retained in this tree).

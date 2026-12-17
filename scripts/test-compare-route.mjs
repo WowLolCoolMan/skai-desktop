@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import vm from "node:vm";
-import { isAirLlmProvider, isLocalProvider, isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../apps/desktop/src/services/localOnly.ts";
+import { exactLocalProvider, isRetiredLocalSelection, isRetiredLocalProvider, RETIRED_LOCAL_SELECTION_ERROR, isLocalProvider, isLocalEndpoint, LOCAL_ENDPOINT_ERROR } from "../apps/desktop/src/services/localOnly.ts";
 
 const source = readFileSync(new URL("../apps/desktop/src/app/useDesktopWorkspace.ts", import.meta.url), "utf8");
 const host = readFileSync(new URL("../services/agent-host/Protocol/AgentHostLoop.Chat.cs", import.meta.url), "utf8");
@@ -19,7 +19,7 @@ const matching = { model, provider, endpoint, fallback: false, content: "a verif
 async function callCompare({ result, error, selection = selected } = {}) {
   const calls = [];
   const compare = vm.runInNewContext(compareCode, {
-    isAirLlmProvider, isLocalProvider, isLocalEndpoint, LOCAL_ENDPOINT_ERROR, endpoint,
+    exactLocalProvider, isRetiredLocalSelection, isRetiredLocalProvider, RETIRED_LOCAL_SELECTION_ERROR, isLocalProvider, isLocalEndpoint, LOCAL_ENDPOINT_ERROR, endpoint,
     airLlmAutoFallbackEnabled: true,
     request: async (method, params) => {
       calls.push({ method, params });
@@ -81,18 +81,15 @@ const alternate = await callCompare({
 assert.equal(alternate.calls[0].params.provider, alternateProvider, "Discovered local transport retains its own provider identity");
 assert.equal(alternate.returned, matching.content);
 
-const explicitlyLocalProcess = await callCompare({
-  selection: { model, provider:"AirLLM", endpoint:null },
-  result: { ...matching, provider:"AirLLM", endpoint:null }
-});
-assert.equal(explicitlyLocalProcess.returned, matching.content, "An explicitly selected AirLLM process is not a fallback; it has no HTTP result route");
+const retired = await callCompare({ selection: { model, provider: "AirLLM", endpoint: null }, result: matching });
+assert.equal(retired.returned.message, RETIRED_LOCAL_SELECTION_ERROR);
+assert.equal(retired.calls.length, 0, "Retired selections must never dispatch");
 
 const unavailable = await callCompare({ error:"Selected runtime unavailable" });
 assert.equal(unavailable.returned.message, "Selected runtime unavailable");
 assert.equal(unavailable.calls.length, 1);
 
-assert.match(host, /!requireExactRoute && !BenchmarkExecutionPolicy\.Enabled && storedSettings\.AirLlmAutoFallbackEnabled/);
 assert.match(host, /isLocalSupportPersona \|\| requireExactRoute \? SupportLoopbackHttp : null/);
 assert.match(host, /requireReportedModel: requireExactRoute/);
-assert.match(host, /endpoint = requireExactRoute && !explicitAirLlm && !usedFallback \? settings\.Endpoint : null/);
-console.log("PASS strict Compare: exact receipt, explicit local process, no fallback, no wrong-route content, old or malformed receipt rejected");
+assert.match(host, /endpoint = requireExactRoute \? settings\.Endpoint : null/);
+console.log("PASS strict Compare: exact receipt, retired refusal, no fallback, no wrong-route content");

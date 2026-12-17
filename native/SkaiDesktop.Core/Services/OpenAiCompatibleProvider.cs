@@ -55,6 +55,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(tools);
+        RetiredModelSelection.RequireSupported(settings.ModelProvider, settings.Model);
         if (!settings.ModelProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Native tool calling requires the Ollama provider.");
         if (!LocalEndpoint.IsLocal(settings.Endpoint))
@@ -433,6 +434,7 @@ public sealed class OpenAiCompatibleProvider(HttpClient? httpClient = null, bool
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(messages);
+        RetiredModelSelection.RequireSupported(settings.ModelProvider, settings.Model);
         ModelCapabilityResolver.ValidateMessageCapabilities(settings, messages);
         if (messages.Count is < 1 or > MaxMessages)
             throw new InvalidOperationException($"A chat request must contain between 1 and {MaxMessages} messages.");

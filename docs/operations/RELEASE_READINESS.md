@@ -6,6 +6,8 @@ as the latest public build. It is an **unsigned test release**, not a
 production release. Package and checksum attachments are not evidence of a
 trusted Windows signer or a working recovery path.
 
+AirLLM is retired. Historical acceptance entries below describe earlier artifacts only; they do not authorize installation, routing, or removal of existing files. Verify the retirement on the exact release candidate separately.
+
 ## Current promotion gate
 
 **Not ready to publish.** Merged source checks and renderer fixtures verify

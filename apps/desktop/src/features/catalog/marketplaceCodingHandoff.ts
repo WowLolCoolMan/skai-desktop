@@ -1,3 +1,5 @@
+import { isRetiredLocalSelection } from "../../services/localOnly.ts";
+
 export type CodingProjectChoice = { id: string; name: string };
 export type HandoffModel = { model: string; displayName?: string | null; provider?: string; endpoint?: string | null };
 export type HandoffRecovery = "discover" | "marketplace" | "retry";
@@ -34,6 +36,9 @@ function modelRouteKey(model: HandoffModel) {
 
 export function handoffLocalModelToCodingProject(input: HandoffInput, effects: HandoffEffects): CodingModelHandoffResult {
   const projectId = input.project.id;
+  if (isRetiredLocalSelection(input.model.provider, input.model.model)) {
+    return { status: "blocked", reason: "runtime-unavailable", projectId, route: "models", recovery: "marketplace", message: "This local runtime is no longer supported. Choose a supported model explicitly." };
+  }
   if (!input.availableModels.some((model) => modelRouteKey(model) === modelRouteKey(input.model))) {
     return {
       status: "blocked",

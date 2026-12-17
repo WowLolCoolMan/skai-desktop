@@ -47,7 +47,7 @@ public sealed class AgentTaskArtifactStore
         }
     }
 
-    public AgentTaskArtifact Create(string title, string instruction, string role = "specialist", string? parentRunId = null, IEnumerable<string>? dependsOn = null, bool requiresApproval = false, string? projectId = null, string? conversationId = null, string responseMode = ChatResponseModes.Coding, string? model = null, string? modelProvider = null, long? modelSizeBytes = null, int? modelContextLength = null, bool airLlmCompatible = false, string environment = "local", string? gitHubIssueUrl = null, string? acceptanceCriteria = null)
+    public AgentTaskArtifact Create(string title, string instruction, string role = "specialist", string? parentRunId = null, IEnumerable<string>? dependsOn = null, bool requiresApproval = false, string? projectId = null, string? conversationId = null, string responseMode = ChatResponseModes.Coding, string? model = null, string? modelProvider = null, long? modelSizeBytes = null, int? modelContextLength = null, string environment = "local", string? gitHubIssueUrl = null, string? acceptanceCriteria = null)
     {
         var now = DateTimeOffset.UtcNow;
         var task = new AgentTaskArtifact
@@ -60,7 +60,6 @@ public sealed class AgentTaskArtifactStore
             ModelProvider = NormalizeOptional(modelProvider, 128, "model provider"),
             ModelSizeBytes = modelSizeBytes,
             ModelContextLength = modelContextLength,
-            AirLlmCompatible = airLlmCompatible,
             Role = Normalize(role, MaxRoleCharacters, "task role"),
             RequiresApproval = requiresApproval,
             ParentRunId = NormalizeOptional(parentRunId, 128, "parent run ID"),
@@ -95,7 +94,7 @@ public sealed class AgentTaskArtifactStore
     public AgentTaskArtifact Get(string id) => Copy(Load().SingleOrDefault(item => item.Id == id) ?? throw new KeyNotFoundException("The agent task does not exist."));
 
     /// <summary>Records the resolved local model once execution starts, including inherited profile assignments.</summary>
-    public AgentTaskArtifact RecordEffectiveModel(string id, string? model, string? provider, long? modelSizeBytes = null, int? modelContextLength = null, bool airLlmCompatible = false)
+    public AgentTaskArtifact RecordEffectiveModel(string id, string? model, string? provider, long? modelSizeBytes = null, int? modelContextLength = null)
     {
         lock (StoreGate)
         {
@@ -108,7 +107,6 @@ public sealed class AgentTaskArtifactStore
             if (modelContextLength is < 0 or > 16_777_216) throw new ArgumentOutOfRangeException(nameof(modelContextLength));
             task.ModelSizeBytes = modelSizeBytes;
             task.ModelContextLength = modelContextLength;
-            task.AirLlmCompatible = airLlmCompatible;
             task.UpdatedAtUtc = DateTimeOffset.UtcNow;
             Save(tasks);
             return Copy(task);
@@ -614,7 +612,6 @@ public sealed class AgentTaskArtifactStore
         ModelProvider = source.ModelProvider,
         ModelSizeBytes = source.ModelSizeBytes,
         ModelContextLength = source.ModelContextLength,
-        AirLlmCompatible = source.AirLlmCompatible,
         Role = source.Role,
         Status = source.Status,
         CapacityWaitReason = source.CapacityWaitReason,

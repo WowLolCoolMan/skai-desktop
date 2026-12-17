@@ -62,7 +62,7 @@ tokens instead of adding decorative controls or a second UI architecture.
 - Marketplace installs require a visible verified review before download;
   preserve the host-backed catalog, provider identity, progress, cancellation,
   and failure details.
-- Local, cloud, and AirLLM routes must be visibly distinct. Never silently
+- Local and cloud routes must be visibly distinct. Never silently
   switch route, invent model metadata, or claim a feature is available when its
   host capability is missing.
 - Keep destructive actions explicit and reversible where possible. Preserve
