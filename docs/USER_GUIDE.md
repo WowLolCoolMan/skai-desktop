@@ -49,6 +49,11 @@ unrestricted host shell. **Terminal** is a separately opened user shell. See
 
 ## Images, audio, voice, and desktop pets
 
+In Voice Setup, **Check microphone access** opens and immediately stops the
+requested tracks. A background prerequisite refresh cannot replace the result
+of a newer explicit check. This verifies access only, without recording or
+transcribing speech.
+
 - **Images:** select a configured local workflow and check its model,
   checkpoint, custom-node, disk, and runtime requirements before generating.
   Follow the [Local Image Generation guide](guides/LOCAL_IMAGE_GENERATION.md)
