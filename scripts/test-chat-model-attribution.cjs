@@ -41,7 +41,7 @@ assert.match(chatPage, /failedSendsStore\.get\(chatScope\)/);
 assert.match(chatPage, /const sendScope = operationScope;\s*let recoveryScope = sendScope\.key;/);
 assert.match(chatPage, /if \(chatScopeRef\.current\.key === recoveryScope\) \{/);
 assert.match(chatPage, /\[recoveryScope\]: \{ text,[^\n]+scope: recoveryScope \}/);
-assert.ok(chatPage.includes("false, workspaceTabId, (id) => { recoveryScope = `${workspaceTabId}:${id}`; }"), "a new conversation rekeys failures to the assigned thread in the original workspace tab");
+assert.match(chatPage, /false,\s*workspaceTabId,\s*\(id\) => \{\s*recoveryScope = `\$\{workspaceTabId\}:\$\{id\}`;/, "a new conversation rekeys failures to the assigned thread in the original workspace tab");
 assert.match(chatPage, /delete next\[recoveryScope\]/);
 assert.match(chatPage, /\[retry\.scope\]: \{ \.\.\.retry, retrying: true \}/);
 assert.doesNotMatch(chatPage, /failedSendsByTab|updateFailedSendsByTab|failedSendsStore\.get\(workspaceTabId\)|delete next\[workspaceTabId\]/);

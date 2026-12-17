@@ -18,6 +18,11 @@
 | Media | Explore local image and speech workflows with supported runtimes. |
 | Marketplace | Browse supported catalogs and review installations. |
 
+Skai Support is an optional, local reflection preview in source. Companion has a
+separate session-only Workspace notebook. Neither is a released clinical service
+or a durable Companion diary. See the [User Guide](docs/USER_GUIDE.md#skai-support)
+for setup and privacy limits.
+
 See the [Capability Matrix](docs/planning/CAPABILITY_MATRIX.md) for tested paths and limits. The Companion workspace, native calls, and SkaiFall app-window sharing are not release-qualified. Their acceptance criteria live in [release readiness](docs/operations/RELEASE_READINESS.md#current-promotion-gate).
 
 > **Release status:** [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) is the latest public **unsigned test build**, not a production release. Passing source checks or inspecting a review artifact does not certify native behavior, installation, or in-app updates.
