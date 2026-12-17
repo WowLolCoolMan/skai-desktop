@@ -83,6 +83,24 @@ native Windows and live release acceptance remain NOT RUN. See the
 
 ## 2. Voice, Companion and blocked-work calls
 
+**SKAI-201 / Synchronous call termination.** Companion voice QA, isolated
+base `081e2afd` plus the exact greeting and disposal precursor tree
+`49f0243eb178bf9cc49620895c08d885d01bd823`. The [synchronous termination fixture](docs/DEVELOPMENT_AND_QA.md#companion-synchronous-termination-fixture-skai-201)
+failed 9/9 on that precursor (exit 1). **FIXTURE PASS:** 24/24 runner results
+(exit 0) across startup/termination, greeting, cleanup, capture and readiness.
+An attached session's ownership takes precedence over the displayed status,
+and reentrant cancellation cannot resume ringing or reopen a terminated
+attempt. No live audio or Host reservation was used.
+
+**SKAI-201 / Disposal fault and exact lease reconciliation.** Companion voice
+QA, isolated baseline `589b8213`. The [fault fixture](docs/DEVELOPMENT_AND_QA.md#companion-disposal-fault-fixture-skai-201)
+failed 3/3 on unchanged source (exit 1), then passed 3/3. A thrown disposer
+no longer skips the old lease release, and release confirmation cannot
+mistake unconfirmed audio cleanup for a redial-ready session. Stale events
+stay fenced and fault messages omit external exception text. **FIXTURE
+PASS:** 15/15 runner results across six voice files (exit 0); no live
+devices or real lease bridge used.
+
 **SKAI-201 / capture-loss teardown (2026-12-16, Companion voice QA).**
 Baseline `9afd38a7`; scope: shared Support native capture and session, Companion
 call adapter, voice fixtures and QA guide. **FIXTURE:** with the new regression
@@ -91,6 +109,15 @@ passed 8/8 (exit 0) using `node --experimental-loader ./scripts/companion-call-t
 Terminal loss stops the owned input and recognizer and reconciles the
 injected lease. No live model, headset or Windows acceptance; the Companion
 call entry and real streaming recognition remain unconnected.
+
+**SKAI-201 / Greeting completion deadline.** Companion voice QA, isolated
+baseline `f9205b6b`. The [call-session fixtures](docs/DEVELOPMENT_AND_QA.md#companion-greeting-completion-fixture-skai-201)
+first failed in both suites (exit 1; stalled playback remained in greeting).
+**FIXTURE PASS:** greeting timeout stops playback without opening the mic,
+holds redial until lease release is confirmed, and rejects late events from
+old attempts. Both focused suites and the five-file voice run passed
+(exit 0, 12 runner results). Live audio and the real reservation bridge
+remain unverified.
 
 **SKAI-201 / Companion workspace notebook.** Isolated main baseline
 `03d24daf` (original notebook review `dfc1407e`). Scope: Companion Workspace

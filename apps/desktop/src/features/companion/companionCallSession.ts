@@ -49,7 +49,8 @@ export type CompanionCallState =
   | "cancelled"
   | "failed"
   | "ended"
-  | "release-failed";
+  | "release-failed"
+  | "cleanup-failed";
 
 export type CompanionCallSnapshot = {
   state: CompanionCallState;
@@ -71,7 +72,7 @@ export type CompanionCallSession = {
   chooseSmallerModel(modelId: string): Promise<CompanionCallSnapshot>;
   cancel(): Promise<void>;
   end(): Promise<void>;
-  /** Retry release after an ambiguous host release failure; blocks new calls until cleared. */
+  /** Retry only the host lease. This cannot clear an unconfirmed local voice cleanup. */
   retryRelease(): Promise<boolean>;
   dispose(): Promise<void>;
 };
@@ -100,6 +101,7 @@ export function createCompanionCallSession(options: {
   clock?: SupportVoiceCallClock;
   reservationTimeoutMs?: number;
   callTimeoutMs?: number;
+  greetingTimeoutMs?: number;
   callSoundsEnabled?: boolean;
   onChange?: (snapshot: CompanionCallSnapshot) => void;
   onVoiceEvent?: (event: SupportVoiceCallEvent) => void;
@@ -118,6 +120,7 @@ export function createCompanionCallSession(options: {
   let activeVoiceSession: SupportVoiceCallSession | null = null;
   let activeVoiceAdapter: SupportVoiceLocalAdapter | null = null;
   let releasePromise: Promise<void> | null = null;
+  let voiceCleanupFailed = false;
   let terminalCleanup: Promise<void> | null = null;
   let terminalTarget: { state: TerminalCallState; message: string } | null = null;
   let voiceFailureMessage: string | null = null;
@@ -129,6 +132,7 @@ export function createCompanionCallSession(options: {
     emit(current);
   };
   const isCurrent = (token: number) => !disposed && token === generation;
+  const ownsVoiceEvents = (token: number) => isCurrent(token) && activeVoiceSession !== null;
 
   const releaseReservation = async (token: number) => {
     const reservation = activeReservation;
@@ -144,7 +148,7 @@ export function createCompanionCallSession(options: {
     } catch (error) {
       if (activeReservation === reservation && releasePromise === release) {
         releasePromise = null;
-        if (isCurrent(token)) setState("release-failed", `The local model reservation could not be released: ${error instanceof Error ? error.message : "unknown host error"}. New calls are blocked until release is retried.`);
+        if (isCurrent(token)) setState("release-failed", "The local model reservation could not be released. New calls are blocked until release is confirmed.");
       }
       throw error;
     }
@@ -152,10 +156,26 @@ export function createCompanionCallSession(options: {
 
   const disposeVoice = () => {
     const voiceSession = activeVoiceSession;
+    const voiceAdapter = activeVoiceAdapter;
+    // Detach before calling external cleanup so callbacks cannot re-enter this call.
     activeVoiceSession = null;
-    if (voiceSession) voiceSession.dispose();
-    else activeVoiceAdapter?.dispose();
     activeVoiceAdapter = null;
+    try {
+      if (voiceSession) voiceSession.dispose();
+      else voiceAdapter?.dispose();
+    } catch {
+      // Releasing the model cannot prove the old local audio resources stopped.
+      voiceCleanupFailed = true;
+    }
+  };
+
+  const completeTerminal = (state: TerminalCallState, message: string) => {
+    terminalTarget = null;
+    if (voiceCleanupFailed) {
+      setState("cleanup-failed", "Skai could not confirm local audio cleanup. New calls are blocked in this session.", { suggestedSmallerModelIds: [] });
+    } else {
+      setState(state, message, { suggestedSmallerModelIds: [] });
+    }
   };
 
   const finishTerminal = async (token: number, state: TerminalCallState, message: string) => {
@@ -165,10 +185,7 @@ export function createCompanionCallSession(options: {
     disposeVoice();
     try {
       await releaseReservation(token);
-      if (isCurrent(token)) {
-        terminalTarget = null;
-        setState(state, message, { suggestedSmallerModelIds: [] });
-      }
+      if (isCurrent(token)) completeTerminal(state, message);
     } catch {
       // releaseReservation has already recorded release-failed and retained the lease.
     }
@@ -203,7 +220,7 @@ export function createCompanionCallSession(options: {
   };
 
   const reserveAndStart = async (modelId: string, smallerModelIds: string[]): Promise<CompanionCallSnapshot> => {
-    if (disposed || reservationPending || activeReservation) return current;
+    if (disposed || voiceCleanupFailed || reservationPending || activeReservation) return current;
     if (!["idle", "capacity-blocked", "unavailable", "cancelled", "failed", "ended"].includes(current.state)) return current;
     if (!modelId) {
       setState("unavailable", "Choose a local Companion model before starting a call.");
@@ -302,13 +319,17 @@ export function createCompanionCallSession(options: {
       adapter: activeVoiceAdapter,
       clock,
       timeoutMs: options.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS,
+      greetingTimeoutMs: options.greetingTimeoutMs,
       callSoundsEnabled: options.callSoundsEnabled ?? true,
       // The adapter replaces this placeholder with a bounded greeting from the reserved model.
       greeting: "Hello.",
       onEvent: (event) => {
+        if (!ownsVoiceEvents(token)) return;
         options.onVoiceEvent?.(event);
+        // A consumer can synchronously end the call while observing the event.
+        if (!ownsVoiceEvents(token)) return;
         if (event.type === "error") voiceFailureMessage = event.message;
-        if (event.type === "state" && isCurrent(token)) {
+        if (event.type === "state") {
           if (terminalVoiceStates.has(event.state)) {
             const terminal = event.state as TerminalCallState;
             terminalCleanup = finishTerminal(token, terminal, terminal === "failed" ? voiceFailureMessage ?? "The local call could not continue." : terminal === "cancelled" ? "Call cancelled." : "Call ended.");
@@ -321,6 +342,23 @@ export function createCompanionCallSession(options: {
     activeVoiceSession = voiceSession;
     voiceSession.start();
     return current;
+  };
+
+  const stop = async (action: "cancel" | "end") => {
+    // A synchronous connecting listener may run before the public snapshot leaves
+    // "reserving". The attached session, not the display state, owns termination.
+    const voiceSession = activeVoiceSession;
+    if (voiceSession) {
+      voiceSession[action]();
+      await terminalCleanup;
+      return;
+    }
+    const abort = reserveAbort;
+    if (!reservationPending || !abort) return;
+    ++generation;
+    abort.abort();
+    if (reserveAbort === abort) reserveAbort = null;
+    setState("cancelled", "Call cancelled before ringing. Waiting for the local host to confirm cleanup.");
   };
 
   return {
@@ -336,27 +374,8 @@ export function createCompanionCallSession(options: {
       if (current.state !== "capacity-blocked" || !current.suggestedSmallerModelIds.includes(modelId) || !lastRequest) return Promise.resolve(current);
       return reserveAndStart(modelId, lastRequest.smallerModelIds.filter((candidate) => candidate !== modelId));
     },
-    async cancel() {
-      if (current.state === "reserving") {
-        const abort = reserveAbort;
-        ++generation;
-        abort?.abort();
-        if (reserveAbort === abort) reserveAbort = null;
-        setState("cancelled", "Call cancelled before ringing. Waiting for the local host to confirm cleanup.");
-        return;
-      }
-      const voiceSession = activeVoiceSession;
-      if (!voiceSession) return;
-      voiceSession.cancel();
-      await terminalCleanup;
-    },
-    async end() {
-      if (current.state === "reserving") return this.cancel();
-      const voiceSession = activeVoiceSession;
-      if (!voiceSession) return;
-      voiceSession.end();
-      await terminalCleanup;
-    },
+    cancel() { return stop("cancel"); },
+    end() { return stop("end"); },
     async retryRelease() {
       if (reservationPending || activeVoiceSession || current.state === "releasing") return false;
       if (!activeReservation) return true;
@@ -366,8 +385,7 @@ export function createCompanionCallSession(options: {
         await releaseReservation(token);
         if (isCurrent(token) && current.state === "release-failed") {
           const recovered = terminalTarget ?? { state: "failed" as const, message: "The local reservation was released. Retry the call when ready." };
-          terminalTarget = null;
-          setState(recovered.state, recovered.message, { suggestedSmallerModelIds: [] });
+          completeTerminal(recovered.state, recovered.message);
         }
         return true;
       }

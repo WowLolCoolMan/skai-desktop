@@ -33,6 +33,8 @@ export type SupportVoiceCallController = {
   readonly token: number;
   readonly callSoundsEnabled: boolean;
   readonly canCapture: boolean;
+  /** Synchronous terminal observers must not admit a replacement attempt. */
+  readonly terminating: boolean;
   start(): number;
   markReady(kind: CallReadyKind, token?: number): void;
   greetingStarted(token?: number): void;
@@ -47,6 +49,7 @@ export type SupportVoiceCallController = {
 
 const READY_KINDS: readonly CallReadyKind[] = ["mic", "moonshine", "model", "speaker", "greeting-buffer"];
 const DEFAULT_TIMEOUT_MS = 15_000;
+const DEFAULT_GREETING_TIMEOUT_MS = 45_000;
 
 const browserClock: SupportVoiceCallClock = {
   setTimeout: (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
@@ -56,12 +59,14 @@ const browserClock: SupportVoiceCallClock = {
 export function createSupportVoiceCallController(options: {
   clock?: SupportVoiceCallClock;
   timeoutMs?: number;
+  greetingTimeoutMs?: number;
   captureTimeoutMs?: number;
   callSoundsEnabled?: boolean;
   onEvent?: (event: SupportVoiceCallEvent) => void;
 } = {}): SupportVoiceCallController {
   const clock = options.clock ?? browserClock;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const greetingTimeoutMs = options.greetingTimeoutMs ?? DEFAULT_GREETING_TIMEOUT_MS;
   const captureTimeoutMs = options.captureTimeoutMs ?? DEFAULT_TIMEOUT_MS;
   let state: SupportVoiceCallState = "idle";
   let token = 0;
@@ -70,6 +75,7 @@ export function createSupportVoiceCallController(options: {
   let pickupHandle: unknown = null;
   let ready = new Set<string>();
   let ringActive = false;
+  let terminating = false;
 
   const emit = (event: SupportVoiceCallEvent) => options.onEvent?.(event);
   const emitState = () => emit({ type: "state", state, token });
@@ -88,47 +94,59 @@ export function createSupportVoiceCallController(options: {
     emit({ type: "ring.stop", token });
   };
   const isCurrent = (eventToken?: number) => eventToken === undefined || eventToken === token;
+  const ownsPhase = (eventToken: number, phase: SupportVoiceCallState) => eventToken === token && state === phase;
   const resetReadiness = () => { ready = new Set<string>(); };
 
   const fail = (nextState: "cancelled" | "failed" | "ended", reason: "cancel" | "timeout" | "end" | "error", message?: string) => {
-    if (state === "idle" || state === "cancelled" || state === "failed" || state === "ended") return;
-    clearTimers();
-    stopRing();
-    if (state === "greeting") emit({ type: "speech.cancel", token });
+    if (terminating || state === "idle" || state === "cancelled" || state === "failed" || state === "ended") return;
+    const wasGreeting = state === "greeting";
+    terminating = true;
     state = nextState;
-    if (reason === "timeout") emit({ type: "timeout", token });
-    if (reason === "error") emit({ type: "error", token, message: message ?? "The local voice adapter failed." });
-    emitState();
+    try {
+      clearTimers();
+      stopRing();
+      if (wasGreeting) emit({ type: "speech.cancel", token });
+      if (reason === "timeout") emit({ type: "timeout", token });
+      if (reason === "error") emit({ type: "error", token, message: message ?? "The local voice adapter failed." });
+      emitState();
+    } finally {
+      terminating = false;
+    }
   };
 
   const beginPickup = (currentToken: number) => {
-    if (currentToken !== token || state !== "connecting" || ready.size !== READY_KINDS.length) return;
+    if (!ownsPhase(currentToken, "connecting") || ready.size !== READY_KINDS.length) return;
     pickupHandle = null;
     // Ring stop is deliberately emitted before the cue and greeting request.
     // If the user muted sounds while warming, the earlier stop is not repeated.
     stopRing();
+    if (!ownsPhase(currentToken, "connecting")) return;
     state = "picked-up";
     emitState();
-    if (callSoundsEnabled) emit({ type: "pickup.cue", token });
-    emit({ type: "greeting.request", token });
+    if (!ownsPhase(currentToken, "picked-up")) return;
+    if (callSoundsEnabled) emit({ type: "pickup.cue", token: currentToken });
+    if (ownsPhase(currentToken, "picked-up")) emit({ type: "greeting.request", token: currentToken });
   };
 
   const start = () => {
+    if (terminating) return token;
     clearTimers();
-    token += 1;
+    const currentToken = ++token;
     resetReadiness();
     state = "connecting";
     emitState();
+    // Any synchronous observer can cancel or end before the next side effect.
+    if (!ownsPhase(currentToken, "connecting")) return currentToken;
     if (callSoundsEnabled) {
       ringActive = true;
-      emit({ type: "ring.start", token });
+      emit({ type: "ring.start", token: currentToken });
+      if (!ownsPhase(currentToken, "connecting")) return currentToken;
     }
-    const currentToken = token;
     timeoutHandle = clock.setTimeout(() => {
       if (currentToken !== token || (state !== "connecting" && state !== "picked-up")) return;
       fail("failed", "timeout");
     }, timeoutMs);
-    return token;
+    return currentToken;
   };
 
   const controller: SupportVoiceCallController = {
@@ -136,6 +154,7 @@ export function createSupportVoiceCallController(options: {
     get token() { return token; },
     get callSoundsEnabled() { return callSoundsEnabled; },
     get canCapture() { return state === "listening"; },
+    get terminating() { return terminating; },
     start,
     markReady(kind, eventToken) {
       if (!isCurrent(eventToken) || state !== "connecting" || !READY_KINDS.includes(kind)) return;
@@ -148,12 +167,17 @@ export function createSupportVoiceCallController(options: {
     greetingStarted(eventToken) {
       if (!isCurrent(eventToken) || state !== "picked-up") return;
       clearTimer(timeoutHandle);
-      timeoutHandle = null;
+      const greetingToken = token;
       state = "greeting";
+      timeoutHandle = clock.setTimeout(() => {
+        if (greetingToken !== token || state !== "greeting") return;
+        fail("failed", "error", "Local greeting playback did not finish in time.");
+      }, greetingTimeoutMs);
       emitState();
     },
     greetingEnded(eventToken) {
       if (!isCurrent(eventToken) || state !== "greeting") return;
+      clearTimer(timeoutHandle);
       const captureToken = token;
       state = "starting-capture";
       timeoutHandle = clock.setTimeout(() => {

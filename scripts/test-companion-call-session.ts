@@ -45,7 +45,7 @@ class Deferred<T> {
 const flush = async () => { for (let i = 0; i < 5; i += 1) await new Promise<void>(resolve => setImmediate(resolve)); };
 const ready = ["mic", "moonshine", "model", "speaker"] as const;
 
-function harness(options: { gateModel?: boolean; gateGreeting?: boolean; releaseFailures?: number; capacityResults?: Array<CompanionCapacityResult | Deferred<CompanionCapacityResult>> } = {}) {
+function harness(options: { gateModel?: boolean; gateGreeting?: boolean; releaseFailures?: number; greetingTimeoutMs?: number; capacityResults?: Array<CompanionCapacityResult | Deferred<CompanionCapacityResult>> } = {}) {
   const events: string[] = [];
   const calls: Array<{ requestedModelId: string; signal: AbortSignal }> = [];
   const reservations: Array<{ value: CompanionLocalModelReservation; released: number; modelReady: Deferred<void>; greeting: Deferred<string> }> = [];
@@ -66,7 +66,8 @@ function harness(options: { gateModel?: boolean; gateGreeting?: boolean; release
       assert.equal(route, "local-only");
       calls.push({ requestedModelId: modelId, signal });
       events.push(`reserve.request:${modelId}`);
-      const result = options.capacityResults?.[capacityCall++];
+      const result = options.capacityResults?.[capacityCall];
+      capacityCall += 1;
       if (result instanceof Deferred) return result.promise;
       if (result) return result;
       const modelReady = new Deferred<void>();
@@ -137,7 +138,7 @@ function harness(options: { gateModel?: boolean; gateGreeting?: boolean; release
   };
 
   const clock = new FakeClock();
-  const call = createCompanionCallSession({ capacity, createVoiceAdapter, clock, reservationTimeoutMs: 1_000, callTimeoutMs: 5_000 });
+  const call = createCompanionCallSession({ capacity, createVoiceAdapter, clock, reservationTimeoutMs: 1_000, callTimeoutMs: 5_000, greetingTimeoutMs: options.greetingTimeoutMs });
   return {
     call, events, calls, reservations, modelReadyGates, greetingGates, playbackGates, releasesByModel, releaseAttemptsByModel, voiceAdapters, clock,
     get adapterFactoryCalls() { return adapterFactoryCalls; }, get micStarts() { return micStarts; }, get ringStarts() { return ringStarts; },
@@ -181,6 +182,54 @@ async function capacityIsAcquiredBeforeRingAndGreetingBeforeMic() {
   assert.equal(h.releasesByModel.get("companion-4b"), 1, "hangup releases the actual host reservation once");
   assert.equal(h.call.snapshot.state, "ended");
   await starting;
+}
+
+async function hungGreetingFencesCaptureAndReconcilesLease(releaseFailures: number) {
+  const h = harness({ gateGreeting: true, releaseFailures, greetingTimeoutMs: 100 });
+  const beginGreeting = async (attempt: number) => {
+    await h.call.start("companion-4b");
+    h.greetingGates[attempt].resolve("Hi. Ready to help.");
+    await flush();
+    h.clock.tick(0);
+    await flush();
+    assert.equal(h.call.snapshot.state, "greeting");
+  };
+  await beginGreeting(0);
+  const firstLeaseId = h.call.snapshot.reservationId;
+  assert.equal(firstLeaseId, h.reservations[0].value.reservationId);
+  h.clock.tick(100);
+  await flush();
+  assert.equal(h.call.snapshot.state, releaseFailures ? "release-failed" : "failed");
+  assert.equal(h.micStarts, 0);
+  assert.equal(h.events.filter(event => event === "tts.cancel").length, 1);
+  assert.equal(h.events.filter(event => event === "tts.dispose").length, 1);
+  assert.equal(h.releaseAttemptsByModel.get("companion-4b"), 1);
+  if (releaseFailures) {
+    assert.equal(h.call.snapshot.reservationId, firstLeaseId, "a failed release retains the exact lease");
+    await h.call.retry();
+    assert.equal(h.calls.length, 1, "no redial while lease release is unconfirmed");
+    assert.equal(await h.call.retryRelease(), true);
+  }
+  assert.equal(h.call.snapshot.state, "failed");
+  assert.match(h.call.snapshot.message, /greeting playback did not finish/i);
+  assert.equal(h.call.snapshot.reservationId, null);
+  assert.equal(h.reservations[0].released, 1);
+
+  await beginGreeting(1);
+  const secondLeaseId = h.call.snapshot.reservationId;
+  assert.notEqual(secondLeaseId, firstLeaseId);
+  h.playbackGates[0].resolve();
+  await flush();
+  assert.equal(h.call.snapshot.state, "greeting");
+  assert.equal(h.call.snapshot.reservationId, secondLeaseId);
+  assert.equal(h.micStarts, 0);
+  assert.equal(h.reservations[1].released, 0);
+  h.playbackGates[1].resolve();
+  await flush();
+  assert.equal(h.call.snapshot.state, "listening");
+  assert.equal(h.micStarts, 1);
+  await h.call.end();
+  assert.equal(h.reservations[1].released, 1);
 }
 
 async function pressureOffersOnlyExplicitlyConfiguredSmallerChoices() {
@@ -414,6 +463,8 @@ async function lateReservationAfterDisposeGetsExactReleaseWithoutStartingVoice()
 }
 
 await capacityIsAcquiredBeforeRingAndGreetingBeforeMic();
+await hungGreetingFencesCaptureAndReconcilesLease(0);
+await hungGreetingFencesCaptureAndReconcilesLease(1);
 await pressureOffersOnlyExplicitlyConfiguredSmallerChoices();
 await retryAfterPressureKeepsRequestedModelAndRecoversWithoutAutoSwap();
 await capacityTimeoutAndLateLeaseAreReleasedWithoutRinging();
@@ -426,4 +477,4 @@ await retryReleaseCannotReleaseActiveCallOrHideItWithEmptyModel();
 await cancellationCanRecoverOnlyFromConfirmedNoLease();
 await lostHostReplyDoesNotMeanNoLease();
 await lateReservationAfterDisposeGetsExactReleaseWithoutStartingVoice();
-console.log("Companion call session passed: reserve-before-ring, greeting/mic ordering, capacity pressure and explicit smaller choice, same-model retry, timeout/cancel/dispose with late lease reconciliation, ambiguous ownership fencing, stale callback suppression, and hangup release");
+console.log("Companion call session passed: reserve-before-ring, greeting/mic ordering and completion deadline, capacity pressure and explicit smaller choice, same-model retry, timeout/cancel/dispose with late lease reconciliation, ambiguous ownership fencing, stale callback suppression, and hangup release");
