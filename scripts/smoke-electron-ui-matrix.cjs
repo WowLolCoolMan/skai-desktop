@@ -840,19 +840,6 @@ async function main() {
           fs.writeFileSync(path.join(captureDirectory, `long-label-layout-${width}.png`), Buffer.from(screenshot.data, "base64"));
           console.log(`[long-label-layout] ${JSON.stringify({ viewport: `${width}x${height}`, mode: { fit: longLabelState.mode.fit, button: longLabelState.mode.button, icon: longLabelState.mode.icon, label: longLabelState.mode.label, trailing: longLabelState.mode.trailing }, newThread: { fit: longLabelState.newThread.fit, button: longLabelState.newThread.button, icon: longLabelState.newThread.icon, label: longLabelState.newThread.label, trailing: longLabelState.newThread.trailing }, route: { fit: longLabelState.route.labelFits, button: longLabelState.route.button, label: longLabelState.route.label, trailing: longLabelState.route.trailing } })}`);
         }
-        // Supplement, rather than replace, the existing matrix viewport coverage.
-        if (route === "chat" && theme === "dark" && collapsed === "false" &&
-            ((width === 1440 && height === 900) || (width === 1024 && height === 768))) {
-          await verifyCompactChatMenu(cdp, width, height);
-          if (width === 1440 && !requestedViewport) {
-            try {
-              await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
-              await verifyCompactChatMenu(cdp, 1024, 768);
-            } finally {
-              await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-            }
-          }
-        }
         // Workspace tabs belong to active Chat/Coding workspaces only. Non-chat
         // destinations should keep the Codex-style shell focused on the page,
         // without leaving a stale current-thread tab above it.
@@ -3209,6 +3196,41 @@ async function main() {
           }
         }
       }
+    }
+  }
+  // Run stateful home-mode round trips only after the existing matrix. Returning
+  // to Chat does not undo the Coding project/tab selections made in a real UI.
+  const compactViewports = requestedViewport
+    ? testedViewports.filter(([width, height]) => (width === 1440 && height === 900) || (width === 1024 && height === 768))
+    : [[1440, 900], [1024, 768]];
+  if (!findings.length && !runtimeErrors.length && testedRoutes.includes("chat") &&
+      variants.some(([theme, collapsed]) => theme === "dark" && collapsed === "false") && compactViewports.length) {
+    phase = "compact Chat keyboard acceptance";
+    await cdp.evaluate("localStorage.setItem('skai.themeMode', 'dark'); localStorage.setItem('skai.sidebar.collapsed', 'false'); location.reload(); 1").catch(() => {});
+    await sleep(500);
+    const ready = await cdp.evaluate(`(async () => {
+      for (let i = 0; i < 150; i++) {
+        if (document.querySelector('[aria-label="Primary navigation"]')) {
+          window.history.pushState({ ...(window.history.state ?? {}), skaiNavigation: { route: 'chat', index: 0, length: 1 } }, '', '#/chat');
+          window.dispatchEvent(new PopStateEvent('popstate'));
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      for (let i = 0; i < 60; i++) {
+        if (document.querySelector('.app-shell[data-route="chat"] .chat-page:not(.is-coding-agent)')) return true;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      return false;
+    })()`);
+    if (!ready) throw new Error("Compact keyboard acceptance could not return to ordinary Chat after the legacy matrix.");
+    try {
+      for (const [width, height] of compactViewports) {
+        await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+        await verifyCompactChatMenu(cdp, width, height);
+      }
+    } finally {
+      await cdp.send("Emulation.clearDeviceMetricsOverride");
     }
   }
   await cdp.send("Emulation.clearDeviceMetricsOverride");
