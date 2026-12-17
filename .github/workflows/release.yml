@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 
+# Non-secret flags shared by preflight, evidence generation and the sealer.
+env:
+  CANDIDATE_SIGNING_READY: ${{ vars.RELEASE_SIGNING_READY }}
+  CANDIDATE_UNSIGNED_TEST: ${{ vars.RELEASE_UNSIGNED_TEST }}
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -24,6 +29,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check signing mode before packaging
+        run: node scripts/release-candidate.cjs check-mode
       - name: Install Linux sandbox and credential test dependencies
         run: |
           sudo apt-get update
@@ -366,8 +373,6 @@ jobs:
           persist-credentials: false
       - name: Require release gates
         env:
-          RELEASE_SIGNING_READY: ${{ vars.RELEASE_SIGNING_READY }}
-          RELEASE_UNSIGNED_TEST: ${{ vars.RELEASE_UNSIGNED_TEST }}
           PACKAGED_SMOKE_READY: ${{ vars.PACKAGED_SMOKE_READY }}
           ELECTRON_PACKAGED_READY: ${{ vars.ELECTRON_PACKAGED_READY }}
         run: |
@@ -378,10 +383,7 @@ jobs:
               exit 1
             fi
           done
-          if [ "${RELEASE_SIGNING_READY:-}" != 'true' ] && [ "${RELEASE_UNSIGNED_TEST:-}" != 'true' ]; then
-            echo 'Release requires either signing mode or explicitly enabled unsigned test mode.' >&2
-            exit 1
-          fi
+          node scripts/release-candidate.cjs check-mode
       - uses: actions/download-artifact@v8
         with:
           path: candidate-input/win-x64
@@ -406,7 +408,7 @@ jobs:
       - name: Require signed artifact evidence or label unsigned test assets
         run: |
           set -euo pipefail
-          if [ "${RELEASE_SIGNING_READY:-}" != 'true' ]; then
+          if [ "${CANDIDATE_UNSIGNED_TEST:-}" = 'true' ]; then
             printf 'UNSIGNED TEST RELEASE: artifacts are not trusted publisher-signed.\n' > release-assets/SIGNATURES.txt
             exit 0
           fi
@@ -431,8 +433,6 @@ jobs:
           CANDIDATE_RUN: ${{ github.run_id }}
           CANDIDATE_ATTEMPT: ${{ github.run_attempt }}
           CANDIDATE_REPOSITORY: ${{ github.repository }}
-          CANDIDATE_SIGNING_READY: ${{ vars.RELEASE_SIGNING_READY }}
-          CANDIDATE_UNSIGNED_TEST: ${{ vars.RELEASE_UNSIGNED_TEST }}
         run: |
           node --test scripts/test-release-candidate.cjs scripts/test-release-version.cjs scripts/test-release-workflow-order.cjs
           node scripts/release-candidate.cjs seal release-assets

@@ -88,6 +88,20 @@ requireContract("Electron release readiness gate", /ELECTRON_PACKAGED_READY/);
 requireContract("Release waits for Electron packaging", /needs:\s*\[electron\]/);
 requireContract("no legacy Uno packaging", { test: (text) => !/SkaiDesktop\.Native|NATIVE_MIGRATION_COMPLETE|\n  package:/.test(text) });
 const candidateJob = workflow.replace(/\r\n/g, "\n").split("\n  candidate:\n")[1] || "";
+const workflowEnv = workflow.replace(/\r\n/g, "\n").split(/\n(?=\S)/).find(section => section.startsWith("env:\n")) || "";
+for (const flag of ["SIGNING_READY", "UNSIGNED_TEST"]) {
+  const key = "CANDIDATE_" + flag + ":";
+  const binding = "  " + key + " ${{ vars.RELEASE_" + flag + " }}";
+  if (!workflowEnv.split("\n").includes(binding) || workflow.split(/\r?\n/).filter(line => line.trimStart().startsWith(key)).length !== 1)
+    errors.push("Candidate requires a shared signing mode without step overrides: " + key);
+}
+const verifyJob = workflow.replace(/\r\n/g, "\n").split("\n  verify:\n")[1]?.split("\n  electron:\n")[0] || "";
+if (!/^\s*run: node scripts\/release-candidate\.cjs check-mode\s*$/m.test(verifyJob) ||
+    !/^\s*node scripts\/release-candidate\.cjs check-mode\s*$/m.test(namedStepText(candidateJob, "Require release gates")))
+  errors.push("Release requires signing mode preflight before packaging and candidate preparation.");
+const evidenceStep = namedStepText(candidateJob, "Require signed artifact evidence or label unsigned test assets");
+if (!/^\s*if \[ "\$\{CANDIDATE_UNSIGNED_TEST:-\}" = 'true' \]; then\s*$/m.test(evidenceStep))
+  errors.push("Candidate evidence must use the shared unsigned-test flag.");
 const stagedStepOrder = [
   "actions/checkout@v4", "actions/download-artifact@v8", "Stage exactly this run and attempt",
   "Generate release checksums", "Seal unpublished candidate inventory", "actions/upload-artifact@v4",

@@ -68,6 +68,19 @@ restart. Release tags and update files must remain immutable after publication.
 
 Version [v0.1.6](https://github.com/WowLolCoolMan/skai-desktop/releases/tag/v0.1.6) was published on 2026-12-06 (UTC) for Windows and Ubuntu Linux. Its release record lists the installer, AppImage, lifecycle evidence, checksums, and signature metadata. The published-feed and install evidence from 0.1.4 remains historical and does not validate v0.1.6. The [release readiness report](RELEASE_READINESS.md) is a 2026-12-03 snapshot; check it alongside the exact v0.1.6 assets and newer acceptance evidence.
 
+### Candidate evidence preflight
+
+Set **exactly one** of `RELEASE_SIGNING_READY` and `RELEASE_UNSIGNED_TEST` to
+the literal `true`. Leave the other unset or use `false`. Shared, non-secret
+candidate flags are checked before packaging, before staging and at seal time.
+A signed candidate's `SIGNATURES.txt` must be the exact Windows report followed
+by the Linux report. Windows must report `Valid` for the desktop, Agent Host
+and installer. Unsigned test inventories must carry the explicit test warning
+and cannot be promoted. Check the mode and inventory contracts locally with
+`node --test scripts/test-release-candidate.cjs scripts/test-release-workflow-order.cjs`.
+These checks reject contradictory records, not forged signatures; independently
+verify the actual signatures and publisher before approving any release.
+
 ### Windows signing script preflight
 
 PowerShell reserves `$Host` regardless of case. The Windows signing step uses
