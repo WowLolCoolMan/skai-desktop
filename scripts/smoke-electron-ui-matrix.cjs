@@ -342,6 +342,96 @@ async function pressEnterOnButtonText(cdp, text, scope = "body", containingText 
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
 }
 
+async function verifyCompactChatMenu(cdp, width, height) {
+  const trigger = '.chat-page:not(.is-coding-agent) .overflow-menu-trigger[aria-label="Chat options"]';
+  const panel = '.overflow-menu-panel[role="menu"][aria-label="Chat options"]';
+  const key = async (key, number) => {
+    for (const type of ["keyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: number });
+  };
+  const wait = async (name, fn, ...args) => {
+    const success = await cdp.evaluate(`(async () => {
+      const predicate = (${fn.toString()});
+      const args = ${JSON.stringify(args)};
+      for (let i = 0; i < 60; i++) {
+        if (predicate(...args)) return true;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      return false;
+    })()`);
+    if (!success) throw new Error(`Compact Chat ${width}x${height}: ${name}`);
+  };
+  const open = async (selector, menu) => {
+    const focused = await cdp.evaluateWith(function (selector) {
+      const button = [...document.querySelectorAll(selector)].find((element) => element.getClientRects().length && !element.closest("[inert]"));
+      button?.focus();
+      return Boolean(button && document.activeElement === button);
+    }, selector);
+    if (!focused) throw new Error(`Unable to focus compact menu trigger: ${selector}`);
+    await key("Enter", 13);
+    await wait("keyboard must open menu and focus an action", (menu) =>
+      Boolean(document.querySelector(menu)?.contains(document.activeElement)), menu);
+  };
+  const select = async (menu, pattern, max = 12) => {
+    for (let i = 0; i < max; i++) {
+      const active = await cdp.evaluateWith(function (menu) {
+        const item = document.activeElement;
+        return item?.closest(menu) ? item.textContent.trim() : "";
+      }, menu);
+      if (pattern.test(active)) { await key("Enter", 13); return; }
+      await key("ArrowDown", 40);
+    }
+    throw new Error(`Keyboard menu action not reached: ${pattern}`);
+  };
+  const dimensions = async (selector) => {
+    const result = await cdp.evaluateWith(function (selector) {
+      const r = selector ? document.querySelector(selector)?.getBoundingClientRect() : null;
+      return { width: innerWidth, height: innerHeight, pageWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+        menuFits: !selector || Boolean(r && r.width && r.height && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1) };
+    }, selector);
+    if (result.width !== width || result.height !== height || result.pageWidth > width + 1 || !result.menuFits)
+      throw new Error(`Compact viewport overflow: ${JSON.stringify({ selector, ...result })}`);
+  };
+  const more = async () => {
+    await open(trigger, panel);
+    await dimensions(panel);
+    await select(panel, /^More chat actions…$/u);
+    await wait("More submenu must focus Back", (panel) =>
+      document.querySelector(panel)?.contains(document.activeElement) && document.activeElement.textContent.trim() === "Back", panel);
+    await dimensions(panel);
+  };
+  const expectClosed = () => wait("Escape/action must close menu and restore focus", (trigger, panel) =>
+    !document.querySelector(panel) && document.activeElement?.matches(trigger) && document.activeElement?.getAttribute("aria-expanded") === "false", trigger, panel);
+  const initialTools = await cdp.evaluate('Boolean(document.querySelector(".chat-page:not(.is-coding-agent) .has-chat-tools"))');
+  await more();
+  await key("Escape", 27);
+  await expectClosed();
+  for (const shown of [!initialTools, initialTools]) {
+    await more();
+    await select(panel, /^(Show|Hide) task tools$/u);
+    await expectClosed();
+    await wait("task tools rendered state must toggle", (shown) =>
+      Boolean(document.querySelector(".chat-page:not(.is-coding-agent) .has-chat-tools")) === shown, shown);
+    await dimensions(null);
+  }
+  const modeTrigger = (name) => `.home-mode-control button[aria-label="${name} workspace mode"]`;
+  const modePanel = '[role="menu"].home-mode-menu';
+  const switchMode = async (before, after) => {
+    await open(modeTrigger(before), modePanel);
+    await select(modePanel, new RegExp("^" + after + "$"));
+  };
+  await wait("ordinary Chat must not display Coding tabs", () =>
+    document.querySelector('.app-shell[data-route="chat"] .chat-page:not(.is-coding-agent)') && !document.querySelector(".workspace-tabs-hotkeys"));
+  await switchMode("Skai Chat", "Skai Coder");
+  await wait("Coding owns its active workspace tab", () =>
+    Boolean(document.querySelector('.app-shell[data-route="coding"] .workspace-tabs-hotkeys .workspace-tab-select[aria-current="page"]')));
+  await dimensions(null);
+  await switchMode("Skai Coder", "Skai Chat");
+  await wait("returning to Chat must not retain Coding tabs", () =>
+    document.querySelector('.app-shell[data-route="chat"] .chat-page:not(.is-coding-agent)') && !document.querySelector(".workspace-tabs-hotkeys"));
+  await dimensions(null);
+  console.log(`[compact-chat-keyboard] ${width}x${height}: More, task tools, Escape focus, Coding tab isolation, and viewport verified`);
+}
+
 async function clickButtonContainingText(cdp, text, scope = "body") {
   const point = await cdp.evaluateWith(function (text, scope) { const root = document.querySelector(scope); const element = [...(root?.querySelectorAll('button') ?? [])].find((button) => button.innerText.includes(text)); if (!element || element.disabled) return null; element.scrollIntoView({ block: 'center', inline: 'nearest' }); const rect = element.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; }, text, scope);
   if (!point) throw new Error(`UI button containing text was not found or is disabled: ${text}`);
@@ -749,6 +839,19 @@ async function main() {
           fs.mkdirSync(captureDirectory, { recursive: true });
           fs.writeFileSync(path.join(captureDirectory, `long-label-layout-${width}.png`), Buffer.from(screenshot.data, "base64"));
           console.log(`[long-label-layout] ${JSON.stringify({ viewport: `${width}x${height}`, mode: { fit: longLabelState.mode.fit, button: longLabelState.mode.button, icon: longLabelState.mode.icon, label: longLabelState.mode.label, trailing: longLabelState.mode.trailing }, newThread: { fit: longLabelState.newThread.fit, button: longLabelState.newThread.button, icon: longLabelState.newThread.icon, label: longLabelState.newThread.label, trailing: longLabelState.newThread.trailing }, route: { fit: longLabelState.route.labelFits, button: longLabelState.route.button, label: longLabelState.route.label, trailing: longLabelState.route.trailing } })}`);
+        }
+        // Supplement, rather than replace, the existing matrix viewport coverage.
+        if (route === "chat" && theme === "dark" && collapsed === "false" &&
+            ((width === 1440 && height === 900) || (width === 1024 && height === 768))) {
+          await verifyCompactChatMenu(cdp, width, height);
+          if (width === 1440 && !requestedViewport) {
+            try {
+              await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+              await verifyCompactChatMenu(cdp, 1024, 768);
+            } finally {
+              await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+            }
+          }
         }
         // Workspace tabs belong to active Chat/Coding workspaces only. Non-chat
         // destinations should keep the Codex-style shell focused on the page,
