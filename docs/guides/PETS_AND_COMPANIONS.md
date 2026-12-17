@@ -60,6 +60,43 @@ strips remain readable until the user replaces them. See
 [`assets/pets/README.md`](../../assets/pets/README.md) for rebuilding and validating
 the built-in artwork.
 
+## Companion workspace notebook
+
+In Skai Companion, choose **Workspace** for a diary, a local activity log,
+reviewable plans, and project lessons. This is an in-app workspace, separate
+from the existing Voice Mode, Chat, project-run Activity, and Settings tabs.
+
+- **Suggestions while open** is off by default. When on, the workspace shows
+  one suggested next step and writes short, user-readable notes about its own
+  accepted notebook actions: what it tried, the result, and a useful next step.
+  Pause or turn suggestions off at any time. Nothing runs in the background.
+- **Lessons** accepts short excerpts that you enter and explicitly review for
+  a specific, currently granted project thread. It does not open that thread's
+  messages, history, attachments, or files. The source is visible and the result
+  is labeled user-reported, not verified. Private and persona threads are
+  excluded. When an open form loses access to its source, its unsaved excerpts and review are discarded. Keep secrets out of the notebook. Lessons are reusable suggestions,
+  not training data, instructions to execute, or new permissions.
+- **Plans** are written drafts based on a reviewed lesson. The review checkbox
+  binds your approval to that draft only. Approve and Decline record a decision;
+  neither runs a task, grants permissions, nor changes files. Personality and
+  display preferences do not change scope, evidence, or approvals.
+- Remove individual diary entries or lessons, clear the activity log, or clear
+  the whole notebook. Revoking a project grant clears its lessons, associated
+  drafts and decisions, and Companion work notes. Activity retains no excerpts
+  or project names. Source threads are unchanged.
+
+The notebook is **session-only**. Reloading the Skai window or quitting the app clears it and returns
+suggestions to Off. Hiding the window does not clear it. No new profile records, files, native window, inference,
+background scheduler, or remote transport are connected.
+
+**Follow-up: durable project-scoped notebook.** Design one bounded local store
+that keeps reviewed notebook entries through restart, with explicit project
+and thread attribution, atomic removal on revoke, and visible deletion. Test
+clean startup, save/reopen, paused restart, failing writes, revoked grants,
+and deletion without recoverable text in automatic exports. An explicit
+reviewed import of selected turns and an opt-in awake/paused background runtime
+are separate milestones. None are capabilities this workspace already has.
+
 ## Validation and remaining acceptance
 
 `npm run check:pet-assets` validates built-in dimensions, loop endpoints,

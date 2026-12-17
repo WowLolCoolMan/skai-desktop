@@ -10,6 +10,7 @@ import type { ChatRunActivity } from "../features/chat/chatRunActivity";
 import type { CorpusDocument, MemoryEntry, Message, Model, Route, ThemeMode } from "./types";
 import type { WorkspaceSearchResult } from "../features/search/WorkspaceSearchPage";
 import type { BenchmarkMeasurement } from "../features/catalog/benchmarkPresentation";
+import { companionProjectThreads } from "../features/companion/companionDeskThreadChoices";
 
 const ChatPage = lazy(() => import("../features/chat/ChatPage").then((module) => ({ default: module.ChatPage })));
 const ComparePage = lazy(() => import("../features/chat/ComparePage").then((module) => ({ default: module.ComparePage })));
@@ -276,7 +277,8 @@ function AppRouteContent({ state, actions, homeModeControl, companionOpen, foreg
 function PersonaArea({ state, companionOpen, onOpenVoiceSetup }: { state: AppRouteState; companionOpen?: boolean; onOpenVoiceSetup: () => void }) {
   return <div className="persona-area">
     {companionOpen
-      ? <CompanionPage projects={state.projects} tasks={state.tasks} models={state.models} onOpenVoiceSetup={onOpenVoiceSetup} />
+      ? <CompanionPage projects={state.projects} tasks={state.tasks} models={state.models} onOpenVoiceSetup={onOpenVoiceSetup}
+          listDeskThreads={(projectId, grants) => companionProjectThreads(state.conversations, projectId, grants)} />
       : <PersonaWorkshopPage personas={state.personas ?? []} models={state.models} endpoint={state.endpoint} model={state.model} provider={state.provider} />}
   </div>;
 }

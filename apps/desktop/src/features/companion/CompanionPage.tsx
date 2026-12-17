@@ -4,6 +4,9 @@ import type { DesktopProject, DesktopProjectActivityEvent, DesktopTask } from ".
 import type { Model } from "../../app/types";
 import { isLocalEndpoint } from "../../services/localOnly";
 import { createCompanionChatSession } from "./companionChatSession";
+import { CompanionDesk } from "./CompanionDesk";
+import { createCompanionDeskStore } from "./companionDeskStore";
+import type { CompanionThreadChoice } from "./companionDeskThreadChoices";
 import { createCompanionIncomingCallPolicy, isWithinQuietHours } from "./companionIncomingCallPolicy";
 import { currentCompanionTextQuestion, grantedCompanionHistory, isCurrentCompanionProjectRead, type CompanionProjectActivity, type OpenedCompanionQuestion } from "./companionProjectTextAccess";
 import { CompanionNameEditor } from "./CompanionNameEditor";
@@ -11,7 +14,7 @@ import { isolateCompanionDisplayName, readCompanionPreferences, writeCompanionSe
 import { useCompanionDisplayName } from "./useCompanionDisplayName";
 import "./companion.css";
 
-type CompanionTab = "voice" | "activity" | "chat" | "settings";
+type CompanionTab = "voice" | "activity" | "chat" | "settings" | "workspace";
 type InAppGuide = "settings-tab" | "model-picker";
 type CompanionMessage = { id: string; role: "you" | "skai"; text: string; at: string; sourceRunId?: string; sourceProjectId?: string };
 type CompanionPrefs = { avatar: string; personality: string; voiceStyle: string; projectIds: string[]; trackedProjectId: string | null; trackingPaused: boolean; model: string; incomingCallsEnabled: boolean; doNotDisturb: boolean };
@@ -20,6 +23,8 @@ type TaskQuietHours = { enabled: boolean; start: string; end: string };
 const EMPTY_ACTIVITY: DesktopProjectActivityEvent[] = [];
 
 const CHAT_KEY = "skai.companion.chat.v1";
+// One in-memory notebook per renderer, shared only across its route changes.
+const deskSession = createCompanionDeskStore({ nextId: () => crypto.randomUUID(), now: () => new Date().toISOString() });
 const TASK_NOTIFICATION_PREFS_KEY = "skai.taskNotifications.preferences.v1";
 const TASK_NOTIFICATION_PREFS_EVENT = "skai-task-notification-preferences-changed";
 const AVATARS = ["✦", "●", "◆", "☾", "✿", "⚡"];
@@ -64,7 +69,10 @@ function formatTime(value?: string) {
   return Number.isNaN(date.valueOf()) ? "Recent" : new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date);
 }
 
-export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { projects: DesktopProject[]; tasks: DesktopTask[]; models: Model[]; onOpenVoiceSetup: () => void }) {
+export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup, listDeskThreads }: {
+  projects: DesktopProject[]; tasks: DesktopTask[]; models: Model[]; onOpenVoiceSetup: () => void;
+  listDeskThreads: (projectId: string, grantedProjectIds: readonly string[]) => readonly CompanionThreadChoice[];
+}) {
   const companionName = useCompanionDisplayName();
   const titleId = useId();
   const [tab, setTab] = useState<CompanionTab>("voice");
@@ -394,6 +402,7 @@ export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { p
       if (prefsRef.current.trackedProjectId === projectId) invalidateTrackedActivity();
       else setIncomingChatNotice((notice) => notice?.projectId === projectId ? null : notice);
       setMessages((current) => grantedCompanionHistory(current, prefsRef.current.projectIds.filter(id => id !== projectId)));
+      deskSession.revokeProject(projectId);
     }
     setPrefs((current) => {
       const projectIds = allowed ? [...new Set([...current.projectIds, projectId])] : current.projectIds.filter((id) => id !== projectId);
@@ -420,7 +429,7 @@ export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { p
       {guide === "settings-tab" && <button type="button" className="companion-secondary-button" onClick={stopGuide}>Stop SkaiFall</button>}
     </div>
     <nav ref={companionNav} className="companion-tabs" aria-label="Companion pages">
-      {(["voice", "chat", "activity", "settings"] as const).map((item) => <button key={item} type="button" aria-current={tab === item ? "page" : undefined}
+      {(["voice", "chat", "activity", "workspace", "settings"] as const).map((item) => <button key={item} type="button" aria-current={tab === item ? "page" : undefined}
         ref={item === "settings" ? settingsGuideTarget : undefined}
         aria-describedby={guide === "settings-tab" && item === "settings" ? guideId : undefined}
         data-skai-guide-target={guide === "settings-tab" && item === "settings" ? "settings" : undefined}
@@ -434,7 +443,7 @@ export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { p
             setGuideNotice("");
           }
           setTab(item);
-        }}>{item === "voice" ? "Voice Mode" : item === "activity" ? "Activity" : item === "chat" ? "Chat" : "Settings"}{item === "activity" && trackedTasks.some((task) => taskState(task.status).tone === "running") && <span className="companion-live-dot" aria-label="A project is running" />}</button>)}
+        }}>{item === "voice" ? "Voice Mode" : item === "activity" ? "Activity" : item === "chat" ? "Chat" : item === "workspace" ? "Workspace" : "Settings"}{item === "activity" && trackedTasks.some((task) => taskState(task.status).tone === "running") && <span className="companion-live-dot" aria-label="A project is running" />}</button>)}
     </nav>
     </div>
     <div className="companion-call-slot" ref={setSampleCallRail} />
@@ -454,6 +463,10 @@ export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { p
         setGuide("settings-tab");
       }} disabled={tab === "settings"}>{guide ? "Stop SkaiFall" : "SkaiFall: show model settings"}</button>
       <span>In this Skai window only. No screen or audio access.</span></div></section>
+        {tab === "workspace" && <CompanionDesk companionName={companionName} store={deskSession}
+          projects={grantedProjects.map(({ id, name }) => ({ id, name }))}
+          onChooseProject={() => { setTab("settings"); settingsGuideTarget.current?.focus(); }}
+          threadsFor={(projectId) => projects.some(project => project.id === projectId) ? listDeskThreads(projectId, prefsRef.current.projectIds) : []} />}
         {tab === "activity" && <>
           <div className="companion-page-heading"><div><p className="companion-eyebrow">YOUR WORKSPACE</p><h2>Activity</h2><p>Follow approved project runs without taking over their work.</p></div>{trackedProject && <button type="button" className="companion-secondary-button" disabled={loading} onClick={() => void loadActivity(trackedProject.id)}>{loading ? "Refreshing…" : "Refresh"}</button>}</div>
           {!trackedProject ? <div className="companion-activity-empty"><div><h3>No project selected</h3><p>Choose a project to see its runs. Access is opt-in.</p></div><button type="button" className="companion-primary-button" onClick={() => setTab("settings")}>Choose project</button></div> : <>
@@ -486,7 +499,7 @@ export function CompanionPage({ projects, tasks, models, onOpenVoiceSetup }: { p
           <div className="companion-page-heading"><div><p className="companion-eyebrow">YOUR COMPANION</p><h2>Settings</h2><p>Choose how <bdi>{companionName}</bdi> looks and what it may follow.</p></div></div>
           <div className="companion-settings-grid">
             <section className="companion-settings-card"><h3>Identity</h3><CompanionNameEditor name={companionName} /><div className="companion-field"><span>Avatar</span><div className="companion-avatar-options" role="group" aria-label="Choose avatar">{AVATARS.map((avatar) => <button key={avatar} type="button" aria-pressed={prefs.avatar === avatar} onClick={() => setPrefs((current) => ({ ...current, avatar }))}>{avatar}</button>)}</div></div><label className="companion-field">Personality<input value={prefs.personality} maxLength={80} onChange={(event) => setPrefs((current) => ({ ...current, personality: event.target.value }))} /></label></section>
-            <section className="companion-settings-card"><h3>Privacy and access</h3><div className="companion-local-explainer"><span>●</span><p><strong>Local-only</strong><br />Companion does not use cloud services. Chat and settings stay in this device profile.</p></div><p className="companion-settings-hint">Grant access per project. Companion reads task status and journal summaries only. It cannot edit files, run commands, install software, push changes, or message anyone.</p><div className="companion-project-grants"><strong>Project access</strong><p>Removing access also clears that project's questions and messages from Companion chat.</p>{projects.length === 0 ? <p>No connected projects are available.</p> : projects.map((project) => <div className="companion-grant-row" key={project.id}><label><input type="checkbox" checked={prefs.projectIds.includes(project.id)} onChange={(event) => setProjectGrant(project.id, event.target.checked)} /><span>{project.name}</span></label>{prefs.projectIds.includes(project.id) && <button type="button" onClick={() => changeTrackedProject(project.id)}>{prefs.trackedProjectId === project.id ? "Tracking" : "Track"}</button>}</div>)}</div></section>
+            <section className="companion-settings-card"><h3>Privacy and access</h3><div className="companion-local-explainer"><span>●</span><p><strong>Local-only</strong><br />Companion does not use cloud services. Chat and settings stay in this device profile.</p></div><p className="companion-settings-hint">Grant access per project. Companion can show task status, journal summaries, and eligible project thread titles. Workspace lessons use only the excerpts you choose to share. It cannot edit files, run commands, install software, push changes, or message anyone.</p><div className="companion-project-grants"><strong>Project access</strong><p>Removing access clears that project's questions and messages from Companion Chat, along with its workspace lessons, work notes, and proposals.</p>{projects.length === 0 ? <p>No connected projects are available.</p> : projects.map((project) => <div className="companion-grant-row" key={project.id}><label><input type="checkbox" checked={prefs.projectIds.includes(project.id)} onChange={(event) => setProjectGrant(project.id, event.target.checked)} /><span>{project.name}</span></label>{prefs.projectIds.includes(project.id) && <button type="button" onClick={() => changeTrackedProject(project.id)}>{prefs.trackedProjectId === project.id ? "Tracking" : "Track"}</button>}</div>)}</div></section>
             <section className="companion-settings-card"><h3>Project questions</h3><label className="companion-call-setting"><input type="checkbox" checked={prefs.incomingCallsEnabled === true} onChange={(event) => setPrefs((current) => ({ ...current, incomingCallsEnabled: event.target.checked }))} /><span><strong>Allow urgent project questions</strong><small>Off by default. Shows text-only notices for blocked tasks in granted projects.</small></span></label><label className="companion-call-setting"><input type="checkbox" checked={prefs.doNotDisturb === true} onChange={(event) => setPrefs((current) => ({ ...current, doNotDisturb: event.target.checked }))} /><span><strong>Do not disturb</strong><small>Hide project question notices. Existing task notification quiet hours also apply ({taskQuietHours.enabled ? `${taskQuietHours.start}–${taskQuietHours.end}` : "off"}).</small></span></label><p className="companion-settings-hint">Open question only shows the question in Companion Chat. It does not start a voice call, approve or resume a task, or start a model.</p></section>
             <section className="companion-settings-card"><h3>Voice and model</h3>
             {guide === "model-picker" && <div className="companion-guide-inline"><p id={guideId} role="status"><strong>SkaiFall · 2 of 2</strong> Here’s the model picker. You can review it without choosing a model.</p><button type="button" className="companion-secondary-button" onClick={stopGuide}>Stop SkaiFall</button></div>}
