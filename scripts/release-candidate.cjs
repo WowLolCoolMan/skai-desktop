@@ -12,6 +12,32 @@ const decimal = /^[1-9]\d{0,19}$/;
 const fail = (yes, message) => { if (!yes) throw new Error(message); };
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 
+function signedMode(env) {
+  const { CANDIDATE_SIGNING_READY: ready, CANDIDATE_UNSIGNED_TEST: testing } = env;
+  const valid = flag => flag === undefined || flag === '' || flag === 'false' || flag === 'true';
+  fail(valid(ready) && valid(testing) && ((ready === 'true') !== (testing === 'true')),
+    'select exactly one signing mode with literal true; disable the other with false or unset it');
+  return ready === 'true';
+}
+
+// Check the workflow's evidence contract, not the actual cryptographic signatures.
+function checkSummary(evidence, id) {
+  const summary = evidence.get('SIGNATURES.txt');
+  if (!id.signed) {
+    fail(summary.equals(Buffer.from('UNSIGNED TEST RELEASE: artifacts are not trusted publisher-signed.\n')),
+      'unsigned signing evidence must carry the exact test warning');
+    return;
+  }
+  const windows = evidence.get('SIGNATURES-electron-win-x64.txt');
+  const linux = evidence.get('SIGNATURES-electron-linux-x64.txt');
+  fail(!summary.includes('UNSIGNED TEST RELEASE') && summary.equals(Buffer.concat([windows,linux])),
+    'combined signing evidence must match both platform reports');
+  const rows = windows.toString('utf8').split(/\r?\n/).filter(line => /^(file|status)=/.test(line));
+  const targets = ['Skai Desktop.exe','SkaiDesktop.AgentHost.exe',windowsInstaller(id.version)];
+  fail(rows.join('\n') === targets.map(file => 'file='+file+'\nstatus=Valid').join('\n'),
+    'Windows signing evidence must report all three targets as Valid');
+}
+
 function names(version, signed) {
   const setup = windowsInstaller(version), appImage = linuxAppImage(version);
   return [
@@ -42,11 +68,20 @@ function inventory(dir,id,alreadySealed) {
   const expected = names(id.version,id.signed);
   const files = fs.readdirSync(dir).filter(n => !(alreadySealed && n === manifestName)).sort();
   fail(JSON.stringify(files) === JSON.stringify(expected), 'unexpected or missing candidate payload');
-  return files.map(name => {
+  const evidence = new Map();
+  const entries = files.map(name => {
     const file = path.join(dir,name), st = fs.lstatSync(file);
     fail(st.isFile() && !st.isSymbolicLink() && st.size > 0 && fs.realpathSync(file) === file, 'unsafe or empty candidate asset: ' + name);
+    if (name.startsWith('SIGNATURES')) {
+      fail(st.size <= 128*1024, 'oversized signing evidence: ' + name);
+      const bytes = fs.readFileSync(file);
+      evidence.set(name, bytes);
+      return {name, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex')};
+    }
     return {name, size: st.size, sha256: hash(file)};
   });
+  checkSummary(evidence,id);
+  return entries;
 }
 function seal(dir,id) {
   identity(id);
@@ -70,15 +105,17 @@ function verify(dir,approved,resolvedTag) {
 if (require.main === module) {
   try {
     const [mode,dir,approvedPath] = process.argv.slice(2);
-    fail(dir, 'usage: seal DIR | verify DIR TRUSTED_APPROVAL_JSON');
-    if (mode === 'seal') {
+    fail(mode === 'check-mode' || dir, 'usage: check-mode | seal DIR | verify DIR TRUSTED_APPROVAL_JSON');
+    if (mode === 'check-mode') {
+      signedMode(process.env);
+    } else if (mode === 'seal') {
       const version = read().version;
       const env = process.env;
-      fail((env.CANDIDATE_SIGNING_READY === 'true') !== (env.CANDIDATE_UNSIGNED_TEST === 'true'), 'select exactly one signing mode');
+      const signed = signedMode(env);
       fail(git('rev-parse','HEAD') === env.CANDIDATE_SHA, 'checkout does not match candidate SHA');
       const id = {schema:1, repository:env.CANDIDATE_REPOSITORY, run:env.CANDIDATE_RUN, attempt:env.CANDIDATE_ATTEMPT,
         commit:env.CANDIDATE_SHA, tree:git('rev-parse','HEAD^{tree}'), version, tag:'v'+version,
-        signed:env.CANDIDATE_SIGNING_READY === 'true' && env.CANDIDATE_UNSIGNED_TEST !== 'true'};
+        signed};
       console.log(seal(dir,id));
     } else {
       fail(mode === 'verify' && approvedPath, 'verification requires trusted approval JSON');

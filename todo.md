@@ -37,6 +37,15 @@ fixtures (including wrong checkout, missing finalizer and reserved-variable reje
 See the [release guide](docs/operations/RELEASING.md) for focused commands. Native signing
 and installation remain NOT RUN; no release approval implied.
 
+**SKAI-101 — Candidate signing-mode evidence (2026-12-16).** Release QA, isolated
+baseline `9afd38a7`. Scope: release workflow, candidate sealer and audit, focused
+tests, release guide and this record. Check both valid modes, reject conflicting
+flags and an unsigned summary in a signed receipt before sealing or verification.
+**FIXTURE:** Baseline accepted a signed receipt with the unsigned warning. The
+[focused candidate tests](docs/operations/RELEASING.md) passed 30/30 (exit 0)
+after the fix, as did the workflow audit, docs and diff checks. Release QA must
+still verify real signatures, updates and Windows acceptance (NOT RUN).
+
 **Isolated workflow checkpoint (2026-12-16):** SKAI-301, workspace and setup QA, baseline
 6faef757. Mounted synthetic tests show the Home mode menu keeps focus while Coding
 hydrates a saved split (1360 and 1024 widths), and reject previous-endpoint inventory

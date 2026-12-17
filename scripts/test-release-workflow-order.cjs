@@ -15,6 +15,19 @@ function audit(text){
  return errors.join('\n');
 }
 test('checkout before candidate downloads passes',()=>assert.equal(audit(baseline),''));
+test('candidate mode flags cannot be scoped to a single step',()=>{
+ const line='  CANDIDATE_SIGNING_READY: ${{ vars.RELEASE_SIGNING_READY }}';
+ const changed=baseline.replace(line+'\n','').replace('          CANDIDATE_SHA:', '        '+line+'\n          CANDIDATE_SHA:');
+ assert.match(audit(changed),/shared signing mode/);
+});
+test('both packaging and candidate preparation must enforce signing mode',()=>{
+ const changed=baseline.replace('run: node scripts/release-candidate.cjs check-mode','run: echo skipped');
+ assert.match(audit(changed),/signing mode preflight/);
+});
+test('candidate evidence must use the same mode as the sealer',()=>{
+ const changed=baseline.replace('"${CANDIDATE_UNSIGNED_TEST:-}"', '"${RELEASE_SIGNING_READY:-}"');
+ assert.match(audit(changed),/evidence must use/);
+});
 test('late checkout before seal rejected',()=>{
  const candidate=baseline.indexOf('\n  candidate:\n');
  const remainder=baseline.slice(candidate).replace(checkout,'').replace('      - name: Seal unpublished candidate inventory',checkout+'      - name: Seal unpublished candidate inventory');
