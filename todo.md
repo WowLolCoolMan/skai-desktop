@@ -92,6 +92,21 @@ Terminal loss stops the owned input and recognizer and reconciles the
 injected lease. No live model, headset or Windows acceptance; the Companion
 call entry and real streaming recognition remain unconnected.
 
+**SKAI-201 / Companion workspace notebook.** Isolated main baseline
+`03d24daf` (original notebook review `dfc1407e`). Scope: Companion Workspace
+tab, session-only notebook, title-only project source choices, and guide.
+**FIXTURE PASS:** 41 focused notebook, identity, and scoped-question checks,
+desktop typecheck, docs and diff checks. **MOUNTED PASS:** nine synthetic
+browser checks at 1024x768 against the named workspace and existing
+Companion page. A temporarily unavailable thread formerly restored a hidden
+unsubmitted excerpt and review; the shared form now discards both. Explicit
+grant removal purges that project's lesson and proposal, and regrant does not
+resurrect them. Current title, redacted question preview, access epochs and
+history rules remain separate and unchanged. This is not Host/model, native
+app, durable storage, automatic thread access, or background operation
+evidence. A bounded persistent store and a separately approved scheduler
+remain future gates for Always Active.
+
 | Surface | Evidence today | Finish line |
 |---|---|---|
 | Marketplace speech prerequisites | **LIVE install evidence:** Whisper large-v3 and Kokoro were installed with receipts; Gemma 4 12B was installed as an Ollama model through Marketplace. This does not prove live recognition, synthesis or natural turn-taking. | Confirm each exact engine ID against native capabilities and run a short invented WAV in a verified local environment, then a user-started live call. Record latency and model identity. |
