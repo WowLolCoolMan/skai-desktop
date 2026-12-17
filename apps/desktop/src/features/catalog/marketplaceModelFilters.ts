@@ -11,6 +11,13 @@ export type MarketplaceModel = {
   sizeBytes?: number | null;
   contextLength?: number | null;
   license?: string | null;
+  reviewedPackage?: {
+    publisher: string;
+    capabilities: string;
+    runtimeRequirement: string;
+    reviewedArtifact: string;
+    reviewedSha256: string;
+  };
   installRoute: string;
   installable: boolean;
   requiresAirLlm?: boolean;

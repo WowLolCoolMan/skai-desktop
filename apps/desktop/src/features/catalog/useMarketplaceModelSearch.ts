@@ -50,9 +50,10 @@ function scopedInstallReceipt(value: unknown, scope: InstallReceiptScope): Insta
 export function useMarketplaceModelSearch({ section, query, installedModels, runtimeProvider, runtimeEndpoint, setSection, setQuery, onSectionChange, onSelectAirLlmModel, request, formatSize, normalizeSource, normalizeModelSearchQuery, marketplacePreference }: UseMarketplaceModelSearchOptions) {
   const [models, setModels] = useState<MarketplaceModel[]>([]);
   const [modelLoading, setModelLoading] = useState(false);
-  const modelSearchRequestRef = useRef(0);
-  const initialModelSearchStartedRef = useRef(false);
-  const lastProviderSearchRef = useRef<string | null>(null);
+  const searchRef = useRef<{ provider: string; runtime: string; abort: () => void } | null>(null);
+  const lastSearchRef = useRef<{ provider: string; runtime: string } | null>(null);
+  const previewEpoch = useRef(0);
+  const [curatedPreview, setCuratedPreview] = useState<string[]>([]);
   const capacityLoadStartedRef = useRef(false);
   const [modelError, setModelError] = useState<string | null>(null);
   const [uncensored, setUncensored] = useState(false);
@@ -112,15 +113,39 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
     return () => { active = false; };
   }, [request, section, runtimeProvider, runtimeEndpoint, runtimeRouteKey]);
 
+  const previewScope = JSON.stringify([section, runtimeRouteKey, query, provider, size, uncensored, taskFilter, libraryFilter, appFilter, contextFilter]);
+  useLayoutEffect(() => {
+    // A→B→A is a new preview scope even if the final filters look the same.
+    previewEpoch.current += 1;
+    setCuratedPreview([]);
+  }, [previewScope]);
+
+  useLayoutEffect(() => {
+    if (section !== "Models") {
+      setModels([]);
+      setModelLoading(false);
+      setModelError(null);
+      return;
+    }
+    return () => {
+      searchRef.current?.abort();
+      searchRef.current = null;
+      lastSearchRef.current = null;
+    };
+  }, [section]);
+
+  useLayoutEffect(() => {
+    const owner = searchRef.current;
+    if (owner && (owner.provider !== provider || owner.runtime !== runtimeRouteKey)) cancelModelSearch();
+  }, [provider, runtimeRouteKey]);
+
   useEffect(() => {
     if (section !== "Models") return;
-    if (!initialModelSearchStartedRef.current) {
-      initialModelSearchStartedRef.current = true;
-      void searchModels(query, uncensored, provider, provider === "Ollama" && !query.trim());
-    } else if (lastProviderSearchRef.current !== null && lastProviderSearchRef.current !== provider) {
+    const previous = lastSearchRef.current;
+    if (!previous || previous.provider !== provider || previous.runtime !== runtimeRouteKey) {
       void searchModels(query, uncensored, provider);
     }
-  }, [section, provider]);
+  }, [section, provider, runtimeRouteKey]);
 
   useEffect(() => {
     if (section !== "Models") return;
@@ -178,18 +203,45 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
     return `${formatSize(model.sizeBytes)} download. ${ram}${gpu}`;
   };
 
-  async function searchModels(nextQuery = query, nextUncensored = uncensored, nextProvider = provider, curatedOnly = false) {
-    const requestId = ++modelSearchRequestRef.current;
-    lastProviderSearchRef.current = nextProvider;
+  async function searchModels(nextQuery = query, nextUncensored = uncensored, nextProvider = provider) {
+    if (section !== "Models") return;
+    searchRef.current?.abort();
+    let abort: () => void = () => undefined;
+    const abandoned = new Promise<null>((resolve) => { abort = () => resolve(null); });
+    const scope = { provider: nextProvider, runtime: runtimeRouteKey };
+    const ticket = { ...scope, abort };
+    searchRef.current = ticket;
+    lastSearchRef.current = scope;
+    const ownsSearch = () => searchRef.current === ticket;
+    const normalizedQuery = normalizeModelSearchQuery(nextQuery);
+    const previewOwner = previewEpoch.current;
+    setReviewModel(null);
+    setModels([]);
+    setCuratedPreview([]);
     setModelLoading(true);
     setModelError(null);
+
+    // The Host's curated-only path returns compiled starter entries, not a
+    // second public search. These names never become actionable result rows.
+    if (!normalizedQuery && !nextUncensored && nextProvider === "All providers" && activeModelFilterCount === 0) {
+      void request("marketplace.models.search", { query: "", uncensored: false, provider: "All providers", curatedOnly: true }).then((response) => {
+        if (!ownsSearch() || previewEpoch.current !== previewOwner || !response.ok) return;
+        const rows = (response.result as { models?: MarketplaceModel[] } | null)?.models;
+        if (!Array.isArray(rows)) return;
+        const names = rows.flatMap((row) => row?.source === "Ollama" && typeof row.repository === "string" &&
+          row.repository.trim() && row.repository.length <= 160 ? [row.repository] : []);
+        setCuratedPreview([...new Set(names)].slice(0, 6));
+      }).catch(() => undefined);
+    }
+
     let timeoutId = 0;
     try {
       const response = await Promise.race([
-        request("marketplace.models.search", { query: normalizeModelSearchQuery(nextQuery), uncensored: nextUncensored, provider: nextProvider, curatedOnly }),
+        request("marketplace.models.search", { query: normalizedQuery, uncensored: nextUncensored, provider: nextProvider, curatedOnly: false }),
+        abandoned,
         new Promise<never>((_, reject) => { timeoutId = window.setTimeout(() => reject(new Error("MODEL_SEARCH_TIMEOUT")), 30_000); }),
       ]);
-      if (requestId !== modelSearchRequestRef.current) return;
+      if (!response || !ownsSearch()) return;
       if (!response.ok) {
         setModelError(response.error?.message ?? "Model search failed.");
         return;
@@ -200,21 +252,27 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
         setModelError("Some model sources did not respond in time. Showing results from the sources that are available.");
       }
     } catch (error) {
-      if (requestId === modelSearchRequestRef.current) setModelError(error instanceof Error && error.message === "MODEL_SEARCH_TIMEOUT" ? "Model search took too long. Check your connection and try again." : "Model search failed.");
+      if (ownsSearch()) setModelError(error instanceof Error && error.message === "MODEL_SEARCH_TIMEOUT" ? "Model search took too long. Check your connection and try again." : "Model search failed.");
     } finally {
       window.clearTimeout(timeoutId);
-      if (requestId === modelSearchRequestRef.current) setModelLoading(false);
+      if (ownsSearch()) {
+        searchRef.current = null;
+        setCuratedPreview([]);
+        setModelLoading(false);
+      }
     }
   }
 
   function cancelModelSearch() {
-    modelSearchRequestRef.current += 1;
+    const ticket = searchRef.current;
+    searchRef.current = null;
+    ticket?.abort();
+    setCuratedPreview([]);
     setModelLoading(false);
     setModelError(null);
   }
-
   async function installModel(model: MarketplaceModel) {
-    if (installInFlight.current || !installRouteAvailable(model) || !isLocalEndpoint(runtimeEndpoint)) return;
+    if (installInFlight.current || !model.installable || !installRouteAvailable(model) || !isLocalEndpoint(runtimeEndpoint)) return;
     const endpoint = runtimeEndpoint;
     const source = normalizeSource(model.source);
     const scope = { source, repository: model.repository };
@@ -283,7 +341,7 @@ export function useMarketplaceModelSearch({ section, query, installedModels, run
     if (!response.ok) setInstallStatus(response.error?.message ?? "The download could not be stopped.");
   }
 
-  return { models, modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, installNeedsInventoryReview, reviewInstalledModels, reviewModel, setReviewModel, installedModels, airLlmReady, activeRuntimeAvailable, localCapacity, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall };
+  return { models, curatedPreview, modelLoading, modelError, setModelError, uncensored, setUncensored, provider, setProvider, size, setSize, taskFilter, setTaskFilter, libraryFilter, setLibraryFilter, appFilter, setAppFilter, contextFilter, setContextFilter, installing, installStatus, setInstallStatus, installOperationId, installNeedsInventoryReview, reviewInstalledModels, reviewModel, setReviewModel, installedModels, airLlmReady, activeRuntimeAvailable, localCapacity, taskOptions, libraryOptions, appOptions, filteredModels, activeModelFilterCount, activeLocalRuntime, providerOptions, installRouteAvailable, modelFitSummary, useAirLlmModel, searchModels, cancelModelSearch, installModel, cancelModelInstall };
 }
 
 export type MarketplaceModelSearchState = ReturnType<typeof useMarketplaceModelSearch>;

@@ -138,3 +138,11 @@ a rejected send with the draft preserved. Open Editor from Add to split. Verify 
 has at least 130 CSS pixels of height and the composer stays on screen without horizontal page
 overflow. Scroll Thread work independently, focus Stop without activating it, then close Editor
 and verify the same draft. With an already-loaded disposable file and a dirty synthetic Monaco buffer, close the last Editor both with X and via Editor options → Close editor, then reopen. Verify the file draft, separate chat draft, focused Add to split control, and logical message position. This fixture tests layout and in-memory editor state, not native typing, real file writes or task execution.
+
+### Marketplace search recovery checks
+
+Run `node --test scripts/test-marketplace-curated-preview.cjs` and
+`node --test scripts/test-marketplace-install-receipt.cjs` with Node 24.
+The fixtures cover stale search ownership, clear, re-entry, cancellation and
+reviewed-package disclosure. Download consent is explicit. These checks do not
+download models or verify installed digests or live Ollama compatibility.
