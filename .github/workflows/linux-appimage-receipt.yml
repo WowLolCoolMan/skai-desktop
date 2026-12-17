@@ -1,0 +1,65 @@
+name: Linux AppImage packaging rehearsal (receipt only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skai-linux-appimage-receipt
+  cancel-in-progress: false
+
+jobs:
+  linux-appimage-receipt:
+    if: github.ref == 'refs/heads/main'
+    name: Linux AppImage receipt only (no release)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Install locked Electron dependencies
+        run: npm ci --prefix apps/desktop
+      - name: Ensure Electron runtime payload
+        run: node apps/desktop/node_modules/electron/install.js
+      - name: Build Electron renderer
+        run: npm run desktop:build
+      - name: Stage packaged Electron artifact
+        run: npm run package:electron
+      - name: Prepare Linux Electron sandbox as in the release workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox="$GITHUB_WORKSPACE/dist/electron/linux-x64/chrome-sandbox"
+          sudo chown root:root "$sandbox"
+          sudo chmod 4755 "$sandbox"
+          stat -c "%U:%G %a %n" "$sandbox"
+      - name: Rehearse Linux AppImage packaging without publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          output="$(mktemp -d "$RUNNER_TEMP/skai-appimage.XXXXXX")"
+          trap 'rm -rf -- "$output"' EXIT
+          unset GH_TOKEN GITHUB_TOKEN CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD
+          npm run package:linux:appimage -- "$GITHUB_WORKSPACE/dist/electron/linux-x64" "$output"
+          node scripts/validate-update-metadata.cjs "$output/latest-linux.yml" "$output"
+          shopt -s nullglob
+          files=("$output/"*.AppImage)
+          test "${#files[@]}" -eq 1
+          {
+            echo '### Linux AppImage packaging rehearsal (not launched)'
+            printf 'Commit: %s\nTree: %s\n\n' "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')"
+            (cd "$output" && sha256sum -- "$(basename -- "${files[0]}")")
+            node -e 'const fs=require("node:fs"); const yaml=require(require.resolve("js-yaml",{paths:["./apps/desktop"]})); const meta=yaml.load(fs.readFileSync(process.argv[1],"utf8")); if(meta.files.length!==1||meta.files[0].url!==process.argv[2])throw Error("Expected exactly the AppImage in the metadata"); const {url,size,sha512}=meta.files[0]; console.log(JSON.stringify({version:meta.version,url,size,sha512}));' "$output/latest-linux.yml" "$(basename -- "${files[0]}")"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -52,6 +52,8 @@ hydrates a saved split (1360 and 1024 widths), and reject previous-endpoint inve
 responses while preserving fresh mixed-runtime rows and actionable retry. No live model,
 native Windows, or maintainer walkthrough acceptance is implied.
 
+**Linux AppImage packaging rehearsal (SKAI-301):** A separate manual, main-only workflow is available for packaging and metadata proof without making the image downloadable. See [Development & QA](docs/DEVELOPMENT_AND_QA.md#linux-appimage-rehearsal). **NOT RUN** for this change; lifecycle evidence still requires a separate isolated test.
+
 ## 1. Reliable Chat and Coding first
 
 | Surface | Evidence now and limits | Remaining work and definition of done |

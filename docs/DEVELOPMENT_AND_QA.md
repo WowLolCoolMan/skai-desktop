@@ -40,6 +40,10 @@ npm run open:desktop
 
 Do not commit generated output from `dist/`, `node_modules/`, or `.tmp/`.
 
+## Linux AppImage rehearsal
+
+On main, manually run **Linux AppImage packaging rehearsal (receipt only)**. It uses the same stock AppImage wrapper and checks the updater metadata against the generated image. The job summary records the commit and tree, image SHA-256, and metadata version, size and SHA-512. The image is not signed, uploaded, published or launched. This runs under a distinct check name and does not replace ordinary CI or release checks. Packaging evidence does not prove install or update behavior.
+
 ## Common checks
 
 Run focused checks for the change, then add broader gates when its risk
