@@ -188,3 +188,7 @@ See [Windows candidate acceptance](docs/WINDOWS_CANDIDATE_ACCEPTANCE.md). Keep S
 stale search ownership, clear/re-entry, cancellation and reviewed Gemma download
 disclosure. TypeScript and cached Windows Agent Host build pass. Live catalog,
 download, installed digest and native acceptance remain unverified.
+
+**SKAI-301 · SkaiFall geometry · FIXTURE:** The isolated coordinate helper has
+synthetic bounds and stale-target checks. Native sharing and consent remain
+unverified. Keep the app-wide acceptance gate open.
