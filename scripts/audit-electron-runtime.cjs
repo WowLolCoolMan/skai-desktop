@@ -87,7 +87,10 @@ expect(modelPicker.includes("const onPopoverKeyDown") && modelPicker.includes("a
 expect(overflowMenu.includes('event.key === "Tab"') && sidebar.includes('event.key === "Tab"'), "Overflow and recent-chat menus must close when keyboard focus leaves with Tab");
 expect(chatWorkspace.includes("importDroppedFiles") && chatWorkspace.includes("workspace.importDroppedFiles"), "Chat workspace must route dropped files through the guarded Electron method");
 expect(navigation.includes("NavigationState") && navigation.includes("HISTORY_KEY"), "Renderer navigation must keep typed app history state");
-expect(navigation.includes('window.location.protocol === "file:"') && navigation.includes("#/${route}"), "Electron navigation must use reload-safe hash routes for file URLs");
+const fileNavigation = require("./audit-electron-file-navigation.cjs")(require(path.join(root, "apps", "desktop", "src", "app", "navigation.ts")));
+for (const failure of fileNavigation.failures) {
+  expect(false, `Electron navigation must use reload-safe hash routes for file URLs: ${failure}`);
+}
 expect(navigation.includes("window.history.replaceState") && navigation.includes('window.history[replace ? "replaceState" : "pushState"]'), "Renderer navigation must preserve browser-like back/forward history");
 for (const method of ["scheduled.create", "scheduled.pause", "scheduled.resume", "scheduled.cancel", "scheduled.runNow"]) {
   expect(main.includes(`"${method}"`), `Electron bridge must expose the local scheduled method ${method}`);
@@ -128,5 +131,6 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
+  console.log(`Electron file navigation audit passed: ${fileNavigation.checked} verified file URL cases.`);
   console.log("Electron runtime audit passed: Electron is the only shipped desktop architecture and its secure boundary is present.");
 }
