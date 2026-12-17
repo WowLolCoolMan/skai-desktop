@@ -134,16 +134,19 @@ function installAudioFixture() {
     value: async () => {
       const id = ++tracks;
       record("mic.request", { track: id });
-      let stopped = false;
-      return {
+      const track = Object.assign(new EventTarget(), {
+        kind: "audio",
+        readyState: "live",
+        stop() {
+          if (track.readyState === "live") record("mic.track.stop", { track: id });
+          track.readyState = "ended";
+        },
+      });
+      return Object.assign(new EventTarget(), {
         fixtureId: id,
-        getTracks: () => [{
-          stop: () => {
-            if (!stopped) record("mic.track.stop", { track: id });
-            stopped = true;
-          },
-        }],
-      };
+        active: true,
+        getTracks: () => [track],
+      });
     },
   });
   window.__supportVoiceFixture = {

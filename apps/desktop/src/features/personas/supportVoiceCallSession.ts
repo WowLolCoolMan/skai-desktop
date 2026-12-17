@@ -35,9 +35,11 @@ export type SupportVoiceLocalAdapter = {
   playPickupCue(token: number, signal: AbortSignal): Promise<void>;
   /** Resolves only when the greeting can play without waiting for synthesis or decoding. */
   prepareGreeting(text: string, token: number, signal: AbortSignal): Promise<PreparedSupportVoiceGreeting>;
-  /** Called only after the greeting playback completion gate opens. */
-  /** Resolves only once the capture and local speech input adapter are ready. */
-  startMicrophone(token: number, signal: AbortSignal): void | Promise<void>;
+  /**
+   * Start only after greeting playback. Resolve when capture and recognition
+   * acknowledge readiness; report terminal input loss even after that point.
+   */
+  startMicrophone(token: number, signal: AbortSignal, onLoss: (source: "microphone" | "recognition") => void): void | Promise<void>;
   cancel(token: number): void;
   dispose(): void;
 };
@@ -165,7 +167,13 @@ export function createSupportVoiceCallSession(options: {
     if (event.type === "mic.start") {
       if (!isCurrent(event.token)) return;
       try {
-        await options.adapter.startMicrophone(event.token, abortController.signal);
+        const signal = abortController.signal;
+        await options.adapter.startMicrophone(event.token, signal, source => {
+          if (signal.aborted || !isCurrent(event.token)) return;
+          controller.fail(source === "recognition"
+            ? "Local speech recognition stopped. Check Voice Setup and try again."
+            : "The microphone disconnected. Check your microphone and try again.");
+        });
         if (isCurrent(event.token)) controller.captureReady(event.token);
       } catch (error) {
         failAdapter(event.token, error);

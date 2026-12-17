@@ -196,7 +196,7 @@ export function createCompanionCallSession(options: {
       if (!text || text.length > 280) throw new Error("The reserved local Companion model did not produce a short greeting.");
       return base.prepareGreeting(text, token, signal);
     },
-    startMicrophone: (token, signal) => base.startMicrophone(token, signal),
+    startMicrophone: (token, signal, onLoss) => base.startMicrophone(token, signal, onLoss),
     cancel(token) { base.cancel(token); },
     dispose() { base.dispose(); },
     };
