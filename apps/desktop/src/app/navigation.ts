@@ -3,8 +3,14 @@ import type { Route } from "./types";
 const STORAGE_KEY = "skai.navigation.route";
 const HISTORY_KEY = "skaiNavigation";
 const SETTINGS_ORIGIN_KEY = "skaiSettingsOrigin";
-const PERSONA_PAGES = ["companion", "support", "library", "threads", "groups", "create", "settings", "memories", "knowledge", "chat"] as const;
+const PERSONA_PAGES = ["companion", "library", "threads", "groups", "create", "settings", "memories", "knowledge", "chat"] as const;
 const PERSONA_WORKSHOP_PATH = "persona-workshop";
+const SUPPORT_PATH = "skai-support";
+// Reserved Host profile identity; this is not a user-editable persona.
+export const SKAI_SUPPORT_ID = "skai-local-support";
+export function isSupportSessionId(id: string) {
+  return /^support-thread-[a-z0-9-]{1,100}$/i.test(id);
+}
 
 export type PersonaWorkshopPage = typeof PERSONA_PAGES[number];
 export type PersonaWorkshopLocation = { page: PersonaWorkshopPage; personaId: string | null; conversationId: string | null };
@@ -24,8 +30,33 @@ function decodeNavigationSegment(segment: string): string | null {
   }
 }
 
+function navigationParts() {
+  return (window.location.protocol === "file:" ? window.location.hash.replace(/^#/, "") : window.location.pathname).split("/").filter(Boolean);
+}
+
+function legacySupportSegments(parts: string[]) {
+  const index = parts.indexOf(PERSONA_WORKSHOP_PATH);
+  if (index < 0) return null;
+  const [, page, persona, session] = parts.slice(index);
+  return page === "support" || decodeNavigationSegment(persona ?? "") === SKAI_SUPPORT_ID
+    ? [page, session]
+    : null;
+}
+
+export function supportSessionId(): string | null {
+  const parts = navigationParts();
+  const legacy = legacySupportSegments(parts);
+  const segment = legacy && (legacy[0] === "chat" || legacy[0] === "support")
+    ? legacy[1]
+    : parts[0] === SUPPORT_PATH ? parts[1] : undefined;
+  const id = segment ? decodeNavigationSegment(segment) : null;
+  return id && isSupportSessionId(id) ? id : null;
+}
+
 export function routeFromLocation(): Route {
-  const hashRoute = window.location.protocol === "file:" ? window.location.hash.replace(/^#\/?/, "").split("/")[0] : window.location.pathname.split("/").filter(Boolean)[0] ?? "";
+  const parts = navigationParts();
+  if (legacySupportSegments(parts)) return SUPPORT_PATH;
+  const hashRoute = parts[0] ?? "";
   if (hashRoute === "workbench") return "chat";
   if (hashRoute === "plugins") return "marketplace";
   if (hashRoute === "personas" || hashRoute === "persona-groups") return "persona-workshop";
@@ -43,7 +74,7 @@ export function routeFromLocation(): Route {
 }
 
 export function personaWorkshopLocation(): PersonaWorkshopLocation {
-  const parts = window.location.protocol === "file:" ? window.location.hash.replace(/^#\/?/, "").split("/") : window.location.pathname.split("/").filter(Boolean);
+  const parts = navigationParts();
   const baseIndex = parts.indexOf(PERSONA_WORKSHOP_PATH);
   const scopedParts = baseIndex >= 0 ? parts.slice(baseIndex) : [PERSONA_WORKSHOP_PATH];
   const page = scopedParts[1] as PersonaWorkshopPage;
@@ -56,13 +87,6 @@ export function personaWorkshopLocation(): PersonaWorkshopLocation {
     conversationPart = personaPart;
     personaPart = "";
   }
-  const personaId = personaPart && personaPart !== "-" ? decodeNavigationSegment(personaPart) : null;
-  const conversationId = conversationPart && conversationPart !== "-" ? decodeNavigationSegment(conversationPart) : null;
-  // Route old links to a private workspace. A supplied conversation ID is
-  // resolved only against the live in-memory Support sessions, never disk.
-  if (page === "support" || personaId === "skai-local-support") {
-    return { page: "support", personaId: "skai-local-support", conversationId: page === "chat" || page === "support" ? conversationId : null };
-  }
   return {
     page: PERSONA_PAGES.includes(page) ? page : parts[0] === "persona-groups" ? "groups" : "library",
     personaId: personaPart && personaPart !== "-" ? decodeNavigationSegment(personaPart) : null,
@@ -71,23 +95,17 @@ export function personaWorkshopLocation(): PersonaWorkshopLocation {
 }
 
 export function navigatePersonaWorkshop(page: PersonaWorkshopPage, personaId?: string | null, conversationId?: string | null, replace = false) {
-  const currentRoute = routeFromLocation();
-  const current = readNavigationState(currentRoute);
-  const nextLength = Math.max(current.length, current.index + (replace ? 1 : 2));
-  const state = replace
-    ? { route: "persona-workshop" as Route, index: current.index, length: current.length }
-    : { route: "persona-workshop" as Route, index: current.index + 1, length: nextLength };
-  if (!replace) window.history.replaceState({ ...(window.history.state ?? {}), [HISTORY_KEY]: { ...current, length: nextLength } }, "", window.location.href);
   const segments = [PERSONA_WORKSHOP_PATH, page, personaId ? encodeURIComponent(personaId) : "-", conversationId ? encodeURIComponent(conversationId) : "-"];
-  const url = window.location.protocol === "file:" ? `#/${segments.join("/")}` : `/${segments.join("/")}`;
-  rememberWorkspaceRoute("persona-workshop");
-  window.history[replace ? "replaceState" : "pushState"]({ ...(window.history.state ?? {}), [HISTORY_KEY]: state }, "", url);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  return state;
+  return navigateToPath("persona-workshop", `/${segments.join("/")}`, replace);
+}
+
+export function navigateSupportSession(id: string | null, replace = false) {
+  const session = id && isSupportSessionId(id) ? id : null;
+  return navigateToPath(SUPPORT_PATH, `/${SUPPORT_PATH}${session ? "/" + session : ""}`, replace);
 }
 
 export function isRoute(value: string): value is Route {
-  return ["chat", "projects", "coding", "settings", "models", "compare", "images", "video", "marketplace", "terminal", "memory", "usage", "scheduled", "onboarding", "search", "pet-workshop", "voice-workbench", "persona-workshop", "personas", "persona-groups"].includes(value);
+  return ["chat", "projects", "coding", "settings", "models", "compare", "images", "video", "marketplace", "terminal", "memory", "usage", "scheduled", "onboarding", "search", "pet-workshop", "voice-workbench", "persona-workshop", "personas", "persona-groups", SUPPORT_PATH].includes(value);
 }
 
 function readHistoryState(): NavigationState | null {
@@ -113,7 +131,10 @@ export function initializeNavigation(route: Route): NavigationState {
   const state = current?.route === route ? current : { route, index: current?.index ?? 0, length: Math.max(current?.length ?? 1, (current?.index ?? 0) + 1) };
   const fileUrl = window.location.protocol === "file:";
   const currentPath = fileUrl ? window.location.hash.replace(/^#/, "") : window.location.pathname;
-  const path = route === "persona-workshop" && currentPath.includes("/persona-workshop/")
+  const supportSession = route === SUPPORT_PATH ? supportSessionId() : null;
+  const path = route === SUPPORT_PATH
+    ? `/${SUPPORT_PATH}${supportSession ? "/" + supportSession : ""}`
+    : route === "persona-workshop" && currentPath.includes("/persona-workshop/")
     ? currentPath
     : route === "persona-workshop" && currentPath.replace(/^\//, "").split("/")[0] === "persona-groups"
       ? "/persona-workshop/groups/-/-"
@@ -154,6 +175,10 @@ export function navigate(route: Route, replace = false) {
   const currentRoute = routeFromLocation();
   const current = readNavigationState(currentRoute);
   if (!replace && current.route === route) return current;
+  return navigateToPath(route, `/${route}`, replace, current);
+}
+
+function navigateToPath(route: Route, path: string, replace: boolean, current = readNavigationState(routeFromLocation())) {
   const nextLength = Math.max(current.length, current.index + 2);
   const state = replace
     ? { route, index: current.index, length: current.length }
@@ -165,7 +190,7 @@ export function navigate(route: Route, replace = false) {
   const settingsReturn: SettingsOrigin | null = !replace && route === "settings" && current.route !== "settings"
     ? { route: current.route, index: current.index, persona: current.route === "persona-workshop" ? personaWorkshopLocation() : null }
     : null;
-  window.history[replace ? "replaceState" : "pushState"]({ ...(window.history.state ?? {}), [HISTORY_KEY]: state, [SETTINGS_ORIGIN_KEY]: settingsReturn }, "", window.location.protocol === "file:" ? `#/${route}` : `/${route}`);
+  window.history[replace ? "replaceState" : "pushState"]({ ...(window.history.state ?? {}), [HISTORY_KEY]: state, [SETTINGS_ORIGIN_KEY]: settingsReturn }, "", window.location.protocol === "file:" ? `#${path}` : path);
   window.dispatchEvent(new PopStateEvent("popstate"));
   return state;
 }

@@ -3,7 +3,7 @@ export type { ChatArtifact } from "../../shared/contracts";
 
 export type ConnectionState = "checking" | "ready" | "error";
 export type ThemeMode = "dark" | "light" | "system";
-export type Route = "chat" | "projects" | "coding" | "settings" | "models" | "compare" | "images" | "video" | "marketplace" | "plugins" | "workbench" | "terminal" | "memory" | "usage" | "scheduled" | "onboarding" | "search" | "pet-workshop" | "voice-workbench" | "persona-workshop" | "personas" | "persona-groups";
+export type Route = "chat" | "projects" | "coding" | "settings" | "models" | "compare" | "images" | "video" | "marketplace" | "plugins" | "workbench" | "terminal" | "memory" | "usage" | "scheduled" | "onboarding" | "search" | "pet-workshop" | "voice-workbench" | "persona-workshop" | "personas" | "persona-groups" | "skai-support";
 export type View = Route;
 export type { MessageSource } from "../../shared/contracts";
 export type Message = { role: "user" | "assistant"; content: string; attachments?: ChatAttachment[]; artifacts?: ChatArtifact[]; artifactRunId?: string; artifactRunStatus?: "queued" | "running" | "completed" | "failed" | "cancelled" | "interrupted"; sources?: MessageSource[]; createdAtUtc?: string; model?: string; modelDisplayName?: string; modelProvider?: string; requestedModel?: string; requestedModelProvider?: string; modelFallback?: boolean };

@@ -102,7 +102,7 @@ export function SupportVoiceCallSurface({ request }: { request: SupportVoiceRequ
     <p className="persona-support-voice-status" role="status" aria-live="polite">{statusText}</p>
     {readiness.status === "unavailable" && <div className="persona-support-voice-unavailable"><strong>Voice call unavailable</strong><span>{readiness.message}</span><button type="button" className="ui-button ui-button-secondary" onClick={checkReadiness}>Check again</button></div>}
     <div className="persona-support-voice-actions">
-      {!active && callState !== "failed" && callState !== "cancelled" && callState !== "ended" && <button ref={callButtonRef} type="button" className="ui-button ui-button-primary" disabled={readiness.status !== "ready"} onClick={start}>Call support persona</button>}
+      {!active && callState !== "failed" && callState !== "cancelled" && callState !== "ended" && <button ref={callButtonRef} type="button" className="ui-button ui-button-primary" disabled={readiness.status !== "ready"} onClick={start}>Call Skai Support</button>}
       {active && <button ref={actionButtonRef} type="button" className="ui-button ui-button-secondary" onClick={callState === "connecting" ? cancel : end}>{callState === "connecting" ? "Cancel" : "End call"}</button>}
       {(callState === "failed" || callState === "cancelled" || callState === "ended") && <button ref={callButtonRef} type="button" className="ui-button ui-button-primary" disabled={readiness.status !== "ready"} onClick={start}>Try again</button>}
       {active && <button ref={muteButtonRef} type="button" className="ui-button ui-button-ghost" aria-pressed={!callSoundsEnabled} onClick={toggleSounds}>{callSoundsEnabled ? "Mute call sounds" : "Unmute call sounds"}</button>}

@@ -1,5 +1,5 @@
 import { readSupportShortcut } from "../../features/personas/supportVisibility";
-import { navigatePersonaWorkshop, personaWorkshopLocation } from "../../app/navigation";
+import { navigatePersonaWorkshop, navigateSupportSession, supportSessionId } from "../../app/navigation";
 import { createShortcut, marketplaceShortcut } from "../../app/viewShortcut";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "../../app/types";
@@ -14,7 +14,7 @@ export const trayOwner = {
   "persona-workshop": "Companion", personas: "Companion", "persona-groups": "Companion", "voice-workbench": "Companion",
   images: "Create", video: "Create", marketplace: "Marketplace", models: "Marketplace", plugins: "Marketplace",
   memory: "Profiler", settings: "Profiler", "pet-workshop": "Profiler",
-  scheduled: "More", onboarding: "More", usage: "More",
+  scheduled: "More", onboarding: "More", usage: "More", "skai-support": "More",
 } as const satisfies Record<Route, string>;
 
 const destinations: Array<{ route: Route; icon: NavIconName; label: string }> = [
@@ -38,7 +38,6 @@ type FeatureShortcut = {
 };
 
 const featureShortcuts: FeatureShortcut[] = [
-  { id: "local-support", route: "persona-workshop", label: "Skai Support", icon: "chat", area: "Personal", description: "Optional private reflection with a local model", keywords: "therapist support journal reflection", },
   { id: "voice-setup", route: "voice-workbench", label: "Voice Setup", icon: "audio", area: "Voice", description: "Check local speech, voice models, and microphone readiness", keywords: "stt tts text to speech whisper kokoro call companion", },
   { id: "mcp", route: "marketplace", label: "MCP servers", icon: "terminal", area: "Marketplace", description: "Browse and review local server connections", keywords: "mcp servers model context protocol tools connectors", activate: () => marketplaceShortcut.open("MCP Servers") },
   { id: "tools", route: "marketplace", label: "Tools", icon: "terminal", area: "Marketplace", description: "Browse available tool integrations", keywords: "tools plugins extensions compatible apps", activate: () => marketplaceShortcut.open("Plugins") },
@@ -90,9 +89,8 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
   const [railOrder, setRailOrder] = useState<Route[]>(readRailOrder);
   const [pinnedRoutes, setPinnedRoutes] = useState<Route[]>(readPinnedRoutes);
   const [showSupportShortcut, setShowSupportShortcut] = useState(readSupportShortcut);
-  const supportOpen = route === "persona-workshop" && personaWorkshopLocation().page === "support";
+  const supportOpen = route === "skai-support";
   const owner = supportOpen ? (showSupportShortcut ? "Support" : "More") : trayOwner[route];
-  const openSupport = () => { setMenuOpen(false); setQuery(""); navigatePersonaWorkshop("support", "skai-local-support"); onDismiss(); };
   useEffect(() => {
     const refresh = () => setShowSupportShortcut(readSupportShortcut());
     window.addEventListener("skai:support-visibility", refresh);
@@ -147,6 +145,7 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
     { route: "usage" as Route, label: "Usage", icon: "activity" as NavIconName, description: "Review local model usage", unavailable: false },
     { route: "terminal" as Route, label: "Terminal", icon: "terminal" as NavIconName, description: "Run a project command", unavailable: false },
     { route: "persona-workshop" as Route, label: "Personas", icon: "sparkle" as NavIconName, description: "Create and manage personas", unavailable: false },
+    { route: "skai-support", label: "Skai Support", icon: "chat", description: "Optional private reflection with a local AI", unavailable: false },
     { route: "memory" as Route, label: "Memory", icon: "memory" as NavIconName, description: "Review saved notes and documents", unavailable: false },
     { route: "voice-workbench" as Route, label: "Voice Workbench", icon: "audio" as NavIconName, description: "Choose and preview local voices", unavailable: !hasInstalledVoiceModels },
     ...(showPetWorkshop ? [{ route: "pet-workshop" as Route, label: "Pets", icon: "sparkle" as NavIconName, description: "Customize your desktop companion", unavailable: false }] : []),
@@ -158,8 +157,8 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
     ...menuItems.filter((item) => item.route !== "voice-workbench").map((item): FeatureShortcut => ({
       ...item,
       id: item.route,
-      area: item.route === "video" ? "Planned" : trayOwner[item.route],
-      keywords: item.route === "images" ? "create image generate generation" : "",
+      area: item.route === "video" ? "Planned" : item.route === "skai-support" ? "Wellbeing" : trayOwner[item.route],
+      keywords: item.route === "images" ? "create image generate generation" : item.route === "skai-support" ? "therapist counseling journal reflection" : "",
     })),
   ].filter((item) => {
     const searchable = [item.label, item.area, item.description, item.keywords].join(" ").toLowerCase();
@@ -198,11 +197,13 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
     setMenuOpen(false);
     setQuery("");
     if (itemRoute === "persona-workshop") { navigatePersonaWorkshop("library"); onDismiss(); }
+    else if (itemRoute === "skai-support" && supportOpen && supportSessionId()) { navigateSupportSession(null); onDismiss(); }
     else onNavigate(itemRoute);
   };
   const groups: Array<[string, Route[]]> = [
     ["Workspace", ["scheduled", "terminal", "usage"]],
     ["Models & media", ["models", "compare", "video"]],
+    ["Wellbeing", ["skai-support"]],
     ["Personal", ["persona-workshop", "voice-workbench", "memory", "pet-workshop"]],
     ["Help", ["onboarding"]],
   ];
@@ -265,7 +266,6 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
           <p className="tray-search-status" role="status">{matchingShortcuts.length ? `${matchingShortcuts.length} matching feature${matchingShortcuts.length === 1 ? "" : "s"}` : "No matching features. Try a feature name, such as Voice Setup or Video."}</p>
           <ul className="tray-search-results" aria-label="Feature results">{matchingShortcuts.map((item) => <li key={item.id}>
             <button type="button" className="tray-link tray-feature-result" aria-label={item.label} data-feature={item.id} onClick={() => {
-              if (item.id === "local-support") { openSupport(); return; }
               item.activate?.();
               openExtra(item.route);
             }}>
@@ -279,15 +279,15 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
           </li>)}</ul>
         </> : groups.map(([label, routes]) => {
           const items = menuItems.filter((item) => routes.includes(item.route));
-          return items.length ? <section key={label} aria-label={label}><h3>{label}</h3>{items.map(shortcut)}{label === "Personal" && <div className="tray-extra-row"><button type="button" className="tray-link" onClick={openSupport}><NavIcon name="chat" /><span>Skai Support</span></button></div>}</section> : null;
+          return items.length ? <section key={label} aria-label={label}><h3>{label}</h3>{items.map(shortcut)}</section> : null;
         })}
       </section>}
     </div>
-    {showSupportShortcut && <div className="tray-row tray-support-shortcut" data-active={supportOpen}><button className="tray-link" type="button" title="Skai Support" aria-label="Skai Support" aria-current={supportOpen ? "page" : undefined} onClick={openSupport}><NavIcon name="chat" /><span>Skai Support</span></button></div>}
+    {showSupportShortcut && <div className="tray-row tray-support-shortcut" data-active={supportOpen}><button className="tray-link" type="button" title="Skai Support" aria-label="Skai Support" aria-current={supportOpen ? "page" : undefined} onClick={() => openExtra("skai-support")}><NavIcon name="chat" /><span>Skai Support</span></button></div>}
     {customizeRail && !compact && <button type="button" className="tray-done" onClick={() => setCustomizeRail(false)}>Drag to reorder · Done</button>}
     {!compact && owner === "Companion" && <div className="tray-context" aria-label="Companion tools">
       <button type="button" className="tray-link" onClick={() => openExtra("persona-workshop")}
-        aria-pressed={route === "persona-workshop" && !companionOpen && !supportOpen}><NavIcon name="sparkle" /><span>Personas</span></button>
+        aria-pressed={route === "persona-workshop" && !companionOpen}><NavIcon name="sparkle" /><span>Personas</span></button>
       {!pinnedRoutes.includes("voice-workbench") && <button type="button" className="tray-link" onClick={() => openExtra("voice-workbench")}
         aria-pressed={route === "voice-workbench"}><NavIcon name="audio" /><span>Voice Workbench</span></button>}
     </div>}
