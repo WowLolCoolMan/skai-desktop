@@ -52,7 +52,10 @@ unrestricted host shell. **Terminal** is a separately opened user shell. See
 In Voice Setup, **Check microphone access** opens and immediately stops the
 requested tracks. A background prerequisite refresh cannot replace the result
 of a newer explicit check. This verifies access only, without recording or
-transcribing speech.
+transcribing speech. Voice Setup uses one status region for step changes,
+errors and microphone results. If a successful check removes the focused
+**Check access now** button, focus returns to **Set up local voice**. If you
+already moved to another control, the check leaves focus there.
 
 - **Images:** select a configured local workflow and check its model,
   checkpoint, custom-node, disk, and runtime requirements before generating.

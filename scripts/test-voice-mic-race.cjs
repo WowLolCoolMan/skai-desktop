@@ -15,6 +15,7 @@ function mount(media, permissions) {
   const react = {
     useState(initial) { const i=cursor++; if (!(i in slots)) slots[i]=typeof initial==='function'?initial():initial; return [slots[i], value => { slots[i]=typeof value==='function'?value(slots[i]):value; }]; },
     useRef(initial) { const i=cursor++; return slots[i] ??= {current:initial}; },
+    useLayoutEffect(fn) { const i=cursor++; if (!(i in slots)) {slots[i]=true;fn();} },
     useEffect(fn) { const i=cursor++; if (!(i in slots)) {slots[i]=true; cleanup=fn();} },
   };
   const jsx = (type, props) => ({type,props:props||{}});
@@ -29,7 +30,7 @@ function mount(media, permissions) {
     const req = name => name==='react'?react:name==='react/jsx-runtime'?{jsx,jsxs:jsx}:name==='./voiceMicCheck'?load(helper):name==='./marketplaceRequest'?{request:async()=>({ok:false})}:name.includes('nativeTts')?{selectedVoiceSettings:()=>({}),refreshInstalledVoiceModels:async()=>{},installedVoiceModels:[],saveVoiceSetting(){}}:name==='./voiceSetup'?{uncheckedInstall:{state:'not-verified'},voiceInstallEvidence:()=>({state:'not-verified'})}:{};
     if (file!==source) { const out=stripTypeScriptTypes(text).replace(/export /g,''); return new Function(`${out}\nreturn {checkMic,refreshMic};`)(); }
     const bindings = {...react, ...load(helper), request:req('./marketplaceRequest').request, ...req('../../services/nativeTts'), ...req('./voiceSetup'), isLocalEndpoint:()=>false};
-    mod.exports=new Function('bindings','navigator','window','localStorage','sessionStorage',`const {useState,useRef,useEffect,checkMic,refreshMic,request,selectedVoiceSettings,refreshInstalledVoiceModels,installedVoiceModels,saveVoiceSetting,uncheckedInstall,voiceInstallEvidence,isLocalEndpoint}=bindings;\n${js}\nreturn typeof VoiceSetupGuide === 'function' ? {VoiceSetupGuide} : {checkMic,refreshMic};`)(bindings,navigator,window,storage,storage);
+    mod.exports=new Function('bindings','navigator','window','localStorage','sessionStorage',`const {useState,useRef,useEffect,useLayoutEffect,checkMic,refreshMic,request,selectedVoiceSettings,refreshInstalledVoiceModels,installedVoiceModels,saveVoiceSetting,uncheckedInstall,voiceInstallEvidence,isLocalEndpoint}=bindings;\n${js}\nreturn typeof VoiceSetupGuide === 'function' ? {VoiceSetupGuide} : {checkMic,refreshMic};`)(bindings,navigator,window,storage,storage);
     return mod.exports;
   };
   const Component=load(source).VoiceSetupGuide;
