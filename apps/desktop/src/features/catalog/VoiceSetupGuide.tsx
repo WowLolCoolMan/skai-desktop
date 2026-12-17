@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Model, Route } from "../../app/types";
 import { Button, Card } from "../../components/ui/Primitives";
 import { isLocalEndpoint } from "../../services/localOnly";
@@ -21,6 +21,16 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
   const [settings, setSettings] = useState(selectedVoiceSettings);
   const [mic, setMic] = useState<MicState>("not verified");
   const [checkingMic, setCheckingMic] = useState(false);
+  const [micEvent, setMicEvent] = useState<{ text: string } | null>(null);
+  const setMicAnnouncement = (text: string) => setMicEvent({ text });
+  const nextSection = useRef<HTMLElement | null>(null);
+  const setupHeading = useRef<HTMLHeadingElement | null>(null);
+  const pendingFocus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const previous = pendingFocus.current;
+    pendingFocus.current = null;
+    if (previous && !previous.isConnected && document.activeElement === document.body) setupHeading.current?.focus();
+  });
   const [sampleBusy, setSampleBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const modelPicker = useRef<HTMLSelectElement | null>(null);
@@ -54,7 +64,18 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
     window.addEventListener("skai:voice-settings-updated", updateSettings);
     return () => { refreshOperation.current++; micOperation.current = { pending: false }; audioOperation.current++; sample.current?.pause(); window.removeEventListener("skai:voice-settings-updated", updateSettings); };
   }, []);
-  const checkMicrophone = () => checkMic(micOperation, navigator.mediaDevices, setMic, setCheckingMic);
+  const checkMicrophone = () => checkMic(micOperation, navigator.mediaDevices, value => {
+    if (typeof value !== "string") return;
+    if (value === "capture started and stopped" && nextSection.current && nextSection.current.querySelector("button") === document.activeElement)
+      pendingFocus.current = document.activeElement as HTMLElement;
+    setMic(value);
+    setMicAnnouncement(value === "permission not granted"
+      ? "Microphone permission not granted. Allow access in device privacy settings, then check again."
+      : "Microphone: " + value + ".");
+  }, busy => {
+    setCheckingMic(busy);
+    if (busy) setMicAnnouncement("Checking microphone access.");
+  });
   const samplePlayback = async () => {
     if (!selectedTts || tts.state !== "installed" || sampleBusy) return;
     const token = ++audioOperation.current;
@@ -95,9 +116,24 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
             : mic !== "capture started and stopped"
               ? { step: 5, detail: canCheckMic ? "Confirm that Skai can open and close your microphone. If no device is detected, connect or enable it first. This does not record or transcribe." : "This window cannot request microphone access. Open Voice Setup in the desktop app, then recheck.", label: canCheckMic ? "Check access now" : "Recheck devices", action: () => canCheckMic ? void checkMicrophone() : void refresh() }
               : null;
+  const stepText = next ? `Step ${next.step} of 5: ${next.detail}` : "Setup checks are complete. Conversation inference, transcription, and audio playback are not verified by these checks. Companion calls are unavailable in this build.";
+  const complete = next === null;
+  const [announcement, setAnnouncement] = useState(stepText);
+  const previousStatus = useRef({ step: stepText, mic: micEvent, notice });
+  useLayoutEffect(() => {
+    const previous = previousStatus.current;
+    previousStatus.current = { step: stepText, mic: micEvent, notice };
+    const newMic = micEvent !== previous.mic;
+    const messages: string[] = [];
+    // Success already reports the check. Preserve concurrent errors, not old results.
+    if (stepText !== previous.step && !(complete && newMic)) messages.push(stepText);
+    if (micEvent && newMic) messages.push(micEvent.text);
+    if (notice && notice !== previous.notice) messages.push(notice);
+    if (messages.length) setAnnouncement(messages.join(" "));
+  }, [stepText, complete, micEvent, notice]);
   return <Card className="voice-preflight-card">
-    <div className="voice-preflight-heading"><div><p className="section-kicker">VOICE SETUP</p><h3>Set up local voice</h3><p>This guide checks setup prerequisites without starting a call. Companion calls need a streaming adapter that this build does not include. Installing models here will not enable calls.</p></div><Button type="button" onClick={() => void refresh()}>Check prerequisites</Button></div>
-    <section aria-label="Next voice setup step"><p role="status">{next ? `Step ${next.step} of 5: ${next.detail}` : "Setup checks are complete. Conversation inference, transcription, and audio playback are not verified by these checks. Companion calls are unavailable in this build."}</p>{next && <Button type="button" disabled={checkingRuntime || (next.step === 5 && checkingMic)} onClick={next.action}>{next.label}</Button>}</section>
+    <div className="voice-preflight-heading"><div><p className="section-kicker">VOICE SETUP</p><h3 ref={setupHeading} tabIndex={-1}>Set up local voice</h3><p>This guide checks setup prerequisites without starting a call. Companion calls need a streaming adapter that this build does not include. Installing models here will not enable calls.</p></div><Button type="button" onClick={() => void refresh()}>Check prerequisites</Button></div>
+    <section ref={nextSection} aria-label="Next voice setup step"><p>{stepText}</p>{next && <Button type="button" disabled={checkingRuntime} aria-disabled={checkingRuntime || (next.step === 5 && checkingMic)} onClick={next.action}>{next.label}</Button>}</section>
     <ol>
       <li><strong>Local speech runtime</strong><p>{checkingRuntime ? "Checking status…" : stt.state === "not-verified" || tts.state === "not-verified" ? "Exact runtime status unavailable." : "Local speech installer status received. Runtime execution not tested."}</p></li>
       <li><strong>Local conversation model</strong><p>{selectedModel ? selectedModel.model + " at " + selectedModel.endpoint + " is listed. Inference not tested." : modelKey ? "Saved model route not verified. Choose the exact installed route." : "No local conversation model selected."}</p>
@@ -111,8 +147,9 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
       <li><strong>Kokoro 82M ONNX playback</strong><p>{tts.detail} {selectedTts ? "Selected for local speech." : "Not selected for local speech."}</p><Button type="button" onClick={() => go("kokoro")}>Review Kokoro in Marketplace</Button> {tts.state === "installed" && !selectedTts && <Button type="button" onClick={() => void useKokoro()}>Use Kokoro for local speech</Button>}
         {tts.state === "installed" && selectedTts && typeof Audio === "function" && <><Button type="button" disabled={sampleBusy} onClick={() => void samplePlayback()}>Play exact Kokoro sample</Button><Button type="button" onClick={() => { audioOperation.current++; sample.current?.pause(); setSampleBusy(false); setNotice("Playback stopped or discarded."); }}>Stop sample</Button></>}
       </li>
-      <li><strong>Microphone</strong><p>{canCheckMic ? mic : "Microphone access unavailable in this window"}. This checks microphone access without recording or transcribing.</p>{mic === "permission not granted" && <p>If access was denied, allow microphone access for Skai in your device privacy settings, then check again.</p>}{typeof navigator.mediaDevices?.getUserMedia === "function" && <Button type="button" disabled={checkingMic} onClick={() => void checkMicrophone()}>Check microphone access</Button>}</li>
+      <li><strong>Microphone</strong><p id="voice-microphone-status">{canCheckMic ? mic : "Microphone access unavailable in this window"}. This checks microphone access without recording or transcribing.</p>{mic === "permission not granted" && <p>If access was denied, allow microphone access for Skai in your device privacy settings, then check again.</p>}{typeof navigator.mediaDevices?.getUserMedia === "function" && <Button type="button" aria-disabled={checkingMic} aria-describedby="voice-microphone-status" onClick={() => void checkMicrophone()}>Check microphone access</Button>}</li>
     </ol>
-    {notice && <p role="status">{notice}</p>}
+    <span role="status" aria-atomic="true" style={{position:"absolute",width:1,height:1,overflow:"hidden",clipPath:"inset(50%)",whiteSpace:"nowrap"}}>{announcement}</span>
+    {notice && <p>{notice}</p>}
   </Card>;
 }
