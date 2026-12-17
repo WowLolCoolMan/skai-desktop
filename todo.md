@@ -201,3 +201,13 @@ download, installed digest and native acceptance remain unverified.
 **SKAI-301 · SkaiFall geometry · FIXTURE:** The isolated coordinate helper has
 synthetic bounds and stale-target checks. Native sharing and consent remain
 unverified. Keep the app-wide acceptance gate open.
+
+**SKAI-201: Voice Setup keyboard focus and announcements (2026-12-16).**
+Owner: Voice QA. Baseline: `9afd38a7`. Scope: VoiceSetupGuide, three voice
+fixtures and the user guide. FIXTURE: the interim focus patch lost prerequisite
+error announcements. `node --test scripts/test-voice-setup-status.cjs` failed
+on that patch (exit 1, empty status) and passed after repair (exit 0): one
+status region, steps 1-5, concurrent errors, one mic outcome and no stale replay.
+`node scripts/test-voice-focus.cjs` (5/5) and `node --test scripts/test-voice-mic-race.cjs`
+(6/6) exited 0. Mounted keyboard behavior, real screen reader output, live
+devices and calls remain unverified; keep SKAI-201 open for isolated acceptance.
