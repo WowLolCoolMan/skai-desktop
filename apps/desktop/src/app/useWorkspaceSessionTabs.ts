@@ -150,6 +150,11 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     if (options?.navigate !== false) onNavigate(tab.route);
   }, [chat, coding, ensureProjectThread, onNavigate, setAgentModeState]);
   const lastHomeTabs = useRef<Partial<Record<"chat" | "coding", string>>>(readLastHomeTabs());
+  const recordHomeTab = useCallback((tab: WorkspaceSessionTab) => {
+    lastHomeTabs.current = { ...lastHomeTabs.current, [tab.route]: tab.id };
+    try { localStorage.setItem("skai.home.lastTabs.v1", JSON.stringify(lastHomeTabs.current)); } catch { /* storage unavailable */ }
+    window.history.replaceState({ ...(window.history.state ?? {}), skaiHomeTabId: tab.id, skaiHomeTab: tab }, "", window.location.href);
+  }, []);
   const canOpenHomeTab = useCallback((tab: WorkspaceSessionTab | undefined, destination: "chat" | "coding"): tab is WorkspaceSessionTab => {
     if (!tab || tab.route !== destination) return false;
     const codingTab = destination === "coding";
@@ -182,10 +187,8 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     if ((route !== "chat" && route !== "coding") || routeFromLocation() !== route) return;
     const tab = workspaceTabs.find((item) => item.id === activeWorkspaceTabId);
     if (!tab || tab.route !== route || tab.conversationId !== chat.conversationId) return;
-    lastHomeTabs.current = { ...lastHomeTabs.current, [route]: tab.id };
-    try { localStorage.setItem("skai.home.lastTabs.v1", JSON.stringify(lastHomeTabs.current)); } catch { /* storage unavailable */ }
-    window.history.replaceState({ ...(window.history.state ?? {}), skaiHomeTabId: tab.id, skaiHomeTab: tab }, "", window.location.href);
-  }, [activeWorkspaceTabId, chat.conversationId, route, workspaceTabs]);
+    recordHomeTab(tab);
+  }, [activeWorkspaceTabId, chat.conversationId, recordHomeTab, route, workspaceTabs]);
   const restoreHomeRef = useRef<(event: PopStateEvent) => void>(() => {});
   restoreHomeRef.current = (event: PopStateEvent) => {
       if (!event.state?.skaiNavigation) return;
@@ -255,6 +258,22 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     selectWorkspaceTab(tab);
   }, [closedWorkspaceTabs, selectWorkspaceTab]);
   const openProjectTab = useCallback((project: import("../../shared/contracts").DesktopProject) => {
+    // A project can be opened before the outgoing Chat's passive tab sync.
+    // Snapshot only its verified owner, never move or re-save draft contents.
+    if (route === "chat" && routeFromLocation() === "chat" && !pendingHomeSelection.current) {
+      const tab = workspaceTabs.find((item) => item.id === activeWorkspaceTabId && item.route === "chat" && !item.projectId);
+      const conversation = chat.activeConversation;
+      if (tab && conversation?.id && conversation.id === chat.conversationId && !conversation.projectId && conversation.mode !== "Coding Agent") {
+        const outgoing = { ...tab, conversationId: conversation.id, title: conversation.title };
+        if (tab.conversationId !== outgoing.conversationId || tab.title !== outgoing.title) {
+          setWorkspaceTabs((current) => current.map((item) =>
+            item.id === tab.id && item.route === "chat" && !item.projectId && item.conversationId === tab.conversationId
+              ? { ...item, conversationId: outgoing.conversationId, title: outgoing.title } : item));
+        }
+        // Replace only the owned Chat entry, before navigate() pushes Coding.
+        if (window.history.state?.skaiNavigation?.route === "chat") recordHomeTab(outgoing);
+      }
+    }
     const existingTab = workspaceTabs.find((tab) => tab.projectId === project.id);
     if (existingTab) {
       const existingConversation = existingTab.conversationId ? chat.conversations.find((conversation) => conversation.id === existingTab.conversationId) : undefined;
@@ -288,7 +307,7 @@ export function useWorkspaceSessionTabs({ chat, coding, route, connection, onNav
     if (!projectThread) ensureProjectThread(project, tab.id);
     void coding.selectProject(project);
     onNavigate("coding");
-  }, [chat, coding, ensureProjectThread, onNavigate, selectWorkspaceTab, setAgentModeState, setEndpoint, setModel, setProvider, workspaceTabs]);
+  }, [activeWorkspaceTabId, chat, coding, ensureProjectThread, onNavigate, recordHomeTab, route, selectWorkspaceTab, setAgentModeState, setEndpoint, setModel, setProvider, workspaceTabs]);
   useEffect(() => {
     if (workspaceSessionRestored || workspaceSessionRestoreStartedRef.current || connection !== "ready" || !chat.conversationsLoaded || !coding.projectsLoaded) return;
     const activeTab = workspaceTabs.find((tab) => tab.id === activeWorkspaceTabId) ?? workspaceTabs[0];

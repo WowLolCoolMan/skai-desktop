@@ -151,6 +151,22 @@ unconfirmed lease release must block it. This does not enable Companion calls
 or verify a live engine. Test physical unplug, recovery and device teardown
 only on the approved disposable build.
 
+### Chat-to-project handoff regression (SKAI-101)
+
+Run `node --test scripts/test-chat-project-handoff.mjs scripts/test-navigation-ownership.mjs`
+using Node 24. The fixture executes the workspace hook and navigation with
+synthetic storage and history. Delay the passive tab update, open Coding from
+an existing Chat, then return using Back and the original tab. Confirm the same
+tab ID and verified conversation ID, including when Coding opens a saved or
+fresh project. A missing or mismatched owner must not replace the prior Chat
+entry, and a non-Chat entry must not be relabeled.
+
+This fixes which draft owner is restored, not how draft contents are stored.
+On the pinned disposable Windows candidate, repeat with two synthetic Chat
+drafts and an attachment. Check exact text and attachment after Back, tab
+selection and restart; confirm neither appears in the other Chat or Coding.
+The deterministic fixture does not verify Electron, IndexedDB, or live files.
+
 ### Marketplace search recovery checks
 
 Run `node --test scripts/test-marketplace-curated-preview.cjs` and
