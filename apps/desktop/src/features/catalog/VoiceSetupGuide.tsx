@@ -5,6 +5,7 @@ import { isLocalEndpoint } from "../../services/localOnly";
 import { installedVoiceModels, refreshInstalledVoiceModels, saveVoiceSetting, selectedVoiceSettings } from "../../services/nativeTts";
 import { request } from "./marketplaceRequest";
 import { exactKokoroAudio, uncheckedInstall, voiceInstallEvidence, voiceSetupLinkKey, type VoiceSetupLink } from "./voiceSetup";
+import { checkMic, refreshMic, type MicOperation, type MicState } from "./voiceMicCheck";
 
 const preferenceKey = "skai.companion.preferences.v1";
 const localProviders = new Set(["ollama", "lm studio", "local api", "local", "llama.cpp"]);
@@ -12,7 +13,6 @@ const keyOf = (model: Model) => [model.provider ?? model.runtime ?? "", model.en
 function readCompanionPrefs(): Record<string, unknown> {
   try { const data = JSON.parse(localStorage.getItem(preferenceKey) ?? "{}"); return data && typeof data === "object" && !Array.isArray(data) ? data : {}; } catch { return {}; }
 }
-type MicState = "not verified" | "permission not granted" | "permission granted, untested" | "device unavailable" | "capture started and stopped";
 export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNavigate: (route: Route) => void }) {
   const [modelKey, setModelKey] = useState(() => readCompanionPrefs().model);
   const [checkingRuntime, setCheckingRuntime] = useState(true);
@@ -27,6 +27,7 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
   const sample = useRef<HTMLAudioElement | null>(null);
   const audioOperation = useRef(0);
   const refreshOperation = useRef(0);
+  const micOperation = useRef<MicOperation>({ pending: false });
   const allowedModels = models.filter((model) => Boolean(model.model && model.endpoint) && localProviders.has((model.provider ?? model.runtime ?? "").trim().toLowerCase()) && isLocalEndpoint(model.endpoint!));
   const selectedModel = allowedModels.find((item) => keyOf(item) === modelKey);
   const selectedTts = settings.source === "local" && !settings.lowResourceMode && localStorage.getItem("skai.voice.primaryModel") === "kokoro-82m-onnx";
@@ -36,6 +37,7 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
   };
   const refresh = async () => {
     const token = ++refreshOperation.current;
+    const micSnapshot = micOperation.current;
     setCheckingRuntime(true);
     const [whisper, kokoro] = await Promise.all([
       request("voice.whisper.install.status").then(voiceInstallEvidence).catch(() => uncheckedInstall),
@@ -44,37 +46,15 @@ export function VoiceSetupGuide({ models, onNavigate }: { models: Model[]; onNav
     if (token !== refreshOperation.current) return;
     setCheckingRuntime(false);
     setStt(whisper); setTts(kokoro); setSettings(selectedVoiceSettings());
-    if (!navigator.mediaDevices?.getUserMedia) { setMic("device unavailable"); return; }
-    try {
-      const permission = await navigator.permissions?.query({ name: "microphone" as PermissionName });
-      if (token !== refreshOperation.current) return;
-      if (!permission) setMic("not verified");
-      else if (permission.state !== "granted") setMic("permission not granted");
-      else {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        if (token === refreshOperation.current) setMic((current) => devices.some((device) => device.kind === "audioinput") ? current === "capture started and stopped" ? current : "permission granted, untested" : "device unavailable");
-      }
-    } catch { if (token === refreshOperation.current) setMic("not verified"); }
+    await refreshMic(micOperation, micSnapshot, () => token === refreshOperation.current, navigator.mediaDevices, navigator.permissions, setMic);
   };
   useEffect(() => {
     void refresh();
     const updateSettings = () => setSettings(selectedVoiceSettings());
     window.addEventListener("skai:voice-settings-updated", updateSettings);
-    return () => { refreshOperation.current++; audioOperation.current++; sample.current?.pause(); window.removeEventListener("skai:voice-settings-updated", updateSettings); };
+    return () => { refreshOperation.current++; micOperation.current = { pending: false }; audioOperation.current++; sample.current?.pause(); window.removeEventListener("skai:voice-settings-updated", updateSettings); };
   }, []);
-  const checkMicrophone = async () => {
-    if (checkingMic) return;
-    setCheckingMic(true);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const captured = stream.getAudioTracks().some((track) => track.readyState === "live");
-      stream.getTracks().forEach((track) => track.stop());
-      setMic(captured ? "capture started and stopped" : "device unavailable");
-    } catch (e) {
-      const error = e instanceof Error ? e.name : "";
-      setMic(error === "NotAllowedError" || error === "SecurityError" ? "permission not granted" : error === "NotFoundError" || error === "NotReadableError" || error === "OverconstrainedError" ? "device unavailable" : "not verified");
-    } finally { setCheckingMic(false); }
-  };
+  const checkMicrophone = () => checkMic(micOperation, navigator.mediaDevices, setMic, setCheckingMic);
   const samplePlayback = async () => {
     if (!selectedTts || tts.state !== "installed" || sampleBusy) return;
     const token = ++audioOperation.current;

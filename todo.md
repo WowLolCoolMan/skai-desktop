@@ -173,4 +173,13 @@ Space also closed it at 1440×900. The Editor options menu now uses the same hid
 
 ## Windows acceptance review
 
+**SKAI-201 · Voice microphone check sequencing · isolated candidate, 2026-12-16.**
+Owner: Voice QA. Baseline `bcfa134d2d7ca78bdf3a1d71e394175178f5f803`.
+Scope: VoiceSetupGuide, synthetic callback regression, this record. Acceptance:
+passive checks cannot replace explicit results; late capture tracks are stopped.
+Live device acceptance remains separately gated.
+FIXTURE: `node scripts/test-voice-mic-race.cjs` passed 6/6; baseline with
+`SKAI_BASELINE=1` failed 5/6 as expected. Desktop typecheck, theme audit,
+docs check and diff check passed. No real microphone or app was used.
+
 See [Windows candidate acceptance](docs/WINDOWS_CANDIDATE_ACCEPTANCE.md). Keep SKAI-101 open until real local acceptance. Mounted fixtures and unrelated CI are not live acceptance. Native Windows contrast and toolbar synchronization must pass on the exact artifact. The personal launcher and live provider remain unverified.
