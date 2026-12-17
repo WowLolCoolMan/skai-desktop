@@ -116,7 +116,7 @@ if (!/needs:\s*\[electron\]/.test(candidateJob) ||
 }
 const releaseCoreTestStep = namedStepText(workflow, "Core tests");
 const releaseLinuxDepsStep = namedStepText(workflow, "Install Linux sandbox and credential test dependencies");
-if (!/^\s+shell:\s*bash\s*$/m.test(releaseCoreTestStep) || !/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(releaseCoreTestStep)) {
+if (!/^\s+shell:\s*bash\s*$/m.test(releaseCoreTestStep) || !/^\s+run:\s*xvfb-run -a bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(releaseCoreTestStep)) {
   errors.push("Release Core tests must run inside the disposable unlocked Linux Secret Service.");
 }
 for (const packageName of ["dbus-daemon", "gnome-keyring", "libsecret-tools"]) {
@@ -163,10 +163,10 @@ try {
 }
 const coreTestStep = namedStepText(electronCi, "Core tests");
 const protocolSmokeStep = namedStepText(electronCi, "Smoke replacement protocol");
-if (!/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(coreTestStep)) {
+if (!/^\s+run:\s*xvfb-run -a bash scripts\/ci-with-disposable-secret-service\.sh npm test\s*$/m.test(coreTestStep)) {
   errors.push("Electron Core tests must run inside the disposable unlocked Linux Secret Service.");
 }
-if (!/^\s+run:\s*bash scripts\/ci-with-disposable-secret-service\.sh npm run smoke:agent-host\s*$/m.test(protocolSmokeStep)) {
+if (!/^\s+run:\s*xvfb-run -a bash scripts\/ci-with-disposable-secret-service\.sh npm run smoke:agent-host\s*$/m.test(protocolSmokeStep)) {
   errors.push("The replacement protocol smoke must share the disposable Linux Secret Service fixture.");
 }
 for (const [label, pattern] of [

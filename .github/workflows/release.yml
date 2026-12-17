@@ -34,7 +34,7 @@ jobs:
       - name: Install Linux sandbox and credential test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes bubblewrap python3 dbus-daemon gnome-keyring libsecret-tools
+          sudo apt-get install --yes xvfb bubblewrap python3 dbus-daemon gnome-keyring libsecret-tools
       - run: npm ci
       - name: Audit production dependencies
         run: npm audit --audit-level=high --omit=dev
@@ -54,7 +54,7 @@ jobs:
         run: npm run test:model-fit
       - name: Core tests
         shell: bash
-        run: bash scripts/ci-with-disposable-secret-service.sh npm test
+        run: xvfb-run -a bash scripts/ci-with-disposable-secret-service.sh npm test
 
   electron:
     if: github.ref == 'refs/heads/main'

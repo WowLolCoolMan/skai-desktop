@@ -6,6 +6,11 @@ if (($# == 0)); then
   exit 2
 fi
 
+if [[ -z "${DISPLAY:-}" ]]; then
+  echo "A disposable X display is required. Run with xvfb-run -a." >&2
+  exit 2
+fi
+
 missing=0
 for tool in dbus-run-session gnome-keyring-daemon secret-tool; do
   if ! command -v "$tool" >/dev/null 2>&1; then
