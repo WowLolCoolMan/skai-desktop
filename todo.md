@@ -46,6 +46,14 @@ flags and an unsigned summary in a signed receipt before sealing or verification
 after the fix, as did the workflow audit, docs and diff checks. Release QA must
 still verify real signatures, updates and Windows acceptance (NOT RUN).
 
+**SKAI-101 — Windows signed-feed acceptance (2026-12-18).** Release QA,
+baseline `59032a03`. The loopback smoke uses a synthetic, unsigned baseline
+and does not prove signed upgrade or recovery. The workflow
+label and [signed-feed acceptance record](docs/operations/ROLLING_UPDATES.md#windows-signed-feed-acceptance-record)
+keep the evidence separate. Signed lifecycle **NOT RUN**: Release QA needs
+an approved signing identity, exact signed bootstrap/candidate and recovery
+installers, and a staging feed before native verification.
+
 **Isolated workflow checkpoint (2026-12-16):** SKAI-301, workspace and setup QA, baseline
 6faef757. Mounted synthetic tests show the Home mode menu keeps focus while Coding
 hydrates a saved split (1360 and 1024 widths), and reject previous-endpoint inventory

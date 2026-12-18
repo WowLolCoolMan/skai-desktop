@@ -34,6 +34,26 @@ v0.1.6 is an unsigned testing baseline. A higher version whose bytes match a che
 
 Validate the installed client’s exact metadata and differential-update format, stable-channel and version rules, Windows publisher/timestamp and Linux signing, signed-feed rejection and retry, and explicit restart before replacement. Prove clean and returning installs, an opted-out profile, offline or interrupted downloads, and recovery without losing data. On Windows validate a supported recovery installer rather than claiming an in-app rollback; test AppImage rollback on native Linux. Do not extend this result to portable archives, macOS, or other package types.
 
+### Windows signed-feed acceptance record
+
+Keep the synthetic loopback smoke as a fast check of the update flow. Its
+baseline is rebuilt from the candidate payload with different version metadata;
+it does not demonstrate publisher trust or recovery, even in a signing-enabled
+workflow. Until the following evidence exists, report signed lifecycle as
+**NOT RUN**, independently of the loopback result.
+
+| Gate | What to record from a disposable Windows guest |
+| --- | --- |
+| Exact signed inputs | Source commit, build run and attempt, version, SHA-256, validated Authenticode publisher and timestamp for the signed bootstrap, strictly newer candidate and supported recovery installer. Match the approved publisher identity from a source independent of the feed. |
+| Bootstrap install | Record a clean first run and a separate returning install using a throwaway unsigned-test profile. Verify a non-sensitive profile marker and installed version. |
+| Staging upgrade | Use a separate authenticated staging endpoint with production-equivalent signed metadata and payload checks. Verify automatic opt-out and manual check, staged download, explicit restart, new running version and a preserved marker. Do not change the public feed. |
+| Rejection and retry | In separate runs, reject bad metadata authentication, bad payload bytes or the wrong publisher. On interruption or rejection, verify the running version and marker are unchanged; verify retry with the authentic update. |
+| Windows recovery | Use the supported, independently verified recovery installer and observe the expected version relaunch with the marker intact. Record the supported return-to-current path. This is not an in-app rollback claim. |
+
+Record observed results against the exact artifacts, not only a workflow
+conclusion. If signing, staging or the recovery installer is absent, name the
+missing prerequisite and leave the gate open.
+
 Updates are disabled for development runs and unsupported platforms. See the
 [release guide](RELEASING.md) for artifact names, workflow gates, and acceptance
 requirements. Keep published tags and their update metadata immutable.
