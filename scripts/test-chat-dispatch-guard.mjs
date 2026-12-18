@@ -6,7 +6,7 @@ const source = readFileSync(new URL("../apps/desktop/src/features/chat/useChatWo
 const start = source.indexOf("const sendMessage = ");
 const middle = source.indexOf("    if (localImageIntent) {", start);
 const coding = source.indexOf('    if (mode === "Coding Agent") {', middle);
-const end = source.indexOf("    const hasImageAttachment =", coding);
+const end = source.indexOf("    const responseModel =", coding);
 assert.ok(start >= 0 && middle > start && coding > middle && end > coding);
 const code = stripTypeScriptTypes(source.slice(start, middle) + source.slice(coding, end) + "\nreturn false; }; sendMessage");
 async function scenario(change) {
@@ -18,6 +18,7 @@ async function scenario(change) {
   const context = {
     mode:"Coding Agent", modeRef, chatGenerationRef:generation, conversationId:"a",
     classifyLocalImageIntent:()=>null, classifyLocalArtifactIntent:()=>null,
+    retiredSelection:null,modelRoutePending:false,hostCodingPreference:null,localModelRouteError:()=>null,readPreferredLocalModel:()=>null,resolvePreferredLocalRoute:(_,route)=>route,
     isLocalEndpoint:()=>true, endpoint:"local", stopNativeSpeech:()=>{},
     messages:[], setMessages:()=>{}, setAttachments:()=>{}, setBusy:()=>{}, onError:()=>{},
     pendingConversationSendRef:{current:null}, pendingCodingHandoffRef:{current:null}, saveConversation:async (_messages, _id, _model, _overrides, shouldActivate, beforeActivate)=>{const id=await save;if(id&&shouldActivate())beforeActivate?.(id);return id;}, project:{id:"project-a"}, modelMetadata:undefined, model:"fixture", provider:"Ollama",
