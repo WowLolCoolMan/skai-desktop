@@ -7,7 +7,7 @@ const source = readFileSync(new URL("../apps/desktop/src/features/chat/useChatWo
 const sendStart = source.indexOf("const sendMessage = ");
 const sendPrefaceEnd = source.indexOf("    if (localImageIntent) {", sendStart);
 const codingStart = source.indexOf('    if (mode === "Coding Agent") {', sendPrefaceEnd);
-const codingEnd = source.indexOf("    const hasImageAttachment = ", codingStart);
+const codingEnd = source.indexOf("    const responseModel = ", codingStart);
 const cancelStart = source.indexOf("const cancelMessage = ");
 const cancelEnd = source.indexOf("  const retryLocalArtifactRun = ", cancelStart);
 assert.ok(sendStart >= 0 && sendPrefaceEnd > sendStart && codingStart > sendPrefaceEnd && codingEnd > codingStart && cancelStart > codingEnd && cancelEnd > cancelStart);
@@ -27,6 +27,7 @@ async function scenario({mode, stop=false, switchThread=false, saveFailed=false,
   const context = {
     mode, modeRef:{current:mode}, chatGenerationRef:generation, conversationId:id,
     pendingConversationSendRef:{current:null}, pendingCodingHandoffRef:{current:null}, activeChatOperationId:activeOperation,
+    retiredSelection:null,modelRoutePending:false,hostCodingPreference:null,localModelRouteError:()=>null,readPreferredLocalModel:()=>null,resolvePreferredLocalRoute:(_,route)=>route,
     classifyLocalImageIntent:()=>null, classifyLocalArtifactIntent:()=>null, isLocalEndpoint:()=>true,
     endpoint:"local", stopNativeSpeech:()=>{}, stoppedChatOperations:{current:new Set()},
     updateRunActivity:()=>{}, messages:[], setMessages:()=>{}, setAttachments:()=>{},
