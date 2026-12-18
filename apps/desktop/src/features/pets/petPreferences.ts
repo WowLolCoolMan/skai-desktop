@@ -64,9 +64,16 @@ export function subscribeToPageVisibility(
 export function subscribeToSystemReducedMotion(
   preference: Pick<MediaQueryList, "matches" | "addEventListener" | "removeEventListener">,
   updateState: (reducedMotion: boolean) => void,
+  readCurrent = () => typeof window === "undefined" ? preference.matches : window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 ): () => void {
-  const updatePreference = (event: MediaQueryListEvent) => updateState(event.matches);
-  updateState(preference.matches);
+  let last = preference.matches;
+  updateState(last);
+  const publish = (value: boolean) => {
+    if (value !== last) { last = value; updateState(value); }
+  };
+  const updatePreference = (event: MediaQueryListEvent) => publish(event.matches);
   preference.addEventListener("change", updatePreference);
-  return () => preference.removeEventListener("change", updatePreference);
+  // Some Electron environments update matchMedia without delivering change.
+  const timer = setInterval(() => publish(readCurrent()), 100);
+  return () => { clearInterval(timer); preference.removeEventListener("change", updatePreference); };
 }

@@ -6,7 +6,7 @@ const source = readFileSync(new URL("../apps/desktop/src/features/chat/useChatWo
 const send = source.indexOf("const sendMessage = ");
 const prefixEnd = source.indexOf("    if (localImageIntent) {",send);
 const coding = source.indexOf('    if (mode === "Coding Agent") {',prefixEnd);
-const codingEnd = source.indexOf("    const hasImageAttachment = ",coding);
+const codingEnd = source.indexOf("    const responseModel = ",coding);
 const stop = source.indexOf("const cancelMessage = ");
 const stopEnd = source.indexOf("  const retryLocalArtifactRun = ",stop);
 assert.ok(send>=0 && prefixEnd>send && coding>prefixEnd && codingEnd>coding && stop>codingEnd && stopEnd>stop);
@@ -26,6 +26,7 @@ async function test({holdMethod,action,planError=null,missingPlanId=false,reject
     pendingConversationSendRef:{current:null},pendingCodingHandoffRef:{current:null},
     activeChatOperationId:{current:null},stoppedChatOperations:{current:new Set()},
     classifyLocalImageIntent:()=>null,classifyLocalArtifactIntent:()=>null,isLocalEndpoint:()=>true,
+    retiredSelection:null,modelRoutePending:false,hostCodingPreference:null,localModelRouteError:()=>null,readPreferredLocalModel:()=>null,resolvePreferredLocalRoute:(_,route)=>route,
     endpoint:"local",stopNativeSpeech:()=>{},messages:[],
     setMessages:()=>{},setAttachments:()=>{},setBusy:v=>busy=v,onError:e=>{if(e)errors.push(e)},
     project:{id:"project-a"},modelMetadata:undefined,model:"fixture",provider:"Ollama",
@@ -116,6 +117,7 @@ async function testOverlap({ olderReachedQueue, newFinishesFirst }) {
     chatGenerationRef:generation,pendingConversationSendRef:{current:null},pendingCodingHandoffRef:{current:null},
     activeChatOperationId:{current:null},stoppedChatOperations:{current:new Set()},
     classifyLocalImageIntent:()=>null,classifyLocalArtifactIntent:()=>null,isLocalEndpoint:()=>true,
+    retiredSelection:null,modelRoutePending:false,hostCodingPreference:null,localModelRouteError:()=>null,readPreferredLocalModel:()=>null,resolvePreferredLocalRoute:(_,route)=>route,
     endpoint:"local",stopNativeSpeech:()=>{},messages:[],setMessages:()=>{},setAttachments:()=>{},
     setBusy:v=>busy=v,onError:e=>{if(e)assert.fail(e)},project:{id:"project-a"},modelMetadata:undefined,
     model:"fixture",provider:"Ollama",readPreferredModel:()=>"fixture",responseMode:"coding",
