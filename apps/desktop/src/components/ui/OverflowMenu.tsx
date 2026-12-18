@@ -61,12 +61,14 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
     setOpen(true);
   };
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const firstEnabledItem = menuRef.current?.querySelector<HTMLButtonElement>("[role^=menuitem]:not([disabled])");
+    (firstEnabledItem ?? triggerRef.current)?.focus();
+  }, [open, submenu]);
+
   useEffect(() => {
     if (!open) return;
-    const focusTimer = window.setTimeout(() => {
-      const firstEnabledItem = menuRef.current?.querySelector<HTMLButtonElement>("[role^=menuitem]:not([disabled])");
-      (firstEnabledItem ?? triggerRef.current)?.focus();
-    }, 0);
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -80,7 +82,7 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
     };
     document.addEventListener("keydown", closeOnEscape);
     document.addEventListener("pointerdown", closeOnOutsidePointer);
-    return () => { window.clearTimeout(focusTimer); document.removeEventListener("keydown", closeOnEscape); document.removeEventListener("pointerdown", closeOnOutsidePointer); };
+    return () => { document.removeEventListener("keydown", closeOnEscape); document.removeEventListener("pointerdown", closeOnOutsidePointer); };
   }, [open, submenu]);
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
