@@ -95,6 +95,16 @@ assert.equal(shouldPausePetAnimation(false, systemReduced, pageVisible), false, 
 assert.equal(shouldPausePetAnimation(true, systemReduced, pageVisible), true, 'the app preference still pauses independently');
 unsubscribe();
 assert.equal(media.listeners.size, 0, 'unmount removes the media query listener');
+// Chromium can change the preference without delivering a change event.
+let silentPreference = false;
+const silentValues = [];
+const unsubscribeSilent = subscribeToSystemReducedMotion(new FakeMediaQuery(), value => silentValues.push(value), () => silentPreference);
+silentPreference = true;
+await new Promise(resolve => setTimeout(resolve, 180));
+silentPreference = false;
+await new Promise(resolve => setTimeout(resolve, 180));
+unsubscribeSilent();
+assert.deepEqual(silentValues, [false, true, false], 'silent system changes pause and resume animation');
 unsubscribeVisibility();
 assert.equal(fakeDocument.listeners.size, 0, 'unmount removes the document visibility listener');
 
