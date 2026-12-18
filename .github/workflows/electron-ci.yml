@@ -64,6 +64,7 @@ jobs:
           node scripts/test-navigation-matrix.cjs
           node scripts/test-chat-coding-visual-contract.cjs
           node scripts/test-home-session-scope.mjs
+          node scripts/test-overflow-menu-focus.mjs
           node scripts/test-chat-dispatch-guard.mjs
           node scripts/test-chat-pending-save-stop.mjs
           node scripts/test-coding-handoff-stop.mjs
@@ -180,6 +181,7 @@ jobs:
       - name: Chat and Coding deferred send safety
         run: |
           node scripts/test-home-session-scope.mjs
+          node scripts/test-overflow-menu-focus.mjs
           node scripts/test-chat-dispatch-guard.mjs
           node scripts/test-chat-pending-save-stop.mjs
           node scripts/test-coding-handoff-stop.mjs
