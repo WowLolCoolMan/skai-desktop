@@ -22,6 +22,18 @@ type CodingPaneTabsProps = {
 
 export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel, isSplitOpen, activePreset, onSelect, onClose, onReorder, onOpenPanel, onApplyPreset, onRestoreSplit, onCloseSplit }: CodingPaneTabsProps) {
   const tabListRef = useRef<HTMLDivElement>(null);
+  const editorLauncherRef = useRef<HTMLButtonElement>(null);
+  const restoreLauncherRef = useRef<HTMLButtonElement>(null);
+  const focusLauncherOnClose = useRef(false);
+  useLayoutEffect(() => {
+    if (isSplitOpen || !focusLauncherOnClose.current) return;
+    focusLauncherOnClose.current = false;
+    (restoreLauncherRef.current ?? editorLauncherRef.current)?.focus({ preventScroll: true });
+  }, [isSplitOpen]);
+  const closeFromWorkspaceOptions = () => {
+    focusLauncherOnClose.current = true;
+    onCloseSplit();
+  };
   useLayoutEffect(() => {
     const list = tabListRef.current;
     const active = list?.querySelector<HTMLElement>('[aria-current="page"]')?.closest<HTMLElement>(".workspace-tab");
@@ -66,10 +78,10 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
   if (!isSplitOpen) {
     const restore = canRestoreCodingSplit(pages, isSplitOpen);
     return <div className="coding-split-launcher">
-      <button type="button" className="coding-editor-launch" aria-label="Open Editor" title="Open Editor" onClick={() => onOpenPanel("editor")}><NavIcon name="code" /> Editor</button>
+      <button type="button" className="coding-editor-launch" ref={editorLauncherRef} aria-label="Open Editor" title="Open Editor" onClick={() => onOpenPanel("editor")}><NavIcon name="code" /> Editor</button>
       <button type="button" className="desk-pane-launch" aria-label="Open Files & Changes" title="Files & Changes" onClick={() => onOpenPanel("files-changes")}><NavIcon name="project" /><span>Files</span></button>
       <button type="button" className="desk-pane-launch" aria-label="Open Review" title="Review changes" onClick={() => onOpenPanel("review")}><NavIcon name="compare" /><span>Review</span></button>
-      {restore && <button type="button" className="desk-pane-launch" aria-label="Restore split" title="Restore saved panes" onClick={onRestoreSplit}><NavIcon name="sidebar" /><span>Restore split</span></button>}
+      {restore && <button type="button" className="desk-pane-launch" ref={restoreLauncherRef} aria-label="Restore split" title="Restore saved panes" onClick={onRestoreSplit}><NavIcon name="sidebar" /><span>Restore split</span></button>}
       <OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />
     </div>;
   }
@@ -91,6 +103,6 @@ export function CodingPaneTabs({ pages, activePageId, changeCount, contextLabel,
         <button className="workspace-tab-close" type="button" aria-label={`Close ${title}`} title="Close page" onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); closePage(page.id); }} onClick={() => closePage(page.id)}><NavIcon name="close" /></button>
       </div>;
     })}</div>
-    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} portalMenu items={[...presets.map((preset) => ({ ...preset, checked: preset.id === activePreset })), { label: "Close split view", onSelect: onCloseSplit }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />
+    <OverflowMenu label="Workspace options" icon={<NavIcon name="more" />} portalMenu items={[...presets.map((preset) => ({ ...preset, checked: preset.id === activePreset })), { label: "Close split view", onSelect: closeFromWorkspaceOptions }]} /><OverflowMenu label="Add to split" icon={<NavIcon name="plus" />} portalMenu items={actions} />
   </div>;
 }
