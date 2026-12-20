@@ -75,6 +75,8 @@ Start any work with [AGENTS.md](../AGENTS.md) and the [active TODO and evidence]
 
 ## Policies and licensing
 
+- [Third-party notices](THIRD_PARTY_NOTICES.md) records the licenses and source revisions of incorporated code.
+
 - [Code of Conduct](../CODE_OF_CONDUCT.md)
 - [Accessibility statement](../ACCESSIBILITY.md)
 - [Support](../SUPPORT.md)

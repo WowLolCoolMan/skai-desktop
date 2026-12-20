@@ -1,0 +1,180 @@
+/* Workspace surfaces use the active Skai palette, including custom themes. */
+.app-shell.unified-shell {
+  --workspace-line: var(--skai-color-border);
+  --workspace-hover: var(--skai-color-surface-soft);
+  --workspace-panel: var(--skai-color-surface);
+  --workspace-reading-width: 780px;
+}
+.unified-shell > .app-toolbar {
+  border-bottom-color: var(--workspace-line);
+  background: var(--skai-color-sidebar);
+}
+.unified-shell .skai-tray {
+  background: var(--skai-color-sidebar);
+  border-right-color: var(--workspace-line);
+}
+.unified-shell .tray-navigation { gap: 3px; padding-block: 14px; }
+.unified-shell .skai-tray .tray-link {
+  min-height: 34px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+.unified-shell .skai-tray .tray-row[data-active=true],
+.unified-shell .skai-tray .tray-menu > .tray-link[aria-current=page] {
+  box-shadow: none;
+  background: var(--skai-color-sidebar-active);
+}
+.unified-shell .tray-link:focus-visible,
+.unified-shell :is(.workspace-tab-select, .workspace-tab-close, .overflow-menu-trigger):focus-visible {
+  outline: 2px solid var(--skai-color-focus-ring);
+  outline-offset: -2px;
+}
+.unified-shell .tray-footer {
+  border-top: 1px solid var(--workspace-line);
+  background: var(--skai-color-sidebar);
+}
+.unified-shell .app-content { background: var(--skai-color-canvas); }
+
+/* The transcript and composer share one reading measure. */
+.unified-shell .chat-page .chat-column {
+  gap: 10px;
+}
+.unified-shell .chat-page .conversation-surface .message-list {
+  padding-block: 20px 24px;
+}
+.unified-shell .chat-page .conversation-surface .chat-message,
+.unified-shell .chat-page .composer-card {
+  width: min(var(--workspace-reading-width), 100%);
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+.unified-shell .chat-page .conversation-surface .chat-message.user {
+  width: fit-content;
+  max-width: min(var(--workspace-reading-width), 88%);
+  margin-inline: auto 0;
+  background: var(--skai-color-surface-soft);
+  border: 1px solid var(--workspace-line);
+  border-radius: 14px;
+}
+.unified-shell .chat-page .conversation-surface .chat-message.assistant {
+  padding-block: 10px;
+}
+.unified-shell .chat-page .composer-card {
+  border: 1px solid var(--skai-color-border-strong);
+  border-radius: 16px;
+  background: var(--workspace-panel);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--skai-color-shadow) 12%, transparent);
+}
+.unified-shell .chat-page .composer-card:focus-within {
+  border-color: var(--skai-color-accent);
+}
+.unified-shell .chat-page .composer-card textarea {
+  min-height: 64px;
+  padding: 14px 16px 8px;
+}
+.unified-shell .chat-page .composer-card .composer-actions {
+  border-top: 1px solid var(--workspace-line);
+}
+.unified-shell .chat-page .chat-heading-copy > .section-kicker {
+  letter-spacing: .06em;
+}
+.unified-shell .chat-page .chat-heading-copy > strong {
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+/* Keep project tools available in a compact dock beside the conversation. */
+.unified-shell .coding-pane-tab-strip,
+.unified-shell .workspace-tab-strip {
+  background: var(--skai-color-sidebar);
+  border-color: var(--workspace-line);
+}
+.unified-shell .workspace-tab {
+  border-radius: 7px 7px 0 0;
+}
+.unified-shell .workspace-tab.is-active {
+  background: var(--skai-color-canvas);
+  border-color: var(--workspace-line);
+}
+.unified-shell .coding-session-grid,
+.unified-shell .coding-secondary-tab-group {
+  border-color: var(--workspace-line);
+}
+.unified-shell .git-review-file-list [data-component="diff-changes"] {
+  --v2-state-fg-success: var(--skai-color-success);
+  --v2-state-fg-danger: var(--skai-color-danger);
+  --text-diff-add-base: var(--skai-color-success);
+  --text-diff-delete-base: var(--skai-color-danger);
+  --font-family-mono: var(--skai-font-mono);
+  --font-family-mono--font-feature-settings: normal;
+  --font-weight-regular: 400;
+  --line-height-large: 20px;
+  --letter-spacing-normal: normal;
+  flex: 0 0 auto;
+}
+
+/* Shared controls and secondary pages follow the same surface hierarchy. */
+.unified-shell .feature-page:not(.chat-page) .page-header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--workspace-line);
+}
+.unified-shell .ui-card {
+  border-color: var(--workspace-line);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.unified-shell .overflow-menu-panel,
+.unified-shell .sidebar-context-menu,
+.unified-shell .sidebar-project-menu {
+  border: 1px solid var(--skai-color-border-strong);
+  border-radius: 10px;
+  background: var(--skai-color-surface-raised);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--skai-color-shadow) 24%, transparent);
+}
+.unified-shell .overflow-menu-item {
+  border-radius: 6px;
+  min-height: 32px;
+}
+.unified-shell .overflow-menu-item:is(:hover, :focus-visible) {
+  background: var(--workspace-hover);
+}
+.unified-shell .settings-overlay-panel {
+  border-color: var(--skai-color-border-strong);
+  border-radius: 14px;
+}
+@media (max-width: 1100px) {
+  .unified-shell .chat-page .chat-column { gap: 8px; }
+  .unified-shell .chat-page .composer-card textarea { min-height: 56px; }
+  .unified-shell .chat-page .conversation-surface .message-list { padding-block: 12px 16px; }
+}
+@media (max-width: 640px) {
+  .unified-shell .chat-page .conversation-surface .chat-message.user { max-width: 94%; }
+  .unified-shell .chat-page .composer-card { border-radius: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unified-shell .overflow-menu-item { transition: none; }
+}
+
+.appearance-segments { position: relative; isolation: isolate; }
+.appearance-segments .appearance-segment-indicator {
+  position: absolute;
+  inset-block: 2px;
+  left: 0;
+  z-index: -1;
+  visibility: hidden;
+  border-radius: var(--skai-radius-sm);
+  background: var(--skai-color-surface-raised);
+  pointer-events: none;
+}
+.appearance-segments .appearance-segment-indicator[data-motion="animate"] {
+  transition: transform 150ms ease, width 150ms ease;
+}
+.appearance-segments button.is-active { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .appearance-segments .appearance-segment-indicator { transition: none; }
+}
+html[data-reduce-motion="true"] .appearance-segments .appearance-segment-indicator { transition: none; }
+
+html[data-chat-width="narrow"] .unified-shell { --workspace-reading-width: 620px; }
+html[data-chat-width="wide"] .unified-shell { --workspace-reading-width: 1040px; }
+html[data-chat-width="full"] .unified-shell { --workspace-reading-width: 100%; }

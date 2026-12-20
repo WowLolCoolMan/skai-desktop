@@ -8,6 +8,8 @@ import "./styles.css";
 import "./design-system/essential-text.css";
 import "./features/settings/easterEggs.css";
 import "./components/layout/SkaiTray.css";
+import "./components/workspace/opencode-diff-changes.css";
+import "./components/workspace/workspace-refresh.css";
 
 const searchParams = new URLSearchParams(window.location.search);
 const showVisualWorkbench = import.meta.env.DEV && searchParams.get("ui-workbench") === "1";

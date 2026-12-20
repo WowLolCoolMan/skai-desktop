@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { createMenuState, transitionMenu, openChangedEvent, MENU_CLOSE_AUTOFOCUS, MENU_OUTSIDE_INTERACTED, type MenuInputGesture } from "../workspace/opencode-menu-machine";
 
 export type OverflowMenuItem = {
   label: string;
@@ -11,7 +12,8 @@ export type OverflowMenuItem = {
 };
 
 export function OverflowMenu({ items, label = "More", icon, triggerContent, menuClassName = "", align = "end", className = "", portalMenu = false }: { items: OverflowMenuItem[]; label?: string; icon?: ReactNode; triggerContent?: ReactNode; menuClassName?: string; align?: "start" | "end"; className?: string; portalMenu?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [menuState, setMenuState] = useState(() => createMenuState(false));
+  const open = menuState.status === "open";
   const [submenu, setSubmenu] = useState<OverflowMenuItem[] | null>(null);
   const visibleItems = submenu ? [{ label: "Back", onSelect: () => setSubmenu(null) }, ...submenu] : items;
   const [portalPosition, setPortalPosition] = useState<CSSProperties | undefined>();
@@ -34,17 +36,23 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
 
   const close = (restoreFocus = true) => {
     restoreFocusOnCloseRef.current = restoreFocus;
-    setOpen(false);
+    setMenuState((state) => transitionMenu(
+      restoreFocus ? state : transitionMenu(state, MENU_OUTSIDE_INTERACTED),
+      openChangedEvent(false, "none"),
+    ));
     setSubmenu(null);
   };
 
   useLayoutEffect(() => {
-    if (open || !restoreFocusOnCloseRef.current) return;
-    restoreFocusOnCloseRef.current = false;
-    restoreTriggerFocus();
-  }, [open, label]);
+    if (menuState.status !== "closing") return;
+    if (restoreFocusOnCloseRef.current) {
+      restoreFocusOnCloseRef.current = false;
+      restoreTriggerFocus();
+    }
+    setMenuState((state) => transitionMenu(state, MENU_CLOSE_AUTOFOCUS));
+  }, [menuState, label]);
 
-  const toggleMenu = () => {
+  const toggleMenu = (gesture: MenuInputGesture = "none") => {
     if (open) { close(false); return; }
     if (portalMenu && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
@@ -58,7 +66,7 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
         overflowY: "auto",
       });
     }
-    setOpen(true);
+    setMenuState((state) => transitionMenu(state, openChangedEvent(true, gesture)));
   };
 
   useLayoutEffect(() => {
@@ -110,7 +118,7 @@ export function OverflowMenu({ items, label = "More", icon, triggerContent, menu
   const menu = open && <div ref={menuRef} id={menuId} className={`overflow-menu-panel${portalMenu ? " is-portaled" : ""} ${menuClassName}`} role="menu" aria-label={label} style={portalMenu ? portalPosition : undefined} onKeyDown={onMenuKeyDown}>{visibleItems.map((item) => <button className="overflow-menu-item" key={item.label} type="button" role={item.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={item.checked} aria-haspopup={item.submenu ? "menu" : undefined} disabled={item.disabled} onClick={() => { if (item.disabled) return; if (item.submenu) { setSubmenu(item.submenu); return; } if (submenu && item.label === "Back") { setSubmenu(null); return; } close(); item.onSelect(); }}>{item.icon}{item.label}</button>)}</div>;
 
   return <div className={`overflow-menu ${className}`.trim()} ref={rootRef}>
-    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); toggleMenu(); }} onClick={toggleMenu}>{triggerContent ?? icon ?? label}</button>
+    <button ref={triggerRef} className={`ui-button ui-button-ghost overflow-menu-trigger ${icon ? "overflow-menu-trigger-icon" : ""}`} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined} onMouseDown={(event) => { if (!open) event.preventDefault(); }} onKeyDown={(event) => { if (event.key !== "Enter" && event.key !== " ") return; event.preventDefault(); toggleMenu("keyboard"); }} onClick={(event) => toggleMenu(event.detail ? "pointer" : "none")}>{triggerContent ?? icon ?? label}</button>
     {portalMenu && menu ? createPortal(menu, document.body) : menu}
   </div>;
 }

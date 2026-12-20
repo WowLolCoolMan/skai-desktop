@@ -17,6 +17,13 @@ Model compatibility depends on the runtime, model files, context size, and
 hardware. Use the [Model Library guide](guides/MODEL_LIBRARY.md) for install,
 compatibility, and fit details.
 
+## Workspace navigation
+
+The Tray keeps workspace routes and the profile controls in one place. Chat and
+Coding retain their own conversations. The workspace uses a compact layout that
+adapts to the active appearance theme. Scroll up in a conversation to read
+earlier messages, then select **Jump to latest** to follow new output again.
+In Coding, the diff review lists added and removed lines for each file.
 ## Chat
 
 - Select **New chat**, enter a prompt, then send.
