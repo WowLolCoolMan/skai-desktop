@@ -95,10 +95,17 @@ export function GitDiffReview({ projectId, diff, changes, selectedPaths, onToggl
       const change = changesByPath.get(file.path) ?? changes.find((item) => item.originalPath === file.oldPath);
       const wholeFileSelected = selectedPaths.includes(file.path);
       const diffCharacters = file.hunks.reduce((total, hunk) => total + hunk.header.length + hunk.lines.reduce((subtotal, line) => subtotal + line.text.length, 0), 0);
+      const counts = file.hunks.reduce((total, hunk) => {
+        for (const line of hunk.lines) {
+          if (line.kind === "added") total.added++;
+          if (line.kind === "removed") total.removed++;
+        }
+        return total;
+      }, { added: 0, removed: 0 });
       const isLarge = diffCharacters >= 24_000;
       const mediaOrDocument = /\.(png|jpe?g|gif|webp|svg|pdf|docx?|xlsx?|pptx?|html?|md|markdown)$/i.test(file.path);
       return <Card className="git-review-file" key={`${file.path}-${fileIndex}`}>
-        <div className="git-review-file-heading"><label><input type="checkbox" checked={wholeFileSelected} onChange={(event) => onTogglePath(file.path, event.target.checked)} /><span><strong>{gitChangeLabel(change?.status ?? "M", file.kind)}</strong><b>{file.path}</b>{file.kind === "renamed" && <small>from {file.oldPath}</small>}</span></label><small>{file.hunks.length ? `${file.hunks.length} hunk${file.hunks.length === 1 ? "" : "s"}` : file.kind === "binary" ? "Binary change · whole file only" : "No text hunks"}</small></div>
+        <div className="git-review-file-heading"><label><input type="checkbox" checked={wholeFileSelected} onChange={(event) => onTogglePath(file.path, event.target.checked)} /><span><strong>{gitChangeLabel(change?.status ?? "M", file.kind)}</strong><b>{file.path}</b>{file.kind === "renamed" && <small>from {file.oldPath}</small>}</span></label><span data-component="diff-changes" data-appearance="standard" role="img" aria-label={counts.added + " added lines, " + counts.removed + " removed lines"}><span data-slot="diff-changes-additions">+{counts.added}</span><span data-slot="diff-changes-deletions">−{counts.removed}</span></span><small>{file.hunks.length ? `${file.hunks.length} hunk${file.hunks.length === 1 ? "" : "s"}` : file.kind === "binary" ? "Binary change · whole file only" : "No text hunks"}</small></div>
         {(mediaOrDocument || file.kind === "binary" || file.kind === "renamed") && <div className="git-review-before-after" aria-label={`Before and working copy review for ${file.path}`}><div><span>Before</span><strong>{file.kind === "added" ? "No repository version" : "Git baseline"}</strong><small>{file.kind === "binary" ? "Binary content is kept out of the text diff." : file.kind === "renamed" ? `Renamed from ${file.oldPath}` : "Open the file to compare the baseline."}</small></div><div><span>Working copy</span><strong>{file.kind === "deleted" ? "Removed" : "Current file"}</strong><small>{onOpenFile ? "Open the file editor or preview for a side-by-side check." : "Select the file in the project explorer."}</small>{onOpenFile && file.kind !== "deleted" && <Button variant="ghost" type="button" onClick={() => onOpenFile(file.path)}>Open working copy</Button>}</div></div>}
         {isLarge && !preferences.expandLarge ? <details className="git-review-large-diff"><summary>Large diff · expand to inspect {Math.ceil(diffCharacters / 1_000)} KB of text</summary><div>{file.hunks.map((hunk) => renderHunk(file, hunk, fileIndex))}</div></details> : file.hunks.map((hunk) => renderHunk(file, hunk, fileIndex))}
       </Card>;

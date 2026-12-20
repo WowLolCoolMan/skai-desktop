@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { HIDDEN_INDICATOR, transitionSegmentedIndicator } from "../components/workspace/opencode-segmented-machine";
 import type { AppearanceOptions as Options } from "../../shared/contracts";
 import { Button } from "../components/ui/Primitives";
 import { contrastRatio, parseCssColor } from "./gradients";
@@ -11,11 +12,49 @@ const read = (token: string) => getComputedStyle(document.documentElement).getPr
 const toHex = (value: string) => { const rgba = parseCssColor(value); return rgba ? `#${rgba.slice(0, 3).map((c) => Math.round(c).toString(16).padStart(2, "0")).join("")}` : null; };
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
+  const group = useRef<HTMLDivElement>(null);
+  const indicator = useRef<HTMLSpanElement>(null);
+  const placement = useRef(HIDDEN_INDICATOR);
+  useLayoutEffect(() => {
+    const container = group.current;
+    const pill = indicator.current;
+    if (!container || !pill) return;
+    const measure = () => {
+      const active = container.querySelector<HTMLButtonElement>('[aria-checked="true"]');
+      const box = active && active.offsetWidth > 0 ? { x: active.offsetLeft, width: active.offsetWidth } : null;
+      const next = transitionSegmentedIndicator(placement.current, {
+        type: "measured", value: box ? value : null, box,
+        reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.reduceMotion === "true",
+      });
+      placement.current = next.state;
+      if (!next.effect) return;
+      pill.dataset.motion = next.effect.type;
+      if (next.effect.type === "stop") { pill.style.visibility = "hidden"; return; }
+      pill.style.visibility = "visible";
+      pill.style.width = next.effect.box.width + "px";
+      pill.style.transform = "translateX(" + next.effect.box.x + "px)";
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [value]);
   return (
     <div className="appearance-option">
       <span>{label}</span>
-      <div className="gradient-editor-kinds" role="radiogroup" aria-label={label}>
-        {options.map(([option, text]) => <button key={option} type="button" role="radio" aria-checked={value === option} className={value === option ? "is-active" : ""} onClick={() => onChange(option)}>{text}</button>)}
+      <div ref={group} className="gradient-editor-kinds appearance-segments" role="radiogroup" aria-label={label}
+        onKeyDown={(event) => {
+          const index = options.findIndex(([option]) => option === value);
+          const next = event.key === "ArrowRight" || event.key === "ArrowDown" ? (index + 1) % options.length
+            : event.key === "ArrowLeft" || event.key === "ArrowUp" ? (index - 1 + options.length) % options.length
+            : event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : -1;
+          if (next < 0) return;
+          event.preventDefault();
+          onChange(options[next][0]);
+          group.current?.querySelectorAll<HTMLButtonElement>('button[role="radio"]')[next]?.focus();
+        }}>
+        <span ref={indicator} className="appearance-segment-indicator" aria-hidden="true" />
+        {options.map(([option, text]) => <button key={option} type="button" role="radio" aria-checked={value === option} tabIndex={value === option ? 0 : -1} className={value === option ? "is-active" : ""} onClick={() => onChange(option)}>{text}</button>)}
       </div>
     </div>
   );

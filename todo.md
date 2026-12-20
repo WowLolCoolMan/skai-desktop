@@ -25,6 +25,17 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 
 **Evidence grades:** **LIVE** = observed on a real app/runtime, with the named scope only; **MOUNTED** = actual desktop UI rendered with an inert backend; **FIXTURE** = deterministic data, injected adapters or source contract; **FAIL** = an observed failing check, not necessarily a confirmed user-visible defect; **BLOCKED** = named prerequisite missing; **NOT RUN** = no qualifying evidence. Different grades are not interchangeable. Keep this file current with source SHA, renderer/Host hashes, exact command, output, and a reproduction for every result. Do not promote a checkpoint because a neighboring feature passed.
 
+**SKAI-301 — OpenCode workspace refresh (in progress).** Owner: workspace UI.
+Baseline: 14297d4c3ae5319307a09b61fb9f3b963c59382c. Scope: shared workspace
+styles, Chat transcript following, Coding diff summaries, Appearance controls, third-party notices
+and user guide. Preserve Skai navigation, providers, custom features and
+permissions. Acceptance: clear compact and wide layouts, manual scroll stays
+put during streaming, jump to latest works, and diff counts match visible
+hunks. TypeScript compilation and a Vite 8.3.8 renderer build passed with the existing local dependencies
+(TypeScript 7.0.2, local React types differ from the lock). The exact locked
+build and native walkthrough remain open. Evidence grade: FIXTURE/source
+inspection and static compilation. The upstream OpenCode sources are pinned
+in [third-party notices](docs/THIRD_PARTY_NOTICES.md).
 ## Current review checkpoint (2026-12-16)
 
 **Not ready to publish.** The Windows x64 portable candidate for source tree `434ab64cb41ade9870fe4c73f367693c0434ac87` compiled and passed independent static verification. It has not been launched. **Ready** in SKAI-101 means eligible for isolated QA, not accepted. The three SKAI completion gates remain unchanged. The existing audit below is historical where it names an older tree or candidate. For later evidence grades and the signed upgrade gate, see [release readiness](docs/operations/RELEASE_READINESS.md).

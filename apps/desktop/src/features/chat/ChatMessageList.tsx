@@ -5,6 +5,7 @@ import { ChatRunActivityPanel } from "./ChatRunActivityPanel";
 import type { ChatAttachment } from "../../../shared/contracts";
 import { Button } from "../../components/ui/Primitives";
 import { ChatMessage } from "./ChatMessage";
+import { IDLE, SETTLE_MS, createAutoScrollState, selectUserScrolled, transitionAutoScroll, type AutoScrollEvent, type AutoScrollState } from "../../components/workspace/opencode-auto-scroll-machine";
 
 const CHAT_SCROLL_KEY_PREFIX = "skai.chat.scroll.";
 const chatScrollKey = (conversationId: string | null) => `${CHAT_SCROLL_KEY_PREFIX}${conversationId ?? "new"}`;
@@ -54,6 +55,14 @@ export function ChatMessageList({ reading, conversationId, projectId = null, mes
   const previousLatestContentRef = useRef(messages.at(-1)?.content ?? "");
   const restoreScrollPendingRef = useRef(true);
   const stickToLatestRef = useRef(true);
+  const scrollMachineRef = useRef<AutoScrollState>(IDLE);
+  const settleAttemptRef = useRef(0);
+  const dispatchScroll = (event: AutoScrollEvent) => {
+    const transition = transitionAutoScroll(scrollMachineRef.current, event);
+    scrollMachineRef.current = transition.state;
+    stickToLatestRef.current = !selectUserScrolled(transition.state);
+    return transition.effects;
+  };
   const savedScrollPositionsRef = useRef(new Map<string, ChatScrollPosition>());
   const latestContent = messages.at(-1)?.content ?? "";
   const activitiesByUserIndex = new Map<number, ChatRunActivity[]>();
@@ -93,8 +102,11 @@ export function ChatMessageList({ reading, conversationId, projectId = null, mes
     if (!node) return;
     const updateScrollState = (event?: Event) => {
       const distanceFromLatest = node.scrollHeight - node.scrollTop - node.clientHeight;
-      const atLatest = distanceFromLatest < 56;
-      stickToLatestRef.current = atLatest;
+      if (event && !restoreScrollPendingRef.current) {
+        dispatchScroll({ type: "scroll", overflow: node.scrollHeight > node.clientHeight, scrollTop: node.scrollTop, maxScroll: Math.max(0, node.scrollHeight - node.clientHeight), threshold: 56 });
+      }
+      const atLatest = event ? !selectUserScrolled(scrollMachineRef.current) : distanceFromLatest < 56;
+      if (!event && restoreScrollPendingRef.current) stickToLatestRef.current = atLatest;
       if (atLatest) lastReadMessageCountRef.current = messagesCountRef.current;
       setShowJumpToLatest(!atLatest && node.scrollHeight > node.clientHeight + 12);
       if (atLatest) { setNewOutputCount(0); setNewActivityStartIndex(null); }
@@ -156,11 +168,17 @@ export function ChatMessageList({ reading, conversationId, projectId = null, mes
       restoreScrollPendingRef.current = false;
       const scrollKey = chatScrollKey(conversationId);
       const raw = savedScrollPositionsRef.current.get(scrollKey) ?? localStorage.getItem(scrollKey) ?? (reading ? { top: 0, messageCount: messages.length, wasAtLatest: true } : "0");
+      scrollMachineRef.current = createAutoScrollState(busy);
+      stickToLatestRef.current = true;
       let savedTop: number;
       try {
         const value = typeof raw === "string" ? JSON.parse(raw) as { top?: number; messageCount?: number; wasAtLatest?: boolean } | number : raw;
         savedTop = typeof value === "number" ? value : Number(value.top ?? 0);
-        if (typeof value === "object" && value !== null) stickToLatestRef.current = value.wasAtLatest !== false;
+        if (typeof value === "object" && value !== null) {
+          scrollMachineRef.current = createAutoScrollState(busy);
+          if (value.wasAtLatest === false) dispatchScroll({ type: "pause", overflow: true });
+          else stickToLatestRef.current = true;
+        }
       } catch { savedTop = Number(raw); }
       const top = Number.isFinite(savedTop) ? Math.max(0, savedTop) : 0;
       const position = typeof raw === "object" && raw !== null
@@ -177,24 +195,34 @@ export function ChatMessageList({ reading, conversationId, projectId = null, mes
       return;
     }
     if (!stickToLatestRef.current) return;
-    const latestHasDownload = Boolean(messages.at(-1)?.artifacts?.some((artifact) => artifact.kind === "download"));
     window.requestAnimationFrame(() => {
       const list = messageListRef.current;
       if (!list || !stickToLatestRef.current) return;
-      // A compact Coding composer consumes more of the viewport than ordinary
-      // Chat. Snap only for a completed downloadable artifact so its control
-      // clears the composer; preserve manual scroll when the reader moved away.
-      if (latestHasDownload) list.scrollTop = list.scrollHeight;
-      else list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+      // Follow streaming output without a smooth animation competing with
+      // the reader's own scroll input.
+      dispatchScroll({ type: "flight.started", top: Math.max(0, list.scrollHeight - list.clientHeight) });
+      list.scrollTop = list.scrollHeight;
     });
   }, [conversationId, latestContent, messages.length, busy, reading]);
 
+  useEffect(() => {
+    const attempt = ++settleAttemptRef.current;
+    const effects = dispatchScroll({ type: "working.changed", working: busy, attempt });
+    if (!effects.some((effect) => effect.type === "settle.start")) return;
+    const timer = window.setTimeout(() => dispatchScroll({ type: "settle.elapsed", attempt }), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [busy]);
+
   const jumpToLatest = () => {
-    stickToLatestRef.current = true;
+    dispatchScroll({ type: "scroll.bottom", force: true });
     setShowJumpToLatest(false);
     setNewOutputCount(0);
     setNewActivityStartIndex(null);
-    messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: "smooth" });
+    const list = messageListRef.current;
+    if (list) {
+      dispatchScroll({ type: "flight.started", top: Math.max(0, list.scrollHeight - list.clientHeight) });
+      list.scrollTop = list.scrollHeight;
+    }
   };
 
   useEffect(() => {
