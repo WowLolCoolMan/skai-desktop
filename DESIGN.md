@@ -25,6 +25,42 @@ tokens instead of adding decorative controls or a second UI architecture.
 - Use semantic headings, visible focus, `aria-label`/descriptions for icon-only
   controls, and readable text at every supported width.
 
+## Daily-driver quality bar (OpenCode reference)
+
+OpenCode is the workflow benchmark, not a second application shell. A new user
+should be able to pick one workspace, select a project and an installed or
+configured model, write a prompt, inspect commands/changes, stop and resume,
+then return to another thread with its unsent draft intact. No guessing which
+nested menu owns a core action. Keep one persistent navigation rail, one
+working conversation, and context-sensitive Files, Changes, Terminal and
+Review surfaces that can be opened and dismissed independently. Keep Chat
+and Coding entry points visible and separately identified; preserve the
+existing route ownership, project scopes and native keyboard controls.
+
+The supplied reference repository list is a design research input, not a
+shopping list of dependencies. Use [unslop](https://github.com/heydamir/unslop)
+and [impeccable](https://github.com/pbakaus/impeccable) as critique references;
+use [OpenCode](https://github.com/anomalyco/opencode) as the interaction
+benchmark and [shadcn/ui](https://github.com/shadcn-ui/ui) for composable,
+accessible interface patterns. [GSAP](https://github.com/greensock/GSAP) and
+[liquid-glass](https://github.com/bilalgursen/liquid-glass) are optional motion
+and material references, not required for a usable coding workspace. Keep
+motion purposeful, short and reduced-motion-aware; do not add glass effects
+behind work text, fake activity, or new dependencies simply for decoration.
+Graphics, illustration, ASCII, map, 3D and handwriting references from the
+remaining list belong only in relevant opt-in creation tools, after license
+and performance review, not in the daily workflow. Preserve existing design
+system tokens and use native HTML controls. No third-party source copied in
+this change.
+
+Acceptance: actual mounted Chat/Coding at desktop and compact sizes, both
+workspace choices identifiable, direct keyboard entry, original saved thread
+and unsent draft restored, no mixed-mode tabs, no new host requests from
+mere navigation, no window overflow. Compare rendered screenshots against
+the earlier renderer, then user walkthrough. Release parity additionally
+requires real model-backed project edits, stop/retry, and review; an inert
+renderer is not evidence for those behaviors.
+
 ## Shell and layout
 
 - Use one persistent workspace sidebar beside the active work surface. Keep

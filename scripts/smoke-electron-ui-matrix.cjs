@@ -414,6 +414,14 @@ async function verifyCompactChatMenu(cdp, width, height) {
   const modeTrigger = (name) => `.home-mode-control button[aria-label="${name} workspace mode"]`;
   const modePanel = '[role="menu"].home-mode-menu';
   const switchMode = async (before, after) => {
+    const target = after === "Skai Coder" ? "Coding" : "Chat";
+    const direct = await cdp.evaluateWith(function (target) {
+      const button = document.querySelector(`.tray-workspace-choice[aria-label="${target} workspace"]`);
+      if (!button || !button.getClientRects().length || button.closest("[inert]")) return false;
+      button.focus(); return document.activeElement === button;
+    }, target);
+    if (direct) { await key("Enter", 13); return; }
+    // A hidden sidebar retains the in-content compact menu fallback.
     await open(modeTrigger(before), modePanel);
     await select(modePanel, new RegExp("^" + after + "$"));
   };

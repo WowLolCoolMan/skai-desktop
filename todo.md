@@ -25,6 +25,19 @@ DOC-03 evidence: [standalone docs check](https://github.com/WowLolCoolMan/skai-d
 
 **Evidence grades:** **LIVE** = observed on a real app/runtime, with the named scope only; **MOUNTED** = actual desktop UI rendered with an inert backend; **FIXTURE** = deterministic data, injected adapters or source contract; **FAIL** = an observed failing check, not necessarily a confirmed user-visible defect; **BLOCKED** = named prerequisite missing; **NOT RUN** = no qualifying evidence. Different grades are not interchangeable. Keep this file current with source SHA, renderer/Host hashes, exact command, output, and a reproduction for every result. Do not promote a checkpoint because a neighboring feature passed.
 
+## SKAI-301 — Daily-driver navigation (2026-12-29)
+
+Owner: Kevin; isolated candidate based on `14297d4c`. Preserve original working
+checkout and profile. Scope: GlobalRail, tray style, Coding landing, theme reset
+label, navigation smoke checks and DESIGN contract. User outcome: direct
+Chat/Coding access and one clear entry into a real project, following the
+OpenCode daily-driver workflow. Source regression: the direct workspace buttons
+were absent on baseline (test exit 1); candidate passes source checks. Renderer
+build/typecheck passed; mounted keyboard route switch and draft restoration,
+1440×900 and 1024×768 composer bounds, and canceling the scoped folder picker
+passed with inert bridge. No release claim; real host, actual folder selection,
+Git changes, model-backed coding and maintainer visual review remain NOT RUN.
+
 ## Current review checkpoint (2026-12-16)
 
 **Not ready to publish.** The Windows x64 portable candidate for source tree `434ab64cb41ade9870fe4c73f367693c0434ac87` compiled and passed independent static verification. It has not been launched. **Ready** in SKAI-101 means eligible for isolated QA, not accepted. The three SKAI completion gates remain unchanged. The existing audit below is historical where it names an older tree or candidate. For later evidence grades and the signed upgrade gate, see [release readiness](docs/operations/RELEASE_READINESS.md).

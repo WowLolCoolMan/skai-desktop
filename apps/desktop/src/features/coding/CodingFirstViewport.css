@@ -454,3 +454,6 @@ body:has(.coding-session-grid.is-focus-layout) .app-content-coding .coding-proje
     white-space: nowrap;
   }
 }
+
+/* The first coding screen has one clear route into a real project. */
+.coding-start-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

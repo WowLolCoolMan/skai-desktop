@@ -8,5 +8,5 @@ export const themeCommands = [
   { id: "theme-import", label: "Theme: Import Base16/Base24 scheme", detail: "Convert a .yaml scheme into a Skai theme", run: () => void themeEngine.importBase16() },
   { id: "theme-export", label: "Theme: Export current theme", detail: "Save the active theme as a JSON file", run: () => void themeEngine.exportCurrent() },
   { id: "theme-reload", label: "Theme: Reload themes", detail: "Re-read the themes folder", run: () => void themeEngine.reload() },
-  { id: "theme-reset", label: "Theme: Reset to default", detail: "Back to Skai Light and Skai Dark", run: () => void themeEngine.resetToDefault() },
+  { id: "theme-reset", label: "Theme: Reset to default", detail: "Back to Skai Light and GitHub Dark", run: () => void themeEngine.resetToDefault() },
 ];

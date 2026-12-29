@@ -8,7 +8,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "../../app/types";
 import type { DesktopTask } from "../../../shared/contracts";
 import { NavIcon, type NavIconName } from "../ui/NavIcon";
-import { HomeModeSwitch } from "../../features/chat/HomeModeSwitch";
 import { installedVoiceModels } from "../../services/nativeTts";
 
 export const trayOwner = {
@@ -243,21 +242,23 @@ export function GlobalRail({ route, tasks, onNavigate, onHome, onMode, onDismiss
   };
   return <nav className="tray-navigation" aria-label="Primary navigation">
     {orderedDestinations.map((item) => {
-      const active = owner === item.label;
+      const active = owner === item.label && !(route === "coding" && item.route === "projects");
       const home = item.route === "chat";
       const label = item.label === "Companion" ? companionName : item.label;
-      return <div key={item.route} className="tray-row" data-active={active}
+      return <div key={item.route} className="tray-row" data-active={!home && active}
         draggable={customizeRail} onDragStart={() => { draggedRailRouteRef.current = item.route; }}
         onDragOver={(event) => { if (customizeRail) event.preventDefault(); }}
         onDrop={() => { if (customizeRail) moveRailRoute(item.route); }}>
-        <button type="button" className="tray-link" data-owner={item.label} aria-current={active ? "page" : undefined}
+        {home ? <div className="tray-workspace-switch" data-compact={compact} role="group" aria-label="Workspaces">
+          <button className="tray-workspace-choice" type="button" aria-label="Chat workspace" aria-current={route === "chat" ? "page" : undefined} title="Chat" onClick={() => onMode("ChatBot")}><NavIcon name="chat" /><span>Chat</span></button>
+          <button className="tray-workspace-choice" type="button" aria-label="Coding workspace" aria-current={route === "coding" ? "page" : undefined} title="Coding" onClick={() => onMode("Coding Agent")}><NavIcon name="code" /><span>Coding</span></button>
+        </div> : <button type="button" className="tray-link" data-owner={item.label} aria-current={active ? "page" : undefined}
           title={customizeRail ? "Drag to reorder " + label : label}
           aria-label={label} onClick={() => activate(item.route)}>
           <NavIcon name={item.icon} /><span><bdi>{label}</bdi></span>
           {item.route === "search" && !!attention && <small aria-label={attention + " updates"}>{attention}</small>}
           {customizeRail && <NavIcon name="more" />}
-        </button>
-        {home && !compact && (route === "chat" || route === "coding") && <HomeModeSwitch coding={route === "coding"} onChange={onMode} />}
+        </button>}
       </div>;
     })}
     <div className="tray-menu" ref={menuRef} onBlur={(event) => {
